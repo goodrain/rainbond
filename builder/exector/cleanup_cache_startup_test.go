@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/goodrain/rainbond/db/model"
 	guard "github.com/goodrain/rainbond/pkg/cleanup"
@@ -16,6 +17,66 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	ktesting "k8s.io/client-go/testing"
 )
+
+// capability_id: rainbond.cleanup.cache-builder-startup
+func TestRunningBuilderRegistersCacheCreatedAfterStartup(t *testing.T) {
+	database, err := gorm.Open("sqlite3", filepath.Join(t.TempDir(), "late-cache.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	database.DB().SetMaxOpenConns(1)
+	if err := database.AutoMigrate(&model.CleanupStorage{}, &model.CleanupOperation{}, &model.CleanupParticipant{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	image := "example.test/chaos:v6.10.4-disk-dev3"
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "chaos", Namespace: "system", UID: "pod-uid", ResourceVersion: "1", Labels: map[string]string{"name": "rbd-chaos"}}, Spec: corev1.PodSpec{NodeName: "node", Containers: []corev1.Container{{Name: "chaos", Image: image, Args: []string{"--clean-up=false"}, VolumeMounts: []corev1.VolumeMount{{Name: "cache", MountPath: "/cache"}}}}, Volumes: []corev1.Volume{{Name: "cache", VolumeSource: corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{Path: "/opt/rainbond/cache"}}}}}, Status: corev1.PodStatus{Phase: corev1.PodRunning, ContainerStatuses: []corev1.ContainerStatus{{Name: "chaos", ImageID: "example.test/chaos@sha256:" + strings.Repeat("a", 64), ContainerID: "containerd://one", State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}}}}}
+	kube := fake.NewSimpleClientset(pod, &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node", UID: "node-uid"}})
+	if err := registerCacheBuilderStartup(context.Background(), database, kube, "system", "chaos"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		maintainCacheBuilderRegistration(ctx, database, kube, "system", "chaos", 10*time.Millisecond)
+	}()
+	defer func() { cancel(); <-done }()
+	observed, err := kubeidentity.InspectManagedBuildCache(ctx, kube, "system", "chaos", "pod-uid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, err := guard.ProvisionManagedCacheStorage(database, observed.Mount.VolumeUID, observed.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		var count int64
+		if err := database.Model(&model.CleanupParticipant{}).Where("storage_id = ?", binding.StorageID).Count(&count).Error; err != nil {
+			t.Fatal(err)
+		}
+		if count == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("cache created after builder startup was never registered")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	status, err := guard.InspectStorage(database, binding.StorageID, binding.Generation)
+	if err != nil || status.Mode != "collecting" {
+		t.Fatal("enrollment must not certify deletion", status, err)
+	}
+	if err := database.Model(&model.CleanupStorage{}).Where("storage_id = ?", binding.StorageID).Update("mode", "ready").Error; err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(60 * time.Millisecond)
+	current, err := guard.InspectStorage(database, binding.StorageID, binding.Generation)
+	if err != nil || current.Mode != "ready" || current.Revision != status.Revision {
+		t.Fatal("repeated enrollment changed certified storage", current, err)
+	}
+}
 
 // capability_id: rainbond.cleanup.cache-builder-startup
 func TestCacheStartupRegistersActualInstanceWithoutEnablingDeletion(t *testing.T) {

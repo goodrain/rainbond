@@ -908,6 +908,9 @@ func (e *exectorManager) Start() error {
 		ctx, cancel := context.WithTimeout(e.ctx, 10*time.Second)
 		defer cancel()
 		e.startupErr = registerCacheBuilderStartup(ctx, manager.DB(), e.KubeClient, configs.Default().PublicConfig.RbdNamespace, podName)
+		if e.startupErr == nil {
+			go maintainCacheBuilderRegistration(e.ctx, manager.DB(), e.KubeClient, configs.Default().PublicConfig.RbdNamespace, podName, 30*time.Second)
+		}
 	})
 	return e.startupErr
 }
