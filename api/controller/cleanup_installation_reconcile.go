@@ -124,6 +124,26 @@ func installationOperatorSupportsCoordination(ctx context.Context, resources dyn
 	return false
 }
 
+func cleanupInstallationHelperCandidate(repository, version, apiImage string) (string, error) {
+	repository = strings.TrimSuffix(repository, "/")
+	if repository == "" {
+		repository = "registry.cn-hangzhou.aliyuncs.com/goodrain"
+	}
+	// An image-only platform upgrade can leave installVersion at its original
+	// value. The API release tag also survives registry mirroring. Keep the
+	// configured helper repository so the helper stays outside the managed hub.
+	api, err := reference.ParseNormalizedNamed(apiImage)
+	if err == nil && (reference.Path(api) == "rbd-api" || strings.HasSuffix(reference.Path(api), "/rbd-api")) {
+		if tagged, ok := api.(reference.NamedTagged); ok {
+			version = tagged.Tag()
+		}
+	}
+	if version == "" {
+		return "", errCleanupPlatformUpgrade
+	}
+	return repository + "/rbd-registry-gc:" + version, nil
+}
+
 func reconcileInstallationComponents(ctx context.Context, client kubernetes.Interface, resources dynamic.Interface, namespace string, config *corev1.ConfigMap, scope kubeidentity.InstallationScope, source *corev1.Pod, prepared kubeidentity.RegistryPreparation, binding guard.StorageRegistration) error {
 	components := resources.Resource(cleanupComponentResource).Namespace(namespace)
 	hub, err := components.Get(ctx, "rbd-hub", metav1.GetOptions{})
@@ -155,13 +175,15 @@ func reconcileInstallationComponents(ctx context.Context, client kubernetes.Inte
 		}
 		repository, _, _ := unstructured.NestedString(cluster.Object, "spec", "rainbondImageRepository")
 		version, _, _ := unstructured.NestedString(cluster.Object, "spec", "installVersion")
-		if repository == "" {
-			repository = "registry.cn-hangzhou.aliyuncs.com/goodrain"
-		}
-		if version == "" {
+		api, err := components.Get(ctx, "rbd-api", metav1.GetOptions{})
+		if err != nil {
 			return errCleanupPlatformUpgrade
 		}
-		candidate := strings.TrimSuffix(repository, "/") + "/rbd-registry-gc:" + version
+		apiImage, _, _ := unstructured.NestedString(api.Object, "spec", "image")
+		candidate, err := cleanupInstallationHelperCandidate(repository, version, apiImage)
+		if err != nil {
+			return err
+		}
 		// Reuse a resolved release digest after its probe Job expires.
 		if config.Data["helper-candidate"] == candidate {
 			image = config.Data["helper-image"]
