@@ -12,6 +12,19 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+// logStreamReader lets the reader worker and request cancellation both close
+// the stream without closing the underlying transport more than once.
+type logStreamReader struct {
+	io.ReadCloser
+	once sync.Once
+}
+
+func (r *logStreamReader) Close() error {
+	var err error
+	r.once.Do(func() { err = r.ReadCloser.Close() })
+	return err
+}
+
 // streamPodLogs serializes log lines and SSE comments on one response writer.
 // Heartbeats must not race with log writes or become application log messages.
 func streamPodLogs(w http.ResponseWriter, r *http.Request, containers []string, heartbeat <-chan time.Time,
@@ -46,12 +59,13 @@ func streamPodLogs(w http.ResponseWriter, r *http.Request, containers []string, 
 		go func(name string) {
 			defer workers.Done()
 			stream, err := open(ctx, name)
+			if stream != nil {
+				stream = &logStreamReader{ReadCloser: stream}
+				defer stream.Close()
+			}
 			select {
 			case opened <- openedLogStream{stream: stream, err: err}:
 			case <-ctx.Done():
-				if stream != nil {
-					stream.Close()
-				}
 				return
 			}
 			if err != nil {
