@@ -8453,6 +8453,59 @@
       "status": "active"
     },
     {
+      "id": "rainbond.pod-logs.concurrent-cleanup",
+      "title": "Independent pod log streams tolerate sidecar delays and close on write failure",
+      "title_zh": "Independent pod log streams tolerate sidecar delays and close on write failure",
+      "interface_type": "workflow",
+      "interface": "controller.streamPodLogs",
+      "code_paths": [
+        "api/controller/pod_log_stream.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamCleansUpWhenWriterFails"
+        },
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamContinuesAfterSidecarOpenFailure"
+        },
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamDoesNotWaitForIdleSidecarToOpen"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.pod-logs.proxy-keepalive",
+      "title": "Pod log streams flush heartbeats and release readers behind proxies",
+      "title_zh": "Pod log streams flush heartbeats and release readers behind proxies",
+      "interface_type": "workflow",
+      "interface": "controller.streamPodLogs",
+      "code_paths": [
+        "api/controller/pod_log_stream.go",
+        "api/controller/pods.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamFlushesIdleHeartbeatAndClosesReaders"
+        },
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamPreservesLogsAndFinishesAtEOF"
+        },
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamReturnsOpenErrorBeforeStreaming"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.pod-logs.tenant-context-guard",
       "title": "Reject pod logs without tenant context",
       "title_zh": "Reject pod logs without tenant context",
