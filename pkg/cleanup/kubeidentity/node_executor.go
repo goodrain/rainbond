@@ -90,10 +90,9 @@ func inspectNodeExecutor(ctx context.Context, client kubernetes.Interface, job *
 	} else if !terminal && !running {
 		return denied, ErrBinding
 	}
-	imageID := strings.TrimPrefix(strings.TrimPrefix(status.ImageID, "docker-pullable://"), "containerd://")
-	// Runtime may report only the digest rather than the repository-qualified ID.
-	digest := container.Image[strings.LastIndex(container.Image, "@")+1:]
-	if imageID != container.Image && imageID != digest {
+	// CRI may retain the original repository after Rainbond retags the image.
+	// Require the pinned digest, just as the read-only collector does.
+	if !matchesPinnedImageID(container.Image, status.ImageID) {
 		return denied, ErrBinding
 	}
 	node, err := client.CoreV1().Nodes().Get(ctx, spec.NodeName, metav1.GetOptions{})

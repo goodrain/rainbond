@@ -30,6 +30,7 @@ func TestCacheStartupRegistersActualInstanceWithoutEnablingDeletion(t *testing.T
 	}
 	image := "example.test/chaos@sha256:" + strings.Repeat("a", 64)
 	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "chaos", Namespace: "system", UID: "pod-uid", ResourceVersion: "1", Labels: map[string]string{"name": "rbd-chaos"}}, Spec: corev1.PodSpec{NodeName: "node", Containers: []corev1.Container{{Name: "chaos", Image: image, Args: []string{"--clean-up=false"}, VolumeMounts: []corev1.VolumeMount{{Name: "cache", MountPath: "/cache"}}}}, Volumes: []corev1.Volume{{Name: "cache", VolumeSource: corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{Path: "/opt/rainbond/cache"}}}}}, Status: corev1.PodStatus{Phase: corev1.PodRunning, ContainerStatuses: []corev1.ContainerStatus{{Name: "chaos", ImageID: image, ContainerID: "containerd://one", State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}}}}}
+	pod.Spec.Containers[0].Image = "example.test/chaos:v6.10.4-disk-dev3"
 	node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node", UID: "node-uid"}}
 	kube := fake.NewSimpleClientset(pod, node)
 	observed, err := kubeidentity.InspectManagedBuildCache(context.Background(), kube, "system", "chaos", "pod-uid")

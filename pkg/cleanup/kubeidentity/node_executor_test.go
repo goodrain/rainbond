@@ -15,7 +15,7 @@ import (
 
 // capability_id: rainbond.cleanup.node-executor-admission
 func TestNodeExecutorRequiresOriginalRuntimeNodeAndMount(t *testing.T) {
-	for _, mutation := range []string{"valid", "node", "owner", "mount", "runtime", "restarted", "volume", "command"} {
+	for _, mutation := range []string{"valid", "mirror", "mirror-changed", "node", "owner", "mount", "runtime", "restarted", "volume", "command"} {
 		t.Run(mutation, func(t *testing.T) {
 			_, job, pod, pvc, pv, storage := gcExecutorObjects()
 			storage.RootPath = "/cache/build"
@@ -35,6 +35,10 @@ func TestNodeExecutorRequiresOriginalRuntimeNodeAndMount(t *testing.T) {
 			binding := coordination.NodeJobBinding{Protocol: 1, NodeJobIntent: intent, JobUID: string(job.UID)}
 			node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node", UID: "node-uid"}}
 			switch mutation {
+			case "mirror":
+				pod.Status.ContainerStatuses[0].ImageID = "containerd://mirror.example/plugin@" + strings.Split(pod.Spec.Containers[0].Image, "@")[1]
+			case "mirror-changed":
+				pod.Status.ContainerStatuses[0].ImageID = "containerd://mirror.example/plugin@sha256:" + strings.Repeat("e", 64)
 			case "node":
 				node.UID = "replacement"
 			case "owner":
@@ -52,7 +56,7 @@ func TestNodeExecutorRequiresOriginalRuntimeNodeAndMount(t *testing.T) {
 			}
 			client := fake.NewSimpleClientset(job, pod, pvc, pv, node)
 			observed, err := InspectNodeExecutor(context.Background(), client, job, pod.Name, string(pod.UID), storage, binding)
-			if mutation == "valid" {
+			if mutation == "valid" || mutation == "mirror" {
 				if err != nil || observed.NodeUID != "node-uid" || observed.VolumeUID != storage.VolumeUID {
 					t.Fatal(observed, err)
 				}
