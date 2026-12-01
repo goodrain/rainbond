@@ -435,6 +435,7 @@
 | rainbond.plugins.scoped-context-reads | Plugin reads preserve request budget and scope tenant enrichment | active | regression | clusterAction.ListPlugins | api/handler/plugin_reads_test.go |
 | rainbond.pod-logs.concurrent-cleanup | Independent pod log streams tolerate sidecar delays and close on write failure | active | regression | controller.streamPodLogs | api/controller/pod_log_stream_test.go::TestPodLogStreamCleansUpWhenWriterFails<br>api/controller/pod_log_stream_test.go::TestPodLogStreamContinuesAfterSidecarOpenFailure<br>api/controller/pod_log_stream_test.go::TestPodLogStreamDoesNotWaitForIdleSidecarToOpen |
 | rainbond.pod-logs.proxy-keepalive | Pod log streams flush heartbeats and release readers behind proxies | active | regression | controller.streamPodLogs | api/controller/pod_log_stream_test.go::TestPodLogStreamFlushesIdleHeartbeatAndClosesReaders<br>api/controller/pod_log_stream_test.go::TestPodLogStreamPreservesLogsAndFinishesAtEOF<br>api/controller/pod_log_stream_test.go::TestPodLogStreamReturnsOpenErrorBeforeStreaming |
+| rainbond.pod-logs.reader-release | Release each completed log reader immediately and close transports only once | active | regression | controller.streamPodLogs | api/controller/pod_log_stream_test.go::TestPodLogStreamClosesFinishedReaderWhileOtherContainerRuns |
 | rainbond.pod-logs.tenant-context-guard | Reject pod logs without tenant context | active | regression | api/controller.PodController.PodLogs | api/controller/pods_test.go::TestPodLogsRejectsInvalidTenantContext<br>api/controller/pods_test.go::TestPodLogsWithTenantPreservesLogValidation |
 | rainbond.rainbondfile.missing | 缺少 rainbondfile 时返回未找到 | active | regression | builder/parser/code.ReadRainbondFile | builder/parser/code/rainbondfile_test.go::TestReadRainbondFile_ReturnsNotFoundWhenMissing |
 | rainbond.rainbondfile.parse | 解析 rainbondfile YAML 配置 | active | regression | builder/parser/code.ReadRainbondFile | builder/parser/code/rainbondfile_test.go::TestReadRainbondFile_ParsesYamlConfig |
@@ -5153,6 +5154,16 @@
 - 业务入口: `controller.streamPodLogs`
 - 代码路径: `api/controller/pod_log_stream.go`, `api/controller/pods.go`
 - 测试路径: `api/controller/pod_log_stream_test.go::TestPodLogStreamFlushesIdleHeartbeatAndClosesReaders`, `api/controller/pod_log_stream_test.go::TestPodLogStreamPreservesLogsAndFinishesAtEOF`, `api/controller/pod_log_stream_test.go::TestPodLogStreamReturnsOpenErrorBeforeStreaming`
+
+### Release each completed log reader immediately and close transports only once
+
+- Capability ID: `rainbond.pod-logs.reader-release`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `controller.streamPodLogs`
+- 代码路径: `api/controller/pod_log_stream.go`
+- 测试路径: `api/controller/pod_log_stream_test.go::TestPodLogStreamClosesFinishedReaderWhileOtherContainerRuns`
 
 ### Reject pod logs without tenant context
 

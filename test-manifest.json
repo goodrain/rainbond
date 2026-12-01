@@ -8506,6 +8506,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.pod-logs.reader-release",
+      "title": "Release each completed log reader immediately and close transports only once",
+      "title_zh": "Release each completed log reader immediately and close transports only once",
+      "interface_type": "workflow",
+      "interface": "controller.streamPodLogs",
+      "code_paths": [
+        "api/controller/pod_log_stream.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamClosesFinishedReaderWhileOtherContainerRuns"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.pod-logs.tenant-context-guard",
       "title": "Reject pod logs without tenant context",
       "title_zh": "Reject pod logs without tenant context",

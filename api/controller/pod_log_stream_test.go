@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -236,3 +238,72 @@ func (w *observedLogWriter) Flush() {
 }
 func (w *observedLogWriter) WriteString(s string) (int, error) { return w.Write([]byte(s)) }
 func (w *failingLogWriter) WriteString(s string) (int, error)  { return w.Write([]byte(s)) }
+
+// capability_id: rainbond.pod-logs.reader-release
+func TestPodLogStreamClosesFinishedReaderWhileOtherContainerRuns(t *testing.T) {
+	cases := []struct {
+		name   string
+		reader io.Reader
+	}{
+		{name: "EOF", reader: strings.NewReader("last sidecar line\n")},
+		{name: "read error", reader: failedLogReader{}},
+		{name: "oversized line", reader: strings.NewReader(strings.Repeat("x", 1024*1024+1))},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			quiet, quietWriter := io.Pipe()
+			defer quietWriter.Close()
+			ended := &countedLogReader{Reader: tc.reader, closed: make(chan struct{})}
+			open := func(_ context.Context, name string) (io.ReadCloser, error) {
+				if name == "sidecar" {
+					return ended, nil
+				}
+				return quiet, nil
+			}
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				streamPodLogs(httptest.NewRecorder(), httptest.NewRequest("GET", "/logs", nil).WithContext(ctx),
+					[]string{"main", "sidecar"}, nil, open)
+			}()
+			select {
+			case <-ended.closed:
+			case <-time.After(time.Second):
+				t.Error("finished container reader retained by active container")
+			}
+			select {
+			case <-done:
+				t.Error("finishing one container closed the other container's stream")
+			default:
+			}
+			cancel()
+			select {
+			case <-done:
+			case <-time.After(time.Second):
+				t.Fatal("client cancellation failed to release readers")
+			}
+			if got := ended.closeCount.Load(); got != 1 {
+				t.Errorf("reader closed %d times, want once", got)
+			}
+		})
+	}
+}
+
+type countedLogReader struct {
+	io.Reader
+	closed     chan struct{}
+	closeCount atomic.Int32
+	once       sync.Once
+}
+
+func (r *countedLogReader) Close() error {
+	r.closeCount.Add(1)
+	r.once.Do(func() { close(r.closed) })
+	return nil
+}
+
+type failedLogReader struct{}
+
+func (failedLogReader) Read([]byte) (int, error) { return 0, errors.New("log transport interrupted") }
