@@ -1,0 +1,106 @@
+name: diagnostic-cnb-leaf-units
+
+on:
+  push:
+    branches:
+      - codex/cnb-browser-import-rainbond
+    paths:
+      - .github/workflows/cnb-leaf-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnb-leaf-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  leaf-units:
+    name: ${{ matrix.name }} at ${{ matrix.source_sha }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: pnpm-install
+            repository: goodrain/pnpm-install
+            source_sha: 29de817bbbaad03a095e67e700e9d2447d83af37
+          - name: pnpm-start
+            repository: goodrain/pnpm-start
+            source_sha: 5741ff7bc98494cd35283ba14964b6d230c3d271
+    steps:
+      - name: Checkout the exact public fork source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.source_sha }}
+          path: source
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Record and verify diagnostic inputs
+        env:
+          EXPECTED_SHA: ${{ matrix.source_sha }}
+          SOURCE_REPOSITORY: ${{ matrix.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_sha=$(git -C source rev-parse HEAD)
+          [ "$actual_sha" = "$EXPECTED_SHA" ]
+          go_directive=$(sed -n 's/^go /go /p' source/go.mod)
+          grep -F 'go test ./... -v' source/scripts/unit.sh >/dev/null
+          grep -F -- '-run Unit' source/scripts/unit.sh >/dev/null
+          {
+            echo '### Real fork unit diagnostic'
+            echo
+            printf -- '- Source: `%s`\n' "$SOURCE_REPOSITORY"
+            printf -- '- Checked-out commit: `%s`\n' "$actual_sha"
+            printf -- '- Declared toolchain minimum: `%s`\n' "$go_directive"
+            echo '- Runtime: official `golang:1.25.6`; `GOTOOLCHAIN=local`.'
+            echo '- Command follows `scripts/unit.sh`: `go test ./... -v -run Unit -count=1`.'
+            echo '- Diagnostic only; this does not replace the product release toolchain or security gates.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run real unit suites in an isolated Go container
+        id: units
+        shell: bash
+        run: |
+          set -euo pipefail
+          task_work="$RUNNER_TEMP/cnb-leaf-work"
+          task_cache="$RUNNER_TEMP/cnb-leaf-cache"
+          mkdir -p "$task_work" "$task_cache"
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --read-only \
+            --tmpfs /tmp:rw,exec,nosuid,mode=1777 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/source,target=/source,readonly" \
+            --mount "type=bind,source=$task_work,target=/work" \
+            --mount "type=bind,source=$task_cache,target=/go" \
+            --workdir /work \
+            --env HOME=/tmp/home \
+            --env GOPATH=/go \
+            --env GOMODCACHE=/go/pkg/mod \
+            --env GOCACHE=/go/build \
+            --env GOTOOLCHAIN=local \
+            --env GOFLAGS=-mod=readonly \
+            golang:1.25.6 \
+            bash --noprofile --norc -euo pipefail -c '
+              mkdir -p /tmp/home
+              cp -R /source/. /work/
+              go version
+              go test ./... -v -run Unit -count=1
+            '
+
+      - name: Record actual unit outcome
+        if: always()
+        env:
+          UNIT_OUTCOME: ${{ steps.units.outcome }}
+          LEAF_NAME: ${{ matrix.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '\n- `%s` unit outcome: **%s**. See the real test output above.\n' \
+            "$LEAF_NAME" "$UNIT_OUTCOME" >> "$GITHUB_STEP_SUMMARY"

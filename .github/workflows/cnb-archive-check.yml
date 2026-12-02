@@ -1,0 +1,240 @@
+name: diagnostic-cnb-real-archive
+
+on:
+  push:
+    branches:
+      - codex/cnb-browser-import-rainbond
+    paths:
+      - .github/workflows/cnb-archive-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnb-archive-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    environment: release-v6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout the fixed product implementation under diagnosis
+        uses: actions/checkout@v4
+        with:
+          ref: 3e228ac531014df722323de8537b83cf4fcd89ca
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the real OCI transport implementation
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y skopeo
+          skopeo --version
+      - name: Configure optional existing Docker Hub authentication
+        env:
+          REGISTRY_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/cnb-archive-auth.json" >> "$GITHUB_ENV"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/cnb-archive-auth.json"
+          if [ -n "$REGISTRY_USERNAME" ] && [ -n "$REGISTRY_PASSWORD" ]; then
+            printf '%s' "$REGISTRY_PASSWORD" | skopeo login --authfile "$RUNNER_TEMP/cnb-archive-auth.json" docker.io --username "$REGISTRY_USERNAME" --password-stdin >/dev/null
+          fi
+      - name: Run real skopeo archives and inspect every OCI descriptor/blob
+        id: archive
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import gzip, hashlib, json, os, subprocess, sys, tarfile, tempfile
+          from pathlib import Path, PurePosixPath
+          sys.path.insert(0, 'hack/cnb-release')
+          import release
+          work = Path(os.environ['RUNNER_TEMP']) / 'cnb-archive-diagnostic'
+          work.mkdir()
+          repo, tag = 'docker.io/library/alpine', '3.20.3'
+          def raw(reference):
+              return subprocess.run(['skopeo', 'inspect', '--raw', 'docker://' + reference], check=True, capture_output=True).stdout
+          # Discovery is done once. All subsequent copies use the resulting
+          # fixed index/child digests, recorded below, never a mutable tag.
+          index_bytes = raw(repo + ':' + tag)
+          index = json.loads(index_bytes)
+          if index.get('schemaVersion') != 2 or not index.get('manifests'):
+              raise SystemExit('the public diagnostic tag did not return a schema-2 multiarch index')
+          index_digest = 'sha256:' + hashlib.sha256(index_bytes).hexdigest()
+          candidates = [entry for entry in index['manifests'] if entry.get('platform', {}).get('os') == 'linux' and entry.get('platform', {}).get('architecture') == 'amd64']
+          if len(candidates) != 1:
+              raise SystemExit('the public diagnostic index must have exactly one linux/amd64 child')
+          child_digest = candidates[0]['digest']
+          child_bytes = raw(repo + '@' + child_digest)
+          child = json.loads(child_bytes)
+          if ('sha256:' + hashlib.sha256(child_bytes).hexdigest() != child_digest or child.get('schemaVersion') != 2 or not isinstance(child.get('layers'), list) or not child.get('config')):
+              raise SystemExit('the pinned amd64 child is not a matching schema-2 image manifest')
+          index_reference = repo + ':' + tag + '@' + index_digest
+          # The additional tag is only a destination annotation. Digest-pinned
+          # docker transports should resolve the object independently of it.
+          child_reference = repo + ':' + tag + '-diagnostic-amd64@' + child_digest
+          (work / 'fixed-inputs.json').write_text(json.dumps({'source_commit':'3e228ac531014df722323de8537b83cf4fcd89ca','index':index_reference,'single_manifest':child_reference,'index_media_type':index.get('mediaType'),'child_media_type':child.get('mediaType')}, indent=2)+'\n')
+          print('Fixed public index:', index_digest)
+          print('Fixed linux/amd64 manifest:', child_digest)
+
+          def inspect_archive(archive, images):
+              with tarfile.open(archive, 'r:gz') as stream:
+                  members = stream.getmembers()
+                  if any(not member.isfile() or PurePosixPath(member.name).is_absolute() or '..' in PurePosixPath(member.name).parts for member in members):
+                      raise ValueError('archive contains an unexpected member or path')
+                  content = {member.name: stream.extractfile(member).read() for member in members}
+              if 'oci-layout' not in content or 'index.json' not in content:
+                  raise ValueError('archive is not a complete OCI layout')
+              layout = json.loads(content['index.json'])
+              expected = {image.split('@')[0]:image.split('@')[1] for image in images.values()}
+              found = {}
+              for descriptor in layout.get('manifests', []):
+                  annotations = descriptor.get('annotations', {})
+                  name = annotations.get('io.containerd.image.name')
+                  if name != annotations.get('org.opencontainers.image.ref.name') or name in found:
+                      raise ValueError('full original name annotations were changed or duplicated')
+                  found[name] = descriptor['digest']
+              if found != expected:
+                  raise ValueError('top-level descriptors changed original names or digests')
+              checked = set()
+              def check(descriptor):
+                  digest = descriptor['digest']
+                  if not digest.startswith('sha256:'):
+                      raise ValueError('unexpected digest algorithm')
+                  blob = content.get('blobs/sha256/' + digest.split(':')[1])
+                  if blob is None or 'sha256:' + hashlib.sha256(blob).hexdigest() != digest or len(blob) != descriptor['size']:
+                      raise ValueError('referenced OCI blob missing or mismatched')
+                  if digest in checked:
+                      return
+                  checked.add(digest)
+                  media = descriptor.get('mediaType', '')
+                  if 'manifest' in media or 'index' in media:
+                      document = json.loads(blob)
+                      children = document.get('manifests', []) + document.get('layers', [])
+                      if document.get('config'):
+                          children += [document['config']]
+                      for entry in children:
+                          check(entry)
+              for descriptor in layout['manifests']:
+                  check(descriptor)
+              for name, blob in content.items():
+                  if name.startswith('blobs/sha256/') and hashlib.sha256(blob).hexdigest() != name.split('/')[-1]:
+                      raise ValueError('unreferenced blob also has a bad content hash')
+              return {'archive':str(archive),'images':expected,'blob_count':len(checked),'bytes':archive.stat().st_size}
+
+          failures, consumers, records = [], [], []
+          cases = [('product-index', {'run':index_reference}),
+                   ('product-single-manifest', {'run':child_reference}),
+                   ('product-combined', {'builder':index_reference,'php_builder':child_reference})]
+          for label, images in cases:
+              output = work / (label + '.tar.gz')
+              try:
+                  release.archive_images(images, output)
+                  result = inspect_archive(output, images)
+                  result['case'] = label
+                  records.append({'case':label,'status':'passed'})
+                  consumers.append(result)
+              except subprocess.CalledProcessError as error:
+                  # Public transport diagnostics only; do not print environment,
+                  # auth files, command headers or raw potentially sensitive output.
+                  message = str(getattr(error,'stderr','')).lower()
+                  reason = 'real skopeo command failed'
+                  for known in ('both a tag and digest','invalid reference format','invalid image name','invalid destination','too many requests','toomanyrequests'):
+                      if known in message:
+                          reason += ': '+known
+                          break
+                  failures.append(label)
+                  records.append({'case':label,'status':'failed','reason':reason,'exit_code':error.returncode})
+              except (ValueError, OSError, KeyError) as error:
+                  failures.append(label)
+                  records.append({'case':label,'status':'failed','reason':str(error)})
+
+          # A tag-less source control isolates Docker transport parsing from OCI
+          # destination naming if the unchanged product implementation fails.
+          control = work / 'canonical-source-control'
+          try:
+              subprocess.run(['skopeo','copy','--all','--preserve-digests','docker://'+repo+'@'+index_digest,'oci:'+str(control)+':'+repo+':'+tag],check=True,capture_output=True)
+              records.append({'case':'canonical-source-control','status':'passed'})
+          except subprocess.CalledProcessError:
+              records.append({'case':'canonical-source-control','status':'failed'})
+
+          (work / 'consumer-inputs.json').write_text(json.dumps(consumers, indent=2)+'\n')
+          (work / 'results.json').write_text(json.dumps(records, indent=2)+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+              summary.write('### Real CNB archive diagnostic\n\nFixed source: `3e228ac531014df722323de8537b83cf4fcd89ca`\n\n')
+              summary.write('Index: `'+index_digest+'`; amd64 manifest: `'+child_digest+'`.\n\n')
+              for record in records:
+                  summary.write('- '+record['case']+': **'+record['status']+'**'+(' — '+record['reason'] if record.get('reason') else '')+'\n')
+              summary.write('\nThe canonical-source control is diagnostic only; it does not replace or alter product code.\n')
+          print(json.dumps(records, indent=2))
+          if failures:
+              raise SystemExit('unchanged product archive compatibility failed: '+', '.join(failures))
+          PY
+      - name: Import successful product archives using an isolated existing containerd
+        if: always() && steps.archive.outcome != 'skipped'
+        run: |
+          set -euo pipefail
+          if ! command -v ctr >/dev/null || ! command -v containerd >/dev/null; then
+            echo 'Containerd consumer check skipped: this hosted runner has no existing ctr/containerd pair; no conflicting package was installed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          task_dir="$RUNNER_TEMP/cnb-archive-containerd"
+          install -d -m 700 "$task_dir"
+          task_ctr=$(command -v ctr)
+          task_containerd=$(command -v containerd)
+          cleanup() {
+            if [ -f "$task_dir/daemon.pid" ]; then
+              task_pid=$(cat "$task_dir/daemon.pid")
+              if [[ "$task_pid" =~ ^[0-9]+$ ]]; then sudo kill "$task_pid" >/dev/null 2>&1 || true; fi
+            fi
+          }
+          trap cleanup EXIT
+          # Never use or stop Docker's existing daemon, root, state or socket.
+          sudo sh -c 'printf "%s" "$$" > "$1"; shift; exec "$@"' _ "$task_dir/daemon.pid" "$task_containerd" \
+            --config /dev/null --root "$task_dir/root" --state "$task_dir/state" --address "$task_dir/containerd.sock" \
+            --disabled-plugins io.containerd.grpc.v1.cri,io.containerd.cri.v1.images,io.containerd.cri.v1.runtime --log-level error > "$task_dir/daemon.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if sudo "$task_ctr" --address "$task_dir/containerd.sock" version >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          sudo "$task_ctr" --address "$task_dir/containerd.sock" version >/dev/null
+          export TASK_CTR="$task_ctr" TASK_SOCKET="$task_dir/containerd.sock"
+          python3 - <<'PY'
+          import gzip, json, os, subprocess
+          from pathlib import Path
+          inputs = Path(os.environ['RUNNER_TEMP'])/'cnb-archive-diagnostic/consumer-inputs.json'
+          if not inputs.is_file():
+              raise SystemExit('archive producer did not finish enough to create consumer evidence')
+          records = json.loads(inputs.read_text())
+          if not records:
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+                  summary.write('Containerd consumer check skipped: no unchanged product archive passed the producer check.\n')
+              raise SystemExit(0)
+          ctr = ['sudo',os.environ['TASK_CTR'],'--address',os.environ['TASK_SOCKET'],'--namespace','cnb-archive-check']
+          for record in records:
+              decompressor = subprocess.Popen(['gzip','-dc',record['archive']],stdout=subprocess.PIPE)
+              try:
+                  subprocess.run(ctr+['images','import','--all-platforms','--no-unpack','-'],stdin=decompressor.stdout,check=True,capture_output=True)
+              finally:
+                  decompressor.stdout.close()
+                  status = decompressor.wait()
+              if status:
+                  raise SystemExit('gzip archive decompression failed before containerd import')
+              for name, expected in record['images'].items():
+                  output = subprocess.run(ctr+['images','ls','name=='+name],check=True,text=True,capture_output=True).stdout
+                  rows = [line.split() for line in output.splitlines()[1:] if line.strip()]
+                  if len(rows)!=1 or rows[0][0]!=name or rows[0][2]!=expected:
+                      raise SystemExit('containerd did not preserve the original full reference and index/manifest digest')
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+                  summary.write('- '+record['case']+': actual isolated `ctr import --all-platforms --no-unpack` preserved names and digests.\n')
+          PY
+      - name: Remove temporary registry authentication
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-archive-auth.json"

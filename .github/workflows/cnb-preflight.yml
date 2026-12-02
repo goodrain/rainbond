@@ -41,7 +41,7 @@ jobs:
           "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" > /dev/null 2>&1
           chmod 600 "$TOSUTIL_CONFIG"
           python3 - <<'PY_RUN'
-          import hashlib,os,sys
+          import hashlib,os,re,subprocess,sys
           from pathlib import Path
           from urllib.request import Request
           sys.path.insert(0,'hack/cnb-release')
@@ -49,7 +49,28 @@ jobs:
           name='releases/preflight-'+os.environ['GITHUB_RUN_ID']+'/probe.txt'
           source=Path(os.environ['RUNNER_TEMP'])/'cnb-probe.txt'
           source.write_text('CNB preparation connectivity check\n')
-          release.upload_verified(source,os.environ['TOS_PREFIX'].rstrip('/')+'/'+name,os.environ['RUNNER_TEMP']+'/tosutil')
+          destination=os.environ['TOS_PREFIX'].rstrip('/')+'/'+name
+          client=os.environ['RUNNER_TEMP']+'/tosutil'
+          options=['-vchecksum','-conf='+os.environ['TOSUTIL_CONFIG']]
+          readback=Path(os.environ['RUNNER_TEMP'])/'cnb-probe-readback.txt'
+          try:
+              release.run([client,'stat',destination,'-conf='+os.environ['TOSUTIL_CONFIG']])
+          except subprocess.CalledProcessError as initial:
+              message=(initial.output or '')+(initial.stderr or '')
+              categories=[word for word in ('AccessDenied','NoSuchBucket','InvalidAccessKeyId','SignatureDoesNotMatch','NoSuchKey','NotFound') if word in message]
+              statuses=re.findall(r'(?i)(?:status(?:\s*code)?|http(?:\s*code)?)\W{0,6}([1-5][0-9]{2})',message)
+              print('New probe object stat categories:',categories,'HTTP:',statuses)
+          try:
+              release.run([client,'cp',source,destination,*options])
+              release.run([client,'cp',destination,readback,*options])
+          except subprocess.CalledProcessError as error:
+              message=(error.output or '')+(error.stderr or '')
+              categories=[word for word in ('AccessDenied','NoSuchBucket','InvalidAccessKeyId','SignatureDoesNotMatch','NoSuchKey','NotFound','InvalidRegion','RequestTimeTooSkewed') if word in message]
+              statuses=re.findall(r'(?i)(?:status(?:\s*code)?|http(?:\s*code)?)\W{0,6}([1-5][0-9]{2})',message)
+              print('TOS failure categories:',categories,'HTTP:',statuses)
+              raise SystemExit('authenticated connectivity probe failed (no credentials printed)')
+          if release.sha256(source)!=release.sha256(readback):
+              raise SystemExit('authenticated TOS readback checksum differs')
           with inventory._safe_open(Request(os.environ['PUBLIC_BASE'].rstrip('/')+'/'+name),timeout=120) as response:
               if hashlib.file_digest(response,'sha256').hexdigest()!=release.sha256(source):
                   raise SystemExit('public download checksum differs')

@@ -14,18 +14,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify and import source changes on a clean branch
+      - name: Verify and import reviewed source changes
         env:
-          PATCH_SHA256: 0eb5ace4cf679510ec18eb5070d568b940a079045c03ab2ee7ad62158baa2443
+          PATCH_SHA256: 4bba01d31f39ba0647df4ce245ac782ec61a2bf1b0694ca9f191c63f89216eb2
         run: |
           set -euo pipefail
           echo "${PATCH_SHA256}  cnb-reviewed-changes.patch.gz" | sha256sum -c -
           gzip -dc cnb-reviewed-changes.patch.gz > "$RUNNER_TEMP/cnb-reviewed.patch"
-          git checkout -b codex/cnb-release-automation origin/main
+          git checkout -b codex/cnb-architecture-compatibility origin/main
           git config user.name "ZhangSetSail"
           git config user.email "101104760+ZhangSetSail@users.noreply.github.com"
           git am "$RUNNER_TEMP/cnb-reviewed.patch"
           git restore --source=origin/main --staged --worktree .github/workflows
           git commit --amend --no-edit --reset-author --signoff
-          git push origin HEAD:codex/cnb-release-automation
-          echo "Review branch: https://github.com/goodrain/rainbond/compare/main...codex/cnb-release-automation" >> "$GITHUB_STEP_SUMMARY"
+          git push origin HEAD:codex/cnb-architecture-compatibility
+          echo "Review branch: https://github.com/goodrain/rainbond/compare/main...codex/cnb-architecture-compatibility" >> "$GITHUB_STEP_SUMMARY"
