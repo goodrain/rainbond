@@ -51,12 +51,35 @@ def run(args, cwd=None, env=None):
     return result.stdout.strip()
 
 
-def request_json(url):
+def request_json(url, *, github_auth=True):
+    parsed = urllib.parse.urlsplit(url)
     headers = {'User-Agent': 'rainbond-cnb-release', 'Accept': 'application/json'}
-    if urllib.parse.urlsplit(url).hostname == 'api.github.com' and os.environ.get('GH_TOKEN'):
+    use_github_auth = (github_auth and parsed.scheme == 'https' and parsed.hostname == 'api.github.com'
+                       and parsed.username is None and parsed.password is None and os.environ.get('GH_TOKEN'))
+    if use_github_auth:
         headers['Authorization'] = 'Bearer ' + os.environ['GH_TOKEN']
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
-        return json.load(response)
+
+    class GitHubAuthRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, request, fp, code, message, response_headers, newurl):
+            redirected = super().redirect_request(request, fp, code, message, response_headers, newurl)
+            target = urllib.parse.urlsplit(newurl)
+            if redirected is not None and (target.scheme != 'https' or target.hostname != 'api.github.com'
+                                           or target.username is not None or target.password is not None):
+                redirected.remove_header('Authorization')
+            return redirected
+
+    opening = urllib.request.build_opener(GitHubAuthRedirect()).open if use_github_auth else urllib.request.urlopen
+    try:
+        with opening(urllib.request.Request(url, headers=headers), timeout=120) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        # Report only the fixed request's hostname/path and protocol status.
+        # URL queries, userinfo, headers, response reasons and bodies may carry
+        # credentials; never format the original exception or its redirect URL.
+        endpoint = (parsed.hostname or '<unknown-host>') + urllib.parse.quote(parsed.path or '/', safe='/@:._-')
+        status = error.code
+        error.close()
+        raise ValueError(f'upstream HTTP {status}: {endpoint}') from None
 
 
 def numeric(value):
@@ -70,30 +93,61 @@ def latest_stable(tags):
     return max(candidates, key=numeric)
 
 
-def stable_release(repository):
+def stable_release(repository, *, github_auth=True):
     # GitHub /latest excludes drafts and prereleases; reject non-semver as well.
-    item = request_json(f'https://api.github.com/repos/{repository}/releases/latest')
+    item = request_json(f'https://api.github.com/repos/{repository}/releases/latest', github_auth=github_auth)
     if item.get('prerelease') or item.get('draft'):
         raise ValueError(f'{repository}: latest release is not stable')
     return latest_stable([item['tag_name']])
 
 
-def pin_image(reference):
+def image_architectures(reference):
+    """Read real Linux architectures from a pinned index or single image config."""
+    if not isinstance(reference, str) or '@' not in reference or not DIGEST.fullmatch(reference.rsplit('@', 1)[1]):
+        raise ValueError('image architecture discovery requires a pinned SHA256 digest')
+    manifest = json.loads(run(['crane', 'manifest', reference]))
+    if not isinstance(manifest, dict):
+        raise ValueError('invalid image manifest')
+    if 'manifests' in manifest:
+        descriptors = manifest['manifests']
+        if not isinstance(descriptors, list) or not descriptors:
+            raise ValueError('image index must contain platform manifests')
+        arches = {item.get('platform', {}).get('architecture') for item in descriptors
+                  if isinstance(item, dict) and item.get('platform', {}).get('os') == 'linux'
+                  and item.get('platform', {}).get('architecture') in ('amd64', 'arm64')}
+    else:
+        if manifest.get('schemaVersion') != 2 or not isinstance(manifest.get('config'), dict) or not isinstance(manifest.get('layers'), list):
+            raise ValueError('single image must have a verifiable image config')
+        config = json.loads(run(['crane', 'config', reference]))
+        if not isinstance(config, dict) or config.get('os') != 'linux' or config.get('architecture') not in ('amd64', 'arm64'):
+            raise ValueError('single image config does not declare a supported Linux architecture')
+        arches = {config['architecture']}
+    if not arches:
+        raise ValueError('image has no verified supported Linux architecture')
+    return sorted(arches)
+
+
+def pin_image(reference, required_architectures=('amd64', 'arm64')):
+    required = set(required_architectures)
+    if not required or not required <= {'amd64', 'arm64'}:
+        raise ValueError('required image architectures must be an explicit supported nonempty set')
     digest = run(['crane', 'digest', reference])
     if not DIGEST.fullmatch(digest):
         raise ValueError(f'invalid image digest: {reference}')
+    if '@' in reference and reference.rsplit('@', 1)[1] != digest:
+        raise ValueError('image digest differs from its fixed reference')
     pinned = reference.split('@')[0] + '@' + digest
-    manifest = json.loads(run(['crane', 'manifest', pinned]))
-    arches = {item.get('platform', {}).get('architecture') for item in manifest.get('manifests', [])
-              if item.get('platform', {}).get('os') == 'linux'}
-    if not {'amd64', 'arm64'} <= arches:
-        raise ValueError(f'image must support both linux/amd64 and linux/arm64: {reference}')
+    arches = set(image_architectures(pinned))
+    if not required <= arches:
+        platforms = ' and '.join('linux/' + arch for arch in sorted(required))
+        raise ValueError(f'image must support {platforms}: {reference}')
     return pinned
 
 
-def latest_image(repository):
+def latest_image(repository, required_architectures=('amd64', 'arm64')):
     version = latest_stable(run(['crane', 'ls', repository]).splitlines())
-    return {'version': version.removeprefix('v'), 'image': pin_image(repository + ':' + version)}
+    image = pin_image(repository + ':' + version, required_architectures=required_architectures)
+    return {'version': version.removeprefix('v'), 'image': image, 'architectures': image_architectures(image)}
 
 
 def resolve(args):
@@ -120,10 +174,18 @@ def resolve(args):
     run_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-run']).splitlines())
     base = latest_stable(build_tags & run_tags)
     lock['base'] = {kind: pin_image(f'docker.io/paketobuildpacks/ubuntu-noble-{kind}:{base}') for kind in ('build', 'run')}
-    php = latest_image('docker.io/paketobuildpacks/builder-jammy-full')
+    php = latest_image('docker.io/paketobuildpacks/builder-jammy-full', required_architectures=('amd64',))
     metadata = json.loads(json.loads(run(['crane', 'config', '--platform', 'linux/amd64', php['image']]))['config']['Labels']['io.buildpacks.builder.metadata'])
     php_run = metadata['stack']['runImage']['image'] if 'stack' in metadata else metadata['runImages'][0]['image']
-    lock['php'] = {'builder': php['image'], 'run': pin_image(php_run)}
+    php_run_image = pin_image(php_run, required_architectures=php['architectures'])
+    lock['php'] = {'builder': php['image'], 'run': php_run_image, 'architectures': php['architectures']}
+    for arch in php['architectures']:
+        if arch == 'amd64':
+            continue
+        other = json.loads(json.loads(run(['crane', 'config', '--platform', 'linux/' + arch, php['image']]))['config']['Labels']['io.buildpacks.builder.metadata'])
+        other_run = other['stack']['runImage']['image'] if 'stack' in other else other['runImages'][0]['image']
+        if pin_image(other_run, required_architectures=php['architectures']) != php_run_image:
+            raise ValueError('PHP Builder architectures do not share one verified Run image')
     lock['lifecycle'] = {'version': stable_release('buildpacks/lifecycle').removeprefix('v')}
     # Pin the lifecycle image digest too; builder create receives this fixed image through its cache.
     lock['lifecycle']['image'] = pin_image('docker.io/buildpacksio/lifecycle:' + lock['lifecycle']['version'])
@@ -145,7 +207,9 @@ def resolve(args):
         module = tool['module'].split('/cmd/')[0]
         version = request_json('https://proxy.golang.org/' + module + '/@latest')['Version']
         lock['tools'][name] = {**tool, 'version': latest_stable([version])}
-    scanner_version = stable_release('aquasecurity/trivy').removeprefix('v')
+    # Public release metadata needs no token. Aqua's organization IP policy
+    # blocks the Actions installation token; other GitHub requests stay authenticated.
+    scanner_version = stable_release('aquasecurity/trivy', github_auth=False).removeprefix('v')
     lock['scanner'] = pin_image('docker.io/aquasec/trivy:' + scanner_version)
     lock['preparer_sha256'] = {name: sha256(HERE / name) for name in ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json')}
     lock['snapshot'] = snapshot_id(lock)
@@ -213,19 +277,39 @@ def rewrite_node(recipe, package, pins, version):
     return recipe, package
 
 
+def metadata_member_path(member):
+    # crane export preserves image-root /cnb/... paths from real Paketo layers.
+    # Treat that root as a coordinate inside our private destination, never as
+    # a host filesystem path. Validate traversal before removing the root.
+    path = PurePosixPath(member.name)
+    if '..' in path.parts or '\\' in member.name:
+        raise ValueError('unsafe path in image archive')
+    path = PurePosixPath(str(path).lstrip('/'))
+    if not (str(path).startswith('cnb/buildpacks/') and path.name == 'buildpack.toml'
+            or str(path) in ('cnb/order.toml', 'cnb/lifecycle/lifecycle.toml')):
+        return None
+    if member.issym() or member.islnk():
+        raise ValueError('buildpack metadata must not be a link')
+    if not member.isfile():
+        return None
+    if member.size > 16 * 1024 * 1024:
+        raise ValueError('buildpack metadata is too large')
+    return path
+
+
 def extract_metadata(archive, destination):
-    destination = Path(destination)
+    destination = Path(destination).resolve()
     with tarfile.open(archive, 'r:*') as stream:
         for member in stream:
-            path = PurePosixPath(member.name.removeprefix('./'))
-            if path.is_absolute() or '..' in path.parts:
-                raise ValueError('unsafe path in image archive')
-            if not member.isfile() or not (str(path).startswith('cnb/buildpacks/') and path.name == 'buildpack.toml'
-                                            or str(path) in ('cnb/order.toml', 'cnb/lifecycle/lifecycle.toml')):
+            path = metadata_member_path(member)
+            if path is None:
                 continue
-            if member.size > 16 * 1024 * 1024:
-                raise ValueError('buildpack metadata is too large')
             target = destination / path
+            for existing in (target, *target.parents):
+                if existing == destination:
+                    break
+                if existing.is_symlink():
+                    raise ValueError('unsafe metadata destination link')
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(stream.extractfile(member).read())
 
@@ -240,7 +324,7 @@ def ensure_source(source, destination):
         raise ValueError('source commit differs from lock')
 
 
-def copy_image(source, target):
+def copy_image(source, target, required_architectures=('amd64', 'arm64')):
     try:
         existing = run(['crane', 'digest', target])
     except subprocess.CalledProcessError as error:
@@ -250,7 +334,7 @@ def copy_image(source, target):
     else:
         if existing != source.split('@')[-1]:
             raise ValueError(f'refusing to overwrite image {target}')
-    return pin_image(target)
+    return pin_image(target, required_architectures=required_architectures)
 
 
 def package_buildpack(source, target, version):
@@ -291,13 +375,29 @@ def require_new_image(target):
 
 
 def archive_images(images, output):
-    # skopeo's OCI layout preserves all blobs and fixed digests. ctr can import it without a daemon build.
+    # Skopeo's docker transport rejects tag+digest references. Its source is
+    # canonical repo@digest; the OCI consumer name retains the original tag.
+    if not isinstance(images, dict) or not images:
+        raise ValueError('image archive requires nonempty digest-pinned inputs')
+    references = []
+    for _, image in sorted(images.items()):
+        if not isinstance(image, str) or image.count('@') != 1:
+            raise ValueError('image archive input must be pinned by SHA256 digest')
+        reference, checksum = image.rsplit('@', 1)
+        if not reference or not DIGEST.fullmatch(checksum):
+            raise ValueError('image archive input must be pinned by SHA256 digest')
+        repository = reference
+        if reference.rfind(':') > reference.rfind('/'):
+            repository = reference.rsplit(':', 1)[0]
+        if not repository:
+            raise ValueError('image archive input has no repository')
+        references.append((reference, repository + '@' + checksum))
+    # The OCI layout preserves all blobs and fixed digests for containerd.
     with tempfile.TemporaryDirectory() as tmp:
         layout = Path(tmp) / 'oci'
-        for name, image in sorted(images.items()):
-            reference = image.split('@')[0]
+        for reference, source in references:
             run(['skopeo', 'copy', '--all', '--preserve-digests',
-                 'docker://' + image, f'oci:{layout}:{reference}'])
+                 'docker://' + source, f'oci:{layout}:{reference}'])
         # containerd reads io.containerd.image.name; keep the original names and
         # index digests so mixed-architecture registries cannot overwrite a tag
         # with the other architecture's child manifest.
@@ -319,6 +419,60 @@ def archive_images(images, output):
                         # as soon as it is archived, avoiding a full second copy
                         # on standard hosted runners.
                         path.unlink()
+
+
+def _locked_pnpm_dependency(pnpm):
+    if not isinstance(pnpm, dict) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', str(pnpm.get('version', ''))):
+        raise ValueError('PNPM lock requires an exact stable version')
+    expected_uri = 'https://registry.npmjs.org/pnpm/-/pnpm-' + pnpm['version'] + '.tgz'
+    if pnpm.get('uri') != expected_uri or not re.fullmatch(r'sha512:[0-9a-f]{128}', str(pnpm.get('checksum', ''))):
+        raise ValueError('PNPM lock requires its official npm tarball and SHA512 integrity')
+    return {'id': 'pnpm', 'version': pnpm['version'], 'uri': expected_uri, 'checksum': pnpm['checksum'],
+            'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}]}
+
+
+def configure_pnpm_metadata(source, pnpm):
+    """Set the fork's declared dependency contract; never rewrite Go source."""
+    dependency = _locked_pnpm_dependency(pnpm)
+    path = Path(source) / 'buildpack.toml'
+    document = tomllib.loads(path.read_text())
+    metadata = document.get('metadata')
+    defaults = metadata.get('default-versions') if isinstance(metadata, dict) else None
+    dependencies = metadata.get('dependencies') if isinstance(metadata, dict) else None
+    if (not isinstance(document.get('buildpack'), dict) or document['buildpack'].get('id') != 'goodrain/pnpm-install'
+            or not isinstance(defaults, dict) or not isinstance(defaults.get('pnpm'), str) or not defaults['pnpm']
+            or not isinstance(dependencies, list) or any(not isinstance(item, dict) for item in dependencies)):
+        raise ValueError('PNPM fork must implement default-versions/dependencies metadata before release preparation')
+    matches = [index for index, item in enumerate(dependencies) if item.get('id') == 'pnpm']
+    if len(matches) != 1:
+        raise ValueError('PNPM fork must declare exactly one PNPM metadata dependency')
+    defaults['pnpm'] = dependency['version']
+    dependencies[matches[0]] = dependency
+    path.write_text(toml_text(document))
+
+
+def validate_pnpm_inventory(manifest, pnpm):
+    """Require finished Builder metadata to contain the locked real artifact."""
+    import inventory
+    expected = _locked_pnpm_dependency(pnpm)
+    artifacts = [item for item in manifest.get('artifacts', []) if isinstance(item, dict) and item.get('id') == 'pnpm']
+    if len(artifacts) != 1:
+        raise ValueError('completed Builder inventory must contain exactly one PNPM dependency')
+    actual = artifacts[0]
+    if any(actual.get(key) != expected[key] for key in ('version', 'uri', 'checksum')):
+        raise ValueError('completed PNPM dependency version, URI or checksum differs from the lock')
+    if (not isinstance(actual.get('architectures'), list) or sorted(actual['architectures']) != ['amd64', 'arm64']
+            or actual.get('path') != urllib.parse.urlsplit(expected['uri']).path.lstrip('/')):
+        raise ValueError('completed PNPM dependency must cover both architectures at its declared URI path')
+    provider, separator, version = str(actual.get('buildpack', '')).rpartition('@')
+    if separator != '@' or provider != 'goodrain/pnpm-install' or not version:
+        raise ValueError('completed PNPM dependency has an unexpected buildpack provider')
+    architectures = {row.get('arch') for row in manifest.get('buildpacks', [])
+                     if row.get('id') == provider and row.get('version') == version}
+    if architectures != {'amd64', 'arm64'}:
+        raise ValueError('completed PNPM provider metadata is absent on an expected architecture')
+    if inventory._checksums(actual).get('sha512') != expected['checksum'].split(':', 1)[1]:
+        raise ValueError('completed PNPM integrity differs from the lock')
 
 
 def build(args):
@@ -346,49 +500,17 @@ def build(args):
         source = work / name
         version = tomllib.loads((source / 'buildpack.toml').read_text())['buildpack']['version'].split('-')[0] + '-rainbond.' + expected
         if name == 'pnpm-install':
-            # Keep package.json/BP_PNPM_VERSION precedence; only replace the
-            # unbounded fallback. Fail if the fork has changed this code path.
-            source_file = source / 'build.go'
-            contents, count = re.subn(r'pnpmVersion = "latest"', 'pnpmVersion = ' + json.dumps(lock['pnpm']['version']), source_file.read_text())
-            if count != 1:
-                raise ValueError('pnpm fallback source changed; review before rebuilding')
-            source_file.write_text(contents)
-            original = 'args := []string{"install", "-g", fmt.Sprintf("pnpm@%s", pnpmVersion)}'
-            if contents.count(original) != 1:
-                raise ValueError('pnpm installation source changed; review before rebuilding')
-            dependency_path = urllib.parse.urlsplit(lock['pnpm']['uri']).path.lstrip('/')
-            fixed_uri = lock['public_base'] + '/releases/' + expected + '/dependencies/' + dependency_path
-            replacement = original + '''
-        if pnpmVersion == ''' + json.dumps(lock['pnpm']['version']) + ''' {
-            pnpmURI := ''' + json.dumps(fixed_uri) + '''
-            if mirror := os.Getenv("BP_DEPENDENCY_MIRROR"); mirror != "" {
-                if strings.HasPrefix(mirror, "file://") {
-                    root := strings.TrimPrefix(mirror, "file://")
-                    if !filepath.IsAbs(root) {
-                        buildpackDir := os.Getenv("CNB_BUILDPACK_DIR")
-                        if buildpackDir == "" {
-                            return packit.BuildResult{}, fmt.Errorf("CNB_BUILDPACK_DIR is required to resolve an offline pnpm mirror")
-                        }
-                        root = filepath.Join(buildpackDir, root)
-                    }
-                    pnpmURI = filepath.Join(root, ''' + json.dumps(dependency_path) + ''')
-                } else {
-                    pnpmURI = strings.TrimRight(mirror, "/") + "/" + ''' + json.dumps(dependency_path) + '''
-                }
-            }
-            args = []string{"install", "-g", pnpmURI}
-        }'''
-            source_file.write_text(contents.replace(original, replacement))
-            run(['gofmt', '-w', source_file])
+            configure_pnpm_metadata(source, lock['pnpm'])
         # External fork tests/scripts run in a short-lived unprivileged container.
         # Do not expose the host process environment, Docker socket, GitHub write
         # token, registry auth or later TOS credentials to source code.
         cache = work / (name + '-go-cache')
         cache.mkdir()
-        container = ['docker', 'run', '--rm', '--cap-drop=ALL', '--security-opt=no-new-privileges',
+        container = ['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}',
+                     '--cap-drop=ALL', '--security-opt=no-new-privileges',
                      '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid', '-v', str(source) + ':/workspace',
                      '-v', str(cache) + ':/go', '-w', '/workspace', '-e', 'GOCACHE=/go/cache',
-                     '-e', 'GOFLAGS=-mod=readonly', '-e', 'GOTOOLCHAIN=local', lock['go_image']]
+                     '-e', 'HOME=/tmp/cnb-home', '-e', 'GOFLAGS=-mod=readonly', '-e', 'GOTOOLCHAIN=local', lock['go_image']]
         # The fork's own unit.sh selects Unit; its integration suite otherwise
         # inspects an implicit default Builder and pulls unpinned test fixtures.
         run([*container, 'go', 'test', './...', '-run', 'Unit'])
@@ -406,8 +528,8 @@ def build(args):
     (node / 'package.toml').write_text(toml_text(package))
     node_image = package_buildpack(node, registry + '/nodejs:' + tag, version)
     images = {'run': copy_image(lock['base']['run'], registry + '/ubuntu-noble-run:' + tag),
-              'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag),
-              'php_builder': copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag)}
+              'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag, required_architectures=lock['php']['architectures']),
+              'php_builder': copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag, required_architectures=lock['php']['architectures'])}
     images['buildkit'] = lock['buildkit']['image']
     builder = work / 'builder' / 'builders/builder/builder.toml'
     config = tomllib.loads(builder.read_text())
@@ -429,9 +551,12 @@ def build(args):
     require_new_image(target)
     run(['pack', 'builder', 'create', target, '--config', builder, '--target', 'linux/amd64', '--target', 'linux/arm64', '--publish'])
     images['builder'] = pin_image(target)
+    actual_image_architectures = {name: image_architectures(image) for name, image in images.items()}
     roots = {}
     for arch in ('amd64', 'arm64'):
         for kind in ('builder', 'php_builder'):
+            if arch not in actual_image_architectures[kind]:
+                continue
             key = arch if kind == 'builder' else arch + '-php'
             root = work / 'metadata' / key
             archive = work / (key + '-rootfs.tar')
@@ -457,11 +582,9 @@ def build(args):
             if row not in manifest['buildpack_updates']:
                 manifest['buildpack_updates'].append(row)
     pnpm = lock['pnpm']
-    manifest['artifacts'].append({'id': 'pnpm', 'version': pnpm['version'], 'uri': pnpm['uri'],
-        'checksum': pnpm['checksum'], 'sha256': '', 'path': urllib.parse.urlsplit(pnpm['uri']).path.lstrip('/'),
-        'architectures': ['amd64', 'arm64'], 'buildpack': 'goodrain/pnpm-install'})
+    validate_pnpm_inventory(manifest, pnpm)
     manifest.update({'schema_version': 1, 'release': lock['release'], 'snapshot': expected, 'sources': lock['sources'],
-                     'images': images, 'lock_sha256': sha256(args.lock), 'tools': lock['tools'],
+                     'images': images, 'image_architectures': actual_image_architectures, 'lock_sha256': sha256(args.lock), 'tools': lock['tools'],
                      'package_managers': {'pnpm': pnpm},
                      'buildkit': lock['buildkit'],
                      'offline_requirements': ['Private npm registry for application dependencies and requested pnpm overrides',
@@ -533,10 +656,14 @@ def summary(args):
         lines.append('| ' + ' | '.join([language, ', '.join(sorted(after, key=numeric)), ', '.join(sorted(after - before, key=numeric)) or '—',
                                       ', '.join(sorted(before - after, key=numeric)) or '—', default]) + ' |')
     lines += ['', f"Nginx buildpack: `{current['nginx_buildpack_version']}`", '',
-              'Candidate smoke builds passed on amd64 and arm64 for Java, Go, Python, .NET, PHP, npm, yarn, pnpm and Nginx.', '',
+              'Candidate smoke builds passed for each language only on its supported architectures; unsupported combinations are skipped and not counted as passed.', '',
               'Merge the matching Console source update, run full prerelease E2E on merged commits, then run release. The two publication approvals remain required.', '',
               'Updating the platform changes future builds. Existing application images require a rebuild and deployment to receive runtime security fixes.', '',
               'Offline packages include the CNB environment and declared runtime dependencies. Application npm/Maven/pip/Go/NuGet dependencies still require configured internal sources.']
+    lines += ['', 'Language architecture scope from the actual Builder inventory:', '', '| Language | Supported architectures |', '|---|---|']
+    for language in sorted(current['languages']):
+        arches = current.get('language_architectures', {}).get(language, [])
+        lines.append('| ' + language + ' | ' + (', '.join(arches) or 'unverified') + ' |')
     if current.get('buildpack_updates'):
         lines += ['', 'Embedded buildpacks with newer upstream releases (review composite compatibility before replacing):', '',
                   '| Buildpack | Selected | Latest stable |', '|---|---|---|']
@@ -547,6 +674,31 @@ def summary(args):
     Path(args.output).write_text('\n'.join(lines) + '\n')
 
 
+# tosutil's documented exit 6 means a command execution error, not absence.
+# Its SDK prints StatusCode=404 / StatusCode:404, while CLI versions also print
+# Http status [404]. Match labelled protocol fields, never a number in a URL.
+def _tos_stat_is_missing(error):
+    if error.returncode != 6:
+        return False
+    def text(value):
+        if value is None:
+            return ''
+        return value.decode('utf-8', errors='replace') if isinstance(value, bytes) else str(value)
+    message = text(error.output) + '\n' + text(error.stderr)
+    statuses = re.findall(
+        r'(?i)(?:^|(?<=[\s{,]))(?:http(?:\s+(?:status(?:\s*code)?|code))?|status(?:\s*code)?)'
+        r'\s*(?:[:=\[]\s*|\s+)([1-5][0-9]{2})(?![0-9])', message)
+    statuses += re.findall(r'(?im)^\s*HTTP/[0-9](?:\.[0-9])?\s+([1-5][0-9]{2})(?![0-9])', message)
+    if not statuses or set(statuses) != {'404'}:
+        return False
+    codes = re.findall(
+        r'(?i)(?<![\w/])["\']?(?:error\s*code|code)["\']?\s*'
+        r'(?:[:=]\s*|\[\s*)["\']?([a-z][a-z0-9]+)', message)
+    # Both NoSuchBucket and NoSuchKey use HTTP 404. An explicit different
+    # service error (including auth errors) must never permit an upload.
+    return all(code.lower() in ('nosuchkey', 'notfound') for code in codes)
+
+
 def upload_verified(source, destination, tosutil):
     options = ['-conf=' + os.environ['TOSUTIL_CONFIG']] if os.environ.get('TOSUTIL_CONFIG') else []
     with tempfile.TemporaryDirectory() as tmp:
@@ -554,7 +706,7 @@ def upload_verified(source, destination, tosutil):
         try:
             run([tosutil, 'stat', destination, *options])
         except subprocess.CalledProcessError as error:
-            if not any(marker in error.stderr + error.output for marker in ('NoSuchKey', 'status [404]', 'StatusCode: 404')):
+            if not _tos_stat_is_missing(error):
                 raise
             run([tosutil, 'cp', source, destination, '-vchecksum', *options])
         else:

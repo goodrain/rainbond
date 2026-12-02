@@ -182,6 +182,7 @@ func (m *Manager) Print(v ...interface{}) {
 
 // RegisterTableModel register table model
 func (m *Manager) RegisterTableModel() {
+	m.models = append(m.models, &model.RecoveryObject{})
 	m.models = append(m.models, &model.Tenants{})
 	m.models = append(m.models, &model.TenantServices{})
 	m.models = append(m.models, &model.TenantServicesPort{})

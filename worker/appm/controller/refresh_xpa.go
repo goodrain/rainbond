@@ -20,9 +20,10 @@ package controller
 
 import (
 	"context"
+	"sync"
+
 	k8sutil "github.com/goodrain/rainbond/util/k8s"
 	utilversion "k8s.io/apimachinery/pkg/util/version"
-	"sync"
 
 	"github.com/sirupsen/logrus"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -57,6 +58,9 @@ func (a *refreshXPAController) Begin() {
 }
 
 func (a *refreshXPAController) applyOne(clientset kubernetes.Interface, app *v1.AppService) error {
+	if err := guardRecoveryLifecycle(*app, true); err != nil {
+		return err
+	}
 	if k8sutil.GetKubeVersion().AtLeast(utilversion.MustParseSemantic("v1.23.0")) {
 		for _, hpa := range app.GetHPAs() {
 			f.EnsureHPA(hpa, clientset)

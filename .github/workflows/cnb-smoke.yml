@@ -89,7 +89,16 @@ jobs:
           import json, os, subprocess
           lock = json.load(open(os.environ['RUNNER_TEMP']+'/lock.json'))
           manifest = json.load(open(os.environ['RUNNER_TEMP']+'/manifest.json'))
-          for image in manifest['images'].values():
+          architectures = manifest['image_architectures']
+          if set(architectures) != set(manifest['images']):
+              raise SystemExit('every scanned image needs actual architecture inventory')
+          for role, image in manifest['images'].items():
+              if os.environ['ARCHITECTURE'] not in architectures[role]:
+                  message = role + ' image scan skipped on ' + os.environ['ARCHITECTURE'] + ': this release image supports only ' + ', '.join(architectures[role])
+                  print(message)
+                  with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                      summary.write(message + '\n')
+                  continue
               subprocess.run(['docker','run','--rm','-v','/var/run/docker.sock:/var/run/docker.sock',
                   '-v',os.environ['DOCKER_CONFIG']+':/root/.docker:ro',lock['scanner'],
                   'image','--platform','linux/'+os.environ['ARCHITECTURE'],'--exit-code','1',

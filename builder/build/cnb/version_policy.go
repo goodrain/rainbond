@@ -6,6 +6,7 @@ import (
 
 	"github.com/goodrain/rainbond/builder/build"
 	"github.com/goodrain/rainbond/builder/parser/code"
+	"github.com/goodrain/rainbond/util/constants"
 )
 
 type versionPolicyRule struct {
@@ -29,11 +30,18 @@ var versionPolicyRules = map[code.Lang]versionPolicyRule{
 }
 
 func applyVersionPolicy(re *build.Request) error {
-	if strings.TrimSpace(re.BuildStrategy) != "cnb" {
+	if !strings.EqualFold(strings.TrimSpace(re.BuildStrategy), "cnb") {
 		return nil
 	}
 
 	rule, ok := versionPolicyRules[re.Lang]
+	architectureLanguage := rule.policyKey
+	if re.Lang == code.Static {
+		architectureLanguage = "nodejs"
+	}
+	if arch := strings.TrimSpace(re.Arch); arch != "" && architectureLanguage != "" && !constants.SupportsCNBArchitecture(architectureLanguage, arch) {
+		return fmt.Errorf("CNB %s builds do not support target architecture %s in this release (supported: %s)", architectureLanguage, arch, strings.Join(constants.CNBArchitectures(architectureLanguage), ", "))
+	}
 	if !ok {
 		return nil
 	}

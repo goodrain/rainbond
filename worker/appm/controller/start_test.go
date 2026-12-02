@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/golang/mock/gomock"
+	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/event"
 	appstore "github.com/goodrain/rainbond/worker/appm/store"
 	v1 "github.com/goodrain/rainbond/worker/appm/types/v1"
@@ -226,6 +227,10 @@ func generatedVMPasswordHashForLogTest(t *testing.T) string {
 // capability_id: rainbond.vm-runtime.ssh-authorized-keys-log-redaction
 // capability_id: rainbond.config-file.refresh-on-start
 func TestStartOneRefreshesOwnedConfigFile(t *testing.T) {
+	database := prepareRecoveryAuthority(t)
+	if err := database.Create(&dbmodel.TenantServices{TenantID: "tenant", ServiceID: "component"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	for _, test := range []struct {
 		name          string
 		desiredScope  string
@@ -272,6 +277,7 @@ func TestStartOneRefreshesOwnedConfigFile(t *testing.T) {
 }
 
 func TestStartOneReturnsRedactedVMCreateError(t *testing.T) {
+	prepareRecoveryAuthority(t)
 	ctrl := gomock.NewController(t)
 	const sentinelKey = "ssh-ed25519 AAAA_SENTINEL_PUBLIC_KEY user@host"
 	vm := vmWithSentinelCloudInit(sentinelKey)
@@ -305,6 +311,7 @@ func TestStartOneReturnsRedactedVMCreateError(t *testing.T) {
 
 // capability_id: rainbond.vm-runtime.ssh-authorized-keys-log-redaction
 func TestBeginDoesNotLogVMCreateErrorPublicKey(t *testing.T) {
+	prepareRecoveryAuthority(t)
 	ctrl := gomock.NewController(t)
 	const sentinelKey = "ssh-ed25519 AAAA_SENTINEL_PUBLIC_KEY user@host"
 	userData := "#cloud-config\n{\"users\":[{\"name\":\"ubuntu\",\"ssh_authorized_keys\":[\"" + sentinelKey + "\"]}]}\n"
@@ -385,7 +392,7 @@ func vmWithSentinelCloudInit(publicKey string) *kubevirtv1.VirtualMachine {
 }
 
 func appWithVM(vm *kubevirtv1.VirtualMachine) v1.AppService {
-	app := v1.AppService{AppServiceBase: v1.AppServiceBase{ServiceAlias: "vm-alias"}}
+	app := v1.AppService{AppServiceBase: v1.AppServiceBase{TenantID: "tenant", ServiceID: "vm-service", ServiceAlias: "vm-alias"}}
 	app.SetTenant(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "rbd-test"}})
 	app.SetVirtualMachine(vm)
 	return app

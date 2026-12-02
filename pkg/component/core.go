@@ -288,7 +288,7 @@ func ChaosInit() rainbond.FuncComponent {
 // ChaosRouter -
 func ChaosRouter() rainbond.FuncComponent {
 	return func(ctx context.Context) error {
-		r := api.APIServer()
+		r := api.RecoveryServer()
 		r.Handle(configs.Default().PrometheusConfig.PrometheusMetricPath, promhttp.Handler())
 		logrus.Info("builder api listen port 3228")
 		_ = gogo.Go(func(ctx context.Context) error {

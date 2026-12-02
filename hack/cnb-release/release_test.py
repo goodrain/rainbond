@@ -8,7 +8,7 @@ import os
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import release
 
@@ -51,6 +51,67 @@ class SnapshotTests(unittest.TestCase):
                 release.extract_metadata(archive, Path(tmp) / 'root')
             self.assertFalse((Path(tmp) / 'outside').exists())
 
+    def test_archive_extraction_maps_real_absolute_image_metadata_into_its_private_root(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, destination = root / 'image.tar', root / 'metadata'
+            # Actual Java 22.11.0 crane export begins with these absolute image
+            # paths, including ordinary executable links outside our allowlist.
+            members = [('/cnb/buildpacks/paketo-buildpacks_ca-certificates', tarfile.DIRTYPE, b''),
+                       ('/cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/bin/build', tarfile.SYMTYPE, b''),
+                       ('/cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/buildpack.toml', tarfile.REGTYPE, b'api = "0.7"\n'),
+                       ('./cnb/order.toml', tarfile.REGTYPE, b'order = []\n'),
+                       ('/cnb/lifecycle/lifecycle.toml', tarfile.REGTYPE, b'[api.platform]\nsupported = ["0.13"]\n'),
+                       ('/etc/fixture', tarfile.REGTYPE, b'not metadata')]
+            with tarfile.open(archive, 'w') as stream:
+                for name, kind, data in members:
+                    member = tarfile.TarInfo(name)
+                    member.type, member.size = kind, len(data)
+                    if kind == tarfile.SYMTYPE:
+                        member.linkname = '/outside-executable'
+                    stream.addfile(member, io.BytesIO(data) if kind == tarfile.REGTYPE else None)
+            release.extract_metadata(archive, destination)
+            actual = {str(path.relative_to(destination)): path.read_bytes() for path in destination.rglob('*') if path.is_file()}
+            self.assertEqual(actual, {name.lstrip('/').removeprefix('./'): data for name, kind, data in members
+                                     if name.endswith(('/buildpack.toml', '/order.toml', '/lifecycle.toml'))})
+            self.assertFalse((destination / 'etc').exists())
+            self.assertFalse((destination / 'cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/bin').exists())
+
+    def test_archive_metadata_path_rejects_traversal_and_metadata_links(self):
+        for name, kind in [('/cnb/buildpacks/../outside/buildpack.toml', tarfile.REGTYPE),
+                           ('cnb/buildpacks/a/../../outside/buildpack.toml', tarfile.REGTYPE),
+                           ('/cnb/buildpacks/a/1/buildpack.toml', tarfile.SYMTYPE),
+                           ('cnb/buildpacks/a/1/buildpack.toml', tarfile.SYMTYPE),
+                           ('/cnb/order.toml', tarfile.LNKTYPE)]:
+            with self.subTest(name=name, kind=kind), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                archive, destination = root / 'image.tar', root / 'metadata'
+                with tarfile.open(archive, 'w') as stream:
+                    member = tarfile.TarInfo(name)
+                    member.type = kind
+                    if kind in (tarfile.SYMTYPE, tarfile.LNKTYPE):
+                        member.linkname = '/outside-metadata'
+                    stream.addfile(member)
+                with self.assertRaisesRegex(ValueError, 'unsafe path|metadata.*link'):
+                    release.extract_metadata(archive, destination)
+                self.assertFalse(destination.exists())
+
+    def test_archive_metadata_cannot_follow_a_preexisting_destination_link(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, destination, outside = root / 'image.tar', root / 'metadata', root / 'outside'
+            outside.mkdir()
+            destination.mkdir()
+            (destination / 'cnb').symlink_to(outside, target_is_directory=True)
+            with tarfile.open(archive, 'w') as stream:
+                member = tarfile.TarInfo('/cnb/order.toml')
+                data = b'order = []\n'
+                member.size = len(data)
+                stream.addfile(member, io.BytesIO(data))
+            with self.assertRaisesRegex(ValueError, 'unsafe.*destination'):
+                release.extract_metadata(archive, destination)
+            self.assertFalse((outside / 'order.toml').exists())
+
     def test_rewrite_node_preserves_custom_pnpm_orders_and_pins_dependencies(self):
         recipe = {'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '1.0.0'},
                   'order': [{'group': [{'id': 'goodrain/pnpm-install', 'version': '1.0.0'}]}]}
@@ -61,6 +122,100 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(result['order'][0]['group'][0]['version'], '2.0.0')
         self.assertEqual(config['dependencies'][0]['uri'], 'docker://' + pin)
         self.assertEqual(config['buildpack']['uri'], '.')
+
+    def test_pnpm_metadata_contract_updates_only_declared_configuration(self):
+        import copy
+        import inventory
+        import tomllib
+        pnpm = {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128}
+        document = {'api': '0.7', 'buildpack': {'id': 'goodrain/pnpm-install', 'version': '2.3.3'},
+                    'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}],
+                    'metadata': {'include-files': ['buildpack.toml', 'linux/*/bin/*'],
+                                 'default-versions': {'pnpm': '10.8.1', 'other': '1.0.0'},
+                                 'dependencies': [{'id': 'other', 'opaque': 'preserved'}, {'id': 'pnpm', 'version': '10.8.1'}]}}
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'source'
+            source.mkdir()
+            path = source / 'buildpack.toml'
+            path.write_text(release.toml_text(document))
+            code = source / 'build.go'
+            original_code = b'package pnpminstall\n// committed metadata reader must remain unchanged\n'
+            code.write_bytes(original_code)
+            release.configure_pnpm_metadata(source, pnpm)
+            updated = tomllib.loads(path.read_text())
+            self.assertEqual(updated['metadata']['default-versions'], {'pnpm': '10.9.1', 'other': '1.0.0'})
+            actual_dependency = next(item for item in updated['metadata']['dependencies'] if item['id'] == 'pnpm')
+            self.assertEqual(actual_dependency, {'id': 'pnpm', **pnpm, 'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}]})
+            self.assertEqual(updated['metadata']['dependencies'][0], document['metadata']['dependencies'][0])
+            self.assertEqual(updated['metadata']['include-files'], document['metadata']['include-files'])
+            self.assertEqual(updated['buildpack'], document['buildpack'])
+            self.assertEqual(code.read_bytes(), original_code)
+            roots = {}
+            for arch in ('amd64', 'arm64'):
+                root = Path(folder) / arch
+                config = root / 'cnb/buildpacks/goodrain_pnpm-install/2.3.3/buildpack.toml'
+                config.parent.mkdir(parents=True)
+                # Keep the real PNPM record only for the completed-image fixture.
+                runtime_metadata = copy.deepcopy(updated)
+                runtime_metadata['metadata']['dependencies'] = [actual_dependency]
+                config.write_text(release.toml_text(runtime_metadata))
+                roots[arch] = root
+            manifest = inventory.inspect_roots(roots)
+            release.validate_pnpm_inventory(manifest, pnpm)
+            self.assertEqual(len(manifest['artifacts']), 1)
+            self.assertEqual(manifest['artifacts'][0]['architectures'], ['amd64', 'arm64'])
+
+    def test_pnpm_metadata_contract_rejects_old_or_ambiguous_forks_before_writes(self):
+        import copy
+        pnpm = {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128}
+        baseline = {'buildpack': {'id': 'goodrain/pnpm-install', 'version': '2.3.3'},
+                    'metadata': {'default-versions': {'pnpm': '10.8.1'}, 'dependencies': [{'id': 'pnpm'}]}}
+        for invalid in ('missing-default', 'missing-dependency', 'duplicate', 'wrong-provider', 'bad-lock-uri', 'bad-lock-checksum'):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as folder:
+                document, lock = copy.deepcopy(baseline), dict(pnpm)
+                if invalid == 'missing-default':
+                    del document['metadata']['default-versions']
+                elif invalid == 'missing-dependency':
+                    document['metadata']['dependencies'] = []
+                elif invalid == 'duplicate':
+                    document['metadata']['dependencies'].append({'id': 'pnpm'})
+                elif invalid == 'wrong-provider':
+                    document['buildpack']['id'] = 'other/provider'
+                elif invalid == 'bad-lock-uri':
+                    lock['uri'] = 'https://example.invalid/pnpm.tgz'
+                else:
+                    lock['checksum'] = 'sha512:invalid'
+                path = Path(folder) / 'buildpack.toml'
+                original = release.toml_text(document)
+                path.write_text(original)
+                with self.assertRaises(ValueError):
+                    release.configure_pnpm_metadata(Path(folder), lock)
+                self.assertEqual(path.read_text(), original)
+
+    def test_finished_pnpm_inventory_must_match_the_lock_exactly(self):
+        import copy
+        pnpm = {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128}
+        artifact = {'id': 'pnpm', **pnpm, 'sha256': '', 'path': 'pnpm/-/pnpm-10.9.1.tgz',
+                    'architectures': ['amd64', 'arm64'], 'buildpack': 'goodrain/pnpm-install@2.3.3-rainbond.fixture'}
+        manifest = {'artifacts': [artifact], 'buildpacks': [{'id': 'goodrain/pnpm-install', 'version': '2.3.3-rainbond.fixture', 'arch': arch} for arch in ('amd64', 'arm64')]}
+        release.validate_pnpm_inventory(manifest, pnpm)
+        for invalid in ('missing', 'duplicate', 'version', 'uri', 'checksum', 'architecture', 'provider', 'missing-provider-arch'):
+            with self.subTest(invalid=invalid):
+                altered = copy.deepcopy(manifest)
+                if invalid == 'missing':
+                    altered['artifacts'] = []
+                elif invalid == 'duplicate':
+                    altered['artifacts'].append(dict(artifact))
+                elif invalid == 'architecture':
+                    altered['artifacts'][0]['architectures'] = ['amd64']
+                elif invalid == 'provider':
+                    altered['artifacts'][0]['buildpack'] = 'other/provider@1.0.0'
+                elif invalid == 'missing-provider-arch':
+                    altered['buildpacks'].pop()
+                else:
+                    altered['artifacts'][0][invalid] += '-mismatch'
+                with self.assertRaises(ValueError):
+                    release.validate_pnpm_inventory(altered, pnpm)
 
     def test_manifest_gate_rejects_missing_packages_and_tampered_recipe(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,6 +243,72 @@ class SnapshotTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'overwrite'):
                     release.upload_verified(source, 'tos://test/releases/abc/file', 'tosutil')
             self.assertFalse(any(c[1] == 'cp' and c[2] == str(source) for c in calls))
+
+    def test_tos_stat_http404_formats_allow_new_object_upload_and_readback(self):
+        formats = [
+            'Error: Http status [404]',
+            'Error: Http status code [404]',
+            'tos: unexpected status code error: StatusCode=404, ExpectedCodes=[200]',
+            'tos.UnexpectedStatusCodeError{StatusCode:404, ExpectedCodes:[200]}',
+            'HTTP/1.1 404 Not Found',
+            'StatusCode=404, Code=NoSuchKey',
+        ]
+        for message in formats:
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder) / 'artifact'
+                source.write_bytes(b'verified content')
+                calls = []
+                def command(args):
+                    calls.append(args)
+                    if args[1] == 'stat':
+                        raise subprocess.CalledProcessError(6, args, output=message, stderr=None)
+                    if args[1] == 'cp' and str(args[2]).startswith('tos://'):
+                        Path(args[3]).write_bytes(source.read_bytes())
+                    return ''
+                with patch.object(release, 'run', command):
+                    release.upload_verified(source, 'tos://test/releases/snapshot/file', 'tosutil')
+                self.assertEqual([args[1] for args in calls], ['stat', 'cp', 'cp'])
+                self.assertEqual(calls[1][2], source)
+                self.assertEqual(calls[1][3], calls[2][2])
+
+    def test_tos_stat_failure_never_guesses_absence_from_exit_code_or_url(self):
+        failures = [
+            (6, '', ''),
+            (6, 'command failed', ''),
+            (6, 'Http status [403]', ''),
+            (6, 'StatusCode=503, Code=ServiceUnavailable', ''),
+            (6, 'StatusCode=404, Code=NoSuchBucket', ''),
+            (6, 'StatusCode=404, Code=AccessDenied', ''),
+            (6, 'StatusCode=404\nHttp status [403]', ''),
+            (6, 'connection refused https://example.invalid/StatusCode=404', ''),
+            (6, 'connection refused https://example.invalid/?StatusCode=404', ''),
+            (6, 'AccessDenied: tos://bucket/NoSuchKey', ''),
+            (6, 'Http status [4040]', ''),
+            (5, 'configuration initialization failed', 'StatusCode=404'),
+        ]
+        for code, stdout, stderr in failures:
+            with self.subTest(code=code, stdout=stdout, stderr=stderr), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder) / 'artifact'
+                source.write_bytes(b'artifact')
+                error = subprocess.CalledProcessError(code, ['tosutil', 'stat'], output=stdout, stderr=stderr)
+                with patch.object(release, 'run', side_effect=error) as command:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        release.upload_verified(source, 'tos://test/releases/snapshot/file', 'tosutil')
+                self.assertEqual(command.call_count, 1)
+
+    def test_tos_new_object_upload_still_rejects_bad_readback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'artifact'
+            source.write_bytes(b'expected')
+            def command(args):
+                if args[1] == 'stat':
+                    raise subprocess.CalledProcessError(6, args, output='', stderr='StatusCode=404')
+                if args[1] == 'cp' and str(args[2]).startswith('tos://'):
+                    Path(args[3]).write_bytes(b'corrupted')
+                return ''
+            with patch.object(release, 'run', command):
+                with self.assertRaisesRegex(ValueError, 'readback checksum'):
+                    release.upload_verified(source, 'tos://test/releases/snapshot/file', 'tosutil')
 
     def test_cli_dispatches_readonly_and_preparation_phases_without_shell(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -120,6 +341,95 @@ class SnapshotTests(unittest.TestCase):
             output = (root / 'summary.md').read_text()
             self.assertIn('| java | 17, 21 | 17, 21 | 13 | 17 |', output)
             self.assertIn('rebuild and deployment', output)
+
+    def test_request_json_http_failure_reports_only_safe_endpoint_and_status(self):
+        import contextlib
+        import traceback
+        import urllib.error
+        url = 'https://user-placeholder:credential-placeholder@registry.npmjs.org/pnpm/latest-10?token=query-placeholder'
+        failure = urllib.error.HTTPError(url, 403, 'response-reason-placeholder', {'X-Private': 'response-header-placeholder'}, io.BytesIO(b'response-body-placeholder'))
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.dict(os.environ, {'GH_TOKEN': 'auth-placeholder'}, clear=True), patch('release.urllib.request.urlopen', side_effect=failure), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            with self.assertRaises(ValueError) as raised:
+                release.request_json(url)
+        output = str(raised.exception) + stdout.getvalue() + stderr.getvalue() + ''.join(traceback.format_exception(raised.exception))
+        self.assertIn('HTTP 403', output)
+        self.assertIn('registry.npmjs.org/pnpm/latest-10', output)
+        for private in ('user-placeholder', 'credential-placeholder', 'query-placeholder', 'response-reason-placeholder', 'response-header-placeholder', 'response-body-placeholder', 'auth-placeholder', '?token='):
+            self.assertNotIn(private, output)
+        self.assertTrue(raised.exception.__suppress_context__)
+        self.assertTrue(failure.fp.closed)
+
+    def test_request_json_auth_is_limited_to_https_github_including_redirects(self):
+        calls, handlers = [], []
+        def opened(request, **kwargs):
+            calls.append(request)
+            return io.BytesIO(b'{"ok": true}')
+        def opener(handler):
+            handlers.append(handler)
+            return SimpleNamespace(open=opened)
+        urls = ('https://api.github.com/repos/goodrain/rainbond',
+                'https://go.dev/dl/?mode=json', 'http://api.github.com/repos/goodrain/rainbond',
+                'https://api.github.com.example.invalid/repos/test',
+                'https://user-placeholder:credential-placeholder@api.github.com/repos/test')
+        with patch.dict(os.environ, {'GH_TOKEN': 'auth-placeholder'}, clear=True), patch('release.urllib.request.urlopen', side_effect=opened), patch('release.urllib.request.build_opener', side_effect=opener):
+            for url in urls:
+                self.assertEqual(release.request_json(url), {'ok': True})
+        self.assertEqual(calls[0].get_header('Authorization'), 'Bearer auth-placeholder')
+        self.assertTrue(all(request.get_header('Authorization') is None for request in calls[1:]))
+        self.assertTrue(all(request.get_header('Accept') == 'application/json' for request in calls))
+        self.assertEqual(len(handlers), 1)
+        handler = handlers[0]
+        for target in ('https://registry.npmjs.org/redirect', 'http://api.github.com/redirect'):
+            redirected = handler.redirect_request(calls[0], None, 302, 'Found', {}, target)
+            self.assertIsNone(redirected.get_header('Authorization'))
+        same = handler.redirect_request(calls[0], None, 302, 'Found', {}, 'https://api.github.com/renamed')
+        self.assertEqual(same.get_header('Authorization'), 'Bearer auth-placeholder')
+
+    def test_public_scanner_release_discovery_does_not_send_a_github_token(self):
+        endpoint = 'https://api.github.com/repos/aquasecurity/trivy/releases/latest'
+        response = {'tag_name': 'v0.77.0', 'prerelease': False, 'draft': False}
+        with patch.dict(os.environ, {'GH_TOKEN': 'auth-placeholder'}, clear=True), \
+                patch('release.urllib.request.urlopen', return_value=io.BytesIO(json.dumps(response).encode())) as opened, \
+                patch('release.urllib.request.build_opener') as authenticated:
+            self.assertEqual(release.stable_release('aquasecurity/trivy', github_auth=False), 'v0.77.0')
+        self.assertEqual(opened.call_args.args[0].full_url, endpoint)
+        self.assertIsNone(opened.call_args.args[0].get_header('Authorization'))
+        authenticated.assert_not_called()
+
+    def test_public_scanner_release_discovery_still_rejects_nonstable_releases(self):
+        cases = ({'tag_name': 'v0.77.0', 'draft': True},
+                 {'tag_name': 'v0.78.0-rc.1', 'prerelease': True},
+                 {'tag_name': 'v0.78.0-rc.1'}, {'tag_name': 'latest'})
+        for response in cases:
+            with self.subTest(response=response), patch.object(release, 'request_json', return_value=response) as request:
+                with self.assertRaises(ValueError):
+                    release.stable_release('aquasecurity/trivy', github_auth=False)
+                request.assert_called_once_with('https://api.github.com/repos/aquasecurity/trivy/releases/latest', github_auth=False)
+
+    def test_github_release_discovery_does_not_retry_http_errors_anonymously(self):
+        import urllib.error
+        for github_auth in (True, False):
+            for status in (403, 404, 429):
+                endpoint = ('https://api.github.com/repos/private-owner/private-repo/releases/latest'
+                            if github_auth else 'https://api.github.com/repos/aquasecurity/trivy/releases/latest')
+                failure = urllib.error.HTTPError(endpoint, status, 'private-response-placeholder', {}, io.BytesIO(b'private-body-placeholder'))
+                with self.subTest(github_auth=github_auth, status=status), \
+                        patch.dict(os.environ, {'GH_TOKEN': 'auth-placeholder'}, clear=True), \
+                        patch('release.urllib.request.urlopen', side_effect=failure) as anonymous, \
+                        patch('release.urllib.request.build_opener', return_value=SimpleNamespace(open=Mock(side_effect=failure))) as authenticated:
+                    with self.assertRaisesRegex(ValueError, f'HTTP {status}'):
+                        release.stable_release('private-owner/private-repo' if github_auth else 'aquasecurity/trivy', github_auth=github_auth)
+                if github_auth:
+                    authenticated.assert_called_once()
+                    authenticated.return_value.open.assert_called_once()
+                    request = authenticated.return_value.open.call_args.args[0]
+                    self.assertEqual(request.get_header('Authorization'), 'Bearer auth-placeholder')
+                    anonymous.assert_not_called()
+                else:
+                    anonymous.assert_called_once()
+                    self.assertIsNone(anonymous.call_args.args[0].get_header('Authorization'))
+                    authenticated.assert_not_called()
 
     def test_external_commands_keep_arguments_separate_and_surface_failure(self):
         with patch('release.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='result\n', stderr='')) as command:

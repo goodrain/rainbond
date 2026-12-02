@@ -16,11 +16,14 @@ import inventory
 import release
 
 
+FORK_GO_SOURCE = 'package pnpminstall\n// Pinned fork implementation reads the declared metadata contract.\n'
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def pinned(reference):
+def pinned(reference, **kwargs):
     return reference.split('@')[0] + '@sha256:' + 'a' * 64
 
 
@@ -45,6 +48,8 @@ def manifest_fixture(root):
                 'images': {key: pinned('registry.example.invalid/rainbond/' + key + ':1')
                            for key in ('builder', 'run', 'php_builder', 'php_run')},
                 'languages': languages(), 'nginx_buildpack_version': '1.3.8',
+                'image_architectures': {key: ['amd64'] if key.startswith('php_') else ['amd64', 'arm64'] for key in ('builder', 'run', 'php_builder', 'php_run')},
+                'language_architectures': {key: ['amd64'] if key == 'php' else ['amd64', 'arm64'] for key in languages()},
                 'lock_sha256': release.sha256(lock_path), 'sources': {}, 'buildpacks': [], 'smoke_architectures': ['amd64', 'arm64'],
                 'dependency_mirror': 'https://buildpack.example.invalid/cnb/releases/' + snapshot + '/dependencies',
                 'artifacts': [{'id': 'node', 'version': '22.22.0', 'buildpack': 'paketo-buildpacks/node-engine@8.0.2', 'uri': 'https://downloads.example.com/node/engine.tgz', 'architectures': ['amd64', 'arm64'], 'path': 'node/engine.tgz', 'sha256': digest(resource)}], 'packages': []}
@@ -84,7 +89,9 @@ class OrchestrationTests(unittest.TestCase):
             args = SimpleNamespace(release='v6.11.1-release', registry='registry.example.invalid/rainbond',
                                    public_base='https://buildpack.example.invalid/cnb',
                                    policy=root / 'policy.json', output=root / 'lock.json')
-            def request(url):
+            requests = []
+            def request(url, *, github_auth=True):
+                requests.append((url, github_auth))
                 if url.endswith('/commits/main'):
                     return {'sha': '1' * 40}
                 if url.startswith('https://go.dev/'):
@@ -111,7 +118,8 @@ class OrchestrationTests(unittest.TestCase):
                     return json.dumps({'config': {'Labels': {'io.buildpacks.builder.metadata': json.dumps(metadata)}}})
                 raise AssertionError('unexpected command: ' + str(command))
             with patch.object(release, 'HERE', root), patch.object(release, 'request_json', request), \
-                    patch.object(release, 'run', run), patch.object(release, 'pin_image', side_effect=pinned):
+                    patch.object(release, 'run', run), patch.object(release, 'pin_image', side_effect=pinned), \
+                    patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']):
                 release.resolve(args)
             lock = json.loads(args.output.read_text())
             self.assertEqual(lock['sources']['nodejs']['commit'], '1' * 40)
@@ -121,6 +129,9 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(lock['policy']['defaults']['nodejs'], '22')
             self.assertEqual(lock['pnpm']['version'], '10.9.1')
             self.assertEqual(lock['pnpm']['latest_available'], '11.0.0')
+            self.assertEqual([url for url, authenticated in requests if not authenticated],
+                             ['https://api.github.com/repos/aquasecurity/trivy/releases/latest'])
+            self.assertEqual(lock['scanner'], pinned('docker.io/aquasec/trivy:2.0.1'))
             content = copy.deepcopy(lock)
             snapshot = content.pop('snapshot')
             self.assertEqual(snapshot, release.snapshot_id(content))
@@ -152,6 +163,7 @@ class OrchestrationTests(unittest.TestCase):
                 'tools': {'govulncheck': {'module': 'golang.org/x/vuln/cmd/govulncheck', 'version': 'v1.1.4'}}, 'preparer_sha256': {},
                 'pnpm': {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128},
                 'policy': {'defaults': defaults, 'platform_api': '0.13'}}
+        lock['php']['architectures'] = ['amd64']
         lock['snapshot'] = release.snapshot_id(lock)
         lock_path = root / 'lock.json'
         release.write_json(lock_path, lock)
@@ -184,8 +196,11 @@ class OrchestrationTests(unittest.TestCase):
                 (destination / 'buildpack.toml').write_text(release.toml_text(recipe))
                 (destination / 'package.toml').write_text(release.toml_text(package))
             else:
-                (destination / 'buildpack.toml').write_text('[buildpack]\nversion = "2.3.3"\n')
-                (destination / 'build.go').write_text('package pnpminstall\nimport ("fmt"; "os"; "strings")\nfunc install() {\n    pnpmVersion := os.Getenv("BP_PNPM_VERSION")\n    versionSource := "environment"\n    if pnpmVersion == "" {\n        versionSource = "default"\n        pnpmVersion = "latest"\n    }\n    args := []string{"install", "-g", fmt.Sprintf("pnpm@%s", pnpmVersion)}\n    _ = args\n    _ = versionSource\n    _ = strings.TrimSpace\n}\n')
+                recipe = {'buildpack': {'id': 'goodrain/' + destination.name, 'version': '2.3.3'}}
+                if destination.name == 'pnpm-install':
+                    recipe['metadata'] = {'default-versions': {'pnpm': '10.8.1'}, 'dependencies': [{'id': 'pnpm', 'version': '10.8.1'}]}
+                (destination / 'buildpack.toml').write_text(release.toml_text(recipe))
+                (destination / 'build.go').write_text(FORK_GO_SOURCE)
         def run(command, **kwargs):
             commands.append([str(item) for item in command])
             if command[:3] == ['go', 'list', '-m']:
@@ -210,23 +225,22 @@ class OrchestrationTests(unittest.TestCase):
             Path(output).write_bytes(b'all image indexes and blobs')
         def package_buildpack(source, target, version):
             if source.name == 'pnpm-install':
-                code = (source / 'build.go').read_text()
-                self.assertIn('pnpmVersion = "10.9.1"', code)
-                self.assertIn('if pnpmVersion == "10.9.1"', code)
-                self.assertIn('os.Getenv("CNB_BUILDPACK_DIR")', code)
-                self.assertIn('root = filepath.Join(buildpackDir, root)', code)
-                self.assertIn('https://buildpack.example.invalid/cnb/releases/', code)
-                self.assertIn('/dependencies/pnpm/-/pnpm-10.9.1.tgz', code)
-                self.assertIn('args = []string{"install", "-g", pnpmURI}', code)
-                self.assertIn('os.Getenv("BP_PNPM_VERSION")', code)
+                import tomllib
+                self.assertEqual((source / 'build.go').read_text(), FORK_GO_SOURCE)
+                metadata = tomllib.loads((source / 'buildpack.toml').read_text())['metadata']
+                self.assertEqual(metadata['default-versions']['pnpm'], '10.9.1')
+                self.assertEqual(metadata['dependencies'], [{'id': 'pnpm', 'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128, 'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}]}])
             return pinned(target)
         stack = [patch.object(release, 'ensure_source', ensure_source), patch.object(release, 'run', run),
                  patch.object(release, 'package_buildpack', side_effect=package_buildpack),
-                 patch.object(release, 'copy_image', side_effect=lambda source, target: pinned(target)),
-                 patch.object(release, 'pin_image', side_effect=pinned), patch.object(release, 'extract_metadata', extract),
+                 patch.object(release, 'copy_image', side_effect=lambda source, target, **kwargs: pinned(target)),
+                 patch.object(release, 'pin_image', side_effect=pinned),
+                 patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']),
+                 patch.object(release, 'extract_metadata', extract),
                  patch.object(release, 'archive_images', archive),
-                 patch.object(inventory, 'inspect_roots', return_value={'schema_version': 1, 'buildpacks': [], 'languages': result_languages,
-                                                                       'nginx_buildpack_version': '1.3.8', 'artifacts': []}),
+                 patch.object(inventory, 'inspect_roots', return_value={'schema_version': 1, 'buildpacks': [{'id': 'goodrain/pnpm-install', 'version': '2.3.3-rainbond.fixture', 'arch': arch} for arch in ('amd64', 'arm64')], 'languages': result_languages,
+                                                                       'language_architectures': {key: ['amd64'] if key == 'php' else ['amd64', 'arm64'] for key in result_languages},
+                                                                       'nginx_buildpack_version': '1.3.8', 'artifacts': [{'id': 'pnpm', 'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128, 'sha256': '', 'path': 'pnpm/-/pnpm-10.9.1.tgz', 'architectures': ['amd64', 'arm64'], 'buildpack': 'goodrain/pnpm-install@2.3.3-rainbond.fixture'}]}),
                  patch.object(inventory, 'download_artifacts'), patch.object(inventory, 'bundle_artifacts', bundle)]
         return stack, commands, sources, bundles
 
@@ -241,6 +255,9 @@ class OrchestrationTests(unittest.TestCase):
             with ExitStack() as stack:
                 for item in patches:
                     stack.enter_context(item)
+                stack.enter_context(patch.object(release.os, 'getuid', return_value=1001))
+                stack.enter_context(patch.object(release.os, 'getgid', return_value=1002))
+                stack.enter_context(patch.dict(release.os.environ, {'HOME': '/host-home-placeholder', 'GH_TOKEN': 'host-token-placeholder'}))
                 release.build(args)
             result = json.loads(args.output.read_text())
             self.assertEqual(sources, ['1' * 40] * 4)
@@ -250,18 +267,36 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual([v['version'] for v in result['languages']['nodejs'] if v['default']], ['22.22.0'])
             self.assertIn('/releases/' + lock['snapshot'] + '/dependencies', result['dependency_mirror'])
             exports = [command for command in commands if command[:2] == ['crane', 'export']]
-            self.assertEqual(len(exports), 4)
+            self.assertEqual(len(exports), 3)
+            self.assertNotIn('arm64-php', [Path(command[-1]).stem for command in exports])
+            self.assertEqual(result['image_architectures']['php_builder'], ['amd64'])
+            self.assertEqual(result['language_architectures']['php'], ['amd64'])
             self.assertEqual({command[command.index('--platform') + 1] for command in exports}, {'linux/amd64', 'linux/arm64'})
             creation = next(command for command in commands if command[:3] == ['pack', 'builder', 'create'])
             self.assertIn('linux/amd64', creation)
             self.assertIn('linux/arm64', creation)
+            self.assertFalse(any(command[0] == 'gofmt' for command in commands))
+            self.assertEqual(len([item for item in result['artifacts'] if item['id'] == 'pnpm']), 1)
             isolated = [command for command in commands if command[:2] == ['docker', 'run']]
             self.assertEqual(len(isolated), 8)
             for command in isolated:
                 self.assertIn('--cap-drop=ALL', command)
+                self.assertIn('--security-opt=no-new-privileges', command)
                 self.assertIn('--read-only', command)
+                self.assertEqual(command[command.index('--user') + 1], '1001:1002')
+                self.assertEqual(command[command.index('--tmpfs') + 1], '/tmp:rw,exec,nosuid')
+                env = [command[index + 1] for index, item in enumerate(command) if item == '-e']
+                self.assertEqual(set(env), {'HOME=/tmp/cnb-home', 'GOCACHE=/go/cache', 'GOFLAGS=-mod=readonly', 'GOTOOLCHAIN=local'})
+                mounts = [command[index + 1] for index, item in enumerate(command) if item == '-v']
+                self.assertEqual(len(mounts), 2)
+                self.assertIn(mounts[0], [str(args.work_dir.resolve() / name) + ':/workspace' for name in ('pnpm-install', 'pnpm-start')])
+                self.assertIn(mounts[1], [str(args.work_dir.resolve() / (name + '-go-cache')) + ':/go' for name in ('pnpm-install', 'pnpm-start')])
+                self.assertNotIn('--privileged', command)
+                self.assertNotIn('--env-file', command)
                 self.assertNotIn('/var/run/docker.sock', ' '.join(command))
                 self.assertNotIn('GH_TOKEN', ' '.join(command))
+                self.assertNotIn('/host-home-placeholder', ' '.join(command))
+                self.assertNotIn('host-token-placeholder', ' '.join(command))
 
     def test_build_refuses_removed_default_instead_of_moving_node_major(self):
         from contextlib import ExitStack

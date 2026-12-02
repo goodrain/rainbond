@@ -261,9 +261,10 @@ def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version
     if not isinstance(roots, dict) or not roots:
         raise ValueError("at least one exported Builder root is required")
     manifest = {"schema_version": 1, "buildpacks": [], "artifacts": [], "languages": {},
-                "nginx_buildpack_version": "", "raw_dependency_versions": {}}
+                "nginx_buildpack_version": "", "raw_dependency_versions": {}, "language_architectures": {}}
     artifact_paths, pack_rows, language_sets, raw_sets, defaults = {}, set(), {}, {}, {}
     nginx_versions = set()
+    language_architectures = {language: set() for language in LANGUAGES}
     for root_key, supplied_root in sorted(roots.items()):
         php = str(root_key).endswith("-php")
         arch = str(root_key).removesuffix("-php")
@@ -376,6 +377,8 @@ def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version
         for language in ("php",) if php else LANGUAGES[:-1]:
             language_sets.setdefault(language, []).append(root_versions[language])
             raw_sets.setdefault(language, []).append(root_raw[language])
+            if root_versions[language]:
+                language_architectures[language].add(arch)
     manifest["buildpacks"] = [{"id": item[0], "version": item[1], "arch": item[2]} for item in sorted(pack_rows)]
     manifest["artifacts"] = [artifact_paths[path] for path in sorted(artifact_paths)]
     for language in LANGUAGES:
@@ -387,6 +390,7 @@ def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version
             if candidates:
                 default = max(candidates, key=_sort_version)
         manifest["languages"][language] = [{"version": value, "default": value == default} for value in versions]
+        manifest["language_architectures"][language] = sorted(language_architectures[language]) if versions else []
         raw = raw_sets.get(language, [])
         manifest["raw_dependency_versions"][language] = sorted(set.intersection(*raw) if raw else set(), key=_sort_version)
     if len(nginx_versions) > 1:

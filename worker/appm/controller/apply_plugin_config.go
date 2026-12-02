@@ -37,6 +37,11 @@ type applyConfigController struct {
 
 // Begin begins applying rule
 func (a *applyConfigController) Begin() {
+	if err := guardRecoveryLifecycle(a.appService, true); err != nil {
+		logrus.WithError(err).Warn("recovery admission rejected plugin configuration task")
+		a.manager.callback(a.controllerID, err)
+		return
+	}
 	nowApp := a.manager.store.GetAppService(a.appService.ServiceID)
 	nowConfigMaps := nowApp.GetConfigMaps()
 	newConfigMaps := a.appService.GetConfigMaps()

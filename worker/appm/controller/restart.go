@@ -21,14 +21,15 @@ package controller
 import (
 	"context"
 	"fmt"
+	"sync"
+	"time"
+
 	"github.com/goodrain/rainbond/db"
 	"github.com/goodrain/rainbond/event"
 	"github.com/goodrain/rainbond/util"
 	"github.com/goodrain/rainbond/worker/appm/conversion"
 	v1 "github.com/goodrain/rainbond/worker/appm/types/v1"
 	"github.com/sirupsen/logrus"
-	"sync"
-	"time"
 )
 
 type restartController struct {
@@ -57,6 +58,9 @@ func (s *restartController) Begin() {
 	s.manager.callback(s.controllerID, nil)
 }
 func (s *restartController) restartOne(app v1.AppService) error {
+	if err := guardRecoveryLifecycle(app, true); err != nil {
+		return err
+	}
 	//Restart the control set timeout interval is 5m
 	stopController := &stopController{
 		manager:      s.manager,
