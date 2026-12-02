@@ -1,0 +1,111 @@
+name: diagnostic-cnb-public-base-security
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-public-base-security.yml]
+permissions:
+  contents: read
+jobs:
+  scan:
+    name: Public base security (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Verify native host
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TARGET_ARCH/$(uname -m)" in amd64/x86_64|arm64/aarch64) ;; *) exit 1 ;; esac
+      - name: Free disposable runner disk
+        if: runner.environment == 'github-hosted'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+      - name: Run official strict vulnerability scans of fixed public images
+        shell: python3 {0}
+        run: |
+          import json, os, re, subprocess
+          from pathlib import Path
+          arch = os.environ['TARGET_ARCH']
+          platform = 'linux/' + arch
+          task_dir = Path(os.environ['RUNNER_TEMP']) / 'public-base-security'
+          reports = task_dir / 'reports'
+          cache = task_dir / 'cache'
+          config = task_dir / 'docker'
+          for directory in (reports, cache, config):
+              directory.mkdir(parents=True, exist_ok=True)
+          (config / 'config.json').write_text('{}')
+          environment = dict(os.environ, DOCKER_CONFIG=str(config))
+          scanner_tag = 'docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+          subprocess.run(['docker', 'pull', '--platform', platform, scanner_tag], env=environment, check=True)
+          inspected = subprocess.run(['docker', 'image', 'inspect', scanner_tag], env=environment, check=True, capture_output=True, text=True)
+          info = json.loads(inspected.stdout)[0]
+          if info.get('Os') != 'linux' or info.get('Architecture') != arch:
+              raise SystemExit('official scanner image config architecture differs from native target')
+          scanner = scanner_tag
+          images = [
+              ('buildkit', 'docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c'),
+              ('noble_run', 'docker.io/paketobuildpacks/ubuntu-noble-run@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71'),
+              ('php_run', 'docker.io/paketobuildpacks/run-jammy-full@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f'),
+          ]
+          if arch == 'amd64':
+              images.append(('php_builder', 'docker.io/paketobuildpacks/builder-jammy-full@sha256:e10e6ff2b1fcc0ec42fcda9655c9e2f8e0aa6418f10adce6478cf2d827544728'))
+          failed = False
+          results = []
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('### Fixed public base security preflight (' + arch + ')\n\n')
+              summary.write('Official Trivy version: `0.77.0`; actual resolved scanner: `' + scanner + '`.\n\n')
+              summary.write('Policy: all HIGH and CRITICAL, including unfixed findings; scanner errors fail too. This isolated read-only preflight does not replace production native application verification or publish resources.\n\n')
+              if arch == 'arm64':
+                  summary.write('The fixed PHP builder is amd64-only; its ARM scan is explicitly unsupported.\n\n')
+              for role, image in images:
+                  output = reports / (role + '.json')
+                  command = ['docker', 'run', '--rm', '--platform', platform,
+                      '--mount', 'type=bind,source=' + str(reports) + ',target=/reports',
+                      '--mount', 'type=bind,source=' + str(cache) + ',target=/cache',
+                      '--env', 'TRIVY_CACHE_DIR=/cache', scanner,
+                      'image', '--image-src', 'remote', '--platform', platform,
+                      '--scanners', 'vuln', '--exit-code', '1', '--ignore-unfixed=false',
+                      '--severity', 'HIGH,CRITICAL', '--format', 'json',
+                      '--output', '/reports/' + output.name, image]
+                  print('Scanning public role ' + role + ' on ' + arch, flush=True)
+                  try:
+                      process = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=1200)
+                      code = process.returncode
+                  except subprocess.TimeoutExpired:
+                      code = 124
+                  vulnerabilities = []
+                  report_valid = False
+                  if output.is_file():
+                      try:
+                          data = json.loads(output.read_text())
+                          report_valid = isinstance(data.get('Results'), list)
+                          for target in data.get('Results', []):
+                              for item in target.get('Vulnerabilities') or []:
+                                  if item.get('Severity') in ('HIGH', 'CRITICAL'):
+                                      vulnerabilities.append({key: item.get(key, '') for key in ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'FixedVersion', 'Severity', 'Status')})
+                      except (ValueError, TypeError):
+                          pass
+                  state = 'pass' if code == 0 and report_valid and not vulnerabilities else ('vulnerabilities' if code == 1 and report_valid and vulnerabilities else 'scanner error')
+                  failed |= state != 'pass'
+                  record = {'role': role, 'architecture': arch, 'image': image, 'scanner': scanner, 'state': state, 'exit_code': code, 'findings': vulnerabilities}
+                  results.append(record)
+                  summary.write('#### ' + role + ': ' + state + '\n\n`' + image + '`\n\n')
+                  summary.write('Exit code: `' + str(code) + '`; HIGH/CRITICAL records: `' + str(len(vulnerabilities)) + '`.\n\n')
+                  if vulnerabilities:
+                      summary.write('| Advisory | Package | Installed | Fixed | Severity | Status |\n| --- | --- | --- | --- | --- | --- |\n')
+                      for item in vulnerabilities:
+                          summary.write('| ' + ' | '.join(str(item.get(key) or 'unfixed').replace('|', '/') for key in ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'FixedVersion', 'Severity', 'Status')) + ' |\n')
+                      summary.write('\n')
+                  summary.flush()
+                  print(role + ': ' + state + ', records=' + str(len(vulnerabilities)) + ', exit=' + str(code), flush=True)
+          (task_dir / 'summary.json').write_text(json.dumps(results, indent=2))
+          raise SystemExit(1 if failed else 0)
