@@ -546,5 +546,88 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(release.request_json('https://api.github.com/repos/goodrain/test'), {'ok': True})
 
 
+    def test_tool_contract_separates_module_root_and_main_package(self):
+        tools = {
+            'pack': {'module': 'github.com/buildpacks/pack', 'module_root': 'github.com/buildpacks/pack', 'package': '.'},
+            'crane': {'module': 'github.com/google/go-containerregistry/cmd/crane', 'module_root': 'github.com/google/go-containerregistry', 'package': './cmd/crane'},
+            'govulncheck': {'module': 'golang.org/x/vuln/cmd/govulncheck', 'module_root': 'golang.org/x/vuln', 'package': './cmd/govulncheck'},
+        }
+        for name, tool in tools.items():
+            with self.subTest(tool=name):
+                self.assertEqual(release.tool_module(tool), (tool['module_root'], tool['package']))
+        for invalid in (
+            {'module': 'github.com/buildpacks/pack/cmd/pack'},
+            {**tools['pack'], 'package': '../outside'},
+            {**tools['pack'], 'module': 'github.com/other/unlocked'},
+            {**tools['pack'], 'version_symbol': 'unlocked/pkg.Version'},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                release.tool_module(invalid)
+
+    def test_install_tools_respects_verified_source_replaces_and_official_version_symbol(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'verified-pack-source'
+            source.mkdir()
+            original = 'module github.com/buildpacks/pack\nreplace example.com/library => example.com/library v1.3.2\n'
+            (source / 'go.mod').write_text(original)
+            tool = {'module': 'github.com/buildpacks/pack', 'module_root': 'github.com/buildpacks/pack',
+                    'package': '.', 'install_from_source': True, 'version': 'v0.40.11', 'version_symbol': 'github.com/buildpacks/pack/pkg/client.Version'}
+            lock_path = root / 'lock.json'
+            release.write_json(lock_path, {'tools': {'pack': tool}})
+            commands = []
+            def run(command, *, cwd=None, env=None):
+                commands.append(command)
+                self.assertEqual(env['GOSUMDB'], 'sum.golang.org')
+                self.assertEqual(env['GOPROXY'], 'https://proxy.golang.org')
+                self.assertEqual(env['GONOSUMDB'], '')
+                self.assertEqual(env['GOPRIVATE'], '')
+                self.assertEqual(env['GOWORK'], 'off')
+                if command[:4] == ['go', 'mod', 'download', '-json']:
+                    self.assertEqual(command[4], 'github.com/buildpacks/pack@v0.40.11')
+                    return json.dumps({'Path': tool['module_root'], 'Version': tool['version'], 'Dir': str(source), 'Sum': 'h1:' + 'a' * 43 + '='})
+                self.assertEqual(cwd, source)
+                self.assertEqual(command, ['go', 'install', '-mod=readonly', '-trimpath', '-ldflags',
+                                          '-X github.com/buildpacks/pack/pkg/client.Version=0.40.11', '.'])
+                self.assertEqual((source / 'go.mod').read_text(), original)
+                return ''
+            with patch.object(release, 'run', run), patch.dict(os.environ, {'GOSUMDB': 'off', 'GOPRIVATE': '*'}):
+                release.install_tools(SimpleNamespace(lock=lock_path, tools=['pack']))
+            self.assertEqual(len(commands), 2)
+            self.assertEqual((source / 'go.mod').read_text(), original)
+
+    def test_standard_go_tools_keep_versioned_executable_module_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            tool = {'module': 'github.com/google/go-containerregistry/cmd/crane',
+                    'module_root': 'github.com/google/go-containerregistry', 'package': './cmd/crane', 'version': 'v0.22.1'}
+            lock_path = root / 'lock.json'
+            release.write_json(lock_path, {'tools': {'crane': tool}})
+            with patch.object(release, 'run', return_value='') as run:
+                release.install_tools(SimpleNamespace(lock=lock_path, tools=['crane']))
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0], ['go', 'install', tool['module'] + '@v0.22.1'])
+            self.assertEqual(run.call_args.kwargs['env']['GOSUMDB'], 'sum.golang.org')
+
+    def test_install_tools_does_not_build_unverified_or_different_module(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'module'
+            source.mkdir()
+            tool = {'module': 'github.com/buildpacks/pack', 'module_root': 'github.com/buildpacks/pack', 'package': '.', 'install_from_source': True, 'version': 'v0.40.11'}
+            lock_path = root / 'lock.json'
+            release.write_json(lock_path, {'tools': {'pack': tool}})
+            valid = {'Path': tool['module_root'], 'Version': tool['version'], 'Dir': str(source), 'Sum': 'h1:' + 'a' * 43 + '='}
+            for field, value in [('Path', 'github.com/other/module'), ('Version', 'v0.40.10'), ('Dir', str(root / 'missing')), ('Sum', ''), ('Error', 'checksum mismatch')]:
+                with self.subTest(field=field), patch.object(release, 'run', return_value=json.dumps({**valid, field: value})) as run:
+                    with self.assertRaises(ValueError):
+                        release.install_tools(SimpleNamespace(lock=lock_path, tools=['pack']))
+                    self.assertEqual(run.call_count, 1)
+            with patch.object(release, 'run', side_effect=subprocess.CalledProcessError(1, ['go'])) as run:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    release.install_tools(SimpleNamespace(lock=lock_path, tools=['pack']))
+                self.assertEqual(run.call_count, 1)
+
+
 if __name__ == '__main__':
     unittest.main()
