@@ -30,7 +30,14 @@ SECTION = '''### 构建依赖准备（必须在第 2 步 E2E 之前完成）
 '''
 
 
+LEGACY_OFFLINE_SENTENCE = '离线包由打包机自动处理，最多 30 分钟后开始，打完会发群通知，不用等它，也不要把它列为人工事项。'
+OFFLINE_SENTENCE = '离线包由 ROI 仓库的 `release-from-rainbond.yml` 在 GitHub Actions 中自动编排，分别调用 `roi-package.yaml` 构建 amd64、arm64 离线包。持续跟踪该 ROI 工作流和两个架构的打包、上传及回读校验，全部完成后再报告离线交付成功，并附工作流运行链接、各架构下载地址和校验结果；任一架构失败或尚未完成时如实汇报，不将离线包标记为已完成，也不重复触发已有运行。'
+
+
 def updated(source):
+    # Apply this exact legacy correction even when preparation was installed.
+    # Other release rules and unrelated wording are preserved.
+    source = source.replace(LEGACY_OFFLINE_SENTENCE, OFFLINE_SENTENCE)
     if SECTION in source:
         return source
     lines = source.splitlines(keepends=True)
