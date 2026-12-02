@@ -1,0 +1,83 @@
+name: diagnostic-buildkit-native-engine
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-buildkit-native-check.yml]
+permissions:
+  contents: read
+concurrency:
+  group: cnb-buildkit-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  engine:
+    name: Real BuildKit engine and Kubernetes Pod on ${{ matrix.architecture }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Install official checksum-verified native test tools
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          go install sigs.k8s.io/kind@v0.33.0
+          go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+          go install github.com/google/go-containerregistry/cmd/registry@v0.22.1
+          command -v kubectl
+      - name: Run actual native engine and ephemeral Kubernetes Pod checks
+        env:
+          EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
+          ENGINE_IMAGE: docker.io/moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+          KIND_IMAGE: docker.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          KIT_SHA256: a807c8f71c462cc7b89af090083465cb57dc80530e3a1bbc2b65b651093042d5
+          KIT_GZIP_BASE64: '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'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY_NATIVE'
+          import base64, gzip, hashlib, json, os, sys
+          from pathlib import Path
+          data=base64.b64decode(os.environ['KIT_GZIP_BASE64'],validate=True)
+          if hashlib.sha256(data).hexdigest()!=os.environ['KIT_SHA256']:
+              raise SystemExit('public diagnostic source kit checksum differs')
+          kit=json.loads(gzip.decompress(data))
+          allowed={'buildkit_smoke.py','buildkit_pod_smoke.py','buildkit_proof.py'}
+          if set(kit['files'])!=allowed:
+              raise SystemExit('diagnostic source kit has unexpected paths')
+          directory=Path(os.environ['RUNNER_TEMP'])/'cnb-buildkit-code-kit'
+          directory.mkdir(mode=0o700)
+          for name,text in kit['files'].items():
+              (directory/name).write_text(text)
+          sys.path.insert(0,str(directory))
+          import buildkit_smoke
+          result=buildkit_smoke.run_engine(os.environ['ENGINE_IMAGE'],os.environ['EXPECTED_ARCHITECTURE'],
+              kit['command'],os.environ['KIND_IMAGE'],Path(os.environ['RUNNER_TEMP'])/'cnb-buildkit-engine')
+          public={'diagnostic_only':True,'image':os.environ['ENGINE_IMAGE'],
+              'architecture':os.environ['EXPECTED_ARCHITECTURE'],'checks':result['checks'],
+              'kernel':result['kernel'],'cgroup':result['cgroup'],'versions':result['versions'],
+              'command_source_sha256':kit['worker_sha256'],'code_kit_sha256':os.environ['KIT_SHA256'],
+              'pod':{key:result['pod'].get(key) for key in ('phase','exit_code','image','architecture','node_uname','node_kernel','node_cgroupfs','cluster_deleted')}}
+          print(json.dumps(public,sort_keys=True),flush=True)
+          (directory/'native-engine-result.json').write_text(json.dumps(public,indent=2)+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+              summary.write('### Actual native BuildKit engine and Kubernetes Pod\n\n')
+              summary.write('Candidate: `'+os.environ['ENGINE_IMAGE']+'`; architecture: `'+os.environ['EXPECTED_ARCHITECTURE']+'`.\n\n')
+              summary.write('| Real check | Result |\n| --- | --- |\n')
+              for name,passed in result['checks'].items():
+                  summary.write('| '+name+' | '+str(passed)+' |\n')
+              summary.write('\nKernel: `'+result['kernel']+'`; cgroup: '+result['cgroup']+'.\n')
+              summary.write('\nThe Command is exported from the proposed production Go helper; source hashes and the executed Python code kit are recorded above. This diagnostic does not create a release readiness record.\n')
+          PY_NATIVE
