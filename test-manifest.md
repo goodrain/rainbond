@@ -741,6 +741,7 @@
 | rainbond.vm-runtime.disk-layout-attr-triggers-spec-sync | 将 vm_disk_layout 视为触发 VM 规格同步的属性 | active | regression | api/handler.isVMRuntimeSpecAttribute | api/handler/k8s_attribute_vm_runtime_test.go::TestIsVMRuntimeSpecAttributeIncludesDiskLayout |
 | rainbond.vm-runtime.firmware-identity-preservation | 虚拟机规格同步保留既有固件身份且尊重明确新配置 | active | regression | handler.applyVirtualMachineSpec | api/handler/vm_firmware_identity_test.go |
 | rainbond.vm-runtime.installer-media-selection | Observe nullable native installer selection without claiming guest state | active | regression | api.handler.ServiceAction.GetStatus | api/handler/service_vm_media_test.go::TestVMInstallerMediaSelectionIsNullableNativeTemplateObservation<br>api/handler/service_vm_media_test.go::TestVMStatusIncludesMediaFromTheAlreadyReadNativeVM<br>api/handler/service_vm_media_test.go::TestInstallerStatusJSONPreservesFalseAndOmitsUnknownOrNonVM<br>api/handler/service_vm_media_test.go::TestRealGetStatusProjectsVMInstallerOnlyForVMs |
+| rainbond.vm-runtime.native-storage-spec-sync | Synchronize existing VM layout without replacing observed storage or reviving deleted media | active | regression | api.handler.ServiceAction.syncVirtualMachineSpecForService | worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncEjectReusesUnmappedISOStorageAndOtherStartupMedia<br>worker/appm/conversion/vm_runtime_sync_test.go::TestInitialISOInitStillRejectsTheSameUnmappedBoundRoot<br>worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncCannotInventOrAdoptAnUnobservedPersistentSource<br>worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncDoesNotResurrectDeletedConfigFileCD<br>worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncHaltedNewDataDiskUsesNormalProvisioningWithoutChangingRoot<br>api/handler/vm_runtime_sync_storage_fence_test.go::TestRuntimeSyncCannotOverwriteAChangedSameUIDPersistentSource |
 | rainbond.vm-runtime.non-root-login-boundary | 虚拟机首次登录拒绝 root 并在持久化前返回400 | active | regression | VM first-login username validation | api/controller/vm_login_username_test.go::TestVMRootSSHUsernameReturns400BeforeDatabaseAccess<br>worker/appm/conversion/vm_runtime_test.go::TestValidateVMSSHBootstrap |
 | rainbond.vm-runtime.password-hash-bootstrap | Bootstrap Ubuntu VM password login from a SHA-512-crypt hash | active | regression | worker/appm/conversion.buildVMRuntimeConfig | worker/appm/conversion/vm_runtime_test.go::TestValidateVMLoginBootstrapModes<br>worker/appm/conversion/vm_runtime_test.go::TestBuildVMRuntimeConfigPasswordLoginCloudInit<br>worker/appm/conversion/vm_runtime_test.go::TestVMRuntimeAttributeNamesIncludesLoginPasswordHash<br>worker/appm/conversion/version_vm_test.go::TestVMLoginBootstrapUsesVirtioForRootAndBootstrapDisksOnly |
 | rainbond.vm-runtime.password-hash-input-boundary | Validate VM password hash attributes before persistence | active | regression | api.handler.ServiceAction.ServiceCreate | api/handler/k8s_attribute_test.go::TestVMLoginPasswordHashAttributeAcceptsConsoleStringEncoding<br>api/handler/k8s_attribute_test.go::TestPlainVMLoginPasswordAttributeRejectedBeforePersistence |
@@ -8222,6 +8223,16 @@
 - 业务入口: `api.handler.ServiceAction.GetStatus`
 - 代码路径: `api/model/model.go`, `api/handler/service.go`, `api/handler/service_vm_media.go`
 - 测试路径: `api/handler/service_vm_media_test.go::TestVMInstallerMediaSelectionIsNullableNativeTemplateObservation`, `api/handler/service_vm_media_test.go::TestVMStatusIncludesMediaFromTheAlreadyReadNativeVM`, `api/handler/service_vm_media_test.go::TestInstallerStatusJSONPreservesFalseAndOmitsUnknownOrNonVM`, `api/handler/service_vm_media_test.go::TestRealGetStatusProjectsVMInstallerOnlyForVMs`
+
+### Synchronize existing VM layout without replacing observed storage or reviving deleted media
+
+- Capability ID: `rainbond.vm-runtime.native-storage-spec-sync`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api.handler.ServiceAction.syncVirtualMachineSpecForService`
+- 代码路径: `api/handler/k8s_attribute.go`, `worker/appm/conversion/vm_runtime_sync.go`, `worker/appm/conversion/version.go`, `worker/appm/types/v1/v1.go`, `worker/appm/volume/share-file.go`, `worker/appm/volume/vm_runtime_sync.go`
+- 测试路径: `worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncEjectReusesUnmappedISOStorageAndOtherStartupMedia`, `worker/appm/conversion/vm_runtime_sync_test.go::TestInitialISOInitStillRejectsTheSameUnmappedBoundRoot`, `worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncCannotInventOrAdoptAnUnobservedPersistentSource`, `worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncDoesNotResurrectDeletedConfigFileCD`, `worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncHaltedNewDataDiskUsesNormalProvisioningWithoutChangingRoot`, `api/handler/vm_runtime_sync_storage_fence_test.go::TestRuntimeSyncCannotOverwriteAChangedSameUIDPersistentSource`
 
 ### 虚拟机首次登录拒绝 root 并在持久化前返回400
 

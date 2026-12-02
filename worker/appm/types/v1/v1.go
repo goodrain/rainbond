@@ -109,8 +109,9 @@ var OnDelete TypeUpgradeMethod = "OnDelete"
 
 // AppServiceBase app service base info
 type AppServiceBase struct {
-	RestoreRender     bool                      `json:"-"`
-	VMStartupHints    *vmrestore.VMStartupHints `json:"-"`
+	VMRuntimeSource   *kubevirtv1.VirtualMachine `json:"-"`
+	RestoreRender     bool                       `json:"-"`
+	VMStartupHints    *vmrestore.VMStartupHints  `json:"-"`
 	VMStorageView     *vmrestore.BindingView
 	VMRestoredRuntime *vmrestore.RuntimeSelection
 	TenantID          string

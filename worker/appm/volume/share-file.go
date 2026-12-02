@@ -75,6 +75,11 @@ func (v *ShareFileVolume) CreateVolume(define *Define) error {
 		v.generateVolumeSubPath(define, vm)
 		define.volumeMounts = append(define.volumeMounts, *vm)
 	} else if v.as.GetVirtualMachine() != nil {
+		if v.as.VMRuntimeSource != nil {
+			if reused, err := v.reuseRuntimeVMVolume(define); reused || err != nil {
+				return err
+			}
+		}
 		if v.as.VMStorageView != nil {
 			for _, resolved := range v.as.VMStorageView.Volumes {
 				if resolved.VolumeID != v.svm.ID || !resolved.Mapped {

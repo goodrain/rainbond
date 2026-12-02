@@ -15145,6 +15145,49 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-runtime.native-storage-spec-sync",
+      "title": "Synchronize existing VM layout without replacing observed storage or reviving deleted media",
+      "title_zh": "Synchronize existing VM layout without replacing observed storage or reviving deleted media",
+      "interface_type": "workflow",
+      "interface": "api.handler.ServiceAction.syncVirtualMachineSpecForService",
+      "code_paths": [
+        "api/handler/k8s_attribute.go",
+        "worker/appm/conversion/vm_runtime_sync.go",
+        "worker/appm/conversion/version.go",
+        "worker/appm/types/v1/v1.go",
+        "worker/appm/volume/share-file.go",
+        "worker/appm/volume/vm_runtime_sync.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/appm/conversion/vm_runtime_sync_test.go",
+          "selector": "TestRuntimeSyncEjectReusesUnmappedISOStorageAndOtherStartupMedia"
+        },
+        {
+          "path": "worker/appm/conversion/vm_runtime_sync_test.go",
+          "selector": "TestInitialISOInitStillRejectsTheSameUnmappedBoundRoot"
+        },
+        {
+          "path": "worker/appm/conversion/vm_runtime_sync_test.go",
+          "selector": "TestRuntimeSyncCannotInventOrAdoptAnUnobservedPersistentSource"
+        },
+        {
+          "path": "worker/appm/conversion/vm_runtime_sync_test.go",
+          "selector": "TestRuntimeSyncDoesNotResurrectDeletedConfigFileCD"
+        },
+        {
+          "path": "worker/appm/conversion/vm_runtime_sync_test.go",
+          "selector": "TestRuntimeSyncHaltedNewDataDiskUsesNormalProvisioningWithoutChangingRoot"
+        },
+        {
+          "path": "api/handler/vm_runtime_sync_storage_fence_test.go",
+          "selector": "TestRuntimeSyncCannotOverwriteAChangedSameUIDPersistentSource"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-runtime.non-root-login-boundary",
       "title": "Reject root VM login before persistence",
       "title_zh": "\u865a\u62df\u673a\u9996\u6b21\u767b\u5f55\u62d2\u7edd root \u5e76\u5728\u6301\u4e45\u5316\u524d\u8fd4\u56de400",

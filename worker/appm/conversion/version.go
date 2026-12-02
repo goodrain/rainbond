@@ -225,6 +225,9 @@ func tenantServiceVersion(as *v1.AppService, dbmanager db.Manager, resolveBindin
 		}
 		labels["kubevirt.io/domain"] = as.GetK8sWorkloadName()
 		bootPath := resolveVMBootPath(as.ExtensionSet, vmDataVolumeTemplates)
+		if as.VMRuntimeSource != nil {
+			bootPath = runtimeSyncBootPath(as)
+		}
 		if err := validateVMBootPath(as.ExtensionSet, bootPath); err != nil {
 			return fmt.Errorf("validate vm boot path failure: %v", err)
 		}
@@ -913,7 +916,7 @@ func createVolumes(as *v1.AppService, version *dbmodel.VersionInfo, envs []corev
 		vol := volume.NewVolumeManager(as, v, nil, version, envs, secrets, dbmanager, false)
 		if vol != nil {
 			if err = vol.CreateVolume(define); err != nil {
-				if as.GetVirtualMachine() != nil && errors.Is(err, volume.ErrInvalidVMRegistryImport) {
+				if as.GetVirtualMachine() != nil && (errors.Is(err, volume.ErrInvalidVMRegistryImport) || as.VMRuntimeSource != nil) {
 					return nil, fmt.Errorf("create VM disk import volume %q: %w", v.VolumeName, err)
 				}
 				logrus.Warningf("service: %s, create volume: %s, error: %+v \n skip it", version.ServiceID, v.VolumeName, err.Error())
