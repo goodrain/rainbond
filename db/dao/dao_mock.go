@@ -5,10 +5,11 @@
 package dao
 
 import (
-	gomock "github.com/golang/mock/gomock"
-	model "github.com/goodrain/rainbond/db/model"
 	reflect "reflect"
 	time "time"
+
+	gomock "github.com/golang/mock/gomock"
+	model "github.com/goodrain/rainbond/db/model"
 )
 
 // MockDao is a mock of Dao interface
@@ -3701,6 +3702,20 @@ func (m *MockEventDao) UpdateModel(arg0 model.Interface) error {
 // UpdateModel indicates an expected call of UpdateModel
 func (mr *MockEventDaoMockRecorder) UpdateModel(arg0 interface{}) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateModel", reflect.TypeOf((*MockEventDao)(nil).UpdateModel), arg0)
+}
+
+// FinalizeVMPredispatchFailure mocks base method.
+func (m *MockEventDao) FinalizeVMPredispatchFailure(version model.VersionInfo, message string, endedAt time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FinalizeVMPredispatchFailure", version, message, endedAt)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// FinalizeVMPredispatchFailure indicates an expected call of FinalizeVMPredispatchFailure.
+func (mr *MockEventDaoMockRecorder) FinalizeVMPredispatchFailure(version, message, endedAt interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FinalizeVMPredispatchFailure", reflect.TypeOf((*MockEventDao)(nil).FinalizeVMPredispatchFailure), version, message, endedAt)
 }
 
 // GetEventByEventID mocks base method

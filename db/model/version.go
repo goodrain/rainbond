@@ -19,6 +19,7 @@
 package model
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -28,6 +29,8 @@ import (
 
 // VersionInfo version info struct
 type VersionInfo struct {
+	// VMSourceMedia is written only after a server-side VM source build succeeds.
+	VMSourceMedia      string `gorm:"column:vm_source_media;size:8;default:''" json:"vm_source_media,omitempty"`
 	ActivationRevision string `gorm:"column:activation_revision;size:64" json:"activation_revision"`
 	Model
 	BuildVersion string `gorm:"column:build_version;size:40" json:"build_version"` //唯一
@@ -53,6 +56,20 @@ type VersionInfo struct {
 	FinalStatus string    `gorm:"column:final_status;size:40" json:"final_status"`
 	FinishTime  time.Time `gorm:"column:finish_time;" json:"finish_time"`
 	PlanVersion string    `gorm:"column:plan_version;size:250" json:"plan_version"`
+}
+
+// UnmarshalJSON deliberately ignores the server-owned media result when versions
+// enter through application imports or other user-supplied metadata. Responses
+// still expose the field through the normal JSON marshaler.
+func (t *VersionInfo) UnmarshalJSON(data []byte) error {
+	type versionJSON VersionInfo
+	var value versionJSON
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*t = VersionInfo(value)
+	t.VMSourceMedia = ""
+	return nil
 }
 
 // VersionInfoCount VersionInfoCount

@@ -577,7 +577,6 @@ func (e *exectorManager) buildFromVM(task *pb.TaskMessage) {
 	v.BuildKitArgs = e.BuildKitArgs
 	v.BuildKitCache = e.BuildKitCache
 	v.kubeClient = e.KubeClient
-	v.Logger.Info("Start with the vm build application task", map[string]string{"step": "builder-exector", "status": "starting"})
 	defer event.GetManager().ReleaseLogger(v.Logger)
 	defer func() {
 		if r := recover(); r != nil {
@@ -589,27 +588,59 @@ func (e *exectorManager) buildFromVM(task *pb.TaskMessage) {
 	defer func() {
 		logrus.Debugf("complete build from source code, consuming time %s", time.Since(start).String())
 	}()
+	// Prove ownership and a pending outcome before logging against this event or
+	// accepting a new execution. Replayed/foreign tasks must not finalize it.
+	if err := v.verifyPendingBuildEvent(true); err != nil {
+		logrus.WithError(err).Error("VM build event identity or pending state is unverified")
+		return
+	}
 	confirmed := false
-	if v.VMImageSource != "" {
-		admission, admissionErr := admitBuild(db.GetManager().DB(), "vm", task.TaskId, task.TaskBody)
-		if admissionErr != nil {
-			v.Logger.Error("VM build blocked by cleanup coordination", map[string]string{"step": "callback", "status": "failure"})
+	dispatchAttempted := false
+	failBeforeDispatch := func(message string) {
+		if dispatchAttempted {
 			return
 		}
-		v.cleanupAdmission = admission
-		defer func() {
-			if err := admission.finish(confirmed); err != nil {
-				logrus.Error("VM build coordination outcome was not persisted")
-			}
-		}()
-
+		if err := v.verifyPendingBuildEvent(false); err != nil {
+			logrus.WithError(err).Error("VM build failure callback suppressed for unverified event")
+			return
+		}
+		v.Logger.Error(message, event.GetCallbackLoggerOption())
+	}
+	admission, admissionErr := admitBuild(db.GetManager().DB(), "vm", task.TaskId, task.TaskBody)
+	if admissionErr != nil {
+		// Admission refusal can mean a finished task or an unknown prior send.
+		// It does not establish an undispatched build failure.
+		logrus.WithError(admissionErr).Error("VM build blocked by cleanup coordination")
+		return
+	}
+	v.cleanupAdmission = admission
+	v.Logger.Info("Start with the vm build application task", map[string]string{"step": "builder-exector", "status": "starting"})
+	defer func() {
+		if err := admission.finish(confirmed); err != nil {
+			logrus.Error("VM build coordination outcome was not persisted")
+		}
+	}()
+	if v.VMImageSource != "" {
 		err := v.RunVMBuild()
 		if err != nil {
 			logrus.Errorf("build from vm error: %v", err)
-			v.Logger.Error(err.Error(), map[string]string{"step": "callback", "status": "failure"})
 			if updateErr := v.UpdateVersionInfo("failure"); updateErr != nil {
 				logrus.Debugf("update vm version info error: %s", updateErr.Error())
 			}
+			failBeforeDispatch(err.Error())
+			return
+		}
+	} else {
+		imageName, err := v.existingImageName()
+		if err == nil {
+			err = v.storeVersionInfo(imageName)
+		}
+		if err != nil {
+			logrus.WithError(err).Error("Existing VM artifact version was not recorded")
+			if updateErr := v.UpdateVersionInfo("failure"); updateErr != nil {
+				logrus.WithError(updateErr).Error("Existing VM failure version was not recorded")
+			}
+			failBeforeDispatch("Existing VM artifact version could not be recorded; deployment was not dispatched")
 			return
 		}
 	}
@@ -617,14 +648,25 @@ func (e *exectorManager) buildFromVM(task *pb.TaskMessage) {
 	for k, u := range v.Configs {
 		configs[k] = u.String()
 	}
-	if err := v.cleanupAdmission.activateVersion(v.ServiceID, v.DeployVersion); err != nil {
-		logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), v.ServiceID)
-		v.Logger.Error("VM version activation rejected; deployment was not dispatched", map[string]string{"step": "callback", "status": "failure"})
+	if err := v.verifyPendingBuildEvent(false); err != nil {
+		logrus.WithError(err).Error("VM activation suppressed for unverified event")
 		return
 	}
+	if err := v.cleanupAdmission.activateVersion(v.ServiceID, v.DeployVersion); err != nil {
+		logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), v.ServiceID)
+		failBeforeDispatch("VM version activation rejected; deployment was not dispatched")
+		return
+	}
+	if err := v.verifyPendingBuildEvent(false); err != nil {
+		logrus.WithError(err).Error("VM dispatch suppressed for unverified event")
+		return
+	}
+	dispatchAttempted = true
 	err := e.sendAction(v.TenantID, v.ServiceID, v.EventID, v.DeployVersion, v.Action, configs, v.Logger)
 	if err != nil {
-		v.Logger.Error("Send upgrade action failed", map[string]string{"step": "callback", "status": "failure"})
+		// The upgrade message may already be accepted. Preserve the real build
+		// success and protective admission instead of overwriting the event.
+		logrus.WithError(err).Error("VM upgrade dispatch outcome is unknown")
 	}
 	confirmed = err == nil
 }

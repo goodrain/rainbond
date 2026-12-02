@@ -627,12 +627,17 @@
 | rainbond.version.commit-message-utf8 | 版本提交信息安全截断并完成构建入库 | active | regression | VersionInfoDaoImpl.AddModel/UpdateModel | db/mysql/dao/version_commit_msg_test.go::TestTruncateVersionCommitMsg<br>db/mysql/dao/version_commit_msg_test.go::TestTruncateVersionCommitMsgMalformedInputDoesNotPanic<br>db/mysql/dao/version_commit_msg_test.go::TestVersionCommitMsgPersistence<br>db/mysql/dao/version_commit_msg_test.go::FuzzTruncateVersionCommitMsg |
 | rainbond.vm-build.buildkit-startup-retry | 增加虚拟机 BuildKit 启动等待次数 | active | regression | builder/sources.buildctlConnectRetriesMax | builder/sources/image_test.go::TestBuildctlConnectRetriesMaxUsesLongerDefaultForVMBuild<br>builder/sources/image_test.go::TestBuildctlConnectRetriesMaxPreservesExplicitEnv |
 | rainbond.vm-build.content-media-routing | 按实际内容选择光驱或磁盘流程并验证运行制品绑定 | active | regression | renderVMSourceDockerfileChecked | builder/exector/vm_image_media_test.go::TestISOContentRenamedAsDiskUsesInstallerMedia<br>builder/exector/vm_image_media_test.go::TestStructuredDiskRenamedAsISOStillRequiresValidationAndBinding<br>builder/exector/vm_image_media_test.go::TestMediaProbeDoesNotBypassDiskDependencyChecks<br>builder/exector/vm_image_media_test.go::TestUnknownAndWrappedMediaKeepExistingBuildRouting<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaDetectsISOWithoutTrustingExtension<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaPrioritizesStructuredDiskMagic<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaKeepsUnknownAndWrappedInputsOnLegacyPath<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaRejectsUnsafeFiles |
+| rainbond.vm-build.definite-predispatch-failure | Finalize exact VM build attempts rejected before queue dispatch | active | regression | api/handler.OperationHandler.build | api/handler/service_vm_predispatch_test.go |
+| rainbond.vm-build.durable-predispatch-event | Durably complete VM builds rejected before queue dispatch | active | regression | api/handler.failVMBuildBeforeDispatch | api/handler/service_vm_predispatch_delivery_test.go<br>db/mysql/dao/event_vm_predispatch_test.go |
+| rainbond.vm-build.empty-upload-cache-recovery | Recover an absent or empty uploaded disk cache without overwriting existing entries | active | regression | builder/sourceutil.ReadLocalPackageDir | builder/sourceutil/local_package_test.go::TestReadLocalPackageDirRecoversEmptyCacheFromStorage<br>builder/sourceutil/local_package_test.go::TestReadLocalPackageDirDownloadFailurePreservesPartialData<br>builder/sourceutil/local_package_test.go::TestReadLocalPackageDirDoesNotDownloadOverNonemptyOrUnreadableSource<br>builder/sourceutil/local_package_test.go::TestReadLocalPackageDirEmptyAfterDownloadIsNotSuccess<br>builder/sourceutil/local_package_test.go::TestReadLocalPackageDirEmptyCacheWithoutStorageIsNotSuccess<br>builder/exector/vm_local_cache_recovery_test.go::TestVMLocalPackagePreparationFeedsRecoveredBytesToBuild |
+| rainbond.vm-build.existing-asset-version | Record an existing VM artifact before version activation and deployment | active | regression | builder/exector.exectorManager.buildFromVM | builder/exector/vm_existing_asset_test.go |
 | rainbond.vm-build.img-content-detection | 校验实际磁盘内容并保留原始扇区交由CDI导入 | active | regression | builder/exector.renderVMDockerfile | builder/exector/build_from_vm_content_test.go::TestVMDiskValidationPreservesGuestContent<br>builder/exector/build_from_vm_content_test.go::TestVMDiskValidationRejectsInvalidOrDependentImages<br>builder/exector/build_from_vm_test.go::TestRenderVMDockerfileRejectsUnsafeFileNames<br>builder/exector/build_from_vm_test.go::TestRenderVMDockerfileRetainsArchiveAndISOPaths |
 | rainbond.vm-build.local-source-boundary | 限制虚拟机本地上传目录的读取和清理范围 | active | regression | sourceutil.ValidateVMLocalPackageSource | builder/sourceutil/vm_local_source_test.go::TestVMLocalSourceOnlyAllowsManagedSingleEventDirectory<br>builder/sourceutil/vm_local_source_test.go::TestVMLocalSourceRejectsAnyDirectorySymlinkOrNonDirectory<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseRejectsUnmanagedLocalPathBeforeReading<br>builder/exector/build_from_vm_test.go::TestRunVMBuildRejectsUnmanagedLocalPathBeforeAnyReadOrCleanup |
 | rainbond.vm-build.native-disk-artifacts | 原格式发布磁盘制品并仅由CDI完成转换 | active | regression | VMBuildItem.vmBuild | builder/exector/build_from_vm_content_test.go::TestVMDiskValidationPreservesGuestContent<br>builder/exector/vm_native_disk_test.go::TestNativeDiskBuildRejectsMissingRuntimeBindingBeforePublication<br>builder/exector/vm_native_disk_test.go::TestNativeDiskArtifactsPreserveFormatForCDI<br>builder/exector/vm_native_disk_test.go::TestNativeDiskRuntimeBindingRetainsSourceFormat<br>builder/sourceutil/vm_disk_format_test.go::TestVMPlainDiskFormatsKeepOpticalAndWrappedMediaSeparate<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseNativeDiskFormats |
 | rainbond.vm-build.native-disk-validation | 在QEMU导入前拒绝VDI和VHD差分盘及无效元数据 | active | regression | sourceutil.InspectVMNativeDiskFile | builder/sourceutil/vm_native_disk_test.go::TestInspectVMNativeDiskAcceptsSelfContainedVDIAndVHD<br>builder/sourceutil/vm_native_disk_test.go::TestInspectVMNativeDiskRejectsDependentAndInvalidVDI<br>builder/sourceutil/vm_native_disk_test.go::TestInspectVMNativeDiskRejectsDependentAndInvalidVHD<br>builder/sourceutil/vm_native_disk_test.go::TestInspectVMNativeDiskPreservesOtherFormatsAndRejectsUnsafeFiles<br>builder/sourceutil/vm_native_disk_test.go::TestInspectVMNativeDiskDoesNotTreatGuestVHDFooterAsContainer<br>builder/sourceutil/vm_wrapper_test.go::TestVMWrapperCannotHideNativeDiskFromPreflight<br>builder/sourceutil/vm_wrapper_test.go::TestVMWrapperKeepsFixedVHDRawCompatibilityBoundary |
 | rainbond.vm-build.retain-failed-build-pod | 保留失败的虚拟机构建 Pod 便于诊断 | active | regression | builder/sources.shouldRetainFailedBuildKitJob | builder/sources/image_test.go::TestShouldRetainFailedBuildKitJobByDefault<br>builder/sources/image_test.go::TestShouldRetainFailedBuildKitJobCanBeDisabled |
 | rainbond.vm-build.safe-url-filename | Decode VM URL basenames without permitting path or Dockerfile injection | active | regression | builder/sourceutil.VMImageFileNameFromURL | builder/sourceutil/vm_image_name_test.go::TestVMImageFileNameFromURL<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseRejectsUnsafeURLBeforeProbe<br>builder/exector/build_from_vm_compat_test.go::TestVMDownloadUsesDecodedURLPathName<br>builder/exector/build_from_vm_compat_test.go::TestVMDownloadRejectsUnsafeURLNamesBeforeRequest |
+| rainbond.vm-build.trusted-source-media | Persist trusted VM source media with the successful artifact | active | regression | builder/exector.VMBuildItem.storeVersionInfo | db/model/version_vm_media_test.go::TestVersionMediaCannotBeImportedFromClientJSON<br>builder/exector/vm_source_media_test.go::TestVMSourceMediaComesFromInspectedBytes<br>builder/exector/vm_source_media_test.go::TestExistingVMInheritsOnlyCurrentSameTenantSuccessfulArtifactMedia<br>builder/exector/vm_source_media_test.go::TestVMSourceMediaAndArtifactCommitTogether<br>api/controller/version_vm_media_test.go::TestWritableBuildVersionCannotForgeVMSourceMedia<br>builder/api/controller/version_vm_media_test.go::TestWritableArtifactPathCannotReuseAnotherArtifactsMedia |
 | rainbond.vm-build.vmdk-runtime-binding | 将已校验磁盘制品绑定到本次任务根盘 | active | regression | VMBuildItem.validateVMDiskRuntimeBinding | builder/exector/vm_disk_binding_test.go::TestVMDKRuntimeConsumerMustUseThisValidatedRegistryImage<br>builder/exector/vm_disk_binding_test.go::TestVMDKBareInternalImageNeverMatchesExternalDockerHub<br>builder/exector/vm_disk_binding_test.go::TestVMDKValidatedRuntimeConsumerRequiresOneRootDisk |
 | rainbond.vm-build.vmdk-self-contained | 校验自包含VMDK并保留原始字节交由CDI导入 | active | regression | VMBuildItem.vmBuild | builder/sourceutil/vmdk_test.go::TestInspectVMDKAcceptsOnlyBoundedSelfContainedSparseImages<br>builder/sourceutil/vmdk_test.go::TestInspectVMDKRejectsDescriptorLegacyAndWrongExtensionPayload<br>builder/sourceutil/vmdk_name_test.go::TestVMDKInputNamesAllowDefaultVMwareNamesWithoutRelaxingDockerNames<br>builder/sourceutil/vm_wrapper_test.go::TestVMWrapperCannotHideVMDKFromPreflight<br>builder/sourceutil/vm_wrapper_test.go::TestVMWrapperRetainsExistingRawAndQCOWArchives<br>builder/sourceutil/vm_wrapper_test.go::TestVMWrapperBoundsNamesTypesAndXZDictionary<br>builder/sourceutil/vm_wrapper_test.go::TestVMWrapperRejectsBzipAndZstdIncludingSkippableFrames<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseAcceptsSingleVMDKURLAndLocalUpload<br>builder/exector/build_from_vm_test.go::TestRenderVMDKValidatesWithoutConvertingDisk<br>builder/exector/build_from_vm_content_test.go::TestVMDKValidationPreservesBytesForRawImport<br>builder/exector/build_from_vm_content_test.go::TestVMDKValidationRejectsParentsAndExternalFilesBeforeQEMU |
 | rainbond.vm-capabilities.password-bootstrap-env-gate | Gate VM password bootstrap capability by environment | active | regression | api.handler.BuildVMCapabilities | api/handler/vm_capability_test.go::TestBuildVMCapabilitiesPasswordBootstrapEnvGate<br>api/controller/vm_capability_test.go::TestVMCapabilityControllerReturnsPasswordBootstrapGate |
@@ -758,6 +763,8 @@
 | rainbond.vm-runtime.definitive-startup-rejection-cleanup | Clean only newly created startup media after definitive VM admission rejection | active | regression | worker/appm/controller.startController.startOne | worker/appm/controller/vm_startup_rejection_test.go |
 | rainbond.vm-runtime.disk-layout-attr-triggers-spec-sync | 将 vm_disk_layout 视为触发 VM 规格同步的属性 | active | regression | api/handler.isVMRuntimeSpecAttribute | api/handler/k8s_attribute_vm_runtime_test.go::TestIsVMRuntimeSpecAttributeIncludesDiskLayout |
 | rainbond.vm-runtime.firmware-identity-preservation | 虚拟机规格同步保留既有固件身份且尊重明确新配置 | active | regression | handler.applyVirtualMachineSpec | api/handler/vm_firmware_identity_test.go |
+| rainbond.vm-runtime.installer-media-selection | Observe nullable native installer selection without claiming guest state | active | regression | api.handler.ServiceAction.GetStatus | api/handler/service_vm_media_test.go::TestVMInstallerMediaSelectionIsNullableNativeTemplateObservation<br>api/handler/service_vm_media_test.go::TestVMStatusIncludesMediaFromTheAlreadyReadNativeVM<br>api/handler/service_vm_media_test.go::TestInstallerStatusJSONPreservesFalseAndOmitsUnknownOrNonVM<br>api/handler/service_vm_media_test.go::TestRealGetStatusProjectsVMInstallerOnlyForVMs |
+| rainbond.vm-runtime.native-storage-spec-sync | Synchronize existing VM layout without replacing observed storage or reviving deleted media | active | regression | api.handler.ServiceAction.syncVirtualMachineSpecForService | worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncEjectReusesUnmappedISOStorageAndOtherStartupMedia<br>worker/appm/conversion/vm_runtime_sync_test.go::TestInitialISOInitStillRejectsTheSameUnmappedBoundRoot<br>worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncCannotInventOrAdoptAnUnobservedPersistentSource<br>worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncDoesNotResurrectDeletedConfigFileCD<br>worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncHaltedNewDataDiskUsesNormalProvisioningWithoutChangingRoot<br>api/handler/vm_runtime_sync_storage_fence_test.go::TestRuntimeSyncCannotOverwriteAChangedSameUIDPersistentSource |
 | rainbond.vm-runtime.non-root-login-boundary | 虚拟机首次登录拒绝 root 并在持久化前返回400 | active | regression | VM first-login username validation | api/controller/vm_login_username_test.go::TestVMRootSSHUsernameReturns400BeforeDatabaseAccess<br>worker/appm/conversion/vm_runtime_test.go::TestValidateVMSSHBootstrap |
 | rainbond.vm-runtime.password-hash-bootstrap | Bootstrap Ubuntu VM password login from a SHA-512-crypt hash | active | regression | worker/appm/conversion.buildVMRuntimeConfig | worker/appm/conversion/vm_runtime_test.go::TestValidateVMLoginBootstrapModes<br>worker/appm/conversion/vm_runtime_test.go::TestBuildVMRuntimeConfigPasswordLoginCloudInit<br>worker/appm/conversion/vm_runtime_test.go::TestVMRuntimeAttributeNamesIncludesLoginPasswordHash<br>worker/appm/conversion/version_vm_test.go::TestVMLoginBootstrapUsesVirtioForRootAndBootstrapDisksOnly |
 | rainbond.vm-runtime.password-hash-input-boundary | Validate VM password hash attributes before persistence | active | regression | api.handler.ServiceAction.ServiceCreate | api/handler/k8s_attribute_test.go::TestVMLoginPasswordHashAttributeAcceptsConsoleStringEncoding<br>api/handler/k8s_attribute_test.go::TestPlainVMLoginPasswordAttributeRejectedBeforePersistence |
@@ -767,6 +774,7 @@
 | rainbond.vm-runtime.ssh-authorized-keys-cloud-init | Inject SSH authorized keys into Linux VM cloud-init | active | regression | worker/appm/conversion.buildVMRuntimeConfig | worker/appm/conversion/vm_runtime_test.go |
 | rainbond.vm-runtime.ssh-authorized-keys-log-redaction | 在虚拟机失败日志中脱敏 cloud-init 输入 | active | regression | worker/appm/controller.startController.logVirtualMachineCreateFailure | worker/appm/controller/start_test.go |
 | rainbond.vm-runtime.stopped-import-status | 磁盘导入中已关闭虚拟机的状态判定 | active | regression | ServiceAction.resolveVMServiceRuntimeStatusWithGuest | api/handler/service_vm_power_status_test.go::TestStoppedImportDoesNotRemainStartingWithoutVMI<br>api/handler/service_vm_power_status_test.go::TestStoppedImportRequiresConfirmedPowerAndAbsentVMI |
+| rainbond.vm-runtime.trusted-source-media | Render verified ISO media without replacing bound VM disks | active | regression | worker/appm/conversion.applyEffectiveVMSourceMedia | worker/appm/conversion/vm_source_media_test.go::TestDetectedISOUnderIMGCreatesInstallerAndIndependentBlankRoot<br>worker/appm/conversion/vm_source_media_test.go::TestDetectedMediaDoesNotReinsertEjectedInstallerOrReplaceMappedDisks<br>worker/appm/conversion/vm_source_media_test.go::TestTrustedMediaRejectsWrongVersionAndConflictingInitialLayout<br>worker/appm/conversion/vm_source_media_test.go::TestDetectedISOPreservesDataImportsAndRejectsAnotherRootArtifact<br>api/handler/vm_source_media_power_test.go::TestOrdinaryPowerPreservesDetectedISOAndManualInstallerRemoval<br>worker/appm/conversion/vm_source_media_test.go::TestVerifiedISOContainerDiskKeepsExactArtifactRegistry<br>worker/appm/conversion/vm_source_media_test.go::TestVerifiedISOCannotReclassifyUnmappedExistingRoot<br>worker/appm/conversion/vm_source_media_resolver_test.go::TestVMSourceMediaDefaultResolverFindsUnprovisionedRootBeforeFirstISO<br>worker/appm/conversion/vm_source_media_resolver_test.go::TestVMSourceMediaBoundRegistryRootKeepsDiskBootWhenSourceBecomesISO |
 | rainbond.vm-runtime.vmdk-persistent-root | 从CDI导入的持久根盘启动VMDK虚拟机 | active | regression | conversion.resolveVMBootPath | worker/appm/conversion/vmdk_runtime_test.go::TestNativeDiskSourcesUseImportedPersistentRoot |
 | rainbond.vm-snapshot.authoritative-readback | 读取持久化快照来源与已接受清单事实 | active | regression | SnapshotEngine.Get/project and VMSnapshotController.GetVMSnapshot | pkg/vmrestore/snapshot_readback_test.go<br>api/controller/vm_snapshot_readback_test.go |
 | rainbond.vm-snapshot.bounded-lifecycle | 虚拟机快照有界流程与持久确认 | active | regression | pkg/vmrestore.SnapshotEngine | pkg/vmrestore/snapshot_engine_test.go::TestRunningSnapshotWorkflowKeepsFenceUntilACKAndObservedPower<br>pkg/vmrestore/snapshot_engine_test.go::TestWrongUIDOrIncompleteManifestCannotResume<br>pkg/vmrestore/snapshot_engine_test.go::TestNativeCreateRequiresStoppedAndRetriesDoNotRepeatCreate<br>pkg/vmrestore/snapshot_engine_test.go::TestCancelWaitsForResidualCleanupAndSourceUnlock<br>pkg/vmrestore/snapshot_engine_test.go::TestUnknownNativeCreateCannotBeCancelledAsIfNothingHappened<br>pkg/vmrestore/snapshot_engine_test.go::TestManagedSnapshotDeleteWaitsForAllChildrenAndPreservesSource<br>pkg/vmrestore/snapshot_engine_test.go::TestCancelAfterManifestACKKeepsValidSnapshotAndStopsResume<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotAuditDoesNotMarkNativeReadyOrHTTPAcceptanceAsSuccess<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotCatalogNameReuseUsesCreationOrder<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotCatalogRejectsMalformedDuplicateAndFutureReceipts<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotACKRejectsReplacedCSIIdentityBeforeFirstACK<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotKeepStoppedPreventsLaterResume<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotACKPinsExactCSIContentAndLogicalPairing<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotNativeProofReadsAreStableAndReadOnly<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotKeepStoppedWaitsForInflightResumeThenObservedHalt<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotConcurrentResumeClaimsOnlyOneStart<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotUnknownResumeKeepsFenceAndCancellationIntent<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotFailedCommandsKeepFenceAndUnconfirmedSteps<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotAuditRejectsDuplicateOrForeignOperationEvent<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotDeleteStillBlocksUnreleasedReceiptReference<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotFinalizeRechecksInflightResumeAtRelease<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotFinalizeRechecksLaterKeepStoppedDecision<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotFinalizeWithUnchangedControlRevisionCompletes<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotFinalizeRechecksFinalObservationNativeProof<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotCancelCannotReleaseFenceDuringLateNativeCreate<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotStaleCancelCannotDeleteDurablyACKedSnapshot<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotManagedDeleteCannotCompleteWhileRPCUnsettled<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotConcurrentCreateClaimsOnlyOneRPC<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotLateCreateSettlesBeforeCleanupAndCancelledACK<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotCleanupChoiceRejectsLaterReadyACKAndCreate<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotUnknownHaltAndDeleteNeverRetryOrCompleteOnAbsence<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotAcceptedHaltMustBeObservedBeforeCancellationResume<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotStaleReadyACKCannotCrossCleanupSelection<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotIdempotencyAndPendingHaltProtectSideEffects<br>pkg/vmrestore/snapshot_engine_test.go::TestSnapshotDeleteAndListRejectInvalidTerminalRequests |
@@ -7100,6 +7108,46 @@
 - 代码路径: `builder/sourceutil/vm_image_media.go`, `builder/exector/build_from_vm.go`
 - 测试路径: `builder/exector/vm_image_media_test.go::TestISOContentRenamedAsDiskUsesInstallerMedia`, `builder/exector/vm_image_media_test.go::TestStructuredDiskRenamedAsISOStillRequiresValidationAndBinding`, `builder/exector/vm_image_media_test.go::TestMediaProbeDoesNotBypassDiskDependencyChecks`, `builder/exector/vm_image_media_test.go::TestUnknownAndWrappedMediaKeepExistingBuildRouting`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaDetectsISOWithoutTrustingExtension`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaPrioritizesStructuredDiskMagic`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaKeepsUnknownAndWrappedInputsOnLegacyPath`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaRejectsUnsafeFiles`
 
+### Finalize exact VM build attempts rejected before queue dispatch
+
+- Capability ID: `rainbond.vm-build.definite-predispatch-failure`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.OperationHandler.build`
+- 代码路径: `api/handler/service_operation.go`
+- 测试路径: `api/handler/service_vm_predispatch_test.go`
+
+### Durably complete VM builds rejected before queue dispatch
+
+- Capability ID: `rainbond.vm-build.durable-predispatch-event`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.failVMBuildBeforeDispatch`
+- 代码路径: `api/handler/service_operation.go`, `db/dao/dao.go`, `db/mysql/dao/event.go`
+- 测试路径: `api/handler/service_vm_predispatch_delivery_test.go`, `db/mysql/dao/event_vm_predispatch_test.go`
+
+### Recover an absent or empty uploaded disk cache without overwriting existing entries
+
+- Capability ID: `rainbond.vm-build.empty-upload-cache-recovery`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `builder/sourceutil.ReadLocalPackageDir`
+- 代码路径: `builder/sourceutil/local_package.go`, `builder/exector/build_from_vm.go`
+- 测试路径: `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirRecoversEmptyCacheFromStorage`, `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirDownloadFailurePreservesPartialData`, `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirDoesNotDownloadOverNonemptyOrUnreadableSource`, `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirEmptyAfterDownloadIsNotSuccess`, `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirEmptyCacheWithoutStorageIsNotSuccess`, `builder/exector/vm_local_cache_recovery_test.go::TestVMLocalPackagePreparationFeedsRecoveredBytesToBuild`
+
+### Record an existing VM artifact before version activation and deployment
+
+- Capability ID: `rainbond.vm-build.existing-asset-version`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/exector.exectorManager.buildFromVM`
+- 代码路径: `builder/exector/exector.go`, `builder/exector/build_from_vm.go`
+- 测试路径: `builder/exector/vm_existing_asset_test.go`
+
 ### 校验实际磁盘内容并保留原始扇区交由CDI导入
 
 - Capability ID: `rainbond.vm-build.img-content-detection`
@@ -7159,6 +7207,16 @@
 - 业务入口: `builder/sourceutil.VMImageFileNameFromURL`
 - 代码路径: `builder/sourceutil/vm_image_name.go`, `builder/parser/vm_service.go`, `builder/exector/build_from_vm.go`
 - 测试路径: `builder/sourceutil/vm_image_name_test.go::TestVMImageFileNameFromURL`, `builder/parser/vm_service_compat_test.go::TestVMServiceParseRejectsUnsafeURLBeforeProbe`, `builder/exector/build_from_vm_compat_test.go::TestVMDownloadUsesDecodedURLPathName`, `builder/exector/build_from_vm_compat_test.go::TestVMDownloadRejectsUnsafeURLNamesBeforeRequest`
+
+### Persist trusted VM source media with the successful artifact
+
+- Capability ID: `rainbond.vm-build.trusted-source-media`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/exector.VMBuildItem.storeVersionInfo`
+- 代码路径: `builder/exector/build_from_vm.go`, `db/model/version.go`, `db/mysql/dao/version.go`, `api/model/service_model.go`, `builder/api/controller/versionController.go`
+- 测试路径: `db/model/version_vm_media_test.go::TestVersionMediaCannotBeImportedFromClientJSON`, `builder/exector/vm_source_media_test.go::TestVMSourceMediaComesFromInspectedBytes`, `builder/exector/vm_source_media_test.go::TestExistingVMInheritsOnlyCurrentSameTenantSuccessfulArtifactMedia`, `builder/exector/vm_source_media_test.go::TestVMSourceMediaAndArtifactCommitTogether`, `api/controller/version_vm_media_test.go::TestWritableBuildVersionCannotForgeVMSourceMedia`, `builder/api/controller/version_vm_media_test.go::TestWritableArtifactPathCannotReuseAnotherArtifactsMedia`
 
 ### 将已校验磁盘制品绑定到本次任务根盘
 
@@ -8410,6 +8468,26 @@
 - 代码路径: `api/handler/k8s_attribute.go`
 - 测试路径: `api/handler/vm_firmware_identity_test.go`
 
+### Observe nullable native installer selection without claiming guest state
+
+- Capability ID: `rainbond.vm-runtime.installer-media-selection`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `api.handler.ServiceAction.GetStatus`
+- 代码路径: `api/model/model.go`, `api/handler/service.go`, `api/handler/service_vm_media.go`
+- 测试路径: `api/handler/service_vm_media_test.go::TestVMInstallerMediaSelectionIsNullableNativeTemplateObservation`, `api/handler/service_vm_media_test.go::TestVMStatusIncludesMediaFromTheAlreadyReadNativeVM`, `api/handler/service_vm_media_test.go::TestInstallerStatusJSONPreservesFalseAndOmitsUnknownOrNonVM`, `api/handler/service_vm_media_test.go::TestRealGetStatusProjectsVMInstallerOnlyForVMs`
+
+### Synchronize existing VM layout without replacing observed storage or reviving deleted media
+
+- Capability ID: `rainbond.vm-runtime.native-storage-spec-sync`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api.handler.ServiceAction.syncVirtualMachineSpecForService`
+- 代码路径: `api/handler/k8s_attribute.go`, `worker/appm/conversion/vm_runtime_sync.go`, `worker/appm/conversion/version.go`, `worker/appm/types/v1/v1.go`, `worker/appm/volume/share-file.go`, `worker/appm/volume/vm_runtime_sync.go`
+- 测试路径: `worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncEjectReusesUnmappedISOStorageAndOtherStartupMedia`, `worker/appm/conversion/vm_runtime_sync_test.go::TestInitialISOInitStillRejectsTheSameUnmappedBoundRoot`, `worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncCannotInventOrAdoptAnUnobservedPersistentSource`, `worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncDoesNotResurrectDeletedConfigFileCD`, `worker/appm/conversion/vm_runtime_sync_test.go::TestRuntimeSyncHaltedNewDataDiskUsesNormalProvisioningWithoutChangingRoot`, `api/handler/vm_runtime_sync_storage_fence_test.go::TestRuntimeSyncCannotOverwriteAChangedSameUIDPersistentSource`
+
 ### 虚拟机首次登录拒绝 root 并在持久化前返回400
 
 - Capability ID: `rainbond.vm-runtime.non-root-login-boundary`
@@ -8499,6 +8577,16 @@
 - 业务入口: `ServiceAction.resolveVMServiceRuntimeStatusWithGuest`
 - 代码路径: `api/handler/service.go`
 - 测试路径: `api/handler/service_vm_power_status_test.go::TestStoppedImportDoesNotRemainStartingWithoutVMI`, `api/handler/service_vm_power_status_test.go::TestStoppedImportRequiresConfirmedPowerAndAbsentVMI`
+
+### Render verified ISO media without replacing bound VM disks
+
+- Capability ID: `rainbond.vm-runtime.trusted-source-media`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/appm/conversion.applyEffectiveVMSourceMedia`
+- 代码路径: `worker/appm/conversion/vm_source_media.go`, `worker/appm/conversion/version.go`, `worker/appm/volume/vm_source_media.go`, `worker/appm/volume/share-file.go`, `worker/appm/conversion/vm_restore_binding.go`
+- 测试路径: `worker/appm/conversion/vm_source_media_test.go::TestDetectedISOUnderIMGCreatesInstallerAndIndependentBlankRoot`, `worker/appm/conversion/vm_source_media_test.go::TestDetectedMediaDoesNotReinsertEjectedInstallerOrReplaceMappedDisks`, `worker/appm/conversion/vm_source_media_test.go::TestTrustedMediaRejectsWrongVersionAndConflictingInitialLayout`, `worker/appm/conversion/vm_source_media_test.go::TestDetectedISOPreservesDataImportsAndRejectsAnotherRootArtifact`, `api/handler/vm_source_media_power_test.go::TestOrdinaryPowerPreservesDetectedISOAndManualInstallerRemoval`, `worker/appm/conversion/vm_source_media_test.go::TestVerifiedISOContainerDiskKeepsExactArtifactRegistry`, `worker/appm/conversion/vm_source_media_test.go::TestVerifiedISOCannotReclassifyUnmappedExistingRoot`, `worker/appm/conversion/vm_source_media_resolver_test.go::TestVMSourceMediaDefaultResolverFindsUnprovisionedRootBeforeFirstISO`, `worker/appm/conversion/vm_source_media_resolver_test.go::TestVMSourceMediaBoundRegistryRootKeepsDiskBootWhenSourceBecomesISO`
 
 ### 从CDI导入的持久根盘启动VMDK虚拟机
 
