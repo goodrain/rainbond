@@ -330,13 +330,29 @@ def require_new_image(target):
 
 
 def archive_images(images, output):
-    # skopeo's OCI layout preserves all blobs and fixed digests. ctr can import it without a daemon build.
+    # Skopeo's docker transport rejects tag+digest references. Its source is
+    # canonical repo@digest; the OCI consumer name retains the original tag.
+    if not isinstance(images, dict) or not images:
+        raise ValueError('image archive requires nonempty digest-pinned inputs')
+    references = []
+    for _, image in sorted(images.items()):
+        if not isinstance(image, str) or image.count('@') != 1:
+            raise ValueError('image archive input must be pinned by SHA256 digest')
+        reference, checksum = image.rsplit('@', 1)
+        if not reference or not DIGEST.fullmatch(checksum):
+            raise ValueError('image archive input must be pinned by SHA256 digest')
+        repository = reference
+        if reference.rfind(':') > reference.rfind('/'):
+            repository = reference.rsplit(':', 1)[0]
+        if not repository:
+            raise ValueError('image archive input has no repository')
+        references.append((reference, repository + '@' + checksum))
+    # The OCI layout preserves all blobs and fixed digests for containerd.
     with tempfile.TemporaryDirectory() as tmp:
         layout = Path(tmp) / 'oci'
-        for name, image in sorted(images.items()):
-            reference = image.split('@')[0]
+        for reference, source in references:
             run(['skopeo', 'copy', '--all', '--preserve-digests',
-                 'docker://' + image, f'oci:{layout}:{reference}'])
+                 'docker://' + source, f'oci:{layout}:{reference}'])
         # containerd reads io.containerd.image.name; keep the original names and
         # index digests so mixed-architecture registries cannot overwrite a tag
         # with the other architecture's child manifest.
@@ -593,6 +609,31 @@ def summary(args):
     Path(args.output).write_text('\n'.join(lines) + '\n')
 
 
+# tosutil's documented exit 6 means a command execution error, not absence.
+# Its SDK prints StatusCode=404 / StatusCode:404, while CLI versions also print
+# Http status [404]. Match labelled protocol fields, never a number in a URL.
+def _tos_stat_is_missing(error):
+    if error.returncode != 6:
+        return False
+    def text(value):
+        if value is None:
+            return ''
+        return value.decode('utf-8', errors='replace') if isinstance(value, bytes) else str(value)
+    message = text(error.output) + '\n' + text(error.stderr)
+    statuses = re.findall(
+        r'(?i)(?:^|(?<=[\s{,]))(?:http(?:\s+(?:status(?:\s*code)?|code))?|status(?:\s*code)?)'
+        r'\s*(?:[:=\[]\s*|\s+)([1-5][0-9]{2})(?![0-9])', message)
+    statuses += re.findall(r'(?im)^\s*HTTP/[0-9](?:\.[0-9])?\s+([1-5][0-9]{2})(?![0-9])', message)
+    if not statuses or set(statuses) != {'404'}:
+        return False
+    codes = re.findall(
+        r'(?i)(?<![\w/])["\']?(?:error\s*code|code)["\']?\s*'
+        r'(?:[:=]\s*|\[\s*)["\']?([a-z][a-z0-9]+)', message)
+    # Both NoSuchBucket and NoSuchKey use HTTP 404. An explicit different
+    # service error (including auth errors) must never permit an upload.
+    return all(code.lower() in ('nosuchkey', 'notfound') for code in codes)
+
+
 def upload_verified(source, destination, tosutil):
     options = ['-conf=' + os.environ['TOSUTIL_CONFIG']] if os.environ.get('TOSUTIL_CONFIG') else []
     with tempfile.TemporaryDirectory() as tmp:
@@ -600,7 +641,7 @@ def upload_verified(source, destination, tosutil):
         try:
             run([tosutil, 'stat', destination, *options])
         except subprocess.CalledProcessError as error:
-            if not any(marker in error.stderr + error.output for marker in ('NoSuchKey', 'status [404]', 'StatusCode: 404')):
+            if not _tos_stat_is_missing(error):
                 raise
             run([tosutil, 'cp', source, destination, '-vchecksum', *options])
         else:

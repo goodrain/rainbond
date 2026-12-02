@@ -89,6 +89,72 @@ class SnapshotTests(unittest.TestCase):
                     release.upload_verified(source, 'tos://test/releases/abc/file', 'tosutil')
             self.assertFalse(any(c[1] == 'cp' and c[2] == str(source) for c in calls))
 
+    def test_tos_stat_http404_formats_allow_new_object_upload_and_readback(self):
+        formats = [
+            'Error: Http status [404]',
+            'Error: Http status code [404]',
+            'tos: unexpected status code error: StatusCode=404, ExpectedCodes=[200]',
+            'tos.UnexpectedStatusCodeError{StatusCode:404, ExpectedCodes:[200]}',
+            'HTTP/1.1 404 Not Found',
+            'StatusCode=404, Code=NoSuchKey',
+        ]
+        for message in formats:
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder) / 'artifact'
+                source.write_bytes(b'verified content')
+                calls = []
+                def command(args):
+                    calls.append(args)
+                    if args[1] == 'stat':
+                        raise subprocess.CalledProcessError(6, args, output=message, stderr=None)
+                    if args[1] == 'cp' and str(args[2]).startswith('tos://'):
+                        Path(args[3]).write_bytes(source.read_bytes())
+                    return ''
+                with patch.object(release, 'run', command):
+                    release.upload_verified(source, 'tos://test/releases/snapshot/file', 'tosutil')
+                self.assertEqual([args[1] for args in calls], ['stat', 'cp', 'cp'])
+                self.assertEqual(calls[1][2], source)
+                self.assertEqual(calls[1][3], calls[2][2])
+
+    def test_tos_stat_failure_never_guesses_absence_from_exit_code_or_url(self):
+        failures = [
+            (6, '', ''),
+            (6, 'command failed', ''),
+            (6, 'Http status [403]', ''),
+            (6, 'StatusCode=503, Code=ServiceUnavailable', ''),
+            (6, 'StatusCode=404, Code=NoSuchBucket', ''),
+            (6, 'StatusCode=404, Code=AccessDenied', ''),
+            (6, 'StatusCode=404\nHttp status [403]', ''),
+            (6, 'connection refused https://example.invalid/StatusCode=404', ''),
+            (6, 'connection refused https://example.invalid/?StatusCode=404', ''),
+            (6, 'AccessDenied: tos://bucket/NoSuchKey', ''),
+            (6, 'Http status [4040]', ''),
+            (5, 'configuration initialization failed', 'StatusCode=404'),
+        ]
+        for code, stdout, stderr in failures:
+            with self.subTest(code=code, stdout=stdout, stderr=stderr), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder) / 'artifact'
+                source.write_bytes(b'artifact')
+                error = subprocess.CalledProcessError(code, ['tosutil', 'stat'], output=stdout, stderr=stderr)
+                with patch.object(release, 'run', side_effect=error) as command:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        release.upload_verified(source, 'tos://test/releases/snapshot/file', 'tosutil')
+                self.assertEqual(command.call_count, 1)
+
+    def test_tos_new_object_upload_still_rejects_bad_readback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'artifact'
+            source.write_bytes(b'expected')
+            def command(args):
+                if args[1] == 'stat':
+                    raise subprocess.CalledProcessError(6, args, output='', stderr='StatusCode=404')
+                if args[1] == 'cp' and str(args[2]).startswith('tos://'):
+                    Path(args[3]).write_bytes(b'corrupted')
+                return ''
+            with patch.object(release, 'run', command):
+                with self.assertRaisesRegex(ValueError, 'readback checksum'):
+                    release.upload_verified(source, 'tos://test/releases/snapshot/file', 'tosutil')
+
     def test_cli_dispatches_readonly_and_preparation_phases_without_shell(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = Path(tmp) / 'release.json'
