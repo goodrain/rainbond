@@ -51,17 +51,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 hack/cnb-release/release.py resolve --release v0.0.0-release --registry localhost/rainbond --public-base https://buildpack.rainbond.com/cnb --output "$CNB_DIAGNOSTIC_DIR/lock.json"
+          python3 hack/cnb-release/release.py resolve --release v0.0.0-release --registry 127.0.0.1/rainbond --public-base https://buildpack.rainbond.com/cnb --output "$CNB_DIAGNOSTIC_DIR/lock.json"
           python3 - <<'PY_LOCK'
           import json, os, re
           from pathlib import Path
           lock = json.loads((Path(os.environ['CNB_DIAGNOSTIC_DIR'])/'lock.json').read_text())
-          if lock['registry'] != 'localhost/rainbond' or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', lock['go_version']):
+          if lock['registry'] != '127.0.0.1/rainbond' or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', lock['go_version']):
               raise SystemExit('diagnostic requires the unchanged production lock and a stable Go toolchain')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('go='+lock['go_version']+'\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('Production dependency snapshot: `'+lock['snapshot']+'`; Go: `'+lock['go_version']+'`.\n')
+          print('Resolved public PNPM commits: ' + json.dumps({name: lock['sources'][name]['commit'] for name in ('pnpm-install', 'pnpm-start')}, sort_keys=True))
           PY_LOCK
       - name: Select the actual locked Go toolchain
         uses: actions/setup-go@v5
@@ -183,7 +184,7 @@ jobs:
                   manifest = json.loads(manifest_path.read_text())
                   summary.write('| Actual image | Fixed reference | Linux architectures |\n| --- | --- | --- |\n')
                   for role, image in sorted(manifest['images'].items()):
-                      if role != 'buildkit' and not image.startswith('localhost/rainbond/'):
+                      if role != 'buildkit' and not image.startswith('127.0.0.1/rainbond/'):
                           raise SystemExit('candidate writes escaped the local diagnostic namespace')
                       summary.write('| '+role+' | `'+image+'` | '+', '.join(manifest['image_architectures'][role])+' |\n')
                   summary.write('\n| Actual language | Selected default | Linux architectures |\n| --- | --- | --- |\n')
