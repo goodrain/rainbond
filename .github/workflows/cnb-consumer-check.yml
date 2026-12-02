@@ -1,0 +1,294 @@
+name: diagnostic-cnb-real-consumer
+
+on:
+  push:
+    branches:
+      - codex/cnb-browser-import-rainbond
+    paths:
+      - .github/workflows/cnb-consumer-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnb-consumer-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  consumer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        containerd: [default-1.7-line, hosted]
+    steps:
+      - name: Checkout fixed product archive implementation
+        uses: actions/checkout@v4
+        with:
+          ref: 0a37d46bb75c89383c379e5396d43bc922529ace
+          path: product
+          persist-credentials: false
+      - name: Checkout fixed merged ROI consumer commands
+        uses: actions/checkout@v4
+        with:
+          repository: goodrain/roi
+          ref: e85811d83676d91587516ccaec3fee566fc85210
+          path: roi
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+      - name: Install transport and temporary registry implementation
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y skopeo
+          go install github.com/google/go-containerregistry/cmd/registry@v0.20.7
+      - name: Select isolated containerd executables without changing the host installation
+        env:
+          CONTAINERD_CASE: ${{ matrix.containerd }}
+        run: |
+          set -euo pipefail
+          if [ "$CONTAINERD_CASE" = hosted ]; then
+            command -v ctr
+            command -v containerd
+            echo "TASK_CTR=$(command -v ctr)" >> "$GITHUB_ENV"
+            echo "TASK_CONTAINERD=$(command -v containerd)" >> "$GITHUB_ENV"
+          else
+            task_bin_dir="$RUNNER_TEMP/cnb-default-containerd"
+            mkdir -p "$task_bin_dir"
+            # The default ROI RKE2 v1.30.4+rke2r1 packages containerd
+            # v1.7.20-k3s1. Test the matching upstream patch line separately
+            # from whatever version the hosted runner happens to contain.
+            task_archive=containerd-1.7.20-linux-amd64.tar.gz
+            task_url="https://github.com/containerd/containerd/releases/download/v1.7.20/$task_archive"
+            curl --fail --silent --show-error --location "$task_url" --output "$task_bin_dir/$task_archive"
+            curl --fail --silent --show-error --location "$task_url.sha256sum" --output "$task_bin_dir/$task_archive.sha256sum"
+            (cd "$task_bin_dir" && sha256sum --check "$task_archive.sha256sum")
+            tar -xzf "$task_bin_dir/$task_archive" -C "$task_bin_dir" bin/ctr bin/containerd
+            echo "TASK_CTR=$task_bin_dir/bin/ctr" >> "$GITHUB_ENV"
+            echo "TASK_CONTAINERD=$task_bin_dir/bin/containerd" >> "$GITHUB_ENV"
+          fi
+      - name: Import, publish and cold-fetch the full index through an actual local registry
+        env:
+          CONTAINERD_CASE: ${{ matrix.containerd }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY_CONSUMER'
+          import gzip, hashlib, json, os, re, shutil, subprocess, sys, time, urllib.request
+          from pathlib import Path
+          sys.path.insert(0, str(Path('product/hack/cnb-release').resolve()))
+          import release
+
+          work = Path(os.environ['RUNNER_TEMP']) / 'cnb-consumer-diagnostic'
+          work.mkdir(mode=0o700)
+          summary_path = Path(os.environ['GITHUB_STEP_SUMMARY'])
+          def note(message):
+              print(message, flush=True)
+              with summary_path.open('a') as stream:
+                  stream.write(message + '\n')
+          def checked(command, *, label, **kwargs):
+              result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs)
+              if result.returncode:
+                  # All commands use only public inputs/local fixture data. Do
+                  # not print command environments or authentication contents.
+                  error = result.stderr.decode(errors='replace')[:4000]
+                  raise RuntimeError(label + ' failed (exit ' + str(result.returncode) + '): ' + error)
+              return result.stdout
+          def dg(data):
+              return 'sha256:' + hashlib.sha256(data).hexdigest()
+
+          roi = Path('roi/internal/sourcebuild/cnb_release.go').read_text()
+          service = Path('roi/internal/sourcebuild/service.go').read_text()
+          if ('images import --all-platforms --no-unpack -' not in roi
+                  or ' images push ' not in roi or ' content fetch --all-platforms ' not in roi
+                  or '--plain-http ' not in service):
+              raise RuntimeError('fixed ROI consumer command contract changed; update the diagnostic explicitly')
+          version = checked([os.environ['TASK_CONTAINERD'], '--version'], label='containerd version').decode().strip()
+          note('### Real ROI multiarch consumer: ' + os.environ['CONTAINERD_CASE'] + '\n')
+          note('Containerd: `' + version + '`; ROI: `e85811d83676d91587516ccaec3fee566fc85210`; product: `0a37d46bb75c89383c379e5396d43bc922529ace`.')
+          daemons, handles, registry_process = [], [], None
+          registry = shutil.which('registry')
+          if not registry:
+              raise RuntimeError('pinned temporary registry executable was not installed')
+          try:
+              registry_log = (work/'registry.log').open('wb')
+              handles.append(registry_log)
+              registry_process = subprocess.Popen([registry, '-port=0'], stdout=registry_log, stderr=subprocess.STDOUT)
+              port = None
+              for _ in range(100):
+                  log = (work/'registry.log').read_text(errors='replace')
+                  found = re.search(r'serving on port ([0-9]+)', log)
+                  if found:
+                      port = int(found.group(1))
+                      break
+                  if registry_process.poll() is not None:
+                      raise RuntimeError('isolated registry stopped during startup')
+                  time.sleep(0.1)
+              if port is None:
+                  raise RuntimeError('isolated registry did not announce its loopback port')
+              base = 'http://localhost:' + str(port)
+              with urllib.request.urlopen(base+'/v2/', timeout=10) as response:
+                  if response.status != 200:
+                      raise RuntimeError('isolated registry failed its protocol readiness probe')
+
+              def start_daemon(name):
+                  directory = work / name
+                  directory.mkdir(mode=0o700)
+                  configuration = ('version = 2\nroot = '+json.dumps(str(directory/'root'))+'\nstate = '+json.dumps(str(directory/'state'))+
+                      '\ndisabled_plugins = ["io.containerd.grpc.v1.cri", "io.containerd.cri.v1.images", "io.containerd.cri.v1.runtime"]\n[grpc]\naddress = '+json.dumps(str(directory/'containerd.sock'))+'\n')
+                  (directory/'config.toml').write_text(configuration)
+                  log = (directory/'daemon.log').open('wb')
+                  handles.append(log)
+                  process = subprocess.Popen(['sudo', 'sh', '-c', 'printf "%s" "$$" > "$1"; shift; exec "$@"', '_',
+                      str(directory/'daemon.pid'), os.environ['TASK_CONTAINERD'], '--config', str(directory/'config.toml'), '--log-level', 'error'],
+                      stdout=log, stderr=subprocess.STDOUT)
+                  daemons.append((process, directory))
+                  command = ['sudo', os.environ['TASK_CTR'], '--address', str(directory/'containerd.sock'), '--namespace', 'cnb-consumer-check']
+                  for _ in range(100):
+                      if subprocess.run(command+['version'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                          return command
+                      if process.poll() is not None:
+                          break
+                      time.sleep(0.1)
+                  raise RuntimeError(name+' private daemon startup failed: '+(directory/'daemon.log').read_text(errors='replace')[:4000])
+
+              producer, consumer = start_daemon('producer'), start_daemon('consumer')
+              source = 'docker.io/library/alpine:3.20.3'
+              original = checked(['skopeo', 'inspect', '--raw', 'docker://'+source], label='public index discovery')
+              index = json.loads(original)
+              expected = dg(original)
+              selected = {}
+              for architecture in ('amd64', 'arm64'):
+                  choices = [item for item in index.get('manifests', []) if item.get('platform', {}).get('os')=='linux' and item.get('platform', {}).get('architecture')==architecture]
+                  if len(choices) != 1:
+                      raise RuntimeError('public fixture does not have one verified linux/'+architecture+' manifest')
+                  selected[architecture] = choices[0]
+              archive = work/'cnb-images-all.tar.gz'
+              release.archive_images({'run':source+'@'+expected}, archive)
+              decompressor = subprocess.Popen(['gzip', '-dc', str(archive)], stdout=subprocess.PIPE)
+              try:
+                  checked(producer+['images', 'import', '--all-platforms', '--no-unpack', '-'], label='product full OCI import', stdin=decompressor.stdout)
+              finally:
+                  decompressor.stdout.close()
+                  decompressed = decompressor.wait()
+              if decompressed:
+                  raise RuntimeError('actual product archive decompression failed')
+              target = 'localhost:'+str(port)+'/cnb/alpine:fixed-snapshot'
+              # These are the actual ROI consumer verbs/flags. No push platform
+              # filter or invented --all-platforms push option is added.
+              checked(producer+['images', 'tag', '--force', source, target], label='ROI image tag')
+              checked(producer+['images', 'push', '--plain-http', '--user', 'fixture-user:unused-placeholder', target], label='ROI unfiltered index push')
+
+              def image_digest(command, name):
+                  output = checked(command+['images', 'ls', 'name=='+name], label='ROI image digest lookup').decode()
+                  rows = [line.split() for line in output.splitlines()[1:] if line.strip()]
+                  if len(rows) != 1 or rows[0][0] != name:
+                      raise RuntimeError('image alias was absent or ambiguous after the actual consumer operation')
+                  return rows[0][2]
+              if image_digest(producer, target) != expected:
+                  raise RuntimeError('producer tag no longer points to its original index')
+              root = '/v2/cnb/alpine/'
+              headers = {'Accept':'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'}
+              def http_get(descriptor):
+                  media = descriptor.get('mediaType', '')
+                  kind = 'manifests/' if ('manifest' in media or 'index' in media) else 'blobs/'
+                  with urllib.request.urlopen(urllib.request.Request(base+root+kind+descriptor['digest'], headers=headers), timeout=30) as response:
+                      return response.read()
+              def content_get(command, descriptor):
+                  return checked(command+['content', 'get', descriptor['digest']], label='cold consumer content lookup')
+              def verify_tree(reader):
+                  seen = set()
+                  def visit(descriptor):
+                      digest = descriptor['digest']
+                      if digest in seen:
+                          return
+                      data = reader(descriptor)
+                      if dg(data) != digest or len(data) != descriptor['size']:
+                          raise RuntimeError('actual registry/content blob has an incorrect hash or size')
+                      seen.add(digest)
+                      media = descriptor.get('mediaType', '')
+                      if 'manifest' in media or 'index' in media:
+                          document = json.loads(data)
+                          children = document.get('manifests', []) + document.get('layers', [])
+                          if document.get('config'):
+                              children.append(document['config'])
+                          for child in children:
+                              visit(child)
+                  visit({'digest':expected, 'size':len(original), 'mediaType':index['mediaType']})
+                  for architecture, descriptor in selected.items():
+                      image = json.loads(reader(descriptor))
+                      config = json.loads(reader(image['config']))
+                      if config.get('os') != 'linux' or config.get('architecture') != architecture:
+                          raise RuntimeError('platform descriptor and actual fetched config disagree')
+                  return len(seen)
+              with urllib.request.urlopen(urllib.request.Request(base+root+'manifests/fixed-snapshot', headers=headers), timeout=30) as response:
+                  if dg(response.read()) != expected:
+                      raise RuntimeError('remote tag was reduced to a platform child or changed index bytes')
+              remote_blobs = verify_tree(http_get)
+              note('- Actual local Registry kept original index `'+expected+'`, both linux/amd64 and linux/arm64, and all '+str(remote_blobs)+' referenced blobs.')
+              before = checked(consumer+['images', 'ls', '-q'], label='empty consumer image store').decode()
+              if before.strip():
+                  raise RuntimeError('cold consumer unexpectedly contained an image before remote fetch')
+              fetch = consumer+['content', 'fetch', '--all-platforms', '--plain-http', '--user', 'fixture-user:unused-placeholder', target]
+              checked(fetch, label='ROI cold content fetch --all-platforms')
+              if image_digest(consumer, target) != expected:
+                  raise RuntimeError('cold remote fetch did not register the original index alias')
+              fetched_blobs = verify_tree(lambda descriptor: content_get(consumer, descriptor))
+              note('- Empty independent consumer fetched the same index and all '+str(fetched_blobs)+' blobs through `ctr content fetch --all-platforms`; both actual platform configs match.')
+
+              # A deliberately changed LOCAL fixture tag proves remote Resolve
+              # is performed even after the original index is cached. The real
+              # ROI digest comparison must reject this observed child digest.
+              child = selected['amd64']
+              child_bytes = http_get(child)
+              change = urllib.request.Request(base+root+'manifests/fixed-snapshot', data=child_bytes,
+                  headers={'Content-Type':child['mediaType']}, method='PUT')
+              with urllib.request.urlopen(change, timeout=30):
+                  pass
+              checked(fetch, label='cached fetch after controlled local tag drift')
+              if image_digest(consumer, target) != child['digest'] or child['digest'] == expected:
+                  raise RuntimeError('cached alias hid the controlled remote tag drift')
+              restore = urllib.request.Request(base+root+'manifests/fixed-snapshot', data=original,
+                  headers={'Content-Type':index['mediaType']}, method='PUT')
+              with urllib.request.urlopen(restore, timeout=30):
+                  pass
+              checked(fetch, label='fetch restored original local index')
+              if image_digest(consumer, target) != expected:
+                  raise RuntimeError('restored full index did not replace the changed local alias')
+              verify_tree(lambda descriptor: content_get(consumer, descriptor))
+              note('- Cached fetch resolved an intentionally changed local tag, exposing a digest mismatch; restoring the original index restored both-platform verification.')
+              push_help = checked(producer+['images', 'push', '--help'], label='push CLI capability check').decode()
+              fetch_help = checked(producer+['content', 'fetch', '--help'], label='fetch CLI capability check').decode()
+              if '--all-platforms' in push_help or '--all-platforms' not in fetch_help:
+                  raise RuntimeError('unexpected actual CLI flags; review command compatibility')
+              if re.search(r'\bv2\.', version):
+                  boundary = subprocess.run(producer+['images', 'push', '--skip-verify', '--user', 'fixture-user:unused-placeholder', target], capture_output=True)
+                  if boundary.returncode and b'requires "--local"' in boundary.stderr:
+                      note('- Containerd 2.x TLS skip-verification compatibility boundary confirmed: push requires explicit `--local`; production TLS settings were not changed.')
+              note('**Passed actual OCI import → tag → full-index push → empty-store all-platform fetch → digest/content validation.**')
+              note('This loopback HTTP transport check does not claim production TLS or Bearer-authentication coverage. No existing Docker/containerd root, state or socket was used.')
+          finally:
+              for process, directory in reversed(daemons):
+                  pid_file = directory/'daemon.pid'
+                  if pid_file.is_file():
+                      pid = pid_file.read_text().strip()
+                      if pid.isdigit():
+                          subprocess.run(['sudo', 'kill', pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                  try:
+                      process.wait(timeout=5)
+                  except subprocess.TimeoutExpired:
+                      process.terminate()
+              if registry_process is not None:
+                  registry_process.terminate()
+                  try:
+                      registry_process.wait(timeout=5)
+                  except subprocess.TimeoutExpired:
+                      registry_process.kill()
+              for handle in handles:
+                  handle.close()
+          PY_CONSUMER

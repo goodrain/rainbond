@@ -80,19 +80,25 @@ jobs:
           def export_metadata(image, architecture, destination):
               # crane export is registry read-only. Keep only metadata and drain
               # the large layers; no runtime binary, dependency or script runs.
+              print('Reading locked image archive:', image, 'platform=linux/'+architecture, flush=True)
               with tempfile.TemporaryFile() as errors:
                   process = subprocess.Popen(['crane','export','--platform','linux/'+architecture,image,'-'],stdout=subprocess.PIPE,stderr=errors)
                   try:
                       with tarfile.open(fileobj=process.stdout,mode='r|*') as archive:
                           for member in archive:
-                              name = PurePosixPath(member.name.removeprefix('./'))
-                              if name.is_absolute() or '..' in name.parts:
-                                  raise ValueError('unsafe path in actual image archive')
-                              keep = (str(name).startswith('cnb/buildpacks/') and name.name=='buildpack.toml') or str(name)=='cnb/order.toml'
-                              if not member.isfile() or not keep:
+                              try:
+                                  name = release.metadata_member_path(member)
+                              except ValueError:
+                                  # The name comes from a public pinned image.
+                                  # JSON escaping prevents control characters or
+                                  # workflow commands in it from reaching logs.
+                                  raw_path = PurePosixPath(member.name)
+                                  print('Rejected actual image member:', json.dumps({'image':image, 'architecture':architecture,
+                                      'name':member.name[:1024], 'type':member.type.decode('ascii',errors='backslashreplace'),
+                                      'absolute':raw_path.is_absolute(), 'parent_component':'..' in raw_path.parts}, ensure_ascii=True), flush=True)
+                                  raise
+                              if name is None:
                                   continue
-                              if member.size > 16*1024*1024:
-                                  raise ValueError('upstream metadata exceeds bounded size')
                               data = archive.extractfile(member).read()
                               target = destination / name
                               # Individual buildpack exports have no root order;
