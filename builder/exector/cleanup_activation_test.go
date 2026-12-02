@@ -8,7 +8,6 @@ import (
 	"github.com/goodrain/rainbond/db/dao"
 	"github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/event"
-	"github.com/goodrain/rainbond/mq/api/grpc/pb"
 )
 
 type deniedVMActivationServices struct {
@@ -48,19 +47,17 @@ func (vmActivationLogs) GetLogger(id string) event.Logger {
 
 // capability_id: rainbond.cleanup.vm-activation-dispatch
 func TestVMBuildCannotDispatchAfterActivationRejected(t *testing.T) {
-	events := &vmActivationEvents{}
-	services := &deniedVMActivationServices{}
-	db.SetTestManager(vmActivationDB{events: events, services: services})
-	defer db.SetTestManager(nil)
-	event.NewTestManager(&vmActivationLogs{})
-	defer event.NewTestManager(nil)
-	// An already-built VM image skips conversion. Rejected activation must still
-	// prevent creating a deployment event or dispatching the retained task.
-	(&exectorManager{}).buildFromVM(&pb.TaskMessage{TaskBody: []byte(`{"event_id":"test-vm-activation","service_id":"service","tenant_id":"tenant","deploy_version":"retired","action":"upgrade"}`)})
-	if services.calls != 1 {
-		t.Fatal("test did not reach version activation")
+	f := fixtureExistingVM(t, "team:source")
+	f.state.failActivation = true
+	// An already-built image first records its own artifact under producer
+	// admission. Rejected activation still must never dispatch deployment.
+	f.executor.buildFromVM(f.task)
+	if len(f.state.order) != 2 || f.state.order[0] != "version:success" || f.state.order[1] != "activate" {
+		t.Fatal("test did not persist the version before rejected activation")
 	}
-	if events.created != 0 {
+	var upgrades int
+	f.state.database.Model(&model.ServiceEvent{}).Where("opt_type = ?", "upgrade").Count(&upgrades)
+	if upgrades != 0 || f.state.dispatched != 0 {
 		t.Fatal("deployment was dispatched after activation rejection")
 	}
 }

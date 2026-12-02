@@ -13,12 +13,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/docker/distribution/reference"
 	humanize "github.com/dustin/go-humanize"
 	"github.com/goodrain/rainbond-operator/util/constants"
 	"github.com/goodrain/rainbond/builder"
 	"github.com/goodrain/rainbond/builder/sources"
 	"github.com/goodrain/rainbond/builder/sourceutil"
 	"github.com/goodrain/rainbond/db"
+	"github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/event"
 	"github.com/goodrain/rainbond/util"
 	utils "github.com/goodrain/rainbond/util"
@@ -235,13 +237,76 @@ func (v *VMBuildItem) localImageName() string {
 	return fmt.Sprintf("%v/%v", builder.REGISTRYDOMAIN, v.Image)
 }
 
+// Match the Worker's registry import rule: short platform names use the local
+// registry; an explicit registry host/port must keep its original artifact.
+func (v *VMBuildItem) existingImageName() (string, error) {
+	image := strings.TrimSpace(v.Image)
+	if strings.HasPrefix(strings.ToLower(image), "docker://") {
+		image = strings.TrimSpace(image[len("docker://"):])
+	} else if strings.Contains(image, "://") {
+		return "", fmt.Errorf("invalid existing VM registry reference")
+	}
+	first, _, hasPath := strings.Cut(image, "/")
+	if !hasPath || first != "localhost" && !strings.ContainsAny(first, ".:") {
+		image = builder.REGISTRYDOMAIN + "/" + image
+	}
+	if _, err := reference.ParseAnyReference(image); err != nil {
+		return "", fmt.Errorf("invalid existing VM registry reference")
+	}
+	return image, nil
+}
+
+var errExistingVMVersionUnverified = fmt.Errorf("existing VM build version identity is unverified")
+
+// verifyPendingBuildEvent scopes callbacks to the exact current build attempt.
+// A new execution requires a version with no final status. The API already
+// populates FinishTime at creation, so that timestamp is not a terminal marker.
+// Artifact storage marks the version successful before its event completes.
+func (v *VMBuildItem) verifyPendingBuildEvent(newExecution bool) error {
+	if v.ServiceID == "" || v.DeployVersion == "" || v.EventID == "" || v.TenantID == "" {
+		return errExistingVMVersionUnverified
+	}
+	version, err := db.GetManager().VersionInfoDao().GetVersionByDeployVersion(v.DeployVersion, v.ServiceID)
+	if err != nil {
+		return err
+	}
+	if !v.ownsBuildVersion(version) || newExecution && version.FinalStatus != "" {
+		return errExistingVMVersionUnverified
+	}
+	var eventCount int
+	if err := db.GetManager().DB().Model(&model.ServiceEvent{}).Where("event_id = ?", v.EventID).Count(&eventCount).Error; err != nil {
+		return err
+	}
+	if eventCount != 1 {
+		return errExistingVMVersionUnverified
+	}
+	buildEvent, err := db.GetManager().ServiceEventDao().GetEventByEventID(v.EventID)
+	if err != nil {
+		return err
+	}
+	if buildEvent.ID == 0 || buildEvent.EventID != v.EventID || buildEvent.ServiceID != v.ServiceID || buildEvent.TenantID != v.TenantID || buildEvent.Target != model.TargetTypeService || buildEvent.TargetID != v.ServiceID || buildEvent.OptType != "build-service" || buildEvent.SynType != model.ASYNEVENTTYPE || buildEvent.EndTime != "" || buildEvent.Status != "" && buildEvent.Status != "checking" || buildEvent.FinalStatus != "" && buildEvent.FinalStatus != "running" && buildEvent.FinalStatus != "empty" {
+		return errExistingVMVersionUnverified
+	}
+	return nil
+}
+
+func (v *VMBuildItem) ownsBuildVersion(version *model.VersionInfo) bool {
+	return version != nil && version.ID != 0 && version.EventID == v.EventID && version.ServiceID == v.ServiceID && version.BuildVersion == v.DeployVersion && version.Kind == "build_from_vm"
+}
+
 func (v *VMBuildItem) storeVersionInfo(imageName string) error {
 	if v.SkipVersionStore {
 		return nil
 	}
 	version, err := db.GetManager().VersionInfoDao().GetVersionByDeployVersion(v.DeployVersion, v.ServiceID)
 	if err != nil {
+		if v.VMImageSource == "" {
+			return fmt.Errorf("%w: %w", errExistingVMVersionUnverified, err)
+		}
 		return err
+	}
+	if !v.ownsBuildVersion(version) {
+		return errExistingVMVersionUnverified
 	}
 	version.DeliveredType = "image"
 	version.DeliveredPath = imageName
@@ -249,6 +314,9 @@ func (v *VMBuildItem) storeVersionInfo(imageName string) error {
 		version.ImageName = v.Image
 	}
 	version.RepoURL = v.VMImageSource
+	if version.RepoURL == "" {
+		version.RepoURL = imageName
+	}
 	version.FinalStatus = "success"
 	version.FinishTime = time.Now()
 	return v.cleanupAdmission.saveVersion(version)
@@ -260,8 +328,16 @@ func (v *VMBuildItem) UpdateVersionInfo(status string) error {
 	if err != nil {
 		return err
 	}
+	if !v.ownsBuildVersion(version) {
+		return errExistingVMVersionUnverified
+	}
 	version.FinalStatus = status
 	version.RepoURL = v.VMImageSource
+	if v.VMImageSource == "" {
+		if imageName, imageErr := v.existingImageName(); imageErr == nil {
+			version.RepoURL = imageName
+		}
+	}
 	version.FinishTime = time.Now()
 	return v.cleanupAdmission.saveVersion(version)
 }

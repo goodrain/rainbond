@@ -604,6 +604,9 @@
 | rainbond.version.commit-message-utf8 | 版本提交信息安全截断并完成构建入库 | active | regression | VersionInfoDaoImpl.AddModel/UpdateModel | db/mysql/dao/version_commit_msg_test.go::TestTruncateVersionCommitMsg<br>db/mysql/dao/version_commit_msg_test.go::TestTruncateVersionCommitMsgMalformedInputDoesNotPanic<br>db/mysql/dao/version_commit_msg_test.go::TestVersionCommitMsgPersistence<br>db/mysql/dao/version_commit_msg_test.go::FuzzTruncateVersionCommitMsg |
 | rainbond.vm-build.buildkit-startup-retry | 增加虚拟机 BuildKit 启动等待次数 | active | regression | builder/sources.buildctlConnectRetriesMax | builder/sources/image_test.go::TestBuildctlConnectRetriesMaxUsesLongerDefaultForVMBuild<br>builder/sources/image_test.go::TestBuildctlConnectRetriesMaxPreservesExplicitEnv |
 | rainbond.vm-build.content-media-routing | 按实际内容选择光驱或磁盘流程并验证运行制品绑定 | active | regression | renderVMSourceDockerfileChecked | builder/exector/vm_image_media_test.go::TestISOContentRenamedAsDiskUsesInstallerMedia<br>builder/exector/vm_image_media_test.go::TestStructuredDiskRenamedAsISOStillRequiresValidationAndBinding<br>builder/exector/vm_image_media_test.go::TestMediaProbeDoesNotBypassDiskDependencyChecks<br>builder/exector/vm_image_media_test.go::TestUnknownAndWrappedMediaKeepExistingBuildRouting<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaDetectsISOWithoutTrustingExtension<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaPrioritizesStructuredDiskMagic<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaKeepsUnknownAndWrappedInputsOnLegacyPath<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaRejectsUnsafeFiles |
+| rainbond.vm-build.definite-predispatch-failure | Finalize exact VM build attempts rejected before queue dispatch | active | regression | api/handler.OperationHandler.build | api/handler/service_vm_predispatch_test.go |
+| rainbond.vm-build.durable-predispatch-event | Durably complete VM builds rejected before queue dispatch | active | regression | api/handler.failVMBuildBeforeDispatch | api/handler/service_vm_predispatch_delivery_test.go<br>db/mysql/dao/event_vm_predispatch_test.go |
+| rainbond.vm-build.existing-asset-version | Record an existing VM artifact before version activation and deployment | active | regression | builder/exector.exectorManager.buildFromVM | builder/exector/vm_existing_asset_test.go |
 | rainbond.vm-build.img-content-detection | 校验实际磁盘内容并保留原始扇区交由CDI导入 | active | regression | builder/exector.renderVMDockerfile | builder/exector/build_from_vm_content_test.go::TestVMDiskValidationPreservesGuestContent<br>builder/exector/build_from_vm_content_test.go::TestVMDiskValidationRejectsInvalidOrDependentImages<br>builder/exector/build_from_vm_test.go::TestRenderVMDockerfileRejectsUnsafeFileNames<br>builder/exector/build_from_vm_test.go::TestRenderVMDockerfileRetainsArchiveAndISOPaths |
 | rainbond.vm-build.local-source-boundary | 限制虚拟机本地上传目录的读取和清理范围 | active | regression | sourceutil.ValidateVMLocalPackageSource | builder/sourceutil/vm_local_source_test.go::TestVMLocalSourceOnlyAllowsManagedSingleEventDirectory<br>builder/sourceutil/vm_local_source_test.go::TestVMLocalSourceRejectsAnyDirectorySymlinkOrNonDirectory<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseRejectsUnmanagedLocalPathBeforeReading<br>builder/exector/build_from_vm_test.go::TestRunVMBuildRejectsUnmanagedLocalPathBeforeAnyReadOrCleanup |
 | rainbond.vm-build.native-disk-artifacts | 原格式发布磁盘制品并仅由CDI完成转换 | active | regression | VMBuildItem.vmBuild | builder/exector/build_from_vm_content_test.go::TestVMDiskValidationPreservesGuestContent<br>builder/exector/vm_native_disk_test.go::TestNativeDiskBuildRejectsMissingRuntimeBindingBeforePublication<br>builder/exector/vm_native_disk_test.go::TestNativeDiskArtifactsPreserveFormatForCDI<br>builder/exector/vm_native_disk_test.go::TestNativeDiskRuntimeBindingRetainsSourceFormat<br>builder/sourceutil/vm_disk_format_test.go::TestVMPlainDiskFormatsKeepOpticalAndWrappedMediaSeparate<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseNativeDiskFormats |
@@ -732,6 +735,7 @@
 | rainbond.vm-run.remote-package-probe | vm-run 远程包探测优先使用 HEAD | active | regression | builder/parser.VMServiceParse.Parse | builder/parser/vm_service_test.go::TestVMServiceParseRemoteURLPrefersHeadProbe |
 | rainbond.vm-run.remote-package-probe-range-fallback | vm-run 远程包探测在 HEAD 失败时回退 Range GET | active | regression | builder/parser.VMServiceParse.Parse | builder/parser/vm_service_test.go::TestVMServiceParseRemoteURLFallsBackToRangeGet |
 | rainbond.vm-runtime-spec-sync-conflict-retry | Retry VM spec sync when KubeVirt update conflicts | active | regression | github.com/goodrain/rainbond/api/handler.(*ServiceAction).syncVirtualMachineSpec | api/handler/k8s_attribute_vm_runtime_test.go::TestSyncVirtualMachineSpecRetriesOnConflict |
+| rainbond.vm-runtime.definitive-startup-rejection-cleanup | Clean only newly created startup media after definitive VM admission rejection | active | regression | worker/appm/controller.startController.startOne | worker/appm/controller/vm_startup_rejection_test.go |
 | rainbond.vm-runtime.disk-layout-attr-triggers-spec-sync | 将 vm_disk_layout 视为触发 VM 规格同步的属性 | active | regression | api/handler.isVMRuntimeSpecAttribute | api/handler/k8s_attribute_vm_runtime_test.go::TestIsVMRuntimeSpecAttributeIncludesDiskLayout |
 | rainbond.vm-runtime.firmware-identity-preservation | 虚拟机规格同步保留既有固件身份且尊重明确新配置 | active | regression | handler.applyVirtualMachineSpec | api/handler/vm_firmware_identity_test.go |
 | rainbond.vm-runtime.non-root-login-boundary | 虚拟机首次登录拒绝 root 并在持久化前返回400 | active | regression | VM first-login username validation | api/controller/vm_login_username_test.go::TestVMRootSSHUsernameReturns400BeforeDatabaseAccess<br>worker/appm/conversion/vm_runtime_test.go::TestValidateVMSSHBootstrap |
@@ -6845,6 +6849,36 @@
 - 代码路径: `builder/sourceutil/vm_image_media.go`, `builder/exector/build_from_vm.go`
 - 测试路径: `builder/exector/vm_image_media_test.go::TestISOContentRenamedAsDiskUsesInstallerMedia`, `builder/exector/vm_image_media_test.go::TestStructuredDiskRenamedAsISOStillRequiresValidationAndBinding`, `builder/exector/vm_image_media_test.go::TestMediaProbeDoesNotBypassDiskDependencyChecks`, `builder/exector/vm_image_media_test.go::TestUnknownAndWrappedMediaKeepExistingBuildRouting`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaDetectsISOWithoutTrustingExtension`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaPrioritizesStructuredDiskMagic`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaKeepsUnknownAndWrappedInputsOnLegacyPath`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaRejectsUnsafeFiles`
 
+### Finalize exact VM build attempts rejected before queue dispatch
+
+- Capability ID: `rainbond.vm-build.definite-predispatch-failure`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.OperationHandler.build`
+- 代码路径: `api/handler/service_operation.go`
+- 测试路径: `api/handler/service_vm_predispatch_test.go`
+
+### Durably complete VM builds rejected before queue dispatch
+
+- Capability ID: `rainbond.vm-build.durable-predispatch-event`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.failVMBuildBeforeDispatch`
+- 代码路径: `api/handler/service_operation.go`, `db/dao/dao.go`, `db/mysql/dao/event.go`
+- 测试路径: `api/handler/service_vm_predispatch_delivery_test.go`, `db/mysql/dao/event_vm_predispatch_test.go`
+
+### Record an existing VM artifact before version activation and deployment
+
+- Capability ID: `rainbond.vm-build.existing-asset-version`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/exector.exectorManager.buildFromVM`
+- 代码路径: `builder/exector/exector.go`, `builder/exector/build_from_vm.go`
+- 测试路径: `builder/exector/vm_existing_asset_test.go`
+
 ### 校验实际磁盘内容并保留原始扇区交由CDI导入
 
 - Capability ID: `rainbond.vm-build.img-content-detection`
@@ -8124,6 +8158,16 @@
 - 业务入口: `github.com/goodrain/rainbond/api/handler.(*ServiceAction).syncVirtualMachineSpec`
 - 代码路径: `api/handler/k8s_attribute.go`
 - 测试路径: `api/handler/k8s_attribute_vm_runtime_test.go::TestSyncVirtualMachineSpecRetriesOnConflict`
+
+### Clean only newly created startup media after definitive VM admission rejection
+
+- Capability ID: `rainbond.vm-runtime.definitive-startup-rejection-cleanup`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/appm/controller.startController.startOne`
+- 代码路径: `worker/appm/controller/start.go`, `worker/appm/controller/vm_startup_rejection.go`
+- 测试路径: `worker/appm/controller/vm_startup_rejection_test.go`
 
 ### 将 vm_disk_layout 视为触发 VM 规格同步的属性
 
