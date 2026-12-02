@@ -51,12 +51,12 @@ def run(args, cwd=None, env=None):
     return result.stdout.strip()
 
 
-def request_json(url):
+def request_json(url, *, github_auth=True):
     parsed = urllib.parse.urlsplit(url)
     headers = {'User-Agent': 'rainbond-cnb-release', 'Accept': 'application/json'}
-    github_auth = (parsed.scheme == 'https' and parsed.hostname == 'api.github.com'
-                   and parsed.username is None and parsed.password is None and os.environ.get('GH_TOKEN'))
-    if github_auth:
+    use_github_auth = (github_auth and parsed.scheme == 'https' and parsed.hostname == 'api.github.com'
+                       and parsed.username is None and parsed.password is None and os.environ.get('GH_TOKEN'))
+    if use_github_auth:
         headers['Authorization'] = 'Bearer ' + os.environ['GH_TOKEN']
 
     class GitHubAuthRedirect(urllib.request.HTTPRedirectHandler):
@@ -68,7 +68,7 @@ def request_json(url):
                 redirected.remove_header('Authorization')
             return redirected
 
-    opening = urllib.request.build_opener(GitHubAuthRedirect()).open if github_auth else urllib.request.urlopen
+    opening = urllib.request.build_opener(GitHubAuthRedirect()).open if use_github_auth else urllib.request.urlopen
     try:
         with opening(urllib.request.Request(url, headers=headers), timeout=120) as response:
             return json.load(response)
@@ -93,9 +93,9 @@ def latest_stable(tags):
     return max(candidates, key=numeric)
 
 
-def stable_release(repository):
+def stable_release(repository, *, github_auth=True):
     # GitHub /latest excludes drafts and prereleases; reject non-semver as well.
-    item = request_json(f'https://api.github.com/repos/{repository}/releases/latest')
+    item = request_json(f'https://api.github.com/repos/{repository}/releases/latest', github_auth=github_auth)
     if item.get('prerelease') or item.get('draft'):
         raise ValueError(f'{repository}: latest release is not stable')
     return latest_stable([item['tag_name']])
@@ -207,7 +207,9 @@ def resolve(args):
         module = tool['module'].split('/cmd/')[0]
         version = request_json('https://proxy.golang.org/' + module + '/@latest')['Version']
         lock['tools'][name] = {**tool, 'version': latest_stable([version])}
-    scanner_version = stable_release('aquasecurity/trivy').removeprefix('v')
+    # Public release metadata needs no token. Aqua's organization IP policy
+    # blocks the Actions installation token; other GitHub requests stay authenticated.
+    scanner_version = stable_release('aquasecurity/trivy', github_auth=False).removeprefix('v')
     lock['scanner'] = pin_image('docker.io/aquasec/trivy:' + scanner_version)
     lock['preparer_sha256'] = {name: sha256(HERE / name) for name in ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json')}
     lock['snapshot'] = snapshot_id(lock)

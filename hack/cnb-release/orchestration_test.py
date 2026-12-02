@@ -89,7 +89,9 @@ class OrchestrationTests(unittest.TestCase):
             args = SimpleNamespace(release='v6.11.1-release', registry='registry.example.invalid/rainbond',
                                    public_base='https://buildpack.example.invalid/cnb',
                                    policy=root / 'policy.json', output=root / 'lock.json')
-            def request(url):
+            requests = []
+            def request(url, *, github_auth=True):
+                requests.append((url, github_auth))
                 if url.endswith('/commits/main'):
                     return {'sha': '1' * 40}
                 if url.startswith('https://go.dev/'):
@@ -127,6 +129,9 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(lock['policy']['defaults']['nodejs'], '22')
             self.assertEqual(lock['pnpm']['version'], '10.9.1')
             self.assertEqual(lock['pnpm']['latest_available'], '11.0.0')
+            self.assertEqual([url for url, authenticated in requests if not authenticated],
+                             ['https://api.github.com/repos/aquasecurity/trivy/releases/latest'])
+            self.assertEqual(lock['scanner'], pinned('docker.io/aquasec/trivy:2.0.1'))
             content = copy.deepcopy(lock)
             snapshot = content.pop('snapshot')
             self.assertEqual(snapshot, release.snapshot_id(content))

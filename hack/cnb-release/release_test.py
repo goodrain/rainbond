@@ -8,7 +8,7 @@ import os
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import release
 
@@ -324,6 +324,51 @@ class SnapshotTests(unittest.TestCase):
             self.assertIsNone(redirected.get_header('Authorization'))
         same = handler.redirect_request(calls[0], None, 302, 'Found', {}, 'https://api.github.com/renamed')
         self.assertEqual(same.get_header('Authorization'), 'Bearer auth-placeholder')
+
+    def test_public_scanner_release_discovery_does_not_send_a_github_token(self):
+        endpoint = 'https://api.github.com/repos/aquasecurity/trivy/releases/latest'
+        response = {'tag_name': 'v0.77.0', 'prerelease': False, 'draft': False}
+        with patch.dict(os.environ, {'GH_TOKEN': 'auth-placeholder'}, clear=True), \
+                patch('release.urllib.request.urlopen', return_value=io.BytesIO(json.dumps(response).encode())) as opened, \
+                patch('release.urllib.request.build_opener') as authenticated:
+            self.assertEqual(release.stable_release('aquasecurity/trivy', github_auth=False), 'v0.77.0')
+        self.assertEqual(opened.call_args.args[0].full_url, endpoint)
+        self.assertIsNone(opened.call_args.args[0].get_header('Authorization'))
+        authenticated.assert_not_called()
+
+    def test_public_scanner_release_discovery_still_rejects_nonstable_releases(self):
+        cases = ({'tag_name': 'v0.77.0', 'draft': True},
+                 {'tag_name': 'v0.78.0-rc.1', 'prerelease': True},
+                 {'tag_name': 'v0.78.0-rc.1'}, {'tag_name': 'latest'})
+        for response in cases:
+            with self.subTest(response=response), patch.object(release, 'request_json', return_value=response) as request:
+                with self.assertRaises(ValueError):
+                    release.stable_release('aquasecurity/trivy', github_auth=False)
+                request.assert_called_once_with('https://api.github.com/repos/aquasecurity/trivy/releases/latest', github_auth=False)
+
+    def test_github_release_discovery_does_not_retry_http_errors_anonymously(self):
+        import urllib.error
+        for github_auth in (True, False):
+            for status in (403, 404, 429):
+                endpoint = ('https://api.github.com/repos/private-owner/private-repo/releases/latest'
+                            if github_auth else 'https://api.github.com/repos/aquasecurity/trivy/releases/latest')
+                failure = urllib.error.HTTPError(endpoint, status, 'private-response-placeholder', {}, io.BytesIO(b'private-body-placeholder'))
+                with self.subTest(github_auth=github_auth, status=status), \
+                        patch.dict(os.environ, {'GH_TOKEN': 'auth-placeholder'}, clear=True), \
+                        patch('release.urllib.request.urlopen', side_effect=failure) as anonymous, \
+                        patch('release.urllib.request.build_opener', return_value=SimpleNamespace(open=Mock(side_effect=failure))) as authenticated:
+                    with self.assertRaisesRegex(ValueError, f'HTTP {status}'):
+                        release.stable_release('private-owner/private-repo' if github_auth else 'aquasecurity/trivy', github_auth=github_auth)
+                if github_auth:
+                    authenticated.assert_called_once()
+                    authenticated.return_value.open.assert_called_once()
+                    request = authenticated.return_value.open.call_args.args[0]
+                    self.assertEqual(request.get_header('Authorization'), 'Bearer auth-placeholder')
+                    anonymous.assert_not_called()
+                else:
+                    anonymous.assert_called_once()
+                    self.assertIsNone(anonymous.call_args.args[0].get_header('Authorization'))
+                    authenticated.assert_not_called()
 
     def test_external_commands_keep_arguments_separate_and_surface_failure(self):
         with patch('release.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='result\n', stderr='')) as command:
