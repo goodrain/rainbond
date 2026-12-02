@@ -8865,6 +8865,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-image-archive",
+      "title": "Canonicalize Skopeo digest sources while preserving OCI consumer image names",
+      "title_zh": "Canonicalize Skopeo digest sources while preserving OCI consumer image names",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.archive_images",
+      "code_paths": [
+        "hack/cnb-release/release.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/archive_test.py",
+          "selector": "ImageArchiveTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-inventory",
       "title": "Inspect active buildpack graphs and verify offline dependencies",
       "title_zh": "Inspect active buildpack graphs and verify offline dependencies",

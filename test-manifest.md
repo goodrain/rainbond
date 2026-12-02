@@ -453,6 +453,7 @@
 | rainbond.registry.manifest-exists-oci | 备份校验支持 OCI 镜像清单 | active | regression | builder/sources/registry.Registry.ManifestExists | builder/sources/registry/manifest_test.go::TestManifestExistsAcceptsOCIManifestTypes |
 | rainbond.release.cnb-architectures | Discover actual PHP image architectures without weakening Noble architecture requirements | active | regression | hack/cnb-release/release.py | hack/cnb-release/architecture_test.py::ArchitectureTests |
 | rainbond.release.cnb-hosted | Prepare immutable CNB packages on bounded-disk hosted runners | active | regression | hack/cnb-release/hosted.py | hack/cnb-release/hosted_test.py |
+| rainbond.release.cnb-image-archive | Canonicalize Skopeo digest sources while preserving OCI consumer image names | active | regression | hack/cnb-release/release.archive_images | hack/cnb-release/archive_test.py::ImageArchiveTests |
 | rainbond.release.cnb-inventory | Inspect active buildpack graphs and verify offline dependencies | active | regression | hack/cnb-release/inventory.py | hack/cnb-release/inventory_test.py::InventoryTest |
 | rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
 | rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
@@ -5349,6 +5350,16 @@
 - 业务入口: `hack/cnb-release/hosted.py`
 - 代码路径: `hack/cnb-release/hosted.py`
 - 测试路径: `hack/cnb-release/hosted_test.py`
+
+### Canonicalize Skopeo digest sources while preserving OCI consumer image names
+
+- Capability ID: `rainbond.release.cnb-image-archive`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release.archive_images`
+- 代码路径: `hack/cnb-release/release.py`
+- 测试路径: `hack/cnb-release/archive_test.py::ImageArchiveTests`
 
 ### Inspect active buildpack graphs and verify offline dependencies
 
