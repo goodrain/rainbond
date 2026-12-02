@@ -619,6 +619,7 @@
 | rainbond.version.commit-message-utf8 | 版本提交信息安全截断并完成构建入库 | active | regression | VersionInfoDaoImpl.AddModel/UpdateModel | db/mysql/dao/version_commit_msg_test.go::TestTruncateVersionCommitMsg<br>db/mysql/dao/version_commit_msg_test.go::TestTruncateVersionCommitMsgMalformedInputDoesNotPanic<br>db/mysql/dao/version_commit_msg_test.go::TestVersionCommitMsgPersistence<br>db/mysql/dao/version_commit_msg_test.go::FuzzTruncateVersionCommitMsg |
 | rainbond.vm-build.buildkit-startup-retry | 增加虚拟机 BuildKit 启动等待次数 | active | regression | builder/sources.buildctlConnectRetriesMax | builder/sources/image_test.go::TestBuildctlConnectRetriesMaxUsesLongerDefaultForVMBuild<br>builder/sources/image_test.go::TestBuildctlConnectRetriesMaxPreservesExplicitEnv |
 | rainbond.vm-build.content-media-routing | 按实际内容选择光驱或磁盘流程并验证运行制品绑定 | active | regression | renderVMSourceDockerfileChecked | builder/exector/vm_image_media_test.go::TestISOContentRenamedAsDiskUsesInstallerMedia<br>builder/exector/vm_image_media_test.go::TestStructuredDiskRenamedAsISOStillRequiresValidationAndBinding<br>builder/exector/vm_image_media_test.go::TestMediaProbeDoesNotBypassDiskDependencyChecks<br>builder/exector/vm_image_media_test.go::TestUnknownAndWrappedMediaKeepExistingBuildRouting<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaDetectsISOWithoutTrustingExtension<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaPrioritizesStructuredDiskMagic<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaKeepsUnknownAndWrappedInputsOnLegacyPath<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaRejectsUnsafeFiles |
+| rainbond.vm-build.definite-predispatch-failure | Finalize exact VM build attempts rejected before queue dispatch | active | regression | api/handler.OperationHandler.build | api/handler/service_vm_predispatch_test.go |
 | rainbond.vm-build.img-content-detection | 校验实际磁盘内容并保留原始扇区交由CDI导入 | active | regression | builder/exector.renderVMDockerfile | builder/exector/build_from_vm_content_test.go::TestVMDiskValidationPreservesGuestContent<br>builder/exector/build_from_vm_content_test.go::TestVMDiskValidationRejectsInvalidOrDependentImages<br>builder/exector/build_from_vm_test.go::TestRenderVMDockerfileRejectsUnsafeFileNames<br>builder/exector/build_from_vm_test.go::TestRenderVMDockerfileRetainsArchiveAndISOPaths |
 | rainbond.vm-build.local-source-boundary | 限制虚拟机本地上传目录的读取和清理范围 | active | regression | sourceutil.ValidateVMLocalPackageSource | builder/sourceutil/vm_local_source_test.go::TestVMLocalSourceOnlyAllowsManagedSingleEventDirectory<br>builder/sourceutil/vm_local_source_test.go::TestVMLocalSourceRejectsAnyDirectorySymlinkOrNonDirectory<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseRejectsUnmanagedLocalPathBeforeReading<br>builder/exector/build_from_vm_test.go::TestRunVMBuildRejectsUnmanagedLocalPathBeforeAnyReadOrCleanup |
 | rainbond.vm-build.native-disk-artifacts | 原格式发布磁盘制品并仅由CDI完成转换 | active | regression | VMBuildItem.vmBuild | builder/exector/build_from_vm_content_test.go::TestVMDiskValidationPreservesGuestContent<br>builder/exector/vm_native_disk_test.go::TestNativeDiskBuildRejectsMissingRuntimeBindingBeforePublication<br>builder/exector/vm_native_disk_test.go::TestNativeDiskArtifactsPreserveFormatForCDI<br>builder/exector/vm_native_disk_test.go::TestNativeDiskRuntimeBindingRetainsSourceFormat<br>builder/sourceutil/vm_disk_format_test.go::TestVMPlainDiskFormatsKeepOpticalAndWrappedMediaSeparate<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseNativeDiskFormats |
@@ -7009,6 +7010,16 @@
 - 业务入口: `renderVMSourceDockerfileChecked`
 - 代码路径: `builder/sourceutil/vm_image_media.go`, `builder/exector/build_from_vm.go`
 - 测试路径: `builder/exector/vm_image_media_test.go::TestISOContentRenamedAsDiskUsesInstallerMedia`, `builder/exector/vm_image_media_test.go::TestStructuredDiskRenamedAsISOStillRequiresValidationAndBinding`, `builder/exector/vm_image_media_test.go::TestMediaProbeDoesNotBypassDiskDependencyChecks`, `builder/exector/vm_image_media_test.go::TestUnknownAndWrappedMediaKeepExistingBuildRouting`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaDetectsISOWithoutTrustingExtension`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaPrioritizesStructuredDiskMagic`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaKeepsUnknownAndWrappedInputsOnLegacyPath`, `builder/sourceutil/vm_image_media_test.go::TestVMImageMediaRejectsUnsafeFiles`
+
+### Finalize exact VM build attempts rejected before queue dispatch
+
+- Capability ID: `rainbond.vm-build.definite-predispatch-failure`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.OperationHandler.build`
+- 代码路径: `api/handler/service_operation.go`
+- 测试路径: `api/handler/service_vm_predispatch_test.go`
 
 ### 校验实际磁盘内容并保留原始扇区交由CDI导入
 

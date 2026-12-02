@@ -158,8 +158,14 @@ func (o *OperationHandler) build(batchOpReq model.ComponentOpReq) error {
 			return err
 		}
 	case model.FromVMBuildKing:
+		if buildReq.ImageInfo.ImageURL == "" || buildReq.DeployVersion == "" {
+			return failVMBuildBeforeDispatch(version, fmt.Errorf("build from vm failure: image destination or build version is missing"))
+		}
+		insertedVersion := version
 		version.ImageName = buildReq.ImageInfo.ImageURL
-		err = db.GetManager().VersionInfoDao().UpdateModel(&version)
+		if err := db.GetManager().VersionInfoDao().UpdateModel(&version); err != nil {
+			return failVMBuildBeforeDispatch(insertedVersion, err)
+		}
 		if err := o.buildFromVM(buildReq, service); err != nil {
 			return err
 		}
@@ -524,6 +530,26 @@ func (o *OperationHandler) isWindowsService(serviceID string) bool {
 		return false
 	}
 	return true
+}
+
+// failVMBuildBeforeDispatch closes only a version inserted by this call, before
+// any queue send. Queue errors must not enter this path: acceptance may be unknown.
+func failVMBuildBeforeDispatch(version dbmodel.VersionInfo, cause error) error {
+	version.FinalStatus = "failure"
+	version.FinishTime = time.Now()
+	persistErr := db.GetManager().VersionInfoDao().UpdateModel(&version)
+	message := "VM build request failed before dispatch"
+	if persistErr != nil {
+		message += "; version failure status could not be recorded"
+	}
+	manager := event.GetManager()
+	logger := manager.GetLogger(version.EventID)
+	defer manager.ReleaseLogger(logger)
+	logger.Error(message, event.GetCallbackLoggerOption())
+	if persistErr != nil {
+		return fmt.Errorf("%w; record VM build failure status: %w", cause, persistErr)
+	}
+	return cause
 }
 
 func (o *OperationHandler) buildFromVM(r *model.ComponentBuildReq, service *dbmodel.TenantServices) error {
