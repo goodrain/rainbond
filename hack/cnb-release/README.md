@@ -133,6 +133,32 @@ Fork rehearsals must use their own registry namespace, bucket/prefix and public
 base. Do not point a rehearsal at production write credentials. The resolver and
 tests are read-only; the build/publish stage performs the configured writes.
 
+## Locked Go tool installation
+
+Each tool keeps its full executable import path in `module`, while `module_root`
+and the relative main `package` identify the versioned Go module independently.
+Resolution queries the declared module root; it does not infer it by splitting
+`/cmd/`. The `govulncheck` executable import remains available to the isolated
+source scanner.
+
+Prepare, native smoke and the builder diagnostic use the same installer:
+
+```sh
+python3 hack/cnb-release/release.py install-tools --lock hack/cnb-release/lock.json
+```
+
+The installer requires the official Go proxy and checksum database. Ordinary
+CLI tools keep their versioned executable import installation (`go install
+module@version`). Pack explicitly selects `install_from_source`: download the
+exact locked module, then run `go install -mod=readonly` from that verified
+source directory, preserving upstream `go.mod` replacements. Pack 0.40.11 has
+its main package at the module root and an official replacement, so installing
+`cmd/pack@version` or merely changing that to `module@version` does not work.
+Its official `pkg/client.Version` linker symbol is set to the locked release;
+otherwise a source build reports `0.0.0`. The locked Go toolchain must already
+be selected. A prior lock without the explicit source contract must be freshly
+resolved rather than edited in place.
+
 ## Local validation
 
 ```sh
