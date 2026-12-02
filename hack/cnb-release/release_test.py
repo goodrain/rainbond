@@ -127,6 +127,106 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(config['dependencies'][0]['uri'], 'docker://' + pin)
         self.assertEqual(config['buildpack']['uri'], '.')
 
+    def test_packaging_rejects_source_escape_patterns_and_symlinks_before_pack(self):
+        for case in ('parent-pattern', 'absolute-pattern', 'parent-directory-link',
+                     'absolute-file-link', 'absolute-internal-link', 'relocated-link-escape',
+                     'recipe-link', 'package-config-link'):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                source, outside = root / 'source', root / 'outside'
+                source.mkdir()
+                outside.mkdir()
+                (outside / 'config.json').write_text('synthetic-host-boundary-sentinel')
+                (source / 'bin').mkdir()
+                (source / 'bin/run').write_text('local-executable-fixture')
+                patterns = ['buildpack.toml', 'bin/*']
+                if case == 'parent-pattern':
+                    patterns.append('../outside/config.json')
+                elif case == 'absolute-pattern':
+                    patterns.append(str(outside / 'config.json'))
+                elif case == 'parent-directory-link':
+                    (source / 'bin/run').unlink()
+                    (source / 'bin').rmdir()
+                    (source / 'bin').symlink_to(outside, target_is_directory=True)
+                elif case == 'absolute-file-link':
+                    (source / 'bin/build').symlink_to(outside / 'config.json')
+                elif case == 'absolute-internal-link':
+                    (source / 'bin/build').symlink_to(source / 'bin/run')
+                elif case == 'relocated-link-escape':
+                    (source / 'bin/build').symlink_to('../../source/bin/run')
+                recipe = {'buildpack': {'id': 'goodrain/pnpm-install', 'version': '1.0.0'},
+                          'metadata': {'include-files': patterns}}
+                config = {'buildpack': {'uri': '.'}}
+                for name, data in [('buildpack.toml', recipe), ('package.toml', config)]:
+                    (source / name).write_text(release.toml_text(data))
+                if case in ('recipe-link', 'package-config-link'):
+                    name = 'buildpack.toml' if case == 'recipe-link' else 'package.toml'
+                    (source / name).rename(outside / name)
+                    (source / name).symlink_to(outside / name)
+                with patch.object(release, 'require_new_image'), patch.object(release, 'run') as command, \
+                        patch.object(release, 'pin_image') as pin:
+                    with self.assertRaisesRegex(ValueError, 'unsafe|outside|relative|contain|link'):
+                        release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1')
+                    command.assert_not_called()
+                    pin.assert_not_called()
+
+    def test_packaging_preserves_normal_internal_executable_links_in_private_staging(self):
+        import tomllib
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'source'
+            binaries = source / 'linux/amd64/bin'
+            binaries.mkdir(parents=True)
+            (binaries / 'run').write_text('local-executable-fixture')
+            (binaries / 'build').symlink_to('run')
+            recipe = {'buildpack': {'id': 'goodrain/pnpm-install', 'version': '1.0.0'},
+                      'metadata': {'include-files': ['buildpack.toml', 'linux/*/bin/*']}}
+            (source / 'buildpack.toml').write_text(release.toml_text(recipe))
+            (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'}, 'targets': [{'os': 'linux', 'arch': 'amd64'}]}))
+            def package(command, cwd=None):
+                staging = Path(cwd)
+                link = staging / 'linux/amd64/bin/build'
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(os.readlink(link), 'run')
+                self.assertEqual(link.read_text(), 'local-executable-fixture')
+                self.assertTrue(link.resolve().is_relative_to(staging.resolve()))
+                self.assertEqual(tomllib.loads((staging / 'buildpack.toml').read_text())['buildpack']['version'], '1.0.1')
+            with patch.object(release, 'require_new_image'), patch.object(release, 'run', side_effect=package) as command, \
+                    patch.object(release, 'pin_image', return_value='pinned-result'):
+                self.assertEqual(release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1'), 'pinned-result')
+                command.assert_called_once()
+
+    def test_pnpm_leaf_packages_cannot_add_unlocked_or_local_dependencies(self):
+        for provider in ('goodrain/pnpm-install', 'goodrain/pnpm-start'):
+            for dependency in ('file:///outside/buildpack.tgz', '../../outside/buildpack.tgz',
+                               'docker://docker.io/example/buildpack:1@sha256:' + 'a' * 64):
+                with self.subTest(provider=provider, dependency=dependency), tempfile.TemporaryDirectory() as folder:
+                    source = Path(folder)
+                    (source / 'buildpack.toml').write_text(release.toml_text({'buildpack': {'id': provider, 'version': '1.0.0'}}))
+                    (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'}, 'dependencies': [{'uri': dependency}]}))
+                    with patch.object(release, 'require_new_image'), patch.object(release, 'run') as command, patch.object(release, 'pin_image'):
+                        with self.assertRaisesRegex(ValueError, 'leaf.*dependencies'):
+                            release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1')
+                        command.assert_not_called()
+
+    def test_composite_packaging_requires_pinned_docker_dependencies(self):
+        import tomllib
+        good = 'docker://docker.io/example/buildpack:1@sha256:' + 'a' * 64
+        for uri in (good, 'file:///outside/buildpack.tgz', '../outside/buildpack.tgz', 'docker://docker.io/example/buildpack:latest'):
+            with self.subTest(uri=uri), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder)
+                (source / 'buildpack.toml').write_text(release.toml_text({'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '1.0.0'}}))
+                (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'}, 'dependencies': [{'uri': uri}]}))
+                def package(command, cwd=None):
+                    self.assertEqual(tomllib.loads((Path(cwd) / 'package.toml').read_text())['dependencies'], [{'uri': good}])
+                with patch.object(release, 'require_new_image'), patch.object(release, 'run', side_effect=package) as command, patch.object(release, 'pin_image'):
+                    if uri == good:
+                        release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1')
+                        command.assert_called_once()
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'dependencies.*pinned'):
+                            release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1')
+                        command.assert_not_called()
+
     def test_pnpm_metadata_contract_updates_only_declared_configuration(self):
         import copy
         import inventory

@@ -341,27 +341,70 @@ def copy_image(source, target, required_architectures=('amd64', 'arm64')):
     return pin_image(target, required_architectures=required_architectures)
 
 
+def _package_source_file(source, path):
+    try:
+        resolved = path.resolve(strict=True)
+    except (OSError, RuntimeError):
+        raise ValueError('unsafe or missing buildpack package source') from None
+    if not resolved.is_relative_to(source):
+        raise ValueError('buildpack package source is outside its private root')
+    for entry in (path, *path.parents):
+        if entry == source:
+            break
+        if entry.is_symlink() and Path(os.readlink(entry)).is_absolute():
+            raise ValueError('buildpack package links must be relative')
+    return resolved
+
+
 def package_buildpack(source, target, version):
     require_new_image(target)
+    source = Path(source).resolve(strict=True)
+    for name in ('buildpack.toml', 'package.toml'):
+        path = source / name
+        if path.is_symlink() or not _package_source_file(source, path).is_file():
+            raise ValueError('buildpack package metadata must be regular files, not links')
     recipe = tomllib.loads((source / 'buildpack.toml').read_text())
     recipe['buildpack']['version'] = version
+    config = tomllib.loads((source / 'package.toml').read_text())
+    dependencies = config.get('dependencies', [])
+    if recipe['buildpack']['id'] in ('goodrain/pnpm-install', 'goodrain/pnpm-start') and dependencies:
+        raise ValueError('PNPM leaf packages must not declare dependencies')
+    if (not isinstance(dependencies, list) or any(not isinstance(item, dict)
+            or not isinstance(item.get('uri'), str) or not item['uri'].startswith('docker://')
+            or not IMAGE.fullmatch(item['uri'].removeprefix('docker://')) for item in dependencies)):
+        raise ValueError('buildpack dependencies must be pinned Docker image references')
+    patterns = recipe.get('metadata', {}).get('include-files', ['buildpack.toml'])
+    if not isinstance(patterns, list) or any(not isinstance(pattern, str) or not pattern
+            or PurePosixPath(pattern).is_absolute() or '..' in PurePosixPath(pattern).parts
+            or '\\' in pattern for pattern in patterns):
+        raise ValueError('include-files patterns must be safe relative paths')
     # pack does not run the jam pre-package hook. Build leaf executables first,
     # then package only the fork's declared release files (never .git/fixtures).
     with tempfile.TemporaryDirectory() as tmp:
-        staging = Path(tmp)
-        for pattern in recipe.get('metadata', {}).get('include-files', ['buildpack.toml']):
+        staging = Path(tmp).resolve()
+        for pattern in patterns:
             for path in source.glob(pattern):
+                resolved = _package_source_file(source, path)
                 relative = path.relative_to(source)
-                if path.is_dir():
+                if resolved.is_dir():
                     raise ValueError('include-files directories require an explicit file glob')
+                if not resolved.is_file():
+                    raise ValueError('include-files must select regular files or relative file links')
                 output = staging / relative
+                if not output.resolve().is_relative_to(staging):
+                    raise ValueError('unsafe buildpack package output outside its private root')
                 output.parent.mkdir(parents=True, exist_ok=True)
                 if path.is_symlink():
-                    output.symlink_to(os.readlink(path))
+                    link = os.readlink(path)
+                    if not (output.parent / link).resolve().is_relative_to(staging):
+                        raise ValueError('buildpack package link escapes its staging root')
+                    output.symlink_to(link)
                 else:
                     shutil.copy2(path, output)
+        for path in staging.rglob('*'):
+            if path.is_symlink():
+                _package_source_file(staging, path)
         (staging / 'buildpack.toml').write_text(toml_text(recipe))
-        config = tomllib.loads((source / 'package.toml').read_text())
         config['buildpack']['uri'] = '.'
         (staging / 'package.toml').write_text(toml_text(config))
         run(['pack', 'buildpack', 'package', target, '--config', str(staging / 'package.toml'), '--publish'], cwd=staging)
