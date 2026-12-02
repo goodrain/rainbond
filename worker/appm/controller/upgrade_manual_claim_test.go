@@ -7,6 +7,7 @@ import (
 
 	appmtypes "github.com/goodrain/rainbond/worker/appm/types/v1"
 	corev1 "k8s.io/api/core/v1"
+	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -30,6 +31,31 @@ func manualClaimForTest(name string, size string) *corev1.PersistentVolumeClaim 
 				},
 			},
 		},
+	}
+}
+
+// capability_id: rainbond.worker.manual-pvc-cache-enables-deletion
+func TestUpgradeControllerUpgradeManualClaimsDeletesRemovedClaim(t *testing.T) {
+	namespace := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
+	existingClaim := manualClaimForTest("manual1", "10Gi")
+
+	oldApp := &appmtypes.AppService{AppServiceBase: appmtypes.AppServiceBase{ServiceID: "service-1", ServiceAlias: "demo"}}
+	oldApp.SetTenant(namespace)
+	oldApp.SetClaimManually(existingClaim.DeepCopy())
+
+	newApp := appmtypes.AppService{AppServiceBase: appmtypes.AppServiceBase{ServiceID: "service-1", ServiceAlias: "demo"}}
+	newApp.SetTenant(namespace)
+
+	client := k8sfake.NewSimpleClientset(namespace, existingClaim.DeepCopy())
+	controller := &upgradeController{manager: &Manager{client: client}}
+
+	if err := controller.upgradeManualClaims(oldApp, &newApp); err != nil {
+		t.Fatalf("upgrade manual claims: %v", err)
+	}
+	_, err := client.CoreV1().PersistentVolumeClaims("default").Get(
+		context.Background(), "manual1", metav1.GetOptions{})
+	if !k8sErrors.IsNotFound(err) {
+		t.Fatalf("PVC still exists after it was removed from the desired component storage: %v", err)
 	}
 }
 

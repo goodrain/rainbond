@@ -36,6 +36,7 @@
 | rainbond.application.check-port-k8s-service-name-duplicate | 校验应用端口 Kubernetes Service 名称重复 | active | regression | api/handler.ApplicationAction.checkPorts | api/handler/application_handler_test.go::TestApplicationActionCheckPortsRejectsDuplicateK8sServiceName |
 | rainbond.application.delete-config-secrets | Delete config group Secrets with applications | active | regression | api/handler.ApplicationAction.deleteApplicationConfigSecrets | api/handler/application_handler_test.go::TestApplicationActionDeleteApplicationConfigSecrets |
 | rainbond.build.select-builder-by-language | 按源码语言和构建类型选择构建器 | active | regression | builder/build.GetBuildByType | builder/build/build_type_matrix_test.go::TestGetBuildByType_SourceBuildLanguageMatrix |
+| rainbond.builder.bounded-readiness | 构建组件就绪检查遵循截止时间 | active | regression | builder/api/controller.checkBuilderMQ | builder/api/controller/health_test.go |
 | rainbond.builder.build-pod-resources | Chaos 环境变量控制构建 Pod CPU 和内存 | active | regression | builder/job.controller.ExecJob | builder/job/resources_test.go::TestApplyBuildPodResourcesFromEnv<br>builder/job/resources_test.go::TestApplyBuildPodResourcesRejectsInvalidConfig<br>builder/job/resources_test.go::TestExecJobAppliesResourcesBeforeCreate<br>builder/job/resources_test.go::TestExecJobReusesExistingPodWithoutApplyingResources |
 | rainbond.builder.dockerfile-job-name | Bound build container names while retaining full source and capture identity | active | regression | builder/sources.dockerfileBuildJobName | builder/sources/image_job_name_test.go::TestDockerfileBuildJobNameFitsKubernetesContainerName<br>builder/sources/image_job_name_test.go::TestDockerfileBuildJobNameRetainsFullCaptureIdentity |
 | rainbond.builder.dynamic-mirror-config | Dynamic mirror config defaults and env overrides | active | unit | builder/mirror.LoadConfig | builder/mirror/config_test.go::TestLoadConfigDefaults |
@@ -435,10 +436,13 @@
 | rainbond.package-manager.parse-package-manager-field | 解析 packageManager 字段语法 | active | regression | builder/parser/code.parsePackageManagerField | builder/parser/code/package_manager_test.go::TestParsePackageManagerField |
 | rainbond.package-manager.priority | 多锁文件场景下按优先级识别包管理器 | active | regression | builder/parser/code.DetectPackageManager | builder/parser/code/package_manager_test.go::TestDetectPackageManager_Priority<br>builder/parser/code/package_manager_test.go::TestDetectPackageManager_YarnOverNPM |
 | rainbond.package-manager.stringer | 将包管理器枚举渲染为字符串 | active | regression | builder/parser/code.PackageManager.String | builder/parser/code/package_manager_test.go::TestPackageManager_String |
+| rainbond.platform.database-readiness | 平台存活与有界数据库就绪检查分离 | active | regression | pkg/component/health.Readiness | pkg/component/health/health_test.go<br>api/server/health_test.go<br>worker/monitor/health_test.go<br>builder/api/health_test.go |
 | rainbond.plugin-build.detect-dockerfile | 检测插件源码目录中是否存在 Dockerfile | active | regression | builder/exector.checkDockerfile | builder/exector/plugin_dockerfile_test.go::TestCheckDockerfile |
 | rainbond.plugin-build.image-input-validate | 在插件镜像构建前拒绝空值或非法镜像引用 | active | regression | builder/exector.exectorManager.run | builder/exector/plugin_image_test.go::TestPluginImageRunRejectsEmptyImageURL |
 | rainbond.plugin-build.image-tag | 根据源镜像名和版本生成插件镜像标签 | active | regression | builder/exector.createPluginImageTag | builder/exector/plugin_image_test.go::TestCreatePluginImageTag |
+| rainbond.plugin-capabilities.verified-client-auth | Plugin bridge accepts configured token or verified TLS client | active | regression | GET /v2/platform/plugins/capabilities | api/middleware/plugin_capabilities_auth_test.go::TestPluginCapabilitiesAcceptOnlyConfiguredTokenOrVerifiedTLSClient |
 | rainbond.plugin-dockerfile-build.default-arch-affinity | Default plugin Dockerfile build arch affinity | active | regression | builder/sources.newBuildKitPodSpec | builder/sources/image_test.go::TestNewBuildKitPodSpecDefaultsMissingArchToRuntime |
+| rainbond.plugins.object-admission-capabilities | Generic plugin object admission bridge capabilities | active | regression | GET /v2/platform/plugins/capabilities | pkg/recoveryguard/capabilities_test.go::TestBridgeAvailabilityRequiresReadableNineColumnMarker<br>pkg/recoveryguard/capabilities_test.go::TestBridgeCapabilityContainsOnlyContractAndAvailability<br>api/controller/plugin_capabilities_test.go::TestPluginCapabilitiesControllerReturnsGenericBean<br>api/api_routers/version2/plugin_capabilities_test.go::TestPluginCapabilityRouteRequiresConfiguredRegionAuthentication |
 | rainbond.plugins.scoped-context-reads | Plugin reads preserve request budget and scope tenant enrichment | active | regression | clusterAction.ListPlugins | api/handler/plugin_reads_test.go |
 | rainbond.pod-logs.concurrent-cleanup | Independent pod log streams tolerate sidecar delays and close on write failure | active | regression | controller.streamPodLogs | api/controller/pod_log_stream_test.go::TestPodLogStreamCleansUpWhenWriterFails<br>api/controller/pod_log_stream_test.go::TestPodLogStreamContinuesAfterSidecarOpenFailure<br>api/controller/pod_log_stream_test.go::TestPodLogStreamDoesNotWaitForIdleSidecarToOpen |
 | rainbond.pod-logs.observable-heartbeat | Opt-in observable SSE heartbeats preserve legacy and finite log framing | active | regression | controller.streamPodLogs | api/controller/pod_log_stream_test.go::TestPodLogStreamOptInHeartbeatIsObservableWithoutLogMessages<br>api/controller/pod_log_stream_test.go::TestPodLogStreamFiniteOptInHasNoHeartbeatEvents |
@@ -448,6 +452,9 @@
 | rainbond.rainbondfile.missing | 缺少 rainbondfile 时返回未找到 | active | regression | builder/parser/code.ReadRainbondFile | builder/parser/code/rainbondfile_test.go::TestReadRainbondFile_ReturnsNotFoundWhenMissing |
 | rainbond.rainbondfile.parse | 解析 rainbondfile YAML 配置 | active | regression | builder/parser/code.ReadRainbondFile | builder/parser/code/rainbondfile_test.go::TestReadRainbondFile_ParsesYamlConfig |
 | rainbond.rainbondfile.read-project-root | 从项目根目录读取 rainbondfile | active | unit | builder/parser/code.ReadRainbondFile | builder/parser/code/rainbondfile_test.go::TestReadRainbondFile |
+| rainbond.recovery.http-admission | HTTP修改及批量部署在清理副作用前校验恢复状态 | active | regression | api/middleware.InitService | api/middleware/recovery_test.go::TestRecoveryDeleteAdmissionRunsBeforeKubernetesCleanup<br>api/middleware/recovery_test.go::TestRecoveryBatchAdmissionChecksParentsAndPreservesRequestBody |
+| rainbond.recovery.scoped-admission | 恢复对象及父级范围的持久准入隔离 | active | regression | pkg/recoveryguard.CheckMutation | pkg/recoveryguard/admission_test.go::TestAdmissionBlocksImportingObjectsAndInheritedScopes<br>pkg/recoveryguard/admission_test.go::TestAdmissionDistinguishesReleasedMetadataFromDeploymentReadiness<br>pkg/recoveryguard/admission_test.go::TestAdmissionFailsClosedForUnknownStateOwnershipAndDatabaseErrors<br>pkg/recoveryguard/admission_test.go::TestServiceAdmissionReadsCurrentParentScopeOnEveryCall |
+| rainbond.recovery.worker-live-admission | 队列消费及运行副作用前重新校验恢复准入 | active | regression | worker/handle.Manager.AnalystToExec | worker/handle/recovery_test.go::TestQueuedRecoveryWorkResolvesCurrentParentsBeforeConsumption<br>worker/appm/controller/recovery_guard_test.go::TestRecoveryStartRechecksPersistedAdmissionBeforeKubernetesSideEffects |
 | rainbond.region-api.configured-token-only | 仅接受配置的集群 Token | active | regression | api/middleware.FullToken | api/middleware/token_test.go::TestFullTokenAllowsOnlyConfiguredRegionToken |
 | rainbond.registry.delete-vm-image-manifest | Delete internal VM image manifest from registry | active | regression | api/handler.ServiceAction.DeleteRegistryImageManifest | api/handler/registry_image_test.go::TestDeleteRegistryImageManifestDeletesInternalVMImage<br>api/handler/registry_image_test.go::TestDeleteRegistryImageManifestRejectsExternalRegistry<br>api/handler/registry_image_test.go::TestDeleteRegistryImageManifestTreatsMissingManifestAsDeleted |
 | rainbond.registry.manifest-exists-oci | 备份校验支持 OCI 镜像清单 | active | regression | builder/sources/registry.Registry.ManifestExists | builder/sources/registry/manifest_test.go::TestManifestExistsAcceptsOCIManifestTypes |
@@ -748,6 +755,7 @@
 | rainbond.vm-run.remote-package-probe | vm-run 远程包探测优先使用 HEAD | active | regression | builder/parser.VMServiceParse.Parse | builder/parser/vm_service_test.go::TestVMServiceParseRemoteURLPrefersHeadProbe |
 | rainbond.vm-run.remote-package-probe-range-fallback | vm-run 远程包探测在 HEAD 失败时回退 Range GET | active | regression | builder/parser.VMServiceParse.Parse | builder/parser/vm_service_test.go::TestVMServiceParseRemoteURLFallsBackToRangeGet |
 | rainbond.vm-runtime-spec-sync-conflict-retry | Retry VM spec sync when KubeVirt update conflicts | active | regression | github.com/goodrain/rainbond/api/handler.(*ServiceAction).syncVirtualMachineSpec | api/handler/k8s_attribute_vm_runtime_test.go::TestSyncVirtualMachineSpecRetriesOnConflict |
+| rainbond.vm-runtime.definitive-startup-rejection-cleanup | Clean only newly created startup media after definitive VM admission rejection | active | regression | worker/appm/controller.startController.startOne | worker/appm/controller/vm_startup_rejection_test.go |
 | rainbond.vm-runtime.disk-layout-attr-triggers-spec-sync | 将 vm_disk_layout 视为触发 VM 规格同步的属性 | active | regression | api/handler.isVMRuntimeSpecAttribute | api/handler/k8s_attribute_vm_runtime_test.go::TestIsVMRuntimeSpecAttributeIncludesDiskLayout |
 | rainbond.vm-runtime.firmware-identity-preservation | 虚拟机规格同步保留既有固件身份且尊重明确新配置 | active | regression | handler.applyVirtualMachineSpec | api/handler/vm_firmware_identity_test.go |
 | rainbond.vm-runtime.non-root-login-boundary | 虚拟机首次登录拒绝 root 并在持久化前返回400 | active | regression | VM first-login username validation | api/controller/vm_login_username_test.go::TestVMRootSSHUsernameReturns400BeforeDatabaseAccess<br>worker/appm/conversion/vm_runtime_test.go::TestValidateVMSSHBootstrap |
@@ -849,6 +857,7 @@
 | rainbond.worker.helmapp.store-fetch | 从控制器 store lister 获取 HelmApp 对象 | active | regression | worker/master/controller/helmapp.store.GetHelmApp | worker/master/controller/helmapp/store_unit_test.go::TestStoreGetHelmApp |
 | rainbond.worker.helmapp.store-full-name | 根据 EID 与商店名构建完整应用商店名称 | active | regression | pkg/apis/rainbond/v1alpha1.HelmAppSpec.FullName | pkg/apis/rainbond/v1alpha1/helmapp_unit_test.go::TestHelmAppSpecFullName |
 | rainbond.worker.helmapp.update-required | 判断已配置 HelmApp 是否需要安装或更新 | active | regression | worker/master/controller/helmapp.App.NeedUpdate | worker/master/controller/helmapp/unit_test.go::TestAppNeedUpdate |
+| rainbond.worker.manual-pvc-cache-enables-deletion | Track manual PVCs so component updates delete removed storage | active | regression | worker/appm/store.trackPersistentVolumeClaim | worker/appm/store/store_test.go::TestTrackPersistentVolumeClaimMaintainsManualClaims<br>worker/appm/controller/upgrade_manual_claim_test.go::TestUpgradeControllerUpgradeManualClaimsDeletesRemovedClaim |
 | rainbond.worker.patch.daemonset-upgrade | DaemonSet 升级补丁生成 | active | regression | worker.appm.types.v1.AppService.SetUpgradePatch | worker/appm/types/v1/patch_test.go::TestSetUpgradePatchCreatesDaemonSetPatch |
 | rainbond.worker.patch.deployment-upgrade-strategy | Deployment upgrade patches apply strategy transitions safely | active | regression | v1.getDeploymentModifiedConfiguration | worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchAppliesStrategyTransitions<br>worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchKeepsRollingDefaults |
 | rainbond.worker.pod-status.describe | 根据条件容器状态与事件归类 Pod 状态 | active | regression | worker/util.DescribePodStatus | worker/util/pod_test.go::TestDescribePodStatus |
@@ -1180,6 +1189,16 @@
 - 业务入口: `builder/build.GetBuildByType`
 - 代码路径: `builder/build/build.go`
 - 测试路径: `builder/build/build_type_matrix_test.go::TestGetBuildByType_SourceBuildLanguageMatrix`
+
+### 构建组件就绪检查遵循截止时间
+
+- Capability ID: `rainbond.builder.bounded-readiness`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/api/controller.checkBuilderMQ`
+- 代码路径: `builder/api/controller/checkController.go`
+- 测试路径: `builder/api/controller/health_test.go`
 
 ### Chaos 环境变量控制构建 Pod CPU 和内存
 
@@ -5171,6 +5190,16 @@
 - 代码路径: `builder/parser/code/package_manager.go`
 - 测试路径: `builder/parser/code/package_manager_test.go::TestPackageManager_String`
 
+### 平台存活与有界数据库就绪检查分离
+
+- Capability ID: `rainbond.platform.database-readiness`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/component/health.Readiness`
+- 代码路径: `pkg/component/health/health.go`, `api/server/health.go`, `api/server/api.go`, `worker/monitor/health.go`, `worker/monitor/exporter.go`, `builder/api/health.go`, `pkg/component/core.go`
+- 测试路径: `pkg/component/health/health_test.go`, `api/server/health_test.go`, `worker/monitor/health_test.go`, `builder/api/health_test.go`
+
 ### 检测插件源码目录中是否存在 Dockerfile
 
 - Capability ID: `rainbond.plugin-build.detect-dockerfile`
@@ -5201,6 +5230,16 @@
 - 代码路径: `builder/exector/plugin_image.go`
 - 测试路径: `builder/exector/plugin_image_test.go::TestCreatePluginImageTag`
 
+### Plugin bridge accepts configured token or verified TLS client
+
+- Capability ID: `rainbond.plugin-capabilities.verified-client-auth`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `GET /v2/platform/plugins/capabilities`
+- 代码路径: `api/middleware/plugin_capabilities_auth.go`, `api/api_routers/version2/v2Routers.go`
+- 测试路径: `api/middleware/plugin_capabilities_auth_test.go::TestPluginCapabilitiesAcceptOnlyConfiguredTokenOrVerifiedTLSClient`
+
 ### Default plugin Dockerfile build arch affinity
 
 - Capability ID: `rainbond.plugin-dockerfile-build.default-arch-affinity`
@@ -5210,6 +5249,16 @@
 - 业务入口: `builder/sources.newBuildKitPodSpec`
 - 代码路径: `builder/sources/image.go`, `builder/exector/plugin_dockerfile.go`, `api/handler/plugin.go`, `api/model/pluginModel.go`
 - 测试路径: `builder/sources/image_test.go::TestNewBuildKitPodSpecDefaultsMissingArchToRuntime`
+
+### Generic plugin object admission bridge capabilities
+
+- Capability ID: `rainbond.plugins.object-admission-capabilities`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `GET /v2/platform/plugins/capabilities`
+- 代码路径: `pkg/recoveryguard/capabilities.go`, `api/controller/plugin_capabilities.go`, `api/api_routers/version2/v2Routers.go`
+- 测试路径: `pkg/recoveryguard/capabilities_test.go::TestBridgeAvailabilityRequiresReadableNineColumnMarker`, `pkg/recoveryguard/capabilities_test.go::TestBridgeCapabilityContainsOnlyContractAndAvailability`, `api/controller/plugin_capabilities_test.go::TestPluginCapabilitiesControllerReturnsGenericBean`, `api/api_routers/version2/plugin_capabilities_test.go::TestPluginCapabilityRouteRequiresConfiguredRegionAuthentication`
 
 ### Plugin reads preserve request budget and scope tenant enrichment
 
@@ -5300,6 +5349,36 @@
 - 业务入口: `builder/parser/code.ReadRainbondFile`
 - 代码路径: `builder/parser/code/rainbondfile.go`
 - 测试路径: `builder/parser/code/rainbondfile_test.go::TestReadRainbondFile`
+
+### HTTP修改及批量部署在清理副作用前校验恢复状态
+
+- Capability ID: `rainbond.recovery.http-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/middleware.InitService`
+- 代码路径: `api/middleware/recovery.go`, `api/middleware/middleware.go`
+- 测试路径: `api/middleware/recovery_test.go::TestRecoveryDeleteAdmissionRunsBeforeKubernetesCleanup`, `api/middleware/recovery_test.go::TestRecoveryBatchAdmissionChecksParentsAndPreservesRequestBody`
+
+### 恢复对象及父级范围的持久准入隔离
+
+- Capability ID: `rainbond.recovery.scoped-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/recoveryguard.CheckMutation`
+- 代码路径: `pkg/recoveryguard/admission.go`
+- 测试路径: `pkg/recoveryguard/admission_test.go::TestAdmissionBlocksImportingObjectsAndInheritedScopes`, `pkg/recoveryguard/admission_test.go::TestAdmissionDistinguishesReleasedMetadataFromDeploymentReadiness`, `pkg/recoveryguard/admission_test.go::TestAdmissionFailsClosedForUnknownStateOwnershipAndDatabaseErrors`, `pkg/recoveryguard/admission_test.go::TestServiceAdmissionReadsCurrentParentScopeOnEveryCall`
+
+### 队列消费及运行副作用前重新校验恢复准入
+
+- Capability ID: `rainbond.recovery.worker-live-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/handle.Manager.AnalystToExec`
+- 代码路径: `worker/handle/recovery.go`, `worker/handle/manager.go`, `worker/appm/controller/recovery_guard.go`, `worker/appm/controller/start.go`
+- 测试路径: `worker/handle/recovery_test.go::TestQueuedRecoveryWorkResolvesCurrentParentsBeforeConsumption`, `worker/appm/controller/recovery_guard_test.go::TestRecoveryStartRechecksPersistedAdmissionBeforeKubernetesSideEffects`
 
 ### 仅接受配置的集群 Token
 
@@ -8301,6 +8380,16 @@
 - 代码路径: `api/handler/k8s_attribute.go`
 - 测试路径: `api/handler/k8s_attribute_vm_runtime_test.go::TestSyncVirtualMachineSpecRetriesOnConflict`
 
+### Clean only newly created startup media after definitive VM admission rejection
+
+- Capability ID: `rainbond.vm-runtime.definitive-startup-rejection-cleanup`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/appm/controller.startController.startOne`
+- 代码路径: `worker/appm/controller/start.go`, `worker/appm/controller/vm_startup_rejection.go`
+- 测试路径: `worker/appm/controller/vm_startup_rejection_test.go`
+
 ### 将 vm_disk_layout 视为触发 VM 规格同步的属性
 
 - Capability ID: `rainbond.vm-runtime.disk-layout-attr-triggers-spec-sync`
@@ -9310,6 +9399,16 @@
 - 业务入口: `worker/master/controller/helmapp.App.NeedUpdate`
 - 代码路径: `worker/master/controller/helmapp/app.go`
 - 测试路径: `worker/master/controller/helmapp/unit_test.go::TestAppNeedUpdate`
+
+### Track manual PVCs so component updates delete removed storage
+
+- Capability ID: `rainbond.worker.manual-pvc-cache-enables-deletion`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/appm/store.trackPersistentVolumeClaim`
+- 代码路径: `worker/appm/store/store.go`, `worker/appm/controller/upgrade.go`
+- 测试路径: `worker/appm/store/store_test.go::TestTrackPersistentVolumeClaimMaintainsManualClaims`, `worker/appm/controller/upgrade_manual_claim_test.go::TestUpgradeControllerUpgradeManualClaimsDeletesRemovedClaim`
 
 ### DaemonSet 升级补丁生成
 

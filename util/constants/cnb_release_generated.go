@@ -1,7 +1,9 @@
 // Legacy bootstrap snapshot of existing checked-in defaults, not release evidence.
 // A release must regenerate this file from the validated completed-image manifest.
+
 package constants
 
+// CNB release constants record the selected runtime and builder inventory.
 const (
 	CNBReleaseVersion        = "legacy-bootstrap"
 	CNBReleaseManifestSHA256 = ""

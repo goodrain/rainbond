@@ -21,9 +21,10 @@ package controller
 import (
 	"context"
 	"fmt"
+	"sync"
+
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"kubevirt.io/client-go/kubecli"
-	"sync"
 
 	"github.com/goodrain/rainbond/util"
 	"github.com/goodrain/rainbond/util/apply"
@@ -128,6 +129,11 @@ func (m *Manager) ExportController(AppName, AppVersion string, EventIDs []string
 
 // StartController create and start service controller
 func (m *Manager) StartController(controllerType TypeController, apps ...v1.AppService) error {
+	for _, app := range apps {
+		if err := guardRecoveryLifecycle(app, controllerType != TypeStopController); err != nil {
+			return err
+		}
+	}
 	var controller Controller
 	controllerID := util.NewUUID()
 	switch controllerType {

@@ -34,6 +34,34 @@ import (
 	"k8s.io/client-go/tools/cache"
 )
 
+// capability_id: rainbond.worker.manual-pvc-cache-enables-deletion
+func TestTrackPersistentVolumeClaimMaintainsManualClaims(t *testing.T) {
+	app := &v1.AppService{AppServiceBase: v1.AppServiceBase{ServiceID: "service-1"}}
+	app.SetTenant(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "default"}})
+	manualClaim := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+		Name:      "manual1",
+		Namespace: "default",
+		Labels:    map[string]string{"service_id": "service-1", "stateless": ""},
+	}}
+	statefulClaim := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+		Name:      "manual2-component-0",
+		Namespace: "default",
+		Labels:    map[string]string{"service_id": "service-1"},
+	}}
+
+	trackPersistentVolumeClaim(app, manualClaim)
+	trackPersistentVolumeClaim(app, statefulClaim)
+
+	assert.Len(t, app.GetClaims(), 2)
+	assert.Equal(t, []*corev1.PersistentVolumeClaim{manualClaim}, app.GetClaimsManually())
+
+	untrackPersistentVolumeClaim(app, manualClaim)
+
+	assert.Len(t, app.GetClaims(), 1)
+	assert.Equal(t, statefulClaim.Name, app.GetClaims()[0].Name)
+	assert.Empty(t, app.GetClaimsManually())
+}
+
 // capability_id: rainbond.worker.appm.store.skip-managed-tcp-nodeport-reservation
 func TestShouldTrackNodePortService(t *testing.T) {
 	tests := []struct {

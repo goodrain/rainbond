@@ -105,6 +105,9 @@ func (s *stopController) stopOne(app v1.AppService) error {
 	if err := guardLegacyVMLifecycle(app); err != nil {
 		return err
 	}
+	if err := guardRecoveryLifecycle(app, false); err != nil {
+		return err
+	}
 
 	var zero int64
 	// Keep generated Services so their cluster IPs and DNS identities survive stop and restart.

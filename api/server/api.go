@@ -220,11 +220,7 @@ func (m *Manager) Run() {
 		})
 	}
 	_ = gogo.Go(func(ctx context.Context) error {
-		healthzRouter := chi.NewRouter()
-		healthzRouter.Get("/healthz", func(res http.ResponseWriter, req *http.Request) {
-			res.WriteHeader(http.StatusOK)
-			res.Write([]byte("ok"))
-		})
+		healthzRouter := healthRouter()
 		logrus.Infof("health check listen on (HTTP) %s", m.APIConfig.APIHealthzAddr)
 		logrus.Fatal(http.ListenAndServe(m.APIConfig.APIHealthzAddr, healthzRouter))
 		return nil

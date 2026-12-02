@@ -21,6 +21,12 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"io/ioutil"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
 	"github.com/bitly/go-simplejson"
 	"github.com/go-chi/chi"
 	"github.com/goodrain/rainbond/builder/discover"
@@ -28,15 +34,10 @@ import (
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/mq/api/grpc/pb"
-	"github.com/goodrain/rainbond/mq/client"
+	mqclient "github.com/goodrain/rainbond/mq/client"
 	"github.com/goodrain/rainbond/pkg/component/mq"
 	httputil "github.com/goodrain/rainbond/util/http"
 	"github.com/sirupsen/logrus"
-	"io/ioutil"
-	"net/http"
-	"os"
-	"strings"
-	"time"
 )
 
 // AddCodeCheck code check
@@ -152,77 +153,46 @@ func GetCodeCheck(w http.ResponseWriter, r *http.Request) {
 	httputil.ReturnSuccess(r, w, cr)
 }
 
-// CheckHealth Health probe
+// CheckHealth verifies the builder initialization and MQ within the request budget.
 func CheckHealth(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
+	if !discover.IsReady() || mq.Default() == nil || !checkBuilderMQ(r.Context(), mq.Default().MqClient) {
+		httputil.ReturnError(r, w, http.StatusServiceUnavailable, "service not ready")
+		return
+	}
+	httputil.ReturnSuccess(r, w, map[string]string{"status": "ready", "message": "builder service is healthy and ready (MQ verified)"})
+}
+
+func checkBuilderMQ(ctx context.Context, client pb.TaskQueueClient) bool {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-
-	// 检查服务是否已经完全就绪
-	if !discover.IsReady() {
-		logrus.Warn("chaos service is not ready yet")
-		httputil.ReturnError(r, w, 503, "service is starting, please retry later")
-		return
+	if client == nil || ctx.Err() != nil {
+		return false
 	}
-
-	mqClient := mq.Default().MqClient
-	if mqClient == nil {
-		httputil.ReturnError(r, w, 500, "task queue client not available")
-		return
-	}
-
-	// 测试 MQ 的完整循环：Enqueue -> Dequeue
-	// 这确保消费者循环已经在运行，避免 lost wakeup 问题
-	taskBody, _ := json.Marshal("health check test")
-	testTopic := client.BuilderHealth
-
-	// 先尝试 Dequeue，清空可能存在的旧消息
-	hostName, _ := os.Hostname()
-	dequeueReq := &pb.DequeueRequest{
-		Topic:      testTopic,
-		ClientHost: hostName + "-health-check",
-	}
-
-	// 发送测试消息
-	err := mqClient.SendBuilderTopic(client.TaskStruct{
-		Topic:    testTopic,
-		TaskType: "check_builder_health",
-		TaskBody: taskBody,
-		Arch:     "test",
+	_, err := client.Enqueue(ctx, &pb.EnqueueRequest{
+		Topic: mqclient.BuilderHealth,
+		Message: &pb.TaskMessage{
+			TaskType:   "check_builder_health",
+			TaskBody:   []byte(`"health check test"`),
+			CreateTime: time.Now().Format(time.RFC3339),
+			User:       "rainbond", Arch: "test",
+		},
 	})
 	if err != nil {
-		logrus.Errorf("builder check send builder topic failure: %v", err)
-		httputil.ReturnError(r, w, 500, "health check send failed")
-		return
+		return false
 	}
-
-	// 给消息一点时间传递和处理
-	time.Sleep(100 * time.Millisecond)
-
-	// 尝试接收测试消息，验证消费者循环正在运行
-	for i := 0; i < 5; i++ {
-		msg, err := mqClient.Dequeue(ctx, dequeueReq)
-		if err != nil {
-			logrus.Warnf("dequeue attempt %d failed: %v", i+1, err)
-			time.Sleep(time.Second)
-			continue
+	hostName, _ := os.Hostname()
+	for attempt := 0; attempt < 5 && ctx.Err() == nil; attempt++ {
+		message, err := client.Dequeue(ctx, &pb.DequeueRequest{Topic: mqclient.BuilderHealth, ClientHost: hostName + "-health-check"})
+		if err == nil && message != nil && len(message.TaskBody) > 0 {
+			return ctx.Err() == nil
 		}
-
-		if msg != nil && len(msg.TaskBody) > 0 {
-			// 成功接收到测试消息，说明 MQ 循环正常
-			healthInfo := map[string]string{
-				"status":  "ready",
-				"message": "builder service is healthy and ready (MQ verified)",
-			}
-			httputil.ReturnSuccess(r, w, healthInfo)
-			return
+		timer := time.NewTimer(100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return false
+		case <-timer.C:
 		}
-
-		// 没收到消息，可能是 lost wakeup，等待一下再试
-		logrus.Warnf("dequeue attempt %d returned empty, retrying...", i+1)
-		time.Sleep(time.Second)
 	}
-
-	// 如果所有尝试都失败，返回未就绪状态
-	logrus.Error("health check failed: unable to verify MQ consumer loop")
-	httputil.ReturnError(r, w, 503, "service consumer loop not ready, please retry later")
+	return false
 }

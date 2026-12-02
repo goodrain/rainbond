@@ -74,7 +74,9 @@ func (s *startController) Begin() {
 						event.GetLoggerOption("failure"))
 					service.Logger.Error(util.Translation("start service error"), event.GetCallbackLoggerOption())
 					logrus.Errorf("start service %s failure %s", service.ServiceAlias, err.Error())
-					s.errorCallback(service)
+					if !isRecoveryAdmissionError(err) {
+						s.errorCallback(service)
+					}
 				} else {
 					logrus.Debugf("Start service %s success", service.ServiceAlias)
 					service.Logger.Info(fmt.Sprintf("Start service %s success", service.ServiceAlias), event.GetLastLoggerOption())
@@ -107,7 +109,11 @@ func (s *startController) startOne(app v1.AppService) error {
 	if err := guardLegacyVMLifecycle(app); err != nil {
 		return err
 	}
+	if err := guardRecoveryLifecycle(app, true); err != nil {
+		return err
+	}
 	var publication *vmrestore.VMStartupPublication
+	var startupMedia []createdVMStartupConfigMap
 	if app.VMStartupHints != nil && app.GetVirtualMachine() != nil {
 		var err error
 		publication, err = vmrestore.PrepareNewVMStartup(vmrestore.Scope{TenantID: app.TenantID, ServiceID: app.ServiceID, Namespace: app.GetNamespace()}, app.GetVirtualMachine(), *app.VMStartupHints)
@@ -139,7 +145,10 @@ func (s *startController) startOne(app v1.AppService) error {
 		for _, config := range configs {
 			generated := publication != nil && publication.MarkConfigMap(config)
 			configMaps := s.manager.client.CoreV1().ConfigMaps(app.GetNamespace())
-			_, err := configMaps.Create(s.ctx, config, metav1.CreateOptions{})
+			createdConfigMap, err := configMaps.Create(s.ctx, config, metav1.CreateOptions{})
+			if generated && err == nil {
+				startupMedia = append(startupMedia, recordCreatedStartupConfigMap(publication, config.Name, createdConfigMap))
+			}
 			if generated && errors.IsAlreadyExists(err) {
 				return vmrestore.ErrConflict
 			}
@@ -202,7 +211,14 @@ func (s *startController) startOne(app v1.AppService) error {
 		created, createErr := s.manager.kubevirtCli.VirtualMachine(app.GetNamespace()).Create(s.ctx, vm, metav1.CreateOptions{})
 		err = createErr
 		if err != nil {
+			cleanupUnconfirmed := false
+			if publication != nil && unpublishedVMErrorResult(created) && definitiveVMCreateRejection(createErr) {
+				cleanupUnconfirmed = s.cleanupRejectedVMStartup(s.ctx, vm, publication, startupMedia) != nil
+			}
 			err = redactVMCloudInitError(err, vm)
+			if cleanupUnconfirmed {
+				err = fmt.Errorf("%w: %w", vmrestore.ErrRestoreUnknown, err)
+			}
 			s.logVirtualMachineCreateFailure(app, err)
 			return fmt.Errorf("create vm failure:%w;", err)
 		}

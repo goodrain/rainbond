@@ -42,6 +42,10 @@ func (a *applyRuleController) Begin() {
 		wait.Add(1)
 		go func(service v1.AppService) {
 			defer wait.Done()
+			if err := guardRecoveryLifecycle(service, true); err != nil {
+				logrus.WithError(err).Warn("recovery admission rejected rule task")
+				return
+			}
 			if err := f.ApplyOne(a.ctx, a.manager.apply, a.manager.client, &service); err != nil {
 				logrus.Errorf("apply rules for service %s failure: %s", service.ServiceAlias, err.Error())
 			}
