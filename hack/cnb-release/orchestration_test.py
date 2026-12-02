@@ -215,9 +215,29 @@ class OrchestrationTests(unittest.TestCase):
             if command[0] in ('go', 'gofmt', 'govulncheck', 'bash', 'pack', 'docker'):
                 return ''
             if command[:2] == ['crane', 'digest']:
+                if '--platform' in command:
+                    if 'lifecycle:' in command[-1]:
+                        return 'sha256:' + ('b' if 'linux/amd64' in command else 'c') * 64
+                    return 'sha256:' + 'a' * 64
                 raise subprocess.CalledProcessError(1, command, output='', stderr='MANIFEST_UNKNOWN')
+            if command[:3] == ['crane', 'index', 'append']:
+                return ''
+            if command[:2] == ['crane', 'manifest']:
+                if 'ubuntu-noble-builder:' in command[-1] and not any(arch + '@' in command[-1] for arch in ('amd64', 'arm64')):
+                    return json.dumps({'manifests': [{'digest': 'sha256:' + 'a' * 64, 'platform': {'os': 'linux', 'architecture': arch}}
+                                                      for arch in ('amd64', 'arm64')]})
+                return json.dumps({'schemaVersion': 2, 'config': {}, 'layers': []})
+            if command[:2] == ['crane', 'config']:
+                architecture = 'arm64' if 'arm64@' in command[-1] or command[-1].endswith('c' * 64) else 'amd64'
+                return json.dumps({'os': 'linux', 'architecture': architecture})
             if command[:2] == ['crane', 'export']:
-                Path(command[-1]).write_bytes(b'rootfs')
+                machine = 183 if 'linux/arm64' in command else 62
+                with tarfile.open(command[-1], 'w') as stream:
+                    for name in ('lifecycle', 'launcher'):
+                        data = b'\x7fELF\x02\x01\x01' + bytes(11) + machine.to_bytes(2, 'little')
+                        member = tarfile.TarInfo('/cnb/lifecycle/' + name)
+                        member.size = len(data)
+                        stream.addfile(member, io.BytesIO(data))
                 return ''
             raise AssertionError('unexpected external command: ' + str(command))
         def extract(archive, root):
@@ -279,9 +299,14 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(result['image_architectures']['php_builder'], ['amd64'])
             self.assertEqual(result['language_architectures']['php'], ['amd64'])
             self.assertEqual({command[command.index('--platform') + 1] for command in exports}, {'linux/amd64', 'linux/arm64'})
-            creation = next(command for command in commands if command[:3] == ['pack', 'builder', 'create'])
-            self.assertIn('linux/amd64', creation)
-            self.assertIn('linux/arm64', creation)
+            creation = [command for command in commands if command[:3] == ['pack', 'builder', 'create']]
+            self.assertEqual(len(creation), 2)
+            import tomllib
+            for arch, command, digit in zip(('amd64', 'arm64'), creation, ('b', 'c')):
+                self.assertEqual(command.count('--target'), 1)
+                self.assertEqual(command[command.index('--target') + 1], 'linux/' + arch)
+                recipe = tomllib.loads(Path(command[command.index('--config') + 1]).read_text())
+                self.assertEqual(recipe['lifecycle']['uri'], 'docker://' + lock['lifecycle']['image'].split('@')[0] + '@sha256:' + digit * 64)
             self.assertFalse(any(command[0] == 'gofmt' for command in commands))
             self.assertEqual(len([item for item in result['artifacts'] if item['id'] == 'pnpm']), 1)
             isolated = [command for command in commands if command[:2] == ['docker', 'run']]
