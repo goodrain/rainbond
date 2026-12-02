@@ -307,3 +307,71 @@ func (r *countedLogReader) Close() error {
 type failedLogReader struct{}
 
 func (failedLogReader) Read([]byte) (int, error) { return 0, errors.New("log transport interrupted") }
+
+// capability_id: rainbond.pod-logs.observable-heartbeat
+func TestPodLogStreamOptInHeartbeatIsObservableWithoutLogMessages(t *testing.T) {
+	reader, writer := io.Pipe()
+	defer writer.Close()
+	ticks := make(chan time.Time)
+	done := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(done)
+		streamPodLogs(w, r, []string{"main"}, ticks, func(context.Context, string) (io.ReadCloser, error) { return reader, nil })
+	}))
+	defer server.Close()
+	response, err := server.Client().Get(server.URL + "?heartbeat=event")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	frames := bufio.NewReader(response.Body)
+	readFrame := func() string {
+		t.Helper()
+		result := make(chan string, 1)
+		go func() {
+			var frame strings.Builder
+			for {
+				line, err := frames.ReadString('\n')
+				frame.WriteString(line)
+				if err != nil || line == "\n" {
+					result <- frame.String()
+					return
+				}
+			}
+		}()
+		select {
+		case frame := <-result:
+			return frame
+		case <-time.After(time.Second):
+			response.Body.Close()
+			t.Fatal("observable heartbeat was not flushed")
+			return ""
+		}
+	}
+	want := "event: heartbeat\ndata: alive\n\n"
+	if got := readFrame(); got != want {
+		t.Fatalf("initial frame=%q, want %q", got, want)
+	}
+	ticks <- time.Now()
+	if got := readFrame(); got != want {
+		t.Fatalf("periodic frame=%q, want %q", got, want)
+	}
+	response.Body.Close()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("heartbeat stream did not close")
+	}
+}
+
+// capability_id: rainbond.pod-logs.observable-heartbeat
+func TestPodLogStreamFiniteOptInHasNoHeartbeatEvents(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	streamPodLogs(recorder, httptest.NewRequest("GET", "/logs?heartbeat=event&follow=false", nil), []string{"main"}, nil,
+		func(context.Context, string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader("finite output\n")), nil
+		})
+	if recorder.Body.String() != "data: finite output\n\n" {
+		t.Fatalf("finite log framing changed: %q", recorder.Body.String())
+	}
+}

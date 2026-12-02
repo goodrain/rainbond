@@ -8479,6 +8479,28 @@
       "status": "active"
     },
     {
+      "id": "rainbond.pod-logs.observable-heartbeat",
+      "title": "Opt-in observable SSE heartbeats preserve legacy and finite log framing",
+      "title_zh": "Opt-in observable SSE heartbeats preserve legacy and finite log framing",
+      "interface_type": "workflow",
+      "interface": "controller.streamPodLogs",
+      "code_paths": [
+        "api/controller/pod_log_stream.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamOptInHeartbeatIsObservableWithoutLogMessages"
+        },
+        {
+          "path": "api/controller/pod_log_stream_test.go",
+          "selector": "TestPodLogStreamFiniteOptInHasNoHeartbeatEvents"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.pod-logs.proxy-keepalive",
       "title": "Pod log streams flush heartbeats and release readers behind proxies",
       "title_zh": "Pod log streams flush heartbeats and release readers behind proxies",

@@ -36,6 +36,11 @@ func streamPodLogs(w http.ResponseWriter, r *http.Request, containers []string, 
 		return
 	}
 	ctx, cancel := context.WithCancel(r.Context())
+	observableHeartbeat := r.URL.Query().Get("heartbeat") == "event"
+	heartbeatFrame := ": heartbeat\n\n"
+	if observableHeartbeat {
+		heartbeatFrame = "event: heartbeat\ndata: alive\n\n"
+	}
 	var workers sync.WaitGroup
 	var streams []io.ReadCloser
 	defer func() {
@@ -110,13 +115,20 @@ func streamPodLogs(w http.ResponseWriter, r *http.Request, containers []string, 
 				w.Header().Set("Cache-Control", "no-cache, no-transform")
 				w.Header().Set("X-Accel-Buffering", "no")
 				flusher.Flush()
+				// Announce heartbeat support immediately. Older callers keep
+				// comment heartbeats; finite log reads keep data-only frames.
+				if !observableHeartbeat || heartbeat == nil {
+					continue
+				}
+				frame = heartbeatFrame
+			} else {
+				continue
 			}
-			continue
 		case <-heartbeat:
 			if len(streams) == 0 {
 				continue
 			}
-			frame = ": heartbeat\n\n"
+			frame = heartbeatFrame
 		case line, ok := <-lines:
 			if !ok {
 				if len(streams) == 0 {
