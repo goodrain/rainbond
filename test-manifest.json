@@ -11989,6 +11989,28 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-build.durable-predispatch-event",
+      "title": "Durably complete VM builds rejected before queue dispatch",
+      "title_zh": "Durably complete VM builds rejected before queue dispatch",
+      "interface_type": "workflow",
+      "interface": "api/handler.failVMBuildBeforeDispatch",
+      "code_paths": [
+        "api/handler/service_operation.go",
+        "db/dao/dao.go",
+        "db/mysql/dao/event.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/service_vm_predispatch_delivery_test.go"
+        },
+        {
+          "path": "db/mysql/dao/event_vm_predispatch_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-build.img-content-detection",
       "title": "Validate actual disk contents and preserve guest sectors for CDI import",
       "title_zh": "\u6821\u9a8c\u5b9e\u9645\u78c1\u76d8\u5185\u5bb9\u5e76\u4fdd\u7559\u539f\u59cb\u6247\u533a\u4ea4\u7531CDI\u5bfc\u5165",

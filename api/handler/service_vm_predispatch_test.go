@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	apimodel "github.com/goodrain/rainbond/api/model"
 	"github.com/goodrain/rainbond/db"
@@ -23,10 +24,12 @@ type vmPredispatchManager struct {
 	db.Manager
 	versions *vmPredispatchVersions
 	services *vmPredispatchServices
+	events   *vmPredispatchEventDAO
 }
 
 func (m vmPredispatchManager) VersionInfoDao() dao.VersionInfoDao     { return m.versions }
 func (m vmPredispatchManager) TenantServiceDao() dao.TenantServiceDao { return m.services }
+func (m vmPredispatchManager) ServiceEventDao() dao.EventDao          { return m.events }
 func (m vmPredispatchManager) TenantServiceLabelDao() dao.TenantServiceLabelDao {
 	return vmPredispatchLabels{}
 }
@@ -49,6 +52,7 @@ type vmPredispatchVersions struct {
 	updates      []dbmodel.VersionInfo
 	updateErrors []error
 	addError     error
+	database     *gorm.DB
 }
 
 func (d *vmPredispatchVersions) AddModel(value dbmodel.Interface) error {
@@ -57,15 +61,32 @@ func (d *vmPredispatchVersions) AddModel(value dbmodel.Interface) error {
 	}
 	v := value.(*dbmodel.VersionInfo)
 	v.ID = 71
+	if d.database != nil {
+		if err := d.database.Create(v).Error; err != nil {
+			return err
+		}
+	}
 	d.inserted = append(d.inserted, *v)
 	return nil
 }
 func (d *vmPredispatchVersions) UpdateModel(value dbmodel.Interface) error {
 	d.updates = append(d.updates, *value.(*dbmodel.VersionInfo))
-	if len(d.updateErrors) >= len(d.updates) {
+	if len(d.updateErrors) >= len(d.updates) && d.updateErrors[len(d.updates)-1] != nil {
 		return d.updateErrors[len(d.updates)-1]
 	}
+	if d.database != nil {
+		return d.database.Save(value).Error
+	}
 	return nil
+}
+
+type vmPredispatchEventDAO struct {
+	dao.EventDao
+	err error
+}
+
+func (d *vmPredispatchEventDAO) FinalizeVMPredispatchFailure(dbmodel.VersionInfo, string, time.Time) error {
+	return d.err
 }
 
 type vmPredispatchQueue struct {
@@ -84,6 +105,7 @@ type vmPredispatchEvents struct {
 	records  chan []byte
 	released int
 	ids      []string
+	persist  *vmPredispatchEventDAO
 }
 
 func (m *vmPredispatchEvents) GetLogger(id string) event.Logger {
@@ -95,9 +117,9 @@ func fixtureVMPredispatch(t *testing.T) (*OperationHandler, *vmPredispatchVersio
 	t.Helper()
 	d := &vmPredispatchVersions{}
 	q := &vmPredispatchQueue{}
-	e := &vmPredispatchEvents{records: make(chan []byte, 10)}
+	e := &vmPredispatchEvents{records: make(chan []byte, 10), persist: &vmPredispatchEventDAO{}}
 	oldDB, oldEvents := db.GetManager(), event.GetManager()
-	db.SetTestManager(vmPredispatchManager{versions: d, services: &vmPredispatchServices{}})
+	db.SetTestManager(vmPredispatchManager{versions: d, services: &vmPredispatchServices{}, events: e.persist})
 	event.NewTestManager(e)
 	t.Cleanup(func() { db.SetTestManager(oldDB); event.NewTestManager(oldEvents) })
 	return &OperationHandler{mqCli: q}, d, q, e
@@ -180,6 +202,22 @@ func TestVMFailureFinalizationReportsUnconfirmedPersistence(t *testing.T) {
 		t.Fatal("failure persistence not reported as unconfirmed")
 	}
 }
+
+func TestVMEventFinalizationFailurePreservesCausesWithoutUnsafeCallback(t *testing.T) {
+	h, d, q, e := fixtureVMPredispatch(t)
+	metadata := errors.New("metadata write failed")
+	versionWrite := errors.New("version finalization failed")
+	eventWrite := errors.New("event finalization failed")
+	d.updateErrors = []error{metadata, versionWrite}
+	e.persist.err = eventWrite
+	err := h.build(requestVMPredispatch("registry.example/task:vm"))
+	if !errors.Is(err, metadata) || !errors.Is(err, versionWrite) || !errors.Is(err, eventWrite) {
+		t.Fatalf("lost an unconfirmed persistence cause: %v", err)
+	}
+	if q.calls != 0 || len(e.records) != 0 || len(e.ids) != 0 {
+		t.Fatal("unconfirmed or foreign event reached queue or asynchronous callback")
+	}
+}
 func TestVMQueueUnknownAndNormalBuildDoNotFinalizeLocally(t *testing.T) {
 	for _, sendErr := range []error{nil, context.DeadlineExceeded} {
 		t.Run(map[bool]string{true: "unknown queue", false: "accepted queue"}[sendErr != nil], func(t *testing.T) {
@@ -237,9 +275,10 @@ func TestVMBatchMissingImageReturnsFailureAndNormalCallback(t *testing.T) {
 	}
 	defer database.Close()
 	database.LogMode(false)
-	if err := database.AutoMigrate(&dbmodel.TenantServices{}, &dbmodel.ServiceEvent{}, &dbmodel.TenantServiceRelation{}).Error; err != nil {
+	if err := database.AutoMigrate(&dbmodel.TenantServices{}, &dbmodel.ServiceEvent{}, &dbmodel.TenantServiceRelation{}, &dbmodel.VersionInfo{}).Error; err != nil {
 		t.Fatal(err)
 	}
+	d.database = database
 	if err := database.Create(&dbmodel.TenantServices{ServiceID: "task-vm", TenantID: "tenant", ExtendMethod: "vm"}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +294,7 @@ func TestVMBatchMissingImageReturnsFailureAndNormalCallback(t *testing.T) {
 	if err := database.Where("event_id = ?", r.EventID).Take(&ev).Error; err != nil {
 		t.Fatal(err)
 	}
-	if ev.Status != "checking" {
-		t.Fatal("test expected normal callback transport, not direct raw event-state writes")
+	if ev.Status != "failure" || ev.FinalStatus != "complete" || ev.EndTime == "" || ev.Message != "VM build request failed before dispatch" {
+		t.Fatal("batch predispatch rejection was not durably finalized")
 	}
 }

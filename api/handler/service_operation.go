@@ -542,14 +542,24 @@ func failVMBuildBeforeDispatch(version dbmodel.VersionInfo, cause error) error {
 	if persistErr != nil {
 		message += "; version failure status could not be recorded"
 	}
-	manager := event.GetManager()
-	logger := manager.GetLogger(version.EventID)
-	defer manager.ReleaseLogger(logger)
-	logger.Error(message, event.GetCallbackLoggerOption())
-	if persistErr != nil {
-		return fmt.Errorf("%w; record VM build failure status: %w", cause, persistErr)
+	eventErr := db.GetManager().ServiceEventDao().FinalizeVMPredispatchFailure(version, message, version.FinishTime)
+	if eventErr == nil {
+		// This callback is display compatibility only. Its transport can lose a
+		// message on reconnect; the scoped DAO write above owns the terminal state.
+		if manager := event.GetManager(); manager != nil {
+			logger := manager.GetLogger(version.EventID)
+			defer manager.ReleaseLogger(logger)
+			logger.Error(message, event.GetCallbackLoggerOption())
+		}
 	}
-	return cause
+	result := cause
+	if persistErr != nil {
+		result = fmt.Errorf("%w; record VM build failure status: %w", result, persistErr)
+	}
+	if eventErr != nil {
+		result = fmt.Errorf("%w; record VM build event failure status: %w", result, eventErr)
+	}
+	return result
 }
 
 func (o *OperationHandler) buildFromVM(r *model.ComponentBuildReq, service *dbmodel.TenantServices) error {

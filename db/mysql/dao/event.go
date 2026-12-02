@@ -20,14 +20,15 @@ package dao
 
 import (
 	"context"
+	"strings"
+	"time"
+
 	gormbulkups "github.com/atcdot/gorm-bulk-upsert"
 	ctxutil "github.com/goodrain/rainbond/api/util/ctx"
 	"github.com/goodrain/rainbond/db/model"
 	"github.com/jinzhu/gorm"
 	"github.com/pkg/errors"
 	"github.com/sirupsen/logrus"
-	"strings"
-	"time"
 )
 
 // AddModel AddModel
@@ -54,6 +55,50 @@ func (c *EventDaoImpl) UpdateModel(mo model.Interface) error {
 		if err := c.DB.Save(&update).Error; err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// FinalizeVMPredispatchFailure records a definite rejection without relying on
+// the event client's asynchronous transport. Never save/recreate an event or
+// complete a different attempt, operation, or already-terminal outcome.
+func (c *EventDaoImpl) FinalizeVMPredispatchFailure(version model.VersionInfo, message string, endedAt time.Time) error {
+	if version.ID == 0 || version.EventID == "" || version.ServiceID == "" || version.BuildVersion == "" ||
+		version.Kind != "build_from_vm" || endedAt.IsZero() {
+		return gorm.ErrRecordNotFound
+	}
+	versionProof := c.DB.Model(&model.VersionInfo{}).Select("1").Where(
+		"ID = ? AND event_id = ? AND service_id = ? AND build_version = ? AND kind = ?",
+		version.ID, version.EventID, version.ServiceID, version.BuildVersion, version.Kind).SubQuery()
+	identity := func() *gorm.DB {
+		return c.DB.Model(&model.ServiceEvent{}).Where(
+			"event_id = ? AND service_id = ? AND target = ? AND target_id = ? AND opt_type = ? AND syn_type = ?",
+			version.EventID, version.ServiceID, "service", version.ServiceID, "build-service", model.ASYNEVENTTYPE).
+			Where("EXISTS ?", versionProof)
+	}
+	var candidates []model.ServiceEvent
+	if err := identity().Limit(2).Find(&candidates).Error; err != nil {
+		return err
+	}
+	if len(candidates) != 1 {
+		return gorm.ErrRecordNotFound
+	}
+	current := candidates[0]
+	if current.FinalStatus != "" {
+		if current.FinalStatus == "complete" && current.Status == "failure" && current.Message == message && current.EndTime != "" {
+			return nil
+		}
+		return errors.New("VM build event is already terminal")
+	}
+	updated := identity().Where("ID = ? AND COALESCE(final_status, '') = '' AND COALESCE(status, '') IN (?, ?)",
+		current.ID, "", "checking").Updates(map[string]interface{}{
+		"status": "failure", "final_status": "complete", "message": message, "end_time": endedAt.Format(time.RFC3339),
+	})
+	if updated.Error != nil {
+		return updated.Error
+	}
+	if updated.RowsAffected != 1 {
+		return errors.New("VM build event changed before finalization")
 	}
 	return nil
 }
