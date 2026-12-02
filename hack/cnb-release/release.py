@@ -150,6 +150,59 @@ def latest_image(repository, required_architectures=('amd64', 'arm64')):
     return {'version': version.removeprefix('v'), 'image': image, 'architectures': image_architectures(image)}
 
 
+def tool_module(tool):
+    """Keep the Go module identity separate from its executable import path."""
+    module, package = tool.get('module_root'), tool.get('package')
+    if not isinstance(module, str) or not re.fullmatch(r'[a-z0-9][a-z0-9./_-]+', module) or any(part in ('', '.', '..') for part in module.split('/')):
+        raise ValueError('tool must declare a valid module_root')
+    if package == '.':
+        expected = module
+    elif isinstance(package, str) and package.startswith('./') and all(re.fullmatch(r'[A-Za-z0-9_-]+', part) for part in package[2:].split('/')):
+        expected = module + '/' + package[2:]
+    else:
+        raise ValueError('tool must declare a main package inside its module root')
+    if tool.get('module') != expected:
+        raise ValueError('tool executable import path differs from module_root/package')
+    if not isinstance(tool.get('install_from_source', False), bool):
+        raise ValueError('tool install_from_source must be boolean')
+    symbol = tool.get('version_symbol')
+    if symbol is not None and (not isinstance(symbol, str) or not symbol.startswith(module + '/')
+                               or not re.fullmatch(r'[A-Za-z0-9./_-]+\.[A-Za-z_][A-Za-z0-9_]*', symbol)):
+        raise ValueError('tool version symbol must belong to its module')
+    return module, package
+
+
+def install_tools(args):
+    """Install checksum-verified locked module sources, retaining upstream replaces."""
+    tools = json.loads(Path(args.lock).read_text())['tools']
+    names = args.tools or sorted(tools)
+    environment = dict(os.environ, GOPROXY='https://proxy.golang.org', GOSUMDB='sum.golang.org',
+                       GOPRIVATE='', GONOSUMDB='', GONOPROXY='', GOENV='off', GOWORK='off',
+                       GO111MODULE='on', GOTOOLCHAIN='local', CGO_ENABLED='0')
+    for name in names:
+        tool = tools[name]
+        module, package = tool_module(tool)
+        version = tool['version']
+        if not re.fullmatch(r'v\d+\.\d+\.\d+', version):
+            raise ValueError('tool version must be a locked stable Go module version')
+        if not tool.get('install_from_source', False):
+            # Preserve the versioned Go build identity for ordinary CLI modules.
+            run(['go', 'install', tool['module'] + '@' + version], env=environment)
+            print('Installed ' + name + ' ' + version + ' as a versioned Go module')
+            continue
+        downloaded = json.loads(run(['go', 'mod', 'download', '-json', module + '@' + version], env=environment))
+        directory = downloaded.get('Dir')
+        if (downloaded.get('Error') or downloaded.get('Path') != module or downloaded.get('Version') != version
+                or not isinstance(directory, str) or not directory or not Path(directory).is_absolute()
+                or not Path(directory).is_dir() or not re.fullmatch(r'h1:[A-Za-z0-9+/]{43}=', downloaded.get('Sum', ''))):
+            raise ValueError('Go did not provide the verified locked tool module')
+        command = ['go', 'install', '-mod=readonly', '-trimpath']
+        if tool.get('version_symbol'):
+            command += ['-ldflags', '-X ' + tool['version_symbol'] + '=' + version.removeprefix('v')]
+        run(command + [package], cwd=Path(directory), env=environment)
+        print('Installed ' + name + ' ' + version + ' from verified module source')
+
+
 def resolve(args):
     if not RELEASE.fullmatch(args.release):
         raise ValueError('release must have form vX.Y.Z-release')
@@ -204,7 +257,7 @@ def resolve(args):
                     'checksum': 'sha512:' + base64.b64decode(integrity.split('-', 1)[1], validate=True).hex(),
                     'latest_available': request_json('https://registry.npmjs.org/pnpm/latest')['version']}
     for name, tool in policy['tools'].items():
-        module = tool['module'].split('/cmd/')[0]
+        module, _ = tool_module(tool)
         version = request_json('https://proxy.golang.org/' + module + '/@latest')['Version']
         lock['tools'][name] = {**tool, 'version': latest_stable([version])}
     # Public release metadata needs no token. Aqua's organization IP policy
@@ -858,6 +911,10 @@ def main():
         p.add_argument('--' + name, required=True)
     p.add_argument('--policy', default=str(HERE / 'policy.json'))
     p.set_defaults(func=resolve)
+    p = sub.add_parser('install-tools')
+    p.add_argument('--lock', required=True)
+    p.add_argument('--tools', nargs='+')
+    p.set_defaults(func=install_tools)
     p = sub.add_parser('build')
     for name in ('lock', 'work-dir', 'output'):
         p.add_argument('--' + name, required=True)
