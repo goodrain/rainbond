@@ -1,0 +1,81 @@
+name: cnb-connectivity-preflight
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-preflight.yml]
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3e228ac531014df722323de8537b83cf4fcd89ca
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the checksum-pinned TOS client
+        env:
+          TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+          TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --proto-redir '=https' -fsSL "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+          echo "${TOSUTIL_SHA256}  $RUNNER_TEMP/tosutil" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tosutil"
+      - name: Verify a unique probe through TOS and the public download domain
+        env:
+          TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+          TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+          TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+          TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+          TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+          PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE }}
+          TOSUTIL_CONFIG: ${{ runner.temp }}/cnb-preflight.config
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" > /dev/null 2>&1
+          chmod 600 "$TOSUTIL_CONFIG"
+          python3 - <<'PY_RUN'
+          import hashlib,os,sys
+          from pathlib import Path
+          from urllib.request import Request
+          sys.path.insert(0,'hack/cnb-release')
+          import release,inventory
+          name='releases/preflight-'+os.environ['GITHUB_RUN_ID']+'/probe.txt'
+          source=Path(os.environ['RUNNER_TEMP'])/'cnb-probe.txt'
+          source.write_text('CNB preparation connectivity check\n')
+          release.upload_verified(source,os.environ['TOS_PREFIX'].rstrip('/')+'/'+name,os.environ['RUNNER_TEMP']+'/tosutil')
+          with inventory._safe_open(Request(os.environ['PUBLIC_BASE'].rstrip('/')+'/'+name),timeout=120) as response:
+              if hashlib.file_digest(response,'sha256').hexdigest()!=release.sha256(source):
+                  raise SystemExit('public download checksum differs')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
+              output.write('TOS upload, authenticated readback and public SHA256 verification succeeded. Only an isolated connectivity probe was written.\n')
+          PY_RUN
+      - name: Remove temporary credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-preflight.config"
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3e228ac531014df722323de8537b83cf4fcd89ca
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Resolve real stable upstream dependencies without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CNB_REGISTRY: ${{ vars.CNB_REGISTRY }}
+          CNB_PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE }}
+        run: python3 hack/cnb-release/release.py resolve --release v0.0.0-release --registry "$CNB_REGISTRY" --public-base "$CNB_PUBLIC_BASE" --output "$RUNNER_TEMP/cnb-lock.json"
