@@ -23,14 +23,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: pnpm-install
-            repository: goodrain/pnpm-install
-            source_sha: 782d17225b36be53555dbce914703b3289eabbaf
+          - name: pnpm-start
+            repository: goodrain/pnpm-start
+            source_sha: a498bbe5cec7f558ef5e12e7c1b32d9f501ae0c8
             runner: ubuntu-24.04
             architecture: amd64
-          - name: pnpm-install
-            repository: goodrain/pnpm-install
-            source_sha: 782d17225b36be53555dbce914703b3289eabbaf
+          - name: pnpm-start
+            repository: goodrain/pnpm-start
+            source_sha: a498bbe5cec7f558ef5e12e7c1b32d9f501ae0c8
             runner: ubuntu-24.04-arm
             architecture: arm64
     steps:
@@ -61,7 +61,7 @@ jobs:
             printf -- '- Source: `%s`\n' "$SOURCE_REPOSITORY"
             printf -- '- Checked-out commit: `%s`\n' "$actual_sha"
             printf -- '- Declared toolchain minimum: `%s`\n' "$go_directive"
-            echo '- Runtime: official `golang:1.25.6`; `GOTOOLCHAIN=local`.'
+            echo '- Runtime: official `golang:1.27.4`; `GOTOOLCHAIN=local`.'
             echo '- Command follows `scripts/unit.sh`: `go test ./... -v -run Unit -count=1`.'
             echo '- Diagnostic only; this does not replace the product release toolchain or security gates.'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -93,7 +93,7 @@ jobs:
             --env GOTOOLCHAIN=local \
             --env GOFLAGS=-mod=readonly \
             --env EXPECTED_ARCHITECTURE="$EXPECTED_ARCHITECTURE" \
-            golang:1.25.6 \
+            golang:1.27.4 \
             bash --noprofile --norc -euo pipefail -c '
               mkdir -p /tmp/home
               cp -R /source/. /work/
