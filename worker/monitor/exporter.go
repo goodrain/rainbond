@@ -27,9 +27,7 @@ import (
 
 	"github.com/goodrain/rainbond/worker/master"
 
-	httputil "github.com/goodrain/rainbond/util/http"
 	"github.com/goodrain/rainbond/worker/appm/controller"
-	"github.com/goodrain/rainbond/worker/discover"
 	"github.com/goodrain/rainbond/worker/monitor/collector"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -86,14 +84,7 @@ func (t *ExporterManager) Start() error {
 			</html>
 			`))
 	})
-	http.HandleFunc("/worker/health", func(w http.ResponseWriter, r *http.Request) {
-		healthStatus := discover.HealthCheckContext(r.Context())
-		if healthStatus["status"] != "health" {
-			httputil.ReturnError(r, w, 400, "worker service unusual")
-			return
-		}
-		httputil.ReturnSuccess(r, w, healthStatus)
-	})
+	registerHealthRoutes(http.DefaultServeMux)
 	logrus.Infoln("Listening on", t.workerConfig.Listen)
 	go func() {
 		logrus.Fatal(http.ListenAndServe(t.workerConfig.Listen, nil))

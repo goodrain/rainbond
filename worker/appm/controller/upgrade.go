@@ -306,6 +306,9 @@ func (s *upgradeController) upgradeManualClaims(oldApp *v1.AppService, newApp *v
 }
 
 func (s *upgradeController) upgradeOne(app v1.AppService) error {
+	if err := guardRecoveryLifecycle(app, true); err != nil {
+		return err
+	}
 	//first: check and create namespace
 	_, err := s.manager.client.CoreV1().Namespaces().Get(s.ctx, app.GetNamespace(), metav1.GetOptions{})
 	if err != nil {

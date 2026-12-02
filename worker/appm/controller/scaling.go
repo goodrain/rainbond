@@ -69,6 +69,9 @@ func Replicas(n int) []byte {
 }
 
 func (s *scalingController) scalingOne(service v1.AppService) error {
+	if err := guardRecoveryLifecycle(service, true); err != nil {
+		return err
+	}
 	if service.ServiceType == v1.TypeKubeBlocks {
 		return nil
 	}

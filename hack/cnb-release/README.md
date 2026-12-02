@@ -6,17 +6,34 @@ Run **prepare-cnb-release** with the same `vX.Y.Z-release` that will be passed t
 1. Resolve the latest stable upstream buildpacks, matching Noble build/run base,
    PHP Builder and its own run image, lifecycle, Go tools and scanner. Fix the
    four Goodrain fork commits in `lock.json`.
+   Only Trivy's public GitHub latest-release lookup is anonymous, because its
+   organization IP policy rejects the Actions installation token. Other GitHub
+   API lookups retain authentication. HTTP errors or exhausted anonymous quota
+   fail preparation; they never trigger an authentication fallback, scanner skip
+   or version downgrade. Stable-release validation and scanner digest pinning remain required.
 2. Rebuild the custom pnpm buildpacks and Node.js composite without replacing
    Rainbond's pnpm/Nginx order. The pnpm fallback stays on the policy's major
-   line; its exact distribution and integrity are pinned and mirrored.
+   line; its exact distribution and integrity are pinned and mirrored. The
+   pnpm-install fork owns the configuration contract: `[metadata.default-versions]`
+   declares `pnpm`, and one `[[metadata.dependencies]]` PNPM record declares the
+   exact version, official npm tarball URI, SHA512 checksum and Linux amd64/arm64
+   targets. Preparation updates only these two TOML blocks; it never patches Go
+   source or runs source-rewriting gofmt. A fork missing this contract is rejected.
+   The completed Builder inventory must contain that same PNPM artifact/provider
+   on both architectures; no dependency is manually invented in the manifest.
 3. Create the dual architecture Builder. Read its actual buildpack metadata and
    PHP Builder metadata; derive the six supported language lists from the
-   active dependency graphs and the intersection of supported architectures.
+   active dependency graphs and their actual supported architectures. PHP uses
+   the upstream Jammy Full builder and currently supports **amd64 only**; Java,
+   Node.js, Python, Go and .NET use Noble on amd64 and arm64. The manifest records
+   both image and language architecture support; no PHP arm64 image is invented.
 4. Verify upstream SHA256/SHA512, mirror resources to TOS, and package dependencies
    for amd64/arm64 plus **one full multi-architecture OCI image archive**. Mirror
    layout preserves the paths expected by `BP_DEPENDENCY_MIRROR`.
-5. Scan both image architectures for fixable HIGH/CRITICAL vulnerabilities and
-   build/run real applications for each language and Node package manager. Scan
+5. Scan each image only on architectures it actually supports for fixable
+   HIGH/CRITICAL vulnerabilities. Build/run each supported language and Node
+   package manager on its native runner. On arm64, PHP is explicitly skipped
+   with its unsupported reason in the job summary, never recorded as tested. Scan
    every finished application image as well, covering runtime JDK/Node/Nginx
    dependencies absent from the Builder's own filesystem.
 6. Generate Region's shared language/image catalog and Console image defaults;
@@ -49,7 +66,11 @@ concurrent or out-of-band writers.
 update that drops the current default fails preparation and requires an explicit
 policy decision. It cannot silently turn a JDK 13 selection into JDK 15. Removed
 versions disappear from new-build choices; an explicitly unsupported request is
-rejected. Supporting an end-of-life language and providing a security fix are
+rejected. Target architecture is checked before construction: requesting PHP
+on arm64 produces an explicit unsupported-architecture error, including when a
+custom Builder override has no verified matching inventory. The language catalog
+remains global; this adds no architecture database or new management API.
+Supporting an end-of-life language and providing a security fix are
 separate decisions: a new Builder cannot manufacture an upstream security patch.
 
 Updating a platform affects subsequent builds. Existing application images and

@@ -61,13 +61,43 @@ def fixtures(languages):
             'Program.cs': 'System.Console.WriteLine("cnb-smoke");'}, {'BP_DOTNET_FRAMEWORK_VERSION': defaults['dotnet'] + '.*'}),
         'php': ({'composer.json': '{"name":"rainbond/smoke","require":{}}', 'index.php': '<?php echo "cnb-smoke";'}, {'BP_PHP_VERSION': defaults['php'] + '.*'}),
         'npm': ({'package.json': json.dumps(node), 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
-        'pnpm': ({'package.json': json.dumps(node), 'pnpm-lock.yaml': "lockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\nimporters:\n  .: {}\n", 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
+        'pnpm': ({'package.json': json.dumps({**node, 'scripts': {'start': 'pnpm exec node index.js'}}), 'pnpm-lock.yaml': "lockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\nimporters:\n  .: {}\n", 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
         'yarn': ({'package.json': json.dumps({**node, 'packageManager': 'yarn@1.22.22'}), 'yarn.lock': '# yarn lockfile v1\n', 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
         'nginx': ({'package.json': json.dumps({**node, 'scripts': {'build': 'node build.js'}}),
             'build.js': 'const fs=require("fs");fs.mkdirSync("dist",{recursive:true});fs.writeFileSync("dist/index.html","cnb-smoke");'},
             {'BP_NODE_VERSION': defaults['nodejs'], 'BP_NODE_RUN_SCRIPTS': 'build', 'BP_WEB_SERVER': 'nginx', 'BP_WEB_SERVER_ROOT': 'dist'}),
     }
 
+
+
+FIXTURE_LANGUAGES = {"go": "golang", "npm": "nodejs", "pnpm": "nodejs", "yarn": "nodejs", "nginx": "nodejs"}
+
+
+def select_fixtures(manifest, architecture):
+    if architecture not in ("amd64", "arm64"):
+        raise ValueError('unknown smoke target architecture')
+    scope = manifest.get('language_architectures')
+    if not isinstance(scope, dict) or set(scope) != set(manifest['languages']):
+        raise ValueError('smoke requires actual language architecture inventory')
+    selected = {}
+    for name, fixture in fixtures(manifest['languages']).items():
+        language = FIXTURE_LANGUAGES.get(name, name)
+        supported = scope.get(language)
+        if (not isinstance(supported, list) or not supported
+                or any(arch not in ('amd64', 'arm64') for arch in supported)
+                or len(set(supported)) != len(supported)):
+            raise ValueError('invalid language architecture support')
+        if architecture in supported:
+            selected[name] = fixture
+        else:
+            message = f"Skipped {language.upper()} smoke on {architecture}: not supported by this release's actual builder inventory; supported: {', '.join(supported)}."
+            print(message)
+            if os.environ.get('GITHUB_STEP_SUMMARY'):
+                with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                    summary.write(message + '\n')
+    if not selected:
+        raise ValueError('no verified language fixtures support this architecture')
+    return selected
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -76,7 +106,7 @@ def main():
     parser.add_argument('--scanner', required=True, help='digest-pinned scanner from the dependency lock')
     args = parser.parse_args()
     manifest = json.loads(Path(args.manifest).read_text())
-    for name, (files, env) in fixtures(manifest['languages']).items():
+    for name, (files, env) in select_fixtures(manifest, args.architecture).items():
         with tempfile.TemporaryDirectory() as tmp:
             for relative, contents in files.items():
                 path = Path(tmp) / relative

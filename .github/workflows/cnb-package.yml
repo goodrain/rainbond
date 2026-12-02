@@ -94,6 +94,7 @@ jobs:
           : "${TOS_ENDPOINT:?configure CNB_TOS_ENDPOINT}"
           : "${TOS_REGION:?configure CNB_TOS_REGION}"
           : "${TOS_PREFIX:?configure CNB_TOS_PREFIX}"
+          install -m 600 /dev/null "$TOSUTIL_CONFIG"
           "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" >/dev/null
           chmod 600 "$TOSUTIL_CONFIG"
           python3 hack/cnb-release/hosted.py package --manifest "$RUNNER_TEMP/base-manifest.json" --kind "$KIND" --architecture "$ARCHITECTURE" --work-dir "$RUNNER_TEMP/cnb-package" --output "$RUNNER_TEMP/part.json" --tos-prefix "$TOS_PREFIX" --tosutil "$RUNNER_TEMP/tosutil"

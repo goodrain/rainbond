@@ -174,6 +174,7 @@ func (v2 *V2) eventsRouter() chi.Router {
 
 func (v2 *V2) platformPluginsRouter() chi.Router {
 	r := chi.NewRouter()
+	r.With(middleware.FullTokenOrVerifiedClientCertificate).Get("/plugins/capabilities", controller.GetPluginCapabilitiesController().GetCapabilities)
 	r.Get("/static/plugins/{plugin_name}", PluginStaticProxy)
 	r.Get("/backend/plugins/{plugin_name}/*", PluginBackendProxy)
 	r.Post("/backend/plugins/{plugin_name}/*", PluginBackendProxy)

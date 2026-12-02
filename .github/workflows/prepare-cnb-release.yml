@@ -354,6 +354,7 @@ jobs:
           : "${TOS_REGION:?configure CNB_TOS_REGION}"
           : "${TOS_PREFIX:?configure CNB_TOS_PREFIX}"
           export TOSUTIL_CONFIG="$RUNNER_TEMP/cnb-final-tos.config"
+          install -m 600 /dev/null "$TOSUTIL_CONFIG"
           "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" >/dev/null
           chmod 600 "$TOSUTIL_CONFIG"
           python3 - <<'PY'

@@ -36,6 +36,7 @@ import (
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/event"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
+	"github.com/goodrain/rainbond/pkg/recoveryguard"
 	rutil "github.com/goodrain/rainbond/util"
 	httputil "github.com/goodrain/rainbond/util/http"
 	"github.com/jinzhu/gorm"
@@ -72,6 +73,10 @@ func InitTenant(next http.Handler) http.Handler {
 			return
 		}
 
+		if err := checkRecoveryRequest(db.GetManager().DB(), r, recoveryguard.Subject{TenantID: tenant.UUID}); err != nil {
+			writeRecoveryAdmissionError(w, r, err)
+			return
+		}
 		ctx := context.WithValue(r.Context(), ctxutil.ContextKey("tenant_name"), tenantName)
 		ctx = context.WithValue(ctx, ctxutil.ContextKey("tenant_id"), tenant.UUID)
 		ctx = context.WithValue(ctx, ctxutil.ContextKey("tenant"), tenant)
@@ -91,13 +96,6 @@ func InitService(next http.Handler) http.Handler {
 
 		tenantID := r.Context().Value(ctxutil.ContextKey("tenant_id"))
 
-		// 如果是删除服务的请求路径，先执行清理操作
-		if r.Method == "DELETE" && r.URL.Path == "/v2/tenants/"+chi.URLParam(r, "tenant_name")+"/services/"+serviceAlias+"/" {
-			if err := cleanupKubernetesResources(tenantID.(string), serviceAlias); err != nil {
-				logrus.Errorf("cleanup kubernetes resources error: %v", err)
-			}
-		}
-
 		service, err := db.GetManager().TenantServiceDao().GetServiceByTenantIDAndServiceAlias(tenantID.(string), serviceAlias)
 		if err != nil {
 			if err.Error() == gorm.ErrRecordNotFound.Error() {
@@ -109,6 +107,16 @@ func InitService(next http.Handler) http.Handler {
 			return
 		}
 		serviceID := service.ServiceID
+		if err := checkRecoveryRequest(db.GetManager().DB(), r, recoveryguard.Subject{TenantID: service.TenantID, ApplicationID: service.AppID, ServiceID: serviceID}); err != nil {
+			writeRecoveryAdmissionError(w, r, err)
+			return
+		}
+		// Cleanup is a side effect and must happen only after live admission.
+		if r.Method == "DELETE" && r.URL.Path == "/v2/tenants/"+chi.URLParam(r, "tenant_name")+"/services/"+serviceAlias+"/" {
+			if err := cleanupKubernetesResources(tenantID.(string), serviceAlias); err != nil {
+				logrus.Errorf("cleanup kubernetes resources error: %v", err)
+			}
+		}
 		ctx := context.WithValue(r.Context(), ctxutil.ContextKey("service_alias"), serviceAlias)
 		ctx = context.WithValue(ctx, ctxutil.ContextKey("service_id"), serviceID)
 		ctx = context.WithValue(ctx, ctxutil.ContextKey("service"), service)
@@ -208,6 +216,10 @@ func InitApplication(next http.Handler) http.Handler {
 			return
 		}
 
+		if err := checkRecoveryRequest(db.GetManager().DB(), r, recoveryguard.Subject{TenantID: tenantApp.TenantID, ApplicationID: tenantApp.AppID}); err != nil {
+			writeRecoveryAdmissionError(w, r, err)
+			return
+		}
 		ctx := context.WithValue(r.Context(), ctxutil.ContextKey("app_id"), tenantApp.AppID)
 		ctx = context.WithValue(ctx, ctxutil.ContextKey("application"), tenantApp)
 		next.ServeHTTP(w, r.WithContext(ctx))

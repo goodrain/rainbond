@@ -29,7 +29,7 @@ func TestWorkerPublishesExactVMAndGeneratedMediaIntoPrivateStartupRecord(t *test
 	}
 	defer database.Close()
 	database.LogMode(false)
-	if err := database.AutoMigrate(&dbmodel.Tenants{}, &dbmodel.TenantServices{}, &dbmodel.ComponentK8sAttributes{}).Error; err != nil {
+	if err := database.AutoMigrate(&dbmodel.Tenants{}, &dbmodel.TenantServices{}, &dbmodel.ComponentK8sAttributes{}, &dbmodel.RecoveryObject{}).Error; err != nil {
 		t.Fatal(err)
 	}
 	scope := vmrestore.Scope{TenantID: "tenant", ServiceID: "service", Namespace: "team"}
