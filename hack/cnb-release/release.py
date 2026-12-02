@@ -144,6 +144,73 @@ def pin_image(reference, required_architectures=('amd64', 'arm64')):
     return pinned
 
 
+def platform_image(reference, architecture):
+    """Select a fixed child manifest and verify its config, not index labels."""
+    if architecture not in ('amd64', 'arm64') or '@' not in reference or not DIGEST.fullmatch(reference.rsplit('@', 1)[1]):
+        raise ValueError('platform image requires a supported architecture and pinned digest')
+    digest = run(['crane', 'digest', '--platform', 'linux/' + architecture, reference])
+    if not DIGEST.fullmatch(digest):
+        raise ValueError('invalid platform image digest')
+    child = reference.split('@')[0] + '@' + digest
+    manifest = json.loads(run(['crane', 'manifest', child]))
+    if (not isinstance(manifest, dict) or 'manifests' in manifest or manifest.get('schemaVersion') != 2
+            or not isinstance(manifest.get('config'), dict) or not isinstance(manifest.get('layers'), list)):
+        raise ValueError('platform image must resolve to a single image manifest')
+    config = json.loads(run(['crane', 'config', child]))
+    if not isinstance(config, dict) or config.get('os') != 'linux' or config.get('architecture') != architecture:
+        raise ValueError('platform image config differs from linux/' + architecture)
+    return child
+
+
+def create_builder_images(config, builder, target, lifecycle):
+    # Pack 0.40.11 resolves a lifecycle docker index using its host architecture,
+    # independently of --target. Give each single-target build its fixed child.
+    require_new_image(target)
+    children = {}
+    for architecture in ('amd64', 'arm64'):
+        recipe = copy.deepcopy(config)
+        recipe['lifecycle'] = {'uri': 'docker://' + platform_image(lifecycle, architecture)}
+        path = builder.with_name('builder-' + architecture + '.toml')
+        path.write_text(toml_text(recipe))
+        child_target = target + '-' + architecture
+        require_new_image(child_target)
+        run(['pack', 'builder', 'create', child_target, '--config', path,
+             '--target', 'linux/' + architecture, '--publish'])
+        fixed = pin_image(child_target, required_architectures=(architecture,))
+        children[architecture] = platform_image(fixed, architecture)
+    run(['crane', 'index', 'append', '--manifest', children['amd64'], '--manifest', children['arm64'], '--tag', target])
+    fixed = pin_image(target, required_architectures=('amd64', 'arm64'))
+    index = json.loads(run(['crane', 'manifest', fixed]))
+    rows = index.get('manifests', []) if isinstance(index, dict) else []
+    actual = {(row.get('platform', {}).get('os'), row.get('platform', {}).get('architecture'), row.get('digest'))
+              for row in rows if isinstance(row, dict) and isinstance(row.get('platform'), dict)} if isinstance(rows, list) else set()
+    expected = {('linux', arch, image.rsplit('@', 1)[1]) for arch, image in children.items()}
+    if not isinstance(rows, list) or len(rows) != 2 or actual != expected:
+        raise ValueError('builder index differs from its verified platform images')
+    return fixed
+
+
+def verify_lifecycle_architecture(archive, architecture):
+    """Check real lifecycle/launcher ELF headers without extracting archive links."""
+    machine = {'amd64': 62, 'arm64': 183}[architecture]
+    required = {'cnb/lifecycle/lifecycle', 'cnb/lifecycle/launcher'}
+    found = set()
+    with tarfile.open(archive, mode='r|*') as stream:
+        for member in stream:
+            name = member.name.removeprefix('./').lstrip('/')
+            if name not in required:
+                continue
+            if name in found or not member.isreg():
+                raise ValueError('lifecycle binaries must be unique regular files')
+            header = stream.extractfile(member).read(20)
+            if (len(header) != 20 or header[:7] != b'\x7fELF\x02\x01\x01'
+                    or int.from_bytes(header[18:20], 'little') != machine):
+                raise ValueError('lifecycle ELF binary differs from linux/' + architecture + ': ' + name)
+            found.add(name)
+    if found != required:
+        raise ValueError('lifecycle archive is missing its executable binaries')
+
+
 def latest_image(repository, required_architectures=('amd64', 'arm64')):
     version = latest_stable(run(['crane', 'ls', repository]).splitlines())
     image = pin_image(repository + ':' + version, required_architectures=required_architectures)
@@ -636,8 +703,6 @@ def build(args):
     config['build']['image'] = lock['base']['build']
     config['run']['images'] = [{'image': images['run']}]
     config.pop('stack', None)
-    # pack accepts a digest-pinned lifecycle image in the lifecycle.uri field.
-    config['lifecycle'] = {'uri': 'docker://' + lock['lifecycle']['image']}
     for entry in config['buildpacks']:
         name = entry['uri'].split('/')[-1].split(':')[0]
         pin = {'version': version, 'image': node_image} if name == 'nodejs' else pins[name]
@@ -646,11 +711,8 @@ def build(args):
         for entry in order['group']:
             name = entry['id'].split('/')[-1]
             entry['version'] = version if name == 'nodejs' else pins[name]['version']
-    builder.write_text(toml_text(config))
     target = registry + '/ubuntu-noble-builder:' + tag
-    require_new_image(target)
-    run(['pack', 'builder', 'create', target, '--config', builder, '--target', 'linux/amd64', '--target', 'linux/arm64', '--publish'])
-    images['builder'] = pin_image(target)
+    images['builder'] = create_builder_images(config, builder, target, lock['lifecycle']['image'])
     actual_image_architectures = {name: image_architectures(image) for name, image in images.items()}
     roots = {}
     for arch in ('amd64', 'arm64'):
@@ -661,6 +723,7 @@ def build(args):
             root = work / 'metadata' / key
             archive = work / (key + '-rootfs.tar')
             run(['crane', 'export', '--platform', 'linux/' + arch, images[kind], archive])
+            verify_lifecycle_architecture(archive, arch)
             extract_metadata(archive, root)
             archive.unlink()
             roots[key] = root
