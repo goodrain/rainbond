@@ -37,6 +37,7 @@ jobs:
           TOSUTIL_CONFIG: ${{ runner.temp }}/cnb-preflight.config
         run: |
           set -euo pipefail
+          install -m 600 /dev/null "$TOSUTIL_CONFIG"
           "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" > /dev/null 2>&1
           chmod 600 "$TOSUTIL_CONFIG"
           python3 - <<'PY_RUN'
@@ -58,24 +59,3 @@ jobs:
       - name: Remove temporary credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/cnb-preflight.config"
-  resolve:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 3e228ac531014df722323de8537b83cf4fcd89ca
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.25.0'
-      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
-      - name: Resolve real stable upstream dependencies without publishing
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CNB_REGISTRY: ${{ vars.CNB_REGISTRY }}
-          CNB_PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE }}
-        run: python3 hack/cnb-release/release.py resolve --release v0.0.0-release --registry "$CNB_REGISTRY" --public-base "$CNB_PUBLIC_BASE" --output "$RUNNER_TEMP/cnb-lock.json"
