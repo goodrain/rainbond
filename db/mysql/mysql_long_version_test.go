@@ -8,6 +8,7 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/goodrain/rainbond/db/config"
 	"github.com/goodrain/rainbond/db/model"
+	"github.com/goodrain/rainbond/util/constants"
 	"github.com/jinzhu/gorm"
 	_ "github.com/jinzhu/gorm/dialects/sqlite"
 )
@@ -85,96 +86,55 @@ func TestLongVersionSeedDefaultsKeepSlugVersions(t *testing.T) {
 	}
 }
 
+// capability_id: rainbond.cnb-release.catalog-seeds
 func TestCNBSeedVersionsUseCNBStrategy(t *testing.T) {
+	expected := make(map[string]constants.CNBVersion)
+	for _, language := range []struct{ key, database string }{
+		{"java", "openJDK"}, {"nodejs", "node"}, {"python", "python"},
+		{"golang", "golang"}, {"dotnet", "dotnet"}, {"php", "php"},
+	} {
+		catalog := constants.CNBVersions(language.key)
+		if len(catalog) == 0 {
+			t.Fatalf("empty generated catalog for %s", language.key)
+		}
+		defaults := 0
+		for _, version := range catalog {
+			key := language.database + "/" + version.Version
+			if _, duplicate := expected[key]; duplicate {
+				t.Fatalf("duplicate generated capability %s", key)
+			}
+			expected[key] = version
+			if version.Default {
+				defaults++
+			}
+		}
+		if defaults != 1 {
+			t.Fatalf("generated %s catalog has %d defaults, want one", language.key, defaults)
+		}
+	}
 	versions := cnbSeedLanguageVersions()
-	if len(versions) == 0 {
-		t.Fatal("expected cnb seed versions to be populated")
+	if len(versions) != len(expected) {
+		t.Fatalf("CNB seed has %d records; generated inventory has %d", len(versions), len(expected))
 	}
-
-	foundJava := false
-	foundNode := false
-	foundPythonDefault := false
-	foundGoStable := false
-	foundGoDefault := false
-	foundRetiredGo := false
-	foundDotnetDefault := false
-	foundDotnetLatest := false
-	foundPHPDefault := false
-	foundPHPStable := false
-	foundUnsupportedPHP := false
+	seen := make(map[string]bool)
 	for _, version := range versions {
-		if version.BuildStrategy != model.LongVersionBuildStrategyCNB {
-			t.Fatalf("expected cnb build strategy for %s-%s, got %q", version.Lang, version.Version, version.BuildStrategy)
+		key := version.Lang + "/" + version.Version
+		declared, present := expected[key]
+		if !present || seen[key] {
+			t.Fatalf("unexpected or duplicate CNB seed record %s", key)
 		}
-		if !version.IsAllowed {
-			t.Fatalf("expected cnb version %s-%s to be allowed", version.Lang, version.Version)
+		seen[key] = true
+		if version.BuildStrategy != model.LongVersionBuildStrategyCNB || !version.IsAllowed || !version.Show || !version.System {
+			t.Errorf("CNB seed %s must be a visible, allowed system CNB record: %+v", key, version)
 		}
-		if version.Lang == "openJDK" && version.Version == "17" {
-			foundJava = true
-		}
-		if version.Lang == "node" && version.Version == "24.13.0" {
-			foundNode = true
-		}
-		if version.Lang == "python" && version.Version == "3.14" && version.FirstChoice {
-			foundPythonDefault = true
-		}
-		if version.Lang == "golang" && version.Version == "1.24" {
-			foundGoStable = true
-		}
-		if version.Lang == "golang" && version.Version == "1.25" && version.FirstChoice {
-			foundGoDefault = true
-		}
-		if version.Lang == "golang" && version.Version == "1.26" {
-			foundRetiredGo = true
-		}
-		if version.Lang == "dotnet" && version.Version == "8.0" && version.FirstChoice {
-			foundDotnetDefault = true
-		}
-		if version.Lang == "dotnet" && version.Version == "10.0" {
-			foundDotnetLatest = true
-		}
-		if version.Lang == "php" && version.Version == "8.3" && version.FirstChoice {
-			foundPHPDefault = true
-		}
-		if version.Lang == "php" && version.Version == "8.2" {
-			foundPHPStable = true
-		}
-		if version.Lang == "php" && (version.Version == "8.4" || version.Version == "8.5") {
-			foundUnsupportedPHP = true
+		if version.FirstChoice != declared.Default {
+			t.Errorf("CNB seed %s default=%v; generated inventory declares %v", key, version.FirstChoice, declared.Default)
 		}
 	}
-	if !foundJava {
-		t.Fatal("expected Java CNB seed version 17")
-	}
-	if !foundNode {
-		t.Fatal("expected Node CNB seed version 24.13.0")
-	}
-	if !foundPythonDefault {
-		t.Fatal("expected Python CNB default seed version 3.14")
-	}
-	if !foundGoStable {
-		t.Fatal("expected Golang CNB seed version 1.24")
-	}
-	if !foundGoDefault {
-		t.Fatal("expected Golang CNB default seed version 1.25")
-	}
-	if foundRetiredGo {
-		t.Fatal("expected Golang CNB seed version 1.26 to be retired")
-	}
-	if !foundDotnetDefault {
-		t.Fatal("expected Dotnet CNB default seed version 8.0")
-	}
-	if !foundDotnetLatest {
-		t.Fatal("expected Dotnet CNB seed version 10.0")
-	}
-	if !foundPHPDefault {
-		t.Fatal("expected PHP CNB default seed version 8.3")
-	}
-	if !foundPHPStable {
-		t.Fatal("expected PHP CNB seed version 8.2")
-	}
-	if foundUnsupportedPHP {
-		t.Fatal("expected unsupported PHP CNB seed versions 8.4/8.5 to be removed")
+	for key := range expected {
+		if !seen[key] {
+			t.Errorf("generated capability %s is missing from database seeds", key)
+		}
 	}
 }
 
@@ -231,112 +191,63 @@ func TestLongVersionBackfillLegacyStrategy(t *testing.T) {
 	}
 }
 
+// capability_id: rainbond.cnb-release.catalog-seeds
 func TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions(t *testing.T) {
 	db := newLongVersionPatchTestDB(t)
 	defer db.Close()
-
+	current := constants.CNBVersions("golang")
+	keepDefault := constants.DefaultCNBVersion("golang")
+	if len(current) == 0 || keepDefault == "" {
+		t.Fatal("missing generated Go catalog/default")
+	}
+	// Retired records are historical fixtures, deliberately outside supplier
+	// versions. A new Go release must not turn this test's retired fixture
+	// into a newly supported release.
+	retired, olderRetired := "99.99", "98.98"
+	for _, version := range current {
+		if version.Version == retired || version.Version == olderRetired {
+			t.Fatal("retired test fixtures unexpectedly overlap generated Go catalog")
+		}
+	}
 	rows := []*model.EnterpriseLanguageVersion{
-		{
-			Lang:          "golang",
-			Version:       "1.23",
-			BuildStrategy: model.LongVersionBuildStrategyCNB,
-			FirstChoice:   false,
-			Show:          true,
-			System:        true,
-			IsAllowed:     true,
-		},
-		{
-			Lang:          "golang",
-			Version:       "1.25",
-			BuildStrategy: model.LongVersionBuildStrategyCNB,
-			FirstChoice:   true,
-			Show:          true,
-			System:        true,
-			IsAllowed:     true,
-		},
-		{
-			Lang:          "golang",
-			Version:       "1.26",
-			BuildStrategy: model.LongVersionBuildStrategyCNB,
-			FirstChoice:   false,
-			Show:          true,
-			System:        true,
-			IsAllowed:     true,
-		},
-		{
-			Lang:          "golang",
-			Version:       "1.26",
-			BuildStrategy: model.LongVersionBuildStrategyCNB,
-			FirstChoice:   false,
-			Show:          true,
-			System:        false,
-			IsAllowed:     true,
-		},
+		{Lang: "golang", Version: olderRetired, BuildStrategy: model.LongVersionBuildStrategyCNB, Show: true, System: true, IsAllowed: true},
+		{Lang: "golang", Version: keepDefault, BuildStrategy: model.LongVersionBuildStrategyCNB, FirstChoice: true, Show: true, System: true, IsAllowed: true},
+		{Lang: "golang", Version: retired, BuildStrategy: model.LongVersionBuildStrategyCNB, FirstChoice: true, Show: true, System: true, IsAllowed: true},
+		{Lang: "golang", Version: retired, BuildStrategy: model.LongVersionBuildStrategyCNB, Show: true, System: false, IsAllowed: true},
 	}
 	for _, row := range rows {
 		if err := db.Create(row).Error; err != nil {
 			t.Fatalf("create language version %s-%s: %v", row.Lang, row.Version, err)
 		}
 	}
-
-	manager := &Manager{
-		db:     db,
-		config: config.Config{DBType: "sqlite"},
-	}
+	manager := &Manager{db: db, config: config.Config{DBType: "sqlite"}}
 	manager.updateLanguageVersions()
-
-	var retiredSystem model.EnterpriseLanguageVersion
-	if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", "1.26", model.LongVersionBuildStrategyCNB, true).
-		First(&retiredSystem).Error; err != nil {
-		t.Fatalf("query retired system cnb version: %v", err)
+	for _, version := range []string{retired, olderRetired} {
+		var got model.EnterpriseLanguageVersion
+		if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", version, model.LongVersionBuildStrategyCNB, true).First(&got).Error; err != nil {
+			t.Fatalf("query retired system CNB version %s: %v", version, err)
+		}
+		if got.Show || got.IsAllowed || got.FirstChoice {
+			t.Errorf("retired system CNB version %s remains visible, allowed or default: %+v", version, got)
+		}
 	}
-	if retiredSystem.Show {
-		t.Fatal("expected retired system go 1.26 cnb version to be hidden")
+	// The retained default and every other currently declared release must be
+	// kept or newly seeded, with the default copied from this release catalog.
+	for _, version := range current {
+		var got model.EnterpriseLanguageVersion
+		if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", version.Version, model.LongVersionBuildStrategyCNB, true).First(&got).Error; err != nil {
+			t.Fatalf("query current generated Go version %s: %v", version.Version, err)
+		}
+		if !got.Show || !got.IsAllowed || got.FirstChoice != version.Default {
+			t.Errorf("current generated Go version %s lost its visible/allowed/default policy: %+v", version.Version, got)
+		}
 	}
-	if retiredSystem.IsAllowed {
-		t.Fatal("expected retired system go 1.26 cnb version to be disallowed")
+	var custom model.EnterpriseLanguageVersion
+	if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", retired, model.LongVersionBuildStrategyCNB, false).First(&custom).Error; err != nil {
+		t.Fatalf("query custom CNB version: %v", err)
 	}
-	if retiredSystem.FirstChoice {
-		t.Fatal("expected retired system go 1.26 cnb version to lose default flag")
-	}
-
-	var retiredLegacy model.EnterpriseLanguageVersion
-	if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", "1.23", model.LongVersionBuildStrategyCNB, true).
-		First(&retiredLegacy).Error; err != nil {
-		t.Fatalf("query retired legacy cnb version: %v", err)
-	}
-	if retiredLegacy.Show {
-		t.Fatal("expected retired system go 1.23 cnb version to be hidden")
-	}
-	if retiredLegacy.IsAllowed {
-		t.Fatal("expected retired system go 1.23 cnb version to be disallowed")
-	}
-
-	var keptDefault model.EnterpriseLanguageVersion
-	if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", "1.25", model.LongVersionBuildStrategyCNB, true).
-		First(&keptDefault).Error; err != nil {
-		t.Fatalf("query kept default cnb version: %v", err)
-	}
-	if !keptDefault.Show || !keptDefault.IsAllowed || !keptDefault.FirstChoice {
-		t.Fatal("expected current default go 1.25 cnb version to remain visible, allowed, and default")
-	}
-
-	var keptStable model.EnterpriseLanguageVersion
-	if err := db.Where("lang = ? AND version = ? AND build_strategy = ?", "golang", "1.24", model.LongVersionBuildStrategyCNB).
-		First(&keptStable).Error; err != nil {
-		t.Fatalf("query newly seeded go 1.24 cnb version: %v", err)
-	}
-	if !keptStable.Show || !keptStable.IsAllowed {
-		t.Fatal("expected current go 1.24 cnb version to be visible and allowed")
-	}
-
-	var customRetired model.EnterpriseLanguageVersion
-	if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", "1.26", model.LongVersionBuildStrategyCNB, false).
-		First(&customRetired).Error; err != nil {
-		t.Fatalf("query custom cnb version: %v", err)
-	}
-	if !customRetired.Show || !customRetired.IsAllowed {
-		t.Fatal("expected non-system cnb version to remain unchanged")
+	if !custom.Show || !custom.IsAllowed || custom.FirstChoice {
+		t.Fatalf("non-system CNB version must keep its existing policy: %+v", custom)
 	}
 }
 

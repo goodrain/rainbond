@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "defaults": {"java": "17", "nodejs": "24", "python": "3.14", "golang": "1.25", "dotnet": "8.0", "php": "8.3"},
+  "sources": {"pnpm-install": "goodrain/pnpm-install", "pnpm-start": "goodrain/pnpm-start", "nodejs": "goodrain/nodejs", "builder": "goodrain/ubuntu-noble-builder"},
+  "builder_buildpacks": ["apt", "java-native-image", "java", "go", "python", "dotnet-core", "procfile"],
+  "node_buildpacks": ["cpython", "node-engine", "node-start", "npm-install", "npm-start", "yarn-install", "yarn", "yarn-start", "procfile", "environment-variables", "image-labels", "ca-certificates", "node-run-script", "watchexec", "nginx"],
+  "tools": {"pack": {"repository": "buildpacks/pack", "module": "github.com/buildpacks/pack/cmd/pack"}, "crane": {"repository": "google/go-containerregistry", "module": "github.com/google/go-containerregistry/cmd/crane"}, "govulncheck": {"repository": "golang/vuln", "module": "golang.org/x/vuln/cmd/govulncheck"}},
+  "platform_api": "0.13",
+  "pnpm_major": 10,
+  "buildkit_image": "registry.cn-hangzhou.aliyuncs.com/goodrain/buildkit:v0.12.0"
+}

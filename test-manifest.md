@@ -199,12 +199,16 @@
 | rainbond.cluster-resource.validate-gvr | 校验集群资源 GVR 参数 | active | regression | api/handler.validateGVRParams | api/handler/cluster_resource_test.go::TestValidateGVRParams |
 | rainbond.cluster.rbd-component-readiness | Rainbond component readiness overview | active | regression | api/handler.clusterAction.ListRainbondComponents | api/handler/cluster_overview_test.go::TestPodReadyForOverview<br>api/handler/cluster_overview_test.go::TestBuildRainbondComponentOverviewSortsByName<br>api/handler/cluster_overview_test.go::TestFinalizeRainbondComponentOverviewKeepsZeroPodOperatorSorted<br>api/handler/cluster_overview_test.go::TestDeduplicateRainbondComponentPodsPreventsOverlappingCounts |
 | rainbond.cluster.upgrade-preserves-component-config | Preserve custom component configuration during image upgrades | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig |
+| rainbond.cnb-release.catalog-seeds | Seed and retire database CNB versions against the generated release catalog | active | regression | db/mysql.cnbSeedLanguageVersions | db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy<br>db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions |
+| rainbond.cnb-release.platform-generation | Generate platform language and image catalog from verified release | active | regression | hack/cnb-release/platform_sync.py | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest |
+| rainbond.cnb-release.strict-version-selection | Reject unsupported explicit CNB versions without changing major | active | regression | builder/parser/code/cnb_versions.go | builder/parser/code/cnb_release_test.go |
 | rainbond.cnb-version.extract-major | 从 CNB 版本表达式提取主版本 | active | regression | builder/parser/code.extractMajorFromSpec | builder/parser/code/cnb_versions_test.go::TestExtractMajorFromSpec |
 | rainbond.cnb-version.golang-order-and-default | 保持 Go CNB 版本顺序并将最新版本设为默认 | active | regression | builder/parser/code.GetCNBVersions | builder/parser/code/cnb_versions_test.go::TestGetCNBVersionsGoOrderingAndDefault |
 | rainbond.cnb-version.match-golang | 归一化并匹配 Go CNB 版本表达式 | active | regression | builder/parser/code.MatchCNBVersion | builder/parser/code/cnb_versions_test.go::TestMatchCNBVersion_Golang |
 | rainbond.cnb-version.match-language | 为复合语言匹配 CNB 版本 | active | regression | builder/parser/code.MatchCNBVersion | builder/parser/code/cnb_versions_test.go::TestMatchCNBVersion_CompositeLanguage |
 | rainbond.cnb-version.python-order-and-default | 保持 Python CNB 版本顺序并将最新版本设为默认 | active | regression | builder/parser/code.GetCNBVersions | builder/parser/code/cnb_versions_test.go::TestGetCNBVersionsPythonOrderingAndDefault |
 | rainbond.cnb-version.resolve-supported | 按语言解析支持的 CNB 版本 | active | regression | builder/parser/code.GetCNBVersions | builder/parser/code/cnb_versions_test.go::TestGetCNBVersions |
+| rainbond.cnb-version.runtime-constraints | Preserve runtime comparison constraints and reject unsupported explicit Node engines | active | regression | builder/parser/code.MatchCNBVersion | builder/parser/code/cnb_version_constraints_test.go::TestMatchCNBVersionRuntimeConstraints<br>builder/parser/code/cnb_version_constraints_test.go::TestCNBNodeRuntimeRejectsExplicitUnsupportedEngine<br>builder/parser/code/cnb_version_constraints_test.go::TestCNBPHPRuntimeRejectsUnsatisfiedComposerConstraint |
 | rainbond.cnb.annotation-key-decode | 将 CNB 注解键解码为 BP 环境变量名 | active | regression | builder/build/cnb.annotationKeyToBPEnv | builder/build/cnb/cnb_test.go::TestAnnotationKeyToBPEnv |
 | rainbond.cnb.annotation-key-encode | 将 BP 环境变量名编码为 CNB 注解键 | active | regression | builder/build/cnb.bpEnvToAnnotationKey | builder/build/cnb/cnb_test.go::TestBpEnvToAnnotationKey |
 | rainbond.cnb.bp-annotation-priority | 显式 CNB 注解优先于 BP 透传值 | active | regression | builder/build/cnb.Builder.buildPlatformAnnotations | builder/build/cnb/cnb_test.go::TestBuildPlatformAnnotationsBPNoOverride |
@@ -444,6 +448,12 @@
 | rainbond.region-api.configured-token-only | 仅接受配置的集群 Token | active | regression | api/middleware.FullToken | api/middleware/token_test.go::TestFullTokenAllowsOnlyConfiguredRegionToken |
 | rainbond.registry.delete-vm-image-manifest | Delete internal VM image manifest from registry | active | regression | api/handler.ServiceAction.DeleteRegistryImageManifest | api/handler/registry_image_test.go::TestDeleteRegistryImageManifestDeletesInternalVMImage<br>api/handler/registry_image_test.go::TestDeleteRegistryImageManifestRejectsExternalRegistry<br>api/handler/registry_image_test.go::TestDeleteRegistryImageManifestTreatsMissingManifestAsDeleted |
 | rainbond.registry.manifest-exists-oci | 备份校验支持 OCI 镜像清单 | active | regression | builder/sources/registry.Registry.ManifestExists | builder/sources/registry/manifest_test.go::TestManifestExistsAcceptsOCIManifestTypes |
+| rainbond.release.cnb-hosted | Prepare immutable CNB packages on bounded-disk hosted runners | active | regression | hack/cnb-release/hosted.py | hack/cnb-release/hosted_test.py |
+| rainbond.release.cnb-inventory | Inspect active buildpack graphs and verify offline dependencies | active | regression | hack/cnb-release/inventory.py | hack/cnb-release/inventory_test.py::InventoryTest |
+| rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
+| rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
+| rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
+| rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
 | rainbond.resource-center.collect-ingress-services | 收集 Ingress 后端服务名 | active | regression | api/handler.collectIngressServiceNames | api/handler/resource_center_test.go::TestCollectIngressServiceNames |
 | rainbond.resource-center.event-summary | 汇总资源事件信息 | active | regression | api/handler.toResourceEventInfo | api/handler/resource_center_test.go::TestToResourceEventInfo |
 | rainbond.resource-center.match-selector | 按选择器匹配资源标签 | active | regression | api/handler.labelsMatchSelector | api/handler/resource_center_test.go::TestLabelsMatchSelector |
@@ -2796,6 +2806,36 @@
 - 代码路径: `api/controller/cluster.go`
 - 测试路径: `api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig`
 
+### Seed and retire database CNB versions against the generated release catalog
+
+- Capability ID: `rainbond.cnb-release.catalog-seeds`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `db/mysql.cnbSeedLanguageVersions`
+- 代码路径: `db/mysql/mysql.go`, `util/constants/cnb_release_generated.go`
+- 测试路径: `db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy`, `db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions`
+
+### Generate platform language and image catalog from verified release
+
+- Capability ID: `rainbond.cnb-release.platform-generation`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/platform_sync.py`
+- 代码路径: `hack/cnb-release/platform_sync.py`
+- 测试路径: `hack/cnb-release/platform_sync_test.py::PlatformReleaseTest`
+
+### Reject unsupported explicit CNB versions without changing major
+
+- Capability ID: `rainbond.cnb-release.strict-version-selection`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/parser/code/cnb_versions.go`
+- 代码路径: `builder/parser/code/cnb_versions.go`
+- 测试路径: `builder/parser/code/cnb_release_test.go`
+
 ### 从 CNB 版本表达式提取主版本
 
 - Capability ID: `rainbond.cnb-version.extract-major`
@@ -2855,6 +2895,16 @@
 - 业务入口: `builder/parser/code.GetCNBVersions`
 - 代码路径: `builder/parser/code/cnb_versions.go`
 - 测试路径: `builder/parser/code/cnb_versions_test.go::TestGetCNBVersions`
+
+### Preserve runtime comparison constraints and reject unsupported explicit Node engines
+
+- Capability ID: `rainbond.cnb-version.runtime-constraints`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `builder/parser/code.MatchCNBVersion`
+- 代码路径: `builder/parser/code/cnb_versions.go`, `builder/parser/code/runtime.go`
+- 测试路径: `builder/parser/code/cnb_version_constraints_test.go::TestMatchCNBVersionRuntimeConstraints`, `builder/parser/code/cnb_version_constraints_test.go::TestCNBNodeRuntimeRejectsExplicitUnsupportedEngine`, `builder/parser/code/cnb_version_constraints_test.go::TestCNBPHPRuntimeRejectsUnsatisfiedComposerConstraint`
 
 ### 将 CNB 注解键解码为 BP 环境变量名
 
@@ -5245,6 +5295,66 @@
 - 业务入口: `builder/sources/registry.Registry.ManifestExists`
 - 代码路径: `builder/sources/registry/manifest.go`
 - 测试路径: `builder/sources/registry/manifest_test.go::TestManifestExistsAcceptsOCIManifestTypes`
+
+### Prepare immutable CNB packages on bounded-disk hosted runners
+
+- Capability ID: `rainbond.release.cnb-hosted`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/hosted.py`
+- 代码路径: `hack/cnb-release/hosted.py`
+- 测试路径: `hack/cnb-release/hosted_test.py`
+
+### Inspect active buildpack graphs and verify offline dependencies
+
+- Capability ID: `rainbond.release.cnb-inventory`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/inventory.py`
+- 代码路径: `hack/cnb-release/inventory.py`
+- 测试路径: `hack/cnb-release/inventory_test.py::InventoryTest`
+
+### Prepare and publish verified dual architecture CNB dependencies
+
+- Capability ID: `rainbond.release.cnb-orchestration`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release.py`
+- 代码路径: `hack/cnb-release/release.py`
+- 测试路径: `hack/cnb-release/orchestration_test.py::OrchestrationTests`
+
+### Transfer bounded release metadata without artifact storage
+
+- Capability ID: `rainbond.release.cnb-payload`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/payload.py`
+- 代码路径: `hack/cnb-release/payload.py`
+- 测试路径: `hack/cnb-release/payload_test.py::PayloadTests`
+
+### Require successful candidate language and package manager builds
+
+- Capability ID: `rainbond.release.cnb-smoke`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/smoke.py`
+- 代码路径: `hack/cnb-release/smoke.py`
+- 测试路径: `hack/cnb-release/smoke_test.py::SmokeTests`
+
+### Pin and verify immutable CNB release snapshots
+
+- Capability ID: `rainbond.release.cnb-snapshot`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release.py`
+- 代码路径: `hack/cnb-release/release.py`
+- 测试路径: `hack/cnb-release/release_test.py::SnapshotTests`
 
 ### 收集 Ingress 后端服务名
 

@@ -1,0 +1,120 @@
+# CNB release preparation
+
+Run **prepare-cnb-release** with the same `vX.Y.Z-release` that will be passed to
+**release**. This is a pre-E2E stage, not a third platform publication approval.
+
+1. Resolve the latest stable upstream buildpacks, matching Noble build/run base,
+   PHP Builder and its own run image, lifecycle, Go tools and scanner. Fix the
+   four Goodrain fork commits in `lock.json`.
+2. Rebuild the custom pnpm buildpacks and Node.js composite without replacing
+   Rainbond's pnpm/Nginx order. The pnpm fallback stays on the policy's major
+   line; its exact distribution and integrity are pinned and mirrored.
+3. Create the dual architecture Builder. Read its actual buildpack metadata and
+   PHP Builder metadata; derive the six supported language lists from the
+   active dependency graphs and the intersection of supported architectures.
+4. Verify upstream SHA256/SHA512, mirror resources to TOS, and package dependencies
+   for amd64/arm64 plus **one full multi-architecture OCI image archive**. Mirror
+   layout preserves the paths expected by `BP_DEPENDENCY_MIRROR`.
+5. Scan both image architectures for fixable HIGH/CRITICAL vulnerabilities and
+   build/run real applications for each language and Node package manager. Scan
+   every finished application image as well, covering runtime JDK/Node/Nginx
+   dependencies absent from the Builder's own filesystem.
+6. Generate Region's shared language/image catalog and Console image defaults;
+   open one PR per repository. The platform PR explicitly lists added/removed
+   language versions. Merge both PRs, run the existing full prerelease E2E, and
+   then run **release**. Its gate rejects stale/missing snapshots and changed
+   generated code. Both existing publication approvals remain required.
+7. The release attaches `cnb-release.json` and `.sha256`. The normal ROI follow-up
+   automatically runs its dual-architecture offline packaging on standard GitHub
+   runners. Installers use that exact tag to obtain and verify immutable CNB
+   packages; they do not infer versions from a mutable TOS directory.
+
+All compute uses standard GitHub-hosted `ubuntu-24.04` and `ubuntu-24.04-arm`
+runners. Images, each dependency architecture, the complete OCI archive, and
+native smoke verification run in separate jobs. Dependencies are verified,
+uploaded, archived and deleted one at a time. Small compressed JSON records pass
+through job outputs; large packages go directly to TOS, avoiding Actions artifact
+storage quotas. No self-hosted machine or paid larger runner is required.
+
+Retries reuse the candidate branch's lock. Set `refresh=true` only to explicitly
+check upstream again. Before a candidate PR exists, use **Re-run failed jobs** or
+provide that preparation's `lock_run_id` in a new run; its fixed lock is restored
+from the completed workflow log. Each build attempt gets a fresh image tag; uploaded package
+and readiness URLs contain their content hashes. Existing objects are read back
+and compared, never deliberately overwritten. Configure immutable tags and a
+deny-overwrite/versioned policy on the snapshot storage prefix as defense against
+concurrent or out-of-band writers.
+
+`policy.json` declares default language lines and pnpm's major version. An upstream
+update that drops the current default fails preparation and requires an explicit
+policy decision. It cannot silently turn a JDK 13 selection into JDK 15. Removed
+versions disappear from new-build choices; an explicitly unsupported request is
+rejected. Supporting an end-of-life language and providing a security fix are
+separate decisions: a new Builder cannot manufacture an upstream security patch.
+
+Updating a platform affects subsequent builds. Existing application images and
+running containers receive runtime security fixes only after rebuilding and
+deploying the applications. This pipeline does not restart customer workloads.
+The offline packages cover the CNB environment and its declared dependencies;
+application npm/Maven/Gradle/pip/Go/NuGet dependencies require separately configured
+internal mirrors. They are not automatically crawled from customer source code.
+
+## One-time configuration
+
+Set repository variables:
+
+| Variable | Value |
+|---|---|
+| `CNB_REGISTRY` | Registry namespace for new candidate images, e.g. `registry.example.com/rainbond` |
+| `CNB_PUBLIC_BASE` | HTTPS prefix mapped to the TOS prefix below, e.g. `https://buildpack.example.com/cnb` |
+| `CNB_TOS_PREFIX` | Corresponding `tos://bucket/cnb` prefix; pipeline only appends `releases/<snapshot>/...` |
+| `CNB_TOS_ENDPOINT`, `CNB_TOS_REGION` | TOS endpoint and region |
+| `TOSUTIL_URL`, `TOSUTIL_SHA256` | Trusted HTTPS client distribution and its SHA256 |
+| `RELEASE_CONSOLE_REPO` | Optional Console fork for rehearsal |
+
+Candidate image jobs reuse the existing `release-v6` environment's
+`DOCKER_USERNAME` / `DOCKER_PASSWORD`; repository `CNB_REGISTRY_USERNAME` /
+`CNB_REGISTRY_PASSWORD` can explicitly override these. Configure the dedicated
+`cnb-release` environment with `CNB_TOS_ACCESS_KEY` / `CNB_TOS_SECRET_KEY` and its
+TOS variables. Scope this account to the candidate
+image namespace and snapshot prefix. Do not expand the existing release-publish
+account (which only writes install/feed objects). Temporary Docker, skopeo and TOS
+configurations are isolated to this job and removed on exit.
+
+`CROSS_REPO_RELEASE_TOKEN` needs Console contents/pull-request write permission.
+Enable Actions to create PRs for the platform's `GITHUB_TOKEN`. These PRs follow
+normal branch protection; the pipeline does not merge them or bypass review.
+
+The private `goodrain/rainbond-multica-skills` repository owns the release
+assistant's workflow allow-list. A source-preserving updater is included:
+
+```sh
+python3 hack/cnb-release/update_release_skill.py --root /path/to/rainbond-multica-skills
+# Inspect the diff, then apply locally and submit through normal review:
+python3 hack/cnb-release/update_release_skill.py --root /path/to/rainbond-multica-skills --write
+```
+
+It inserts dependency preparation before E2E and permits only the new preparation
+workflow. It preserves human E2E authorization, normal PR review and both formal
+publication approvals. Run it against the private source checkout and merge that
+change after this workflow is available; editing the Multica page directly will
+be overwritten by its normal repository sync.
+
+Fork rehearsals must use their own registry namespace, bucket/prefix and public
+base. Do not point a rehearsal at production write credentials. The resolver and
+tests are read-only; the build/publish stage performs the configured writes.
+
+## Local validation
+
+```sh
+python3.11 -m unittest discover -s hack/cnb-release -p '*_test.py'
+python3 scripts/validate_test_manifest.py --repo-root . --manifest test-manifest.json
+go test ./builder/parser/code ./builder/build/cnb ./db/mysql ./util/constants
+go build ./...
+go vet ./...
+```
+
+`util/constants/cnb_release_generated.go` initially records the old real tags as
+`legacy-bootstrap`; it is intentionally not release evidence. The first prepared
+release replaces it with actual digest-pinned inventory. No fictional digest or
+offline upload receipt is checked into the bootstrap change.

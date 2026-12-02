@@ -1,0 +1,702 @@
+#!/usr/bin/env python3
+"""Prepare an immutable CNB snapshot before prerelease E2E. Python >= 3.11."""
+import argparse
+import base64
+import copy
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+import urllib.parse
+import urllib.request
+from pathlib import Path, PurePosixPath
+
+HERE = Path(__file__).resolve().parent
+RELEASE = re.compile(r'v\d+\.\d+\.\d+-release')
+DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
+SHA = re.compile(r'[a-f0-9]{40}')
+IMAGE = re.compile(r'[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9_.-]+@sha256:[a-f0-9]{64}')
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
+
+
+def sha256(path):
+    with open(path, 'rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False) + '\n')
+
+
+def snapshot_id(value):
+    return hashlib.sha256(canonical(value)).hexdigest()[:16]
+
+
+def run(args, cwd=None, env=None):
+    # No shell interpolation. Never log env or credential-bearing command lines.
+    result = subprocess.run([str(x) for x in args], cwd=cwd, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        raise subprocess.CalledProcessError(result.returncode, [str(x) for x in args], output=result.stdout, stderr=result.stderr)
+    return result.stdout.strip()
+
+
+def request_json(url):
+    headers = {'User-Agent': 'rainbond-cnb-release', 'Accept': 'application/json'}
+    if urllib.parse.urlsplit(url).hostname == 'api.github.com' and os.environ.get('GH_TOKEN'):
+        headers['Authorization'] = 'Bearer ' + os.environ['GH_TOKEN']
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
+        return json.load(response)
+
+
+def numeric(value):
+    return tuple(int(v) for v in value.removeprefix('v').split('.'))
+
+
+def latest_stable(tags):
+    candidates = [t for t in tags if re.fullmatch(r'v?\d+\.\d+\.\d+', t)]
+    if not candidates:
+        raise ValueError('no stable semantic version found')
+    return max(candidates, key=numeric)
+
+
+def stable_release(repository):
+    # GitHub /latest excludes drafts and prereleases; reject non-semver as well.
+    item = request_json(f'https://api.github.com/repos/{repository}/releases/latest')
+    if item.get('prerelease') or item.get('draft'):
+        raise ValueError(f'{repository}: latest release is not stable')
+    return latest_stable([item['tag_name']])
+
+
+def pin_image(reference):
+    digest = run(['crane', 'digest', reference])
+    if not DIGEST.fullmatch(digest):
+        raise ValueError(f'invalid image digest: {reference}')
+    pinned = reference.split('@')[0] + '@' + digest
+    manifest = json.loads(run(['crane', 'manifest', pinned]))
+    arches = {item.get('platform', {}).get('architecture') for item in manifest.get('manifests', [])
+              if item.get('platform', {}).get('os') == 'linux'}
+    if not {'amd64', 'arm64'} <= arches:
+        raise ValueError(f'image must support both linux/amd64 and linux/arm64: {reference}')
+    return pinned
+
+
+def latest_image(repository):
+    version = latest_stable(run(['crane', 'ls', repository]).splitlines())
+    return {'version': version.removeprefix('v'), 'image': pin_image(repository + ':' + version)}
+
+
+def resolve(args):
+    if not RELEASE.fullmatch(args.release):
+        raise ValueError('release must have form vX.Y.Z-release')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9./_-]+', args.registry) or '/' not in args.registry:
+        raise ValueError('--registry must name a registry namespace')
+    public = urllib.parse.urlsplit(args.public_base)
+    if public.scheme != 'https' or not public.netloc or public.query or public.fragment or public.username:
+        raise ValueError('--public-base must be a public HTTPS prefix')
+    policy = json.loads(Path(args.policy).read_text())
+    lock = {'schema_version': 1, 'release': args.release, 'registry': args.registry,
+            'public_base': args.public_base.rstrip('/'), 'policy': policy, 'sources': {}, 'buildpacks': {}, 'tools': {}}
+    for name, repository in policy['sources'].items():
+        commit = request_json(f'https://api.github.com/repos/{repository}/commits/main')['sha']
+        if not SHA.fullmatch(commit):
+            raise ValueError(f'invalid source commit for {repository}')
+        lock['sources'][name] = {'repository': repository, 'commit': commit}
+    for name in sorted(set(policy['builder_buildpacks'] + policy['node_buildpacks'])):
+        version = stable_release('paketo-buildpacks/' + name).removeprefix('v')
+        lock['buildpacks'][name] = {'version': version, 'image': pin_image('docker.io/paketobuildpacks/' + name + ':' + version)}
+    # Base build/run must be a matching pair. Do not independently choose two latest tags.
+    build_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-build']).splitlines())
+    run_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-run']).splitlines())
+    base = latest_stable(build_tags & run_tags)
+    lock['base'] = {kind: pin_image(f'docker.io/paketobuildpacks/ubuntu-noble-{kind}:{base}') for kind in ('build', 'run')}
+    php = latest_image('docker.io/paketobuildpacks/builder-jammy-full')
+    metadata = json.loads(json.loads(run(['crane', 'config', '--platform', 'linux/amd64', php['image']]))['config']['Labels']['io.buildpacks.builder.metadata'])
+    php_run = metadata['stack']['runImage']['image'] if 'stack' in metadata else metadata['runImages'][0]['image']
+    lock['php'] = {'builder': php['image'], 'run': pin_image(php_run)}
+    lock['lifecycle'] = {'version': stable_release('buildpacks/lifecycle').removeprefix('v')}
+    # Pin the lifecycle image digest too; builder create receives this fixed image through its cache.
+    lock['lifecycle']['image'] = pin_image('docker.io/buildpacksio/lifecycle:' + lock['lifecycle']['version'])
+    # BuildKit is also required by existing offline source builds. Check upstream
+    # updates, but keep the platform's explicitly supported protocol baseline.
+    lock['buildkit'] = {'image': pin_image(policy['buildkit_image']), 'latest_available': stable_release('moby/buildkit')}
+    lock['go_version'] = request_json('https://go.dev/dl/?mode=json')[0]['version'].removeprefix('go')
+    if not re.fullmatch(r'\d+\.\d+\.\d+', lock['go_version']):
+        raise ValueError('latest Go toolchain is not stable')
+    lock['go_image'] = pin_image('docker.io/library/golang:' + lock['go_version'])
+    pnpm = request_json('https://registry.npmjs.org/pnpm/latest-' + str(policy['pnpm_major']))
+    integrity = pnpm['dist']['integrity']
+    if not integrity.startswith('sha512-'):
+        raise ValueError('pnpm distribution must have a verified SHA512 integrity')
+    lock['pnpm'] = {'version': latest_stable([pnpm['version']]), 'uri': pnpm['dist']['tarball'],
+                    'checksum': 'sha512:' + base64.b64decode(integrity.split('-', 1)[1], validate=True).hex(),
+                    'latest_available': request_json('https://registry.npmjs.org/pnpm/latest')['version']}
+    for name, tool in policy['tools'].items():
+        module = tool['module'].split('/cmd/')[0]
+        version = request_json('https://proxy.golang.org/' + module + '/@latest')['Version']
+        lock['tools'][name] = {**tool, 'version': latest_stable([version])}
+    scanner_version = stable_release('aquasecurity/trivy').removeprefix('v')
+    lock['scanner'] = pin_image('docker.io/aquasec/trivy:' + scanner_version)
+    lock['preparer_sha256'] = {name: sha256(HERE / name) for name in ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json')}
+    lock['snapshot'] = snapshot_id(lock)
+    write_json(args.output, lock)
+
+
+def apply_defaults(languages, defaults):
+    result = copy.deepcopy(languages)
+    for language, preferred in defaults.items():
+        entries = result.get(language, [])
+        # Node follows a major release line; the other UI values are major or major.minor.
+        matches = [e['version'] for e in entries if (e['version'].split('.')[0] == preferred.split('.')[0]
+                   if language == 'nodejs' else e['version'] == preferred)]
+        if not matches:
+            raise ValueError(f'{language}: previous default {preferred} no longer supported; update policy explicitly')
+        chosen = max(matches, key=numeric)
+        for entry in entries:
+            entry['default'] = entry['version'] == chosen
+    return result
+
+
+def toml_text(data):
+    lines = []
+    def value(item):
+        if isinstance(item, bool):
+            return str(item).lower()
+        if isinstance(item, (str, int, float)):
+            return json.dumps(item, ensure_ascii=False)
+        if isinstance(item, list):
+            return '[' + ', '.join(value(v) for v in item) + ']'
+        raise ValueError('unsupported TOML scalar')
+    def emit(table, path=()):
+        for key, item in table.items():
+            if not isinstance(item, dict) and not (isinstance(item, list) and item and isinstance(item[0], dict)):
+                lines.append(f'{json.dumps(key)} = {value(item)}')
+        for key, item in table.items():
+            current = (*path, key)
+            name = '.'.join(json.dumps(k) for k in current)
+            if isinstance(item, dict):
+                lines.extend(['', f'[{name}]'])
+                emit(item, current)
+            elif isinstance(item, list) and item and isinstance(item[0], dict):
+                for row in item:
+                    lines.extend(['', f'[[{name}]]'])
+                    emit(row, current)
+    emit(data)
+    return '\n'.join(lines) + '\n'
+
+
+def rewrite_node(recipe, package, pins, version):
+    recipe, package = copy.deepcopy(recipe), copy.deepcopy(package)
+    recipe['buildpack']['version'] = version
+    package['buildpack']['uri'] = '.'
+    for order in recipe.get('order', []):
+        for entry in order['group']:
+            name = entry['id'].split('/')[-1]
+            if name not in pins:
+                raise ValueError(f'node order dependency is not locked: {entry["id"]}')
+            entry['version'] = pins[name]['version']
+    for entry in package['dependencies']:
+        name = entry['uri'].split('/')[-1].split(':')[0]
+        if name not in pins:
+            raise ValueError(f'node package dependency is not locked: {name}')
+        entry['uri'] = 'docker://' + pins[name]['image']
+    return recipe, package
+
+
+def extract_metadata(archive, destination):
+    destination = Path(destination)
+    with tarfile.open(archive, 'r:*') as stream:
+        for member in stream:
+            path = PurePosixPath(member.name.removeprefix('./'))
+            if path.is_absolute() or '..' in path.parts:
+                raise ValueError('unsafe path in image archive')
+            if not member.isfile() or not (str(path).startswith('cnb/buildpacks/') and path.name == 'buildpack.toml'
+                                            or str(path) in ('cnb/order.toml', 'cnb/lifecycle/lifecycle.toml')):
+                continue
+            if member.size > 16 * 1024 * 1024:
+                raise ValueError('buildpack metadata is too large')
+            target = destination / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(stream.extractfile(member).read())
+
+
+def ensure_source(source, destination):
+    if not destination.exists():
+        run(['git', 'init', destination])
+        run(['git', 'remote', 'add', 'origin', 'https://github.com/' + source['repository'] + '.git'], cwd=destination)
+    run(['git', 'fetch', '--depth=1', 'origin', source['commit']], cwd=destination)
+    run(['git', 'checkout', '--detach', source['commit']], cwd=destination)
+    if run(['git', 'rev-parse', 'HEAD'], cwd=destination) != source['commit']:
+        raise ValueError('source commit differs from lock')
+
+
+def copy_image(source, target):
+    try:
+        existing = run(['crane', 'digest', target])
+    except subprocess.CalledProcessError as error:
+        if not any(marker in error.stderr for marker in ('MANIFEST_UNKNOWN', 'NAME_UNKNOWN', '404')):
+            raise
+        run(['crane', 'copy', source, target])
+    else:
+        if existing != source.split('@')[-1]:
+            raise ValueError(f'refusing to overwrite image {target}')
+    return pin_image(target)
+
+
+def package_buildpack(source, target, version):
+    require_new_image(target)
+    recipe = tomllib.loads((source / 'buildpack.toml').read_text())
+    recipe['buildpack']['version'] = version
+    # pack does not run the jam pre-package hook. Build leaf executables first,
+    # then package only the fork's declared release files (never .git/fixtures).
+    with tempfile.TemporaryDirectory() as tmp:
+        staging = Path(tmp)
+        for pattern in recipe.get('metadata', {}).get('include-files', ['buildpack.toml']):
+            for path in source.glob(pattern):
+                relative = path.relative_to(source)
+                if path.is_dir():
+                    raise ValueError('include-files directories require an explicit file glob')
+                output = staging / relative
+                output.parent.mkdir(parents=True, exist_ok=True)
+                if path.is_symlink():
+                    output.symlink_to(os.readlink(path))
+                else:
+                    shutil.copy2(path, output)
+        (staging / 'buildpack.toml').write_text(toml_text(recipe))
+        config = tomllib.loads((source / 'package.toml').read_text())
+        config['buildpack']['uri'] = '.'
+        (staging / 'package.toml').write_text(toml_text(config))
+        run(['pack', 'buildpack', 'package', target, '--config', str(staging / 'package.toml'), '--publish'], cwd=staging)
+    return pin_image(target)
+
+
+def require_new_image(target):
+    try:
+        run(['crane', 'digest', target])
+    except subprocess.CalledProcessError as error:
+        if any(marker in error.stderr for marker in ('MANIFEST_UNKNOWN', 'NAME_UNKNOWN', '404')):
+            return
+        raise
+    raise ValueError('candidate image tag already exists; use a new build-id: ' + target)
+
+
+def archive_images(images, output):
+    # skopeo's OCI layout preserves all blobs and fixed digests. ctr can import it without a daemon build.
+    with tempfile.TemporaryDirectory() as tmp:
+        layout = Path(tmp) / 'oci'
+        for name, image in sorted(images.items()):
+            reference = image.split('@')[0]
+            run(['skopeo', 'copy', '--all', '--preserve-digests',
+                 'docker://' + image, f'oci:{layout}:{reference}'])
+        # containerd reads io.containerd.image.name; keep the original names and
+        # index digests so mixed-architecture registries cannot overwrite a tag
+        # with the other architecture's child manifest.
+        index = json.loads((layout / 'index.json').read_text())
+        for descriptor in index['manifests']:
+            annotations = descriptor.setdefault('annotations', {})
+            annotations['io.containerd.image.name'] = annotations['org.opencontainers.image.ref.name']
+        write_json(layout / 'index.json', index)
+        with open(output, 'wb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode='w') as out:
+                for path in sorted(layout.rglob('*')):
+                    if path.is_file():
+                        entry = out.gettarinfo(path, arcname=str(path.relative_to(layout)))
+                        entry.uid = entry.gid = entry.mtime = 0
+                        entry.uname = entry.gname = ''
+                        with open(path, 'rb') as stream:
+                            out.addfile(entry, stream)
+                        # This is a private temporary layout. Release each blob
+                        # as soon as it is archived, avoiding a full second copy
+                        # on standard hosted runners.
+                        path.unlink()
+
+
+def build(args):
+    import inventory
+    lock = json.loads(Path(args.lock).read_text())
+    expected = lock.pop('snapshot')
+    if expected != snapshot_id(lock):
+        raise ValueError('lock snapshot checksum does not match')
+    lock['snapshot'] = expected
+    for name, digest in lock['preparer_sha256'].items():
+        if Path(name).name != name or sha256(HERE / name) != digest:
+            raise ValueError('preparation code changed; explicitly refresh the dependency lock')
+    work = Path(args.work_dir).resolve()
+    if work.exists() and any(work.iterdir()):
+        raise ValueError('work-dir must be empty; do not reuse rewritten source or exported metadata')
+    work.mkdir(parents=True, exist_ok=True)
+    build_id = args.build_id
+    if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,40}', build_id):
+        raise ValueError('build-id must be a unique safe identifier')
+    registry, tag = lock['registry'], lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + expected + '.' + build_id
+    pins = copy.deepcopy(lock['buildpacks'])
+    for name, source in lock['sources'].items():
+        ensure_source(source, work / name)
+    for name in ('pnpm-install', 'pnpm-start'):
+        source = work / name
+        version = tomllib.loads((source / 'buildpack.toml').read_text())['buildpack']['version'].split('-')[0] + '-rainbond.' + expected
+        if name == 'pnpm-install':
+            # Keep package.json/BP_PNPM_VERSION precedence; only replace the
+            # unbounded fallback. Fail if the fork has changed this code path.
+            source_file = source / 'build.go'
+            contents, count = re.subn(r'pnpmVersion = "latest"', 'pnpmVersion = ' + json.dumps(lock['pnpm']['version']), source_file.read_text())
+            if count != 1:
+                raise ValueError('pnpm fallback source changed; review before rebuilding')
+            source_file.write_text(contents)
+            original = 'args := []string{"install", "-g", fmt.Sprintf("pnpm@%s", pnpmVersion)}'
+            if contents.count(original) != 1:
+                raise ValueError('pnpm installation source changed; review before rebuilding')
+            dependency_path = urllib.parse.urlsplit(lock['pnpm']['uri']).path.lstrip('/')
+            fixed_uri = lock['public_base'] + '/releases/' + expected + '/dependencies/' + dependency_path
+            replacement = original + '''
+        if pnpmVersion == ''' + json.dumps(lock['pnpm']['version']) + ''' {
+            pnpmURI := ''' + json.dumps(fixed_uri) + '''
+            if mirror := os.Getenv("BP_DEPENDENCY_MIRROR"); mirror != "" {
+                if strings.HasPrefix(mirror, "file://") {
+                    root := strings.TrimPrefix(mirror, "file://")
+                    if !filepath.IsAbs(root) {
+                        buildpackDir := os.Getenv("CNB_BUILDPACK_DIR")
+                        if buildpackDir == "" {
+                            return packit.BuildResult{}, fmt.Errorf("CNB_BUILDPACK_DIR is required to resolve an offline pnpm mirror")
+                        }
+                        root = filepath.Join(buildpackDir, root)
+                    }
+                    pnpmURI = filepath.Join(root, ''' + json.dumps(dependency_path) + ''')
+                } else {
+                    pnpmURI = strings.TrimRight(mirror, "/") + "/" + ''' + json.dumps(dependency_path) + '''
+                }
+            }
+            args = []string{"install", "-g", pnpmURI}
+        }'''
+            source_file.write_text(contents.replace(original, replacement))
+            run(['gofmt', '-w', source_file])
+        # External fork tests/scripts run in a short-lived unprivileged container.
+        # Do not expose the host process environment, Docker socket, GitHub write
+        # token, registry auth or later TOS credentials to source code.
+        cache = work / (name + '-go-cache')
+        cache.mkdir()
+        container = ['docker', 'run', '--rm', '--cap-drop=ALL', '--security-opt=no-new-privileges',
+                     '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid', '-v', str(source) + ':/workspace',
+                     '-v', str(cache) + ':/go', '-w', '/workspace', '-e', 'GOCACHE=/go/cache',
+                     '-e', 'GOFLAGS=-mod=readonly', '-e', 'GOTOOLCHAIN=local', lock['go_image']]
+        # The fork's own unit.sh selects Unit; its integration suite otherwise
+        # inspects an implicit default Builder and pulls unpinned test fixtures.
+        run([*container, 'go', 'test', './...', '-run', 'Unit'])
+        checker = lock['tools']['govulncheck']
+        run([*container, 'go', 'run', checker['module'] + '@' + checker['version'], './...'])
+        # Keep a report of newer Go modules; do not rewrite fork source/go.sum behind the pinned commit.
+        (work / (name + '-modules.json')).write_text(run([*container, 'go', 'list', '-m', '-u', '-json', 'all']))
+        run([*container, 'bash', 'scripts/build.sh', '--target', 'linux/amd64', '--target', 'linux/arm64'])
+        target = registry + '/' + name + ':' + tag
+        pins[name] = {'version': version, 'image': package_buildpack(source, target, version)}
+    node = work / 'nodejs'
+    version = tomllib.loads((node / 'buildpack.toml').read_text())['buildpack']['version'].split('-')[0] + '-rainbond.' + expected
+    recipe, package = rewrite_node(tomllib.loads((node / 'buildpack.toml').read_text()), tomllib.loads((node / 'package.toml').read_text()), pins, version)
+    (node / 'buildpack.toml').write_text(toml_text(recipe))
+    (node / 'package.toml').write_text(toml_text(package))
+    node_image = package_buildpack(node, registry + '/nodejs:' + tag, version)
+    images = {'run': copy_image(lock['base']['run'], registry + '/ubuntu-noble-run:' + tag),
+              'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag),
+              'php_builder': copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag)}
+    images['buildkit'] = lock['buildkit']['image']
+    builder = work / 'builder' / 'builders/builder/builder.toml'
+    config = tomllib.loads(builder.read_text())
+    config['build']['image'] = lock['base']['build']
+    config['run']['images'] = [{'image': images['run']}]
+    config.pop('stack', None)
+    # pack accepts a digest-pinned lifecycle image in the lifecycle.uri field.
+    config['lifecycle'] = {'uri': 'docker://' + lock['lifecycle']['image']}
+    for entry in config['buildpacks']:
+        name = entry['uri'].split('/')[-1].split(':')[0]
+        pin = {'version': version, 'image': node_image} if name == 'nodejs' else pins[name]
+        entry['uri'], entry['version'] = 'docker://' + pin['image'], pin['version']
+    for order in config['order']:
+        for entry in order['group']:
+            name = entry['id'].split('/')[-1]
+            entry['version'] = version if name == 'nodejs' else pins[name]['version']
+    builder.write_text(toml_text(config))
+    target = registry + '/ubuntu-noble-builder:' + tag
+    require_new_image(target)
+    run(['pack', 'builder', 'create', target, '--config', builder, '--target', 'linux/amd64', '--target', 'linux/arm64', '--publish'])
+    images['builder'] = pin_image(target)
+    roots = {}
+    for arch in ('amd64', 'arm64'):
+        for kind in ('builder', 'php_builder'):
+            key = arch if kind == 'builder' else arch + '-php'
+            root = work / 'metadata' / key
+            archive = work / (key + '-rootfs.tar')
+            run(['crane', 'export', '--platform', 'linux/' + arch, images[kind], archive])
+            extract_metadata(archive, root)
+            archive.unlink()
+            roots[key] = root
+    manifest = inventory.inspect_roots(roots)
+    # Composite upstream releases can lag a leaf release. Check every embedded
+    # buildpack too and report drift; do not silently substitute a leaf that the
+    # composite's exact order never references.
+    manifest['buildpack_updates'] = []
+    checked = {}
+    for pack in manifest['buildpacks']:
+        if not pack['id'].startswith('paketo-buildpacks/'):
+            continue
+        latest = checked.setdefault(pack['id'], None)
+        if latest is None:
+            latest = stable_release(pack['id']).removeprefix('v')
+            checked[pack['id']] = latest
+        if pack['version'] != latest:
+            row = {'id': pack['id'], 'selected': pack['version'], 'latest': latest}
+            if row not in manifest['buildpack_updates']:
+                manifest['buildpack_updates'].append(row)
+    pnpm = lock['pnpm']
+    manifest['artifacts'].append({'id': 'pnpm', 'version': pnpm['version'], 'uri': pnpm['uri'],
+        'checksum': pnpm['checksum'], 'sha256': '', 'path': urllib.parse.urlsplit(pnpm['uri']).path.lstrip('/'),
+        'architectures': ['amd64', 'arm64'], 'buildpack': 'goodrain/pnpm-install'})
+    manifest.update({'schema_version': 1, 'release': lock['release'], 'snapshot': expected, 'sources': lock['sources'],
+                     'images': images, 'lock_sha256': sha256(args.lock), 'tools': lock['tools'],
+                     'package_managers': {'pnpm': pnpm},
+                     'buildkit': lock['buildkit'],
+                     'offline_requirements': ['Private npm registry for application dependencies and requested pnpm overrides',
+                                              'Private Maven/Gradle, pip, Go and NuGet sources for application dependencies'],
+                     'dependency_mirror': lock['public_base'] + '/releases/' + expected + '/dependencies'})
+    manifest['languages'] = apply_defaults(manifest['languages'], lock['policy']['defaults'])
+    # Check lifecycle platform API before producing anything releasable.
+    for root in roots.values():
+        lifecycle = tomllib.loads((root / 'cnb/lifecycle/lifecycle.toml').read_text())
+        supported = lifecycle.get('api', {}).get('platform', {}).get('supported', [])
+        if lock['policy']['platform_api'] not in supported:
+            raise ValueError('selected lifecycle does not support Rainbond platform API')
+    if getattr(args, 'images_only', False):
+        write_json(args.output, manifest)
+        return
+    resources = work / 'resources'
+    inventory.download_artifacts(manifest, resources)
+    manifest['packages'] = []
+    packages = work / 'packages'
+    packages.mkdir(exist_ok=True)
+    for arch, kind in [('amd64', 'dependencies'), ('arm64', 'dependencies'), ('all', 'images')]:
+        name = f'cnb-{"packages" if kind == "dependencies" else "images"}-{arch}.tar.gz'
+        path = packages / name
+        if kind == 'dependencies':
+            inventory.bundle_artifacts(manifest, resources, path, arch)
+        else:
+            archive_images(images, path)
+        digest = sha256(path)
+        manifest['packages'].append({'name': name, 'architecture': arch, 'kind': kind, 'sha256': digest,
+                                     'size': path.stat().st_size,
+                                     'url': lock['public_base'] + '/releases/' + expected + '/packages/' + digest + '/' + name})
+    write_json(args.output, manifest)
+
+
+def console_files(manifest, root):
+    path = Path(root) / 'console/utils/cnb_build.py'
+    source = path.read_text()
+    for constant, key in [('DEFAULT_CNB_BUILDER_IMAGE', 'builder'), ('DEFAULT_PHP_CNB_BUILDER_IMAGE', 'php_builder')]:
+        source, count = re.subn(r'^' + constant + r' = [^\n]+$', constant + ' = ' + json.dumps(manifest['images'][key]), source, flags=re.MULTILINE)
+        if count != 1:
+            raise ValueError('console source layout changed: ' + constant)
+    return {str(path.relative_to(root)): source}
+
+
+def finalize(args):
+    import platform_sync
+    manifest = json.loads(Path(args.manifest).read_text())
+    if args.console:
+        files = console_files(manifest, Path(args.console))
+        for path, content in files.items():
+            (Path(args.console) / path).write_text(content)
+        manifest['console_generated_files'] = {path: hashlib.sha256(content.encode()).hexdigest() for path, content in files.items()}
+    platform_sync.apply_manifest(manifest, args.repo)
+    generated = platform_sync.generate_files(manifest)
+    manifest['generated_files'] = {path: sha256(Path(args.repo) / path) for path in generated}
+    write_json(args.manifest, manifest)
+    Path(str(args.manifest) + '.sha256').write_text(sha256(args.manifest) + '  cnb-release.json\n')
+
+
+def summary(args):
+    current = json.loads(Path(args.manifest).read_text())
+    previous = json.loads(Path(args.previous).read_text()) if args.previous and Path(args.previous).exists() else {}
+    lines = [f"CNB dependency preparation for {current['release']}", '', f"Snapshot: `{current['snapshot']}`", '',
+             '| Language | Supported versions | Added | Removed | Default |', '|---|---|---|---|---|']
+    for language, entries in current['languages'].items():
+        before = {row['version'] for row in previous.get('languages', {}).get(language, [])}
+        after = {row['version'] for row in entries}
+        default = next(row['version'] for row in entries if row['default'])
+        lines.append('| ' + ' | '.join([language, ', '.join(sorted(after, key=numeric)), ', '.join(sorted(after - before, key=numeric)) or '—',
+                                      ', '.join(sorted(before - after, key=numeric)) or '—', default]) + ' |')
+    lines += ['', f"Nginx buildpack: `{current['nginx_buildpack_version']}`", '',
+              'Candidate smoke builds passed on amd64 and arm64 for Java, Go, Python, .NET, PHP, npm, yarn, pnpm and Nginx.', '',
+              'Merge the matching Console source update, run full prerelease E2E on merged commits, then run release. The two publication approvals remain required.', '',
+              'Updating the platform changes future builds. Existing application images require a rebuild and deployment to receive runtime security fixes.', '',
+              'Offline packages include the CNB environment and declared runtime dependencies. Application npm/Maven/pip/Go/NuGet dependencies still require configured internal sources.']
+    if current.get('buildpack_updates'):
+        lines += ['', 'Embedded buildpacks with newer upstream releases (review composite compatibility before replacing):', '',
+                  '| Buildpack | Selected | Latest stable |', '|---|---|---|']
+        for row in current['buildpack_updates']:
+            lines.append(f"| {row['id']} | {row['selected']} | {row['latest']} |")
+    if current.get('buildkit'):
+        lines += ['', 'BuildKit baseline: `' + current['buildkit']['image'] + '`; latest stable upstream: `' + current['buildkit']['latest_available'] + '`. Protocol baseline changes require an explicit platform compatibility update.']
+    Path(args.output).write_text('\n'.join(lines) + '\n')
+
+
+def upload_verified(source, destination, tosutil):
+    options = ['-conf=' + os.environ['TOSUTIL_CONFIG']] if os.environ.get('TOSUTIL_CONFIG') else []
+    with tempfile.TemporaryDirectory() as tmp:
+        readback = Path(tmp) / 'readback'
+        try:
+            run([tosutil, 'stat', destination, *options])
+        except subprocess.CalledProcessError as error:
+            if not any(marker in error.stderr + error.output for marker in ('NoSuchKey', 'status [404]', 'StatusCode: 404')):
+                raise
+            run([tosutil, 'cp', source, destination, '-vchecksum', *options])
+        else:
+            run([tosutil, 'cp', destination, readback, '-vchecksum', *options])
+            if sha256(source) != sha256(readback):
+                raise ValueError('refusing to overwrite immutable object: ' + destination)
+            return
+        run([tosutil, 'cp', destination, readback, '-vchecksum', *options])
+        if sha256(source) != sha256(readback):
+            raise ValueError('TOS readback checksum differs: ' + destination)
+
+
+def publish(args):
+    import inventory
+    manifest = json.loads(Path(args.manifest).read_text())
+    inventory.validate_manifest(manifest, require_complete=True)
+    prefix = args.prefix.rstrip('/') + '/releases/' + manifest['snapshot']
+    if not re.fullmatch(r'tos://[a-z0-9-]+/[A-Za-z0-9/_-]+', prefix):
+        raise ValueError('invalid immutable TOS prefix')
+    uploads = []
+    for artifact in manifest['artifacts']:
+        source = Path(args.work_dir) / 'resources' / artifact['path']
+        if sha256(source) != artifact['sha256']:
+            raise ValueError('local resource checksum differs')
+        uploads.append((source, prefix + '/dependencies/' + artifact['path']))
+    for package in manifest['packages']:
+        source = Path(args.work_dir) / 'packages' / package['name']
+        if sha256(source) != package['sha256']:
+            raise ValueError('local package checksum differs')
+        uploads.append((source, prefix + '/packages/' + package['sha256'] + '/' + package['name']))
+    # Finish all local validation before the first external write.
+    if not getattr(args, 'manifest_only', False):
+        for source, destination in uploads:
+            upload_verified(source, destination, args.tosutil)
+    for package in manifest['packages']:
+        inventory._uri(package['url'])
+        with inventory._safe_open(urllib.request.Request(package['url']), timeout=120) as response:
+            if hashlib.file_digest(response, 'sha256').hexdigest() != package['sha256']:
+                raise ValueError('public package URL does not match TOS upload')
+    # Content-address the readiness record too. Retrying a build keeps the same
+    # dependency lock but can produce a different image digest; never replace an
+    # already reviewed candidate's record.
+    if not getattr(args, 'resources_only', False):
+        upload_verified(Path(args.manifest), prefix + '/manifests/' + sha256(args.manifest) + '/cnb-release.json', args.tosutil)
+
+
+def verify_prepared(manifest, repo, release, console=None):
+    import inventory
+    import platform_sync
+    if manifest.get('schema_version') != 1 or manifest.get('release') != release or not re.fullmatch(r'[a-f0-9]{16}', manifest.get('snapshot', '')):
+        raise ValueError('prepare this exact release before running prerelease E2E')
+    packages = manifest.get('packages', [])
+    pairs = {(p.get('architecture'), p.get('kind')) for p in packages}
+    if pairs != {('amd64', 'dependencies'), ('arm64', 'dependencies'), ('all', 'images')} or len(packages) != 3:
+        raise ValueError('three verified CNB packages are required (dependencies x2, multi-arch images)')
+    for package in packages:
+        if not re.fullmatch(r'[a-f0-9]{64}', package.get('sha256', '')) or not package.get('url', '').startswith('https://'):
+            raise ValueError('invalid package checksum or URL')
+        inventory._uri(package['url'])
+    inventory.validate_manifest(manifest, require_complete=True)
+    if manifest.get('smoke_architectures') != ['amd64', 'arm64']:
+        raise ValueError('both candidate architectures must pass language and package-manager smoke builds')
+    lock_path = Path(repo) / 'hack/cnb-release/lock.json'
+    lock = json.loads(lock_path.read_text())
+    expected_snapshot = lock.pop('snapshot')
+    if (sha256(lock_path) != manifest.get('lock_sha256') or snapshot_id(lock) != expected_snapshot
+            or expected_snapshot != manifest['snapshot'] or lock['release'] != release
+            or lock['sources'] != manifest.get('sources')):
+        raise ValueError('manifest does not match the checked-in dependency lock')
+    platform_sync.apply_manifest(manifest, repo, check=True)
+    for key in ('builder', 'run', 'php_builder', 'php_run'):
+        if not IMAGE.fullmatch(manifest.get('images', {}).get(key, '')):
+            raise ValueError('all runtime images must be pinned by digest')
+    generated = manifest.get('generated_files', {})
+    if 'util/constants/cnb_release_generated.go' not in generated:
+        raise ValueError('platform language version code was not generated')
+    for filename, expected in generated.items():
+        path = PurePosixPath(filename)
+        if path.is_absolute() or '..' in path.parts or sha256(Path(repo) / path) != expected:
+            raise ValueError('platform code changed after CNB preparation: ' + filename)
+    if console is not None:
+        if not manifest.get('console_generated_files'):
+            raise ValueError('console image defaults were not synchronized')
+        for filename, expected in manifest['console_generated_files'].items():
+            path = PurePosixPath(filename)
+            if path.is_absolute() or '..' in path.parts or sha256(Path(console) / path) != expected:
+                raise ValueError('console source changed after CNB preparation: ' + filename)
+    for package in packages:
+        # Preparation already read back every byte and verified SHA256. The
+        # release gate checks availability; installers recheck the full digest.
+        request = urllib.request.Request(package['url'], method='HEAD')
+        with inventory._safe_open(request, timeout=120) as response:
+            if int(response.headers.get('Content-Length', '-1')) != package.get('size'):
+                raise ValueError('published offline package size differs')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command', required=True)
+    p = sub.add_parser('resolve')
+    for name in ('release', 'registry', 'public-base', 'output'):
+        p.add_argument('--' + name, required=True)
+    p.add_argument('--policy', default=str(HERE / 'policy.json'))
+    p.set_defaults(func=resolve)
+    p = sub.add_parser('build')
+    for name in ('lock', 'work-dir', 'output'):
+        p.add_argument('--' + name, required=True)
+    p.add_argument('--build-id', required=True, help='unique candidate identifier; Actions run_id.run_attempt')
+    p.add_argument('--images-only', action='store_true', help='emit metadata without downloading or bundling runtime dependencies')
+    p.set_defaults(func=build)
+    p = sub.add_parser('publish')
+    for name in ('manifest', 'work-dir', 'prefix', 'tosutil'):
+        p.add_argument('--' + name, required=True)
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument('--resources-only', action='store_true')
+    modes.add_argument('--manifest-only', action='store_true')
+    p.set_defaults(func=publish)
+    p = sub.add_parser('finalize')
+    p.add_argument('--manifest', required=True)
+    p.add_argument('--repo', default=str(HERE.parent.parent))
+    p.add_argument('--console')
+    p.set_defaults(func=finalize)
+    p = sub.add_parser('summary')
+    p.add_argument('--manifest', required=True)
+    p.add_argument('--previous')
+    p.add_argument('--output', required=True)
+    p.set_defaults(func=summary)
+    p = sub.add_parser('verify')
+    p.add_argument('--manifest', default=str(HERE / 'cnb-release.json'))
+    p.add_argument('--repo', default=str(HERE.parent.parent))
+    p.add_argument('--release', required=True)
+    p.add_argument('--console')
+    p.set_defaults(func=lambda args: verify_prepared(json.loads(Path(args.manifest).read_text()), Path(args.repo), args.release, args.console))
+    args = parser.parse_args()
+    try:
+        args.func(args)
+    except subprocess.CalledProcessError as error:
+        # Child output can contain registry credentials. Only report executable and status.
+        parser.exit(1, f'{Path(error.cmd[0]).name} failed (exit {error.returncode}); no release state advanced\n')
+    except (ValueError, OSError, KeyError) as error:
+        parser.exit(1, str(error) + '\n')
+
+
+if __name__ == '__main__':
+    main()

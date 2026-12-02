@@ -3,49 +3,13 @@ package code
 import (
 	"strconv"
 	"strings"
+
+	"github.com/Masterminds/semver/v3"
+	"github.com/goodrain/rainbond/util/constants"
 )
 
-// CNBVersion represents a CNB build supported version
-type CNBVersion struct {
-	Version string `json:"version"`
-	Default bool   `json:"default"`
-}
-
-// cnbNodeVersions defines the supported Node.js versions for CNB builds
-var cnbNodeVersions = []CNBVersion{
-	{Version: "18.20.7", Default: false},
-	{Version: "18.20.8", Default: false},
-	{Version: "20.19.6", Default: false},
-	{Version: "20.20.0", Default: false},
-	{Version: "22.21.1", Default: false},
-	{Version: "22.22.0", Default: false},
-	{Version: "24.12.0", Default: false},
-	{Version: "24.13.0", Default: true},
-}
-
-// cnbJavaVersions defines the supported Java major versions for CNB builds.
-var cnbJavaVersions = []CNBVersion{
-	{Version: "8", Default: false},
-	{Version: "11", Default: false},
-	{Version: "17", Default: true},
-	{Version: "21", Default: false},
-	{Version: "25", Default: false},
-}
-
-// cnbGolangVersions defines the supported Go major.minor versions for CNB builds.
-var cnbGolangVersions = []CNBVersion{
-	{Version: "1.24", Default: false},
-	{Version: "1.25", Default: true},
-}
-
-// cnbPythonVersions defines the supported Python major.minor versions for CNB builds.
-var cnbPythonVersions = []CNBVersion{
-	{Version: "3.10", Default: false},
-	{Version: "3.11", Default: false},
-	{Version: "3.12", Default: false},
-	{Version: "3.13", Default: false},
-	{Version: "3.14", Default: true},
-}
+// CNBVersion is sourced from the completed CNB release inventory.
+type CNBVersion = constants.CNBVersion
 
 // GetCNBVersions returns the supported CNB versions for a given language.
 // Supports composite languages like "dockerfile,Node.js" by checking each part.
@@ -54,82 +18,103 @@ func GetCNBVersions(lang string) []CNBVersion {
 	for _, part := range strings.Split(lower, ",") {
 		switch strings.TrimSpace(part) {
 		case "nodejs", "node", "node.js":
-			return cnbNodeVersions
+			return constants.CNBVersions("nodejs")
 		case "java", "openjdk", "java-maven", "java-war", "java-jar", "gradle", "java-gradle", "javagradle":
-			return cnbJavaVersions
+			return constants.CNBVersions("java")
 		case "go", "golang":
-			return cnbGolangVersions
+			return constants.CNBVersions("golang")
 		case "python":
-			return cnbPythonVersions
+			return constants.CNBVersions("python")
+		case "dotnet", "netcore", ".net", ".netcore":
+			return constants.CNBVersions("dotnet")
+		case "php":
+			return constants.CNBVersions("php")
 		}
 	}
 	return []CNBVersion{}
 }
 
-// MatchCNBVersion resolves a fuzzy version spec (e.g. "20.x", ">=20.0", "20")
-// to the best matching exact version from the CNB version list.
-// Returns empty string if no match found.
+// GetDefaultCNBVersion returns the default from the completed release inventory.
+func GetDefaultCNBVersion(lang string) string {
+	for _, version := range GetCNBVersions(lang) {
+		if version.Default {
+			return version.Version
+		}
+	}
+	return ""
+}
+
+// MatchCNBVersion never falls back to another language series for an explicit
+// request. Numeric major requests retain their major; compound ranges must
+// satisfy the complete semver constraint.
 func MatchCNBVersion(lang, versionSpec string) string {
-	versions := GetCNBVersions(lang)
+	return matchCNBVersions(lang, versionSpec, GetCNBVersions(lang))
+}
+
+// matchCNBVersions resolves a request against one explicit immutable catalog.
+// Keeping selection separate lets parser tests use fixtures without pinning a
+// production release's changing dependency inventory.
+func matchCNBVersions(lang, versionSpec string, versions []CNBVersion) string {
 	if len(versions) == 0 {
 		return ""
 	}
-
-	// Find default version as fallback
-	defaultVer := ""
-	for _, v := range versions {
-		if v.Default {
-			defaultVer = v.Version
-			break
-		}
-	}
-	if defaultVer == "" {
-		defaultVer = versions[len(versions)-1].Version
-	}
-
+	versionSpec = strings.TrimSpace(versionSpec)
 	if versionSpec == "" {
-		return defaultVer
+		for _, version := range versions {
+			if version.Default {
+				return version.Version
+			}
+		}
+		return ""
 	}
-
-	// Exact match
-	for _, v := range versions {
-		if v.Version == versionSpec {
-			return v.Version
+	for _, version := range versions {
+		if version.Version == versionSpec {
+			return version.Version
 		}
 	}
-
 	if normalized, ok := normalizeCNBVersionSpec(lang, versionSpec); ok {
-		for _, v := range versions {
-			if v.Version == normalized {
-				return v.Version
+		for _, version := range versions {
+			if version.Version == normalized {
+				return version.Version
 			}
 		}
+		return ""
 	}
-
-	// Extract major version from spec like "20.x", ">=20.0", "^20", "~20.10"
-	major := extractMajorFromSpec(versionSpec)
-	if major <= 0 {
-		return defaultVer
+	constraint, err := semver.NewConstraint(versionSpec)
+	if err != nil {
+		return ""
 	}
-
-	// Find the latest version matching this major
-	var matched string
-	for _, v := range versions {
-		parts := strings.SplitN(v.Version, ".", 2)
-		if len(parts) > 0 {
-			if m, err := strconv.Atoi(parts[0]); err == nil && m == major {
-				matched = v.Version // keep updating, last one is the latest
+	requestedMajor := extractMajorFromSpec(versionSpec)
+	var selected *semver.Version
+	matched := ""
+	for _, version := range versions {
+		parsed, parseErr := semver.NewVersion(version.Version)
+		if parseErr != nil || (requestedMajor > 0 && int(parsed.Major()) != requestedMajor) || !constraint.Check(parsed) {
+			continue
+		}
+		// A major/minor catalog entry represents an entire patch series, not
+		// an actual .0 binary. Require the constraint to cover its upper end
+		// too, so "<8.3.5" cannot approve an unknown 8.3 patch such as 8.3.36.
+		if components := strings.Count(version.Version, "."); components < 2 {
+			upper, upperErr := semver.NewVersion(version.Version + strings.Repeat(".18446744073709551615", 2-components))
+			if upperErr != nil || !constraint.Check(upper) {
+				continue
 			}
 		}
+		if selected == nil || parsed.GreaterThan(selected) {
+			selected, matched = parsed, version.Version
+		}
 	}
-	if matched != "" {
-		return matched
-	}
-
-	return defaultVer
+	return matched
 }
 
 func normalizeCNBVersionSpec(lang, spec string) (string, bool) {
+	// Plain runtime/toolchain versions retain the platform's major.minor
+	// representation. Constraints must reach semver intact; removing an
+	// operator would turn e.g. "<3.14" into a request for precisely 3.14.
+	if strings.ContainsAny(spec, "<>=^~|, *xX") {
+		return "", false
+	}
 	switch strings.ToLower(strings.TrimSpace(lang)) {
 	case "python":
 		normalized, err := normalizePythonRuntimeVersion(trimVersionSpecPrefixes(spec))

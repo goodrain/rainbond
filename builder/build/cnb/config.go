@@ -12,13 +12,13 @@ import (
 
 const (
 	// DefaultCNBBuilder is the default online CNB builder image
-	DefaultCNBBuilder = constants.DefOnlineImageRepository + "/" + constants.CNBBuilderImageName
+	DefaultCNBBuilder = constants.CNBBuilderImage
 	// DefaultCNBRunImage is the default online CNB run image
-	DefaultCNBRunImage = constants.DefOnlineImageRepository + "/" + constants.CNBRunImageName
+	DefaultCNBRunImage = constants.CNBRunImage
 	// DefaultPHPCNBBuilder is the default Jammy Full builder image for PHP CNB builds.
-	DefaultPHPCNBBuilder = constants.DefOnlineImageRepository + "/" + constants.PHPCNBBuilderImageName
+	DefaultPHPCNBBuilder = constants.PHPCNBBuilderImage
 	// DefaultPHPCNBRunImage is the default Jammy Full run image for PHP CNB builds.
-	DefaultPHPCNBRunImage = constants.DefOnlineImageRepository + "/" + constants.PHPCNBRunImageName
+	DefaultPHPCNBRunImage = constants.PHPCNBRunImage
 	// CNBLifecycleCreatorPath is the path to the lifecycle creator binary
 	CNBLifecycleCreatorPath = "/lifecycle/creator"
 
