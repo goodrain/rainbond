@@ -45,11 +45,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 hack/cnb-release/release.py resolve \
-            --release v0.0.0-release \
-            --registry docker.io/rainbond \
-            --public-base https://buildpack.rainbond.com/cnb \
-            --output "$RUNNER_TEMP/cnb-inventory-lock.json"
+          python3 - <<'PY_LOCK'
+          import argparse, os, sys, urllib.parse
+          from pathlib import Path
+          sys.path.insert(0, 'hack/cnb-release')
+          import release
+          original = release.request_json
+          def traced(url):
+              parsed = urllib.parse.urlsplit(url)
+              print('Reading upstream metadata:', parsed.hostname, parsed.path, flush=True)
+              return original(url)
+          release.request_json = traced
+          release.resolve(argparse.Namespace(release='v0.0.0-release', registry='docker.io/rainbond',
+              public_base='https://buildpack.rainbond.com/cnb', policy=release.HERE/'policy.json',
+              output=Path(os.environ['RUNNER_TEMP'])/'cnb-inventory-lock.json'))
+          PY_LOCK
       - name: Read actual upstream metadata without building or publishing images
         env:
           GH_TOKEN: ${{ github.token }}
