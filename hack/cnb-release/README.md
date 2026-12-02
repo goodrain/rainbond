@@ -73,6 +73,14 @@ remains global; this adds no architecture database or new management API.
 Supporting an end-of-life language and providing a security fix are
 separate decisions: a new Builder cannot manufacture an upstream security patch.
 
+This official candidate changes the Go default from 1.25 to 1.26. The pinned
+Go buildpack 4.23.6 (`sha256:ab3e428983a1925b6e581babc916018e87db5ae40ca829563c8838962e2b7e2f`)
+contains Go Distribution 2.11.5: its finished Noble metadata on both amd64 and
+arm64 removes 1.25 and recommends `1.26.*`. Existing components' explicit Go
+versions are not rewritten; an unavailable explicit version still fails rather
+than moving to another line. Future removal of a default requires an explicit
+review of this central policy; preparation keeps its existing rejection gate.
+
 Updating a platform affects subsequent builds. Existing application images and
 running containers receive runtime security fixes only after rebuilding and
 deploying the applications. This pipeline does not restart customer workloads.
