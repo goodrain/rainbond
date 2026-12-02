@@ -91,7 +91,11 @@ jobs:
                           for target in data.get('Results', []):
                               for item in target.get('Vulnerabilities') or []:
                                   if item.get('Severity') in ('HIGH', 'CRITICAL'):
-                                      vulnerabilities.append({key: item.get(key, '') for key in ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'FixedVersion', 'Severity', 'Status')})
+                                      record = {key: item.get(key, '') for key in ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'FixedVersion', 'Severity', 'Status')}
+                                      record['Target'] = target.get('Target', '')
+                                      record['Class'] = target.get('Class', '')
+                                      record['Type'] = target.get('Type', '')
+                                      vulnerabilities.append(record)
                       except (ValueError, TypeError):
                           pass
                   state = 'pass' if code == 0 and report_valid and not vulnerabilities else ('vulnerabilities' if code == 1 and report_valid and vulnerabilities else 'scanner error')
@@ -101,9 +105,9 @@ jobs:
                   summary.write('#### ' + role + ': ' + state + '\n\n`' + image + '`\n\n')
                   summary.write('Exit code: `' + str(code) + '`; HIGH/CRITICAL records: `' + str(len(vulnerabilities)) + '`.\n\n')
                   if vulnerabilities:
-                      summary.write('| Advisory | Package | Installed | Fixed | Severity | Status |\n| --- | --- | --- | --- | --- | --- |\n')
+                      summary.write('| Target | Advisory | Package | Installed | Fixed | Severity | Status |\n| --- | --- | --- | --- | --- | --- | --- |\n')
                       for item in vulnerabilities:
-                          summary.write('| ' + ' | '.join(str(item.get(key) or 'unfixed').replace('|', '/') for key in ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'FixedVersion', 'Severity', 'Status')) + ' |\n')
+                          summary.write('| ' + ' | '.join(str(item.get(key) or 'unfixed').replace('|', '/') for key in ('Target', 'VulnerabilityID', 'PkgName', 'InstalledVersion', 'FixedVersion', 'Severity', 'Status')) + ' |\n')
                       summary.write('\n')
                   summary.flush()
                   print(role + ': ' + state + ', records=' + str(len(vulnerabilities)) + ', exit=' + str(code), flush=True)
