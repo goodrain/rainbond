@@ -282,12 +282,16 @@ def metadata_member_path(member):
     # Treat that root as a coordinate inside our private destination, never as
     # a host filesystem path. Validate traversal before removing the root.
     path = PurePosixPath(member.name)
-    if '..' in path.parts or '\\' in member.name:
+    if '..' in path.parts:
         raise ValueError('unsafe path in image archive')
     path = PurePosixPath(str(path).lstrip('/'))
     if not (str(path).startswith('cnb/buildpacks/') and path.name == 'buildpack.toml'
             or str(path) in ('cnb/order.toml', 'cnb/lifecycle/lifecycle.toml')):
         return None
+    # Backslashes are literal POSIX filename characters (for example systemd
+    # unit names). Only selected metadata paths need our stricter path policy.
+    if '\\' in member.name:
+        raise ValueError('unsafe path in image archive')
     if member.issym() or member.islnk():
         raise ValueError('buildpack metadata must not be a link')
     if not member.isfile():

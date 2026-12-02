@@ -62,6 +62,7 @@ class SnapshotTests(unittest.TestCase):
                        ('/cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/buildpack.toml', tarfile.REGTYPE, b'api = "0.7"\n'),
                        ('./cnb/order.toml', tarfile.REGTYPE, b'order = []\n'),
                        ('/cnb/lifecycle/lifecycle.toml', tarfile.REGTYPE, b'[api.platform]\nsupported = ["0.13"]\n'),
+                       (r'usr/lib/systemd/system/system-systemd\x2dcryptsetup.slice', tarfile.REGTYPE, b'not metadata'),
                        ('/etc/fixture', tarfile.REGTYPE, b'not metadata')]
             with tarfile.open(archive, 'w') as stream:
                 for name, kind, data in members:
@@ -75,11 +76,14 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(actual, {name.lstrip('/').removeprefix('./'): data for name, kind, data in members
                                      if name.endswith(('/buildpack.toml', '/order.toml', '/lifecycle.toml'))})
             self.assertFalse((destination / 'etc').exists())
+            self.assertFalse((destination / 'usr').exists())
             self.assertFalse((destination / 'cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/bin').exists())
 
     def test_archive_metadata_path_rejects_traversal_and_metadata_links(self):
         for name, kind in [('/cnb/buildpacks/../outside/buildpack.toml', tarfile.REGTYPE),
                            ('cnb/buildpacks/a/../../outside/buildpack.toml', tarfile.REGTYPE),
+                           (r'cnb/buildpacks/a\unsafe/1/buildpack.toml', tarfile.REGTYPE),
+                           (r'usr/lib/systemd/system/../system-systemd\x2dcryptsetup.slice', tarfile.REGTYPE),
                            ('/cnb/buildpacks/a/1/buildpack.toml', tarfile.SYMTYPE),
                            ('cnb/buildpacks/a/1/buildpack.toml', tarfile.SYMTYPE),
                            ('/cnb/order.toml', tarfile.LNKTYPE)]:
