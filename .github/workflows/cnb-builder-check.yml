@@ -71,13 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s hack/cnb-release -p '*test.py'
-          python3 - <<'PY_TOOLS'
-          import json, os, subprocess
-          from pathlib import Path
-          lock = json.loads((Path(os.environ['CNB_DIAGNOSTIC_DIR'])/'lock.json').read_text())
-          for tool in lock['tools'].values():
-              subprocess.run(['go', 'install', tool['module']+'@'+tool['version']], check=True)
-          PY_TOOLS
+          python3 hack/cnb-release/release.py install-tools --lock "$CNB_DIAGNOSTIC_DIR/lock.json"
       - name: Build the official disk-backed loopback registry handler
         run: |
           set -euo pipefail
