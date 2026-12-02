@@ -1,0 +1,214 @@
+name: diagnostic-cnb-real-builder
+
+on:
+  push:
+    branches:
+      - codex/cnb-browser-import-rainbond
+    paths:
+      - .github/workflows/cnb-builder-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnb-builder-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  builder:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout the actual product feature under diagnosis
+        uses: actions/checkout@v4
+        with:
+          ref: codex/cnb-architecture-compatibility
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Free unused standard hosted-runner SDKs
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+      - name: Initialize isolated diagnostic paths
+        run: |
+          set -euo pipefail
+          task_dir="$RUNNER_TEMP/cnb-builder-diagnostic"
+          install -d -m 700 "$task_dir" "$task_dir/docker" "$task_dir/pack"
+          printf '%s\n' '{"auths":{}}' > "$task_dir/docker/config.json"
+          echo "CNB_DIAGNOSTIC_DIR=$task_dir" >> "$GITHUB_ENV"
+          echo "DOCKER_CONFIG=$task_dir/docker" >> "$GITHUB_ENV"
+          echo "PACK_HOME=$task_dir/pack" >> "$GITHUB_ENV"
+          git rev-parse HEAD > "$task_dir/source-commit.txt"
+      - name: Install the production bootstrap registry inspector
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Resolve the actual production lock for loopback-only candidate images
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 hack/cnb-release/release.py resolve --release v0.0.0-release --registry localhost/rainbond --public-base https://buildpack.rainbond.com/cnb --output "$CNB_DIAGNOSTIC_DIR/lock.json"
+          python3 - <<'PY_LOCK'
+          import json, os, re
+          from pathlib import Path
+          lock = json.loads((Path(os.environ['CNB_DIAGNOSTIC_DIR'])/'lock.json').read_text())
+          if lock['registry'] != 'localhost/rainbond' or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', lock['go_version']):
+              raise SystemExit('diagnostic requires the unchanged production lock and a stable Go toolchain')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('go='+lock['go_version']+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('Production dependency snapshot: `'+lock['snapshot']+'`; Go: `'+lock['go_version']+'`.\n')
+          PY_LOCK
+      - name: Select the actual locked Go toolchain
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.resolve.outputs.go }}
+      - name: Run preparation regressions and install the actual locked tools
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s hack/cnb-release -p '*test.py'
+          python3 - <<'PY_TOOLS'
+          import json, os, subprocess
+          from pathlib import Path
+          lock = json.loads((Path(os.environ['CNB_DIAGNOSTIC_DIR'])/'lock.json').read_text())
+          for tool in lock['tools'].values():
+              subprocess.run(['go', 'install', tool['module']+'@'+tool['version']], check=True)
+          PY_TOOLS
+      - name: Build the official disk-backed loopback registry handler
+        run: |
+          set -euo pipefail
+          task_registry_source="$CNB_DIAGNOSTIC_DIR/registry-source"
+          mkdir -p "$task_registry_source"
+          cat > "$task_registry_source/go.mod" <<'GO_MOD'
+          module local.invalid/cnb-diagnostic-registry
+
+          go 1.25.0
+
+          require github.com/google/go-containerregistry v0.20.7
+          GO_MOD
+          cat > "$task_registry_source/main.go" <<'GO_REGISTRY'
+          package main
+          import (
+            "log"
+            "net"
+            "net/http"
+            "os"
+            "time"
+            "github.com/google/go-containerregistry/pkg/registry"
+          )
+          func main() {
+            if len(os.Args) != 2 { log.Fatal("one private blob directory is required") }
+            if err := os.MkdirAll(os.Args[1], 0700); err != nil { log.Fatal(err) }
+            listener, err := net.Listen("tcp4", "127.0.0.1:80")
+            if err != nil { log.Fatal(err) }
+            handler := registry.New(registry.WithBlobHandler(registry.NewDiskBlobHandler(os.Args[1])))
+            server := &http.Server{Handler: handler, ReadHeaderTimeout: 10*time.Second}
+            log.Fatal(server.Serve(listener))
+          }
+          GO_REGISTRY
+          (cd "$task_registry_source" && go build -mod=mod -o "$CNB_DIAGNOSTIC_DIR/registry" .)
+      - name: Start the private loopback registry without changing Docker configuration
+        run: |
+          set -euo pipefail
+          # Only this task's server binds port 80. No company credentials,
+          # Docker registry settings, TLS settings or host daemon are changed.
+          sudo sh -c 'printf "%s" "$$" > "$1"; shift; exec "$@"' _ "$CNB_DIAGNOSTIC_DIR/registry.pid"             "$CNB_DIAGNOSTIC_DIR/registry" "$CNB_DIAGNOSTIC_DIR/registry-blobs"             > "$CNB_DIAGNOSTIC_DIR/registry.log" 2>&1 &
+          python3 - <<'PY_READY'
+          import os, time, urllib.error, urllib.request
+          from pathlib import Path
+          for attempt in range(100):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1/v2/', timeout=1) as response:
+                      if response.status == 200:
+                          break
+              except (OSError, urllib.error.URLError):
+                  pass
+              time.sleep(0.1)
+          else:
+              log = Path(os.environ['CNB_DIAGNOSTIC_DIR'])/'registry.log'
+              print(log.read_text()[:4000] if log.exists() else 'registry log was not created')
+              raise SystemExit('private loopback registry did not start; no TLS fallback was added')
+          PY_READY
+      - name: Run unchanged production image assembly and inventory
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: diagnostic.${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY_BUILD'
+          import argparse, os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/cnb-release')
+          import release
+          directory = Path(os.environ['CNB_DIAGNOSTIC_DIR'])
+          # Identical to release.py build --images-only CLI arguments. Do not
+          # patch resolve/build/run or remove source tests, govulncheck, UID,
+          # capabilities, rootfs restrictions, or dedicated source/cache mounts.
+          args = argparse.Namespace(lock=directory/'lock.json', work_dir=directory/'images',
+              output=directory/'base-manifest.json', build_id=os.environ['BUILD_ID'], images_only=True)
+          try:
+              release.build(args)
+          except Exception as error:
+              # Inputs are public and registry auth is empty. Keep useful real
+              # CLI errors while explicitly masking the sole read-only token.
+              token = os.environ.get('GH_TOKEN', '')
+              message = str(error)
+              if isinstance(error, subprocess.CalledProcessError):
+                  message += '\n'+(error.stdout or '')+'\n'+(error.stderr or '')
+              if token:
+                  message = message.replace(token, '[redacted]')
+              message = message[-16000:]
+              (directory/'assembly-failure.txt').write_text(message)
+              print(message, file=sys.stderr)
+              raise SystemExit(1)
+          PY_BUILD
+      - name: Report only actual assembly results and limitations
+        if: always()
+        env:
+          RESOLVE_OUTCOME: ${{ steps.resolve.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY_SUMMARY'
+          import json, os
+          from pathlib import Path
+          directory = Path(os.environ.get('CNB_DIAGNOSTIC_DIR', os.environ['RUNNER_TEMP']+'/cnb-builder-diagnostic'))
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('\n### Actual local CNB image assembly\n\n')
+              commit = directory/'source-commit.txt'
+              if commit.exists():
+                  summary.write('Product source: `'+commit.read_text().strip()+'`.\n\n')
+              summary.write('Resolve: **'+os.environ['RESOLVE_OUTCOME']+'**; assembly: **'+os.environ['BUILD_OUTCOME']+'**.\n\n')
+              manifest_path = directory/'base-manifest.json'
+              if os.environ['BUILD_OUTCOME'] == 'success' and manifest_path.exists():
+                  manifest = json.loads(manifest_path.read_text())
+                  summary.write('| Actual image | Fixed reference | Linux architectures |\n| --- | --- | --- |\n')
+                  for role, image in sorted(manifest['images'].items()):
+                      if role != 'buildkit' and not image.startswith('localhost/rainbond/'):
+                          raise SystemExit('candidate writes escaped the local diagnostic namespace')
+                      summary.write('| '+role+' | `'+image+'` | '+', '.join(manifest['image_architectures'][role])+' |\n')
+                  summary.write('\n| Actual language | Selected default | Linux architectures |\n| --- | --- | --- |\n')
+                  for language, entries in sorted(manifest['languages'].items()):
+                      defaults = ', '.join(item['version'] for item in entries if item.get('default'))
+                      summary.write('| '+language+' | '+defaults+' | '+', '.join(manifest['language_architectures'][language])+' |\n')
+                  summary.write('\nThe production build function completed with its source unit tests, govulncheck, image digest/architecture checks, actual metadata inventory and lifecycle API validation.\n')
+              else:
+                  summary.write('The production pipeline did not finish image assembly. Its failed step and actual CLI error above are the result; no synthetic image inventory is reported.\n')
+              summary.write('\nAll candidate writes were confined to a disposable loopback registry. This images-only check is not a formal release, package upload, application build, native smoke, or customer activation.\n')
+          PY_SUMMARY
+      - name: Stop the task registry and remove its private blobs
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -z "${CNB_DIAGNOSTIC_DIR:-}" ]; then exit 0; fi
+          if [ -f "$CNB_DIAGNOSTIC_DIR/registry.pid" ]; then
+            task_pid=$(cat "$CNB_DIAGNOSTIC_DIR/registry.pid")
+            if [[ "$task_pid" =~ ^[0-9]+$ ]]; then sudo kill "$task_pid" >/dev/null 2>&1 || true; fi
+          fi
+          sudo rm -rf -- "$CNB_DIAGNOSTIC_DIR/registry-blobs"
+          rm -f "$CNB_DIAGNOSTIC_DIR/docker/config.json"
