@@ -4,7 +4,7 @@
   "sources": {"pnpm-install": "goodrain/pnpm-install", "pnpm-start": "goodrain/pnpm-start", "nodejs": "goodrain/nodejs", "builder": "goodrain/ubuntu-noble-builder"},
   "builder_buildpacks": ["apt", "java-native-image", "java", "go", "python", "dotnet-core", "procfile"],
   "node_buildpacks": ["cpython", "node-engine", "node-start", "npm-install", "npm-start", "yarn-install", "yarn", "yarn-start", "procfile", "environment-variables", "image-labels", "ca-certificates", "node-run-script", "watchexec", "nginx"],
-  "tools": {"pack": {"repository": "buildpacks/pack", "module": "github.com/buildpacks/pack/cmd/pack"}, "crane": {"repository": "google/go-containerregistry", "module": "github.com/google/go-containerregistry/cmd/crane"}, "govulncheck": {"repository": "golang/vuln", "module": "golang.org/x/vuln/cmd/govulncheck"}},
+  "tools": {"pack": {"repository": "buildpacks/pack", "module": "github.com/buildpacks/pack", "module_root": "github.com/buildpacks/pack", "package": ".", "install_from_source": true, "version_symbol": "github.com/buildpacks/pack/pkg/client.Version"}, "crane": {"repository": "google/go-containerregistry", "module": "github.com/google/go-containerregistry/cmd/crane", "module_root": "github.com/google/go-containerregistry", "package": "./cmd/crane"}, "govulncheck": {"repository": "golang/vuln", "module": "golang.org/x/vuln/cmd/govulncheck", "module_root": "golang.org/x/vuln", "package": "./cmd/govulncheck"}},
   "platform_api": "0.13",
   "pnpm_major": 10,
   "buildkit_image": "registry.cn-hangzhou.aliyuncs.com/goodrain/buildkit:v0.12.0"
