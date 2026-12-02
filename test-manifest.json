@@ -3848,6 +3848,64 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.catalog-seeds",
+      "title": "Seed and retire database CNB versions against the generated release catalog",
+      "title_zh": "Seed and retire database CNB versions against the generated release catalog",
+      "interface_type": "workflow",
+      "interface": "db/mysql.cnbSeedLanguageVersions",
+      "code_paths": [
+        "db/mysql/mysql.go",
+        "util/constants/cnb_release_generated.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/mysql_long_version_test.go",
+          "selector": "TestCNBSeedVersionsUseCNBStrategy"
+        },
+        {
+          "path": "db/mysql/mysql_long_version_test.go",
+          "selector": "TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-release.platform-generation",
+      "title": "Generate platform language and image catalog from verified release",
+      "title_zh": "Generate platform language and image catalog from verified release",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/platform_sync.py",
+      "code_paths": [
+        "hack/cnb-release/platform_sync.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/platform_sync_test.py",
+          "selector": "PlatformReleaseTest"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-release.strict-version-selection",
+      "title": "Reject unsupported explicit CNB versions without changing major",
+      "title_zh": "Reject unsupported explicit CNB versions without changing major",
+      "interface_type": "workflow",
+      "interface": "builder/parser/code/cnb_versions.go",
+      "code_paths": [
+        "builder/parser/code/cnb_versions.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/parser/code/cnb_release_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-version.extract-major",
       "title": "Extract major version from CNB spec",
       "title_zh": "\u4ece CNB \u7248\u672c\u8868\u8fbe\u5f0f\u63d0\u53d6\u4e3b\u7248\u672c",
@@ -3950,6 +4008,33 @@
         {
           "path": "builder/parser/code/cnb_versions_test.go",
           "selector": "TestGetCNBVersions"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-version.runtime-constraints",
+      "title": "Preserve runtime comparison constraints and reject unsupported explicit Node engines",
+      "title_zh": "Preserve runtime comparison constraints and reject unsupported explicit Node engines",
+      "interface_type": "package_function",
+      "interface": "builder/parser/code.MatchCNBVersion",
+      "code_paths": [
+        "builder/parser/code/cnb_versions.go",
+        "builder/parser/code/runtime.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/parser/code/cnb_version_constraints_test.go",
+          "selector": "TestMatchCNBVersionRuntimeConstraints"
+        },
+        {
+          "path": "builder/parser/code/cnb_version_constraints_test.go",
+          "selector": "TestCNBNodeRuntimeRejectsExplicitUnsupportedEngine"
+        },
+        {
+          "path": "builder/parser/code/cnb_version_constraints_test.go",
+          "selector": "TestCNBPHPRuntimeRejectsUnsatisfiedComposerConstraint"
         }
       ],
       "test_type": "regression",
@@ -8680,6 +8765,113 @@
         {
           "path": "builder/sources/registry/manifest_test.go",
           "selector": "TestManifestExistsAcceptsOCIManifestTypes"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-hosted",
+      "title": "Prepare immutable CNB packages on bounded-disk hosted runners",
+      "title_zh": "Prepare immutable CNB packages on bounded-disk hosted runners",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/hosted.py",
+      "code_paths": [
+        "hack/cnb-release/hosted.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/hosted_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-inventory",
+      "title": "Inspect active buildpack graphs and verify offline dependencies",
+      "title_zh": "Inspect active buildpack graphs and verify offline dependencies",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/inventory.py",
+      "code_paths": [
+        "hack/cnb-release/inventory.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/inventory_test.py",
+          "selector": "InventoryTest"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-orchestration",
+      "title": "Prepare and publish verified dual architecture CNB dependencies",
+      "title_zh": "Prepare and publish verified dual architecture CNB dependencies",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.py",
+      "code_paths": [
+        "hack/cnb-release/release.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/orchestration_test.py",
+          "selector": "OrchestrationTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-payload",
+      "title": "Transfer bounded release metadata without artifact storage",
+      "title_zh": "Transfer bounded release metadata without artifact storage",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/payload.py",
+      "code_paths": [
+        "hack/cnb-release/payload.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/payload_test.py",
+          "selector": "PayloadTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-smoke",
+      "title": "Require successful candidate language and package manager builds",
+      "title_zh": "Require successful candidate language and package manager builds",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/smoke.py",
+      "code_paths": [
+        "hack/cnb-release/smoke.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/smoke_test.py",
+          "selector": "SmokeTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-snapshot",
+      "title": "Pin and verify immutable CNB release snapshots",
+      "title_zh": "Pin and verify immutable CNB release snapshots",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.py",
+      "code_paths": [
+        "hack/cnb-release/release.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/release_test.py",
+          "selector": "SnapshotTests"
         }
       ],
       "test_type": "regression",

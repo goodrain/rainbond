@@ -4,11 +4,12 @@ import (
 	"os"
 	"strings"
 
+	"github.com/goodrain/rainbond/util/constants"
 	"github.com/sirupsen/logrus"
 )
 
 // defaultOnlineMirror is the public object storage URL for CNB dependencies.
-const defaultOnlineMirror = "https://buildpack.rainbond.com/cnb"
+const defaultOnlineMirror = constants.CNBDependencyMirror
 
 // offlineMirrorMarker is the file path inside the build pod (grdata mount)
 // that an offline provisioning tool writes to switch to local file:// mirror.

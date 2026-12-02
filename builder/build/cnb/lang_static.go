@@ -6,6 +6,7 @@ import (
 
 	"github.com/goodrain/rainbond/builder/build"
 	"github.com/goodrain/rainbond/util"
+	"github.com/goodrain/rainbond/util/constants"
 	"github.com/sirupsen/logrus"
 	corev1 "k8s.io/api/core/v1"
 )
@@ -48,7 +49,7 @@ func (s *staticConfig) InjectMirrorConfig(re *build.Request) error {
 
 // CustomOrder returns nginx-only buildpack order for static projects.
 func (s *staticConfig) CustomOrder(re *build.Request) []orderBuildpack {
-	version := util.GetenvDefault("CNB_NGINX_BUILDPACK_VERSION", "1.3.8")
+	version := util.GetenvDefault("CNB_NGINX_BUILDPACK_VERSION", constants.CNBNginxBuildpackVersion)
 	return []orderBuildpack{
 		{ID: "paketo-buildpacks/nginx", Version: version},
 	}

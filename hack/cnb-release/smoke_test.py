@@ -1,0 +1,102 @@
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import smoke
+import update_release_skill
+
+SCANNER = 'docker.io/aquasec/trivy:1@sha256:' + 'a' * 64
+
+
+# capability_id: rainbond.release.cnb-smoke
+class SmokeTests(unittest.TestCase):
+    def manifest(self):
+        versions = {'java': '17', 'nodejs': '24.13.0', 'python': '3.14', 'golang': '1.25', 'dotnet': '8.0', 'php': '8.3'}
+        return {'languages': {key: [{'version': value, 'default': True}] for key, value in versions.items()},
+                'images': {key: key + ':candidate@sha256:' + 'a' * 64 for key in ['builder', 'run', 'php_builder', 'php_run']},
+                'dependency_mirror': 'https://example.com/releases/abc/dependencies'}
+
+    def test_only_completed_architecture_is_recorded_after_real_commands_succeed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'release.json'
+            path.write_text(json.dumps(self.manifest()))
+            calls = []
+            def execute(command, **kwargs):
+                calls.append(command)
+                if command[:2] == ['pack', 'build']:
+                    fixture = Path(command[command.index('--path') + 1])
+                    if 'pnpm' in command[2]:
+                        self.assertTrue((fixture / 'pnpm-lock.yaml').is_file())
+                    self.assertIn('--run-image', command)
+                    self.assertIn('BP_DEPENDENCY_MIRROR=https://example.com/releases/abc/dependencies', command)
+                return SimpleNamespace(stdout='cnb-smoke\n')
+            with patch('sys.argv', ['smoke.py', '--manifest', str(path), '--architecture', 'arm64', '--scanner', SCANNER]), patch('smoke.subprocess.run', execute), patch('smoke.verify_http') as web:
+                smoke.main()
+                self.assertEqual(web.call_count, 2)
+            updated = json.loads(path.read_text())
+            self.assertEqual(updated['smoke_architectures'], ['arm64'])
+            self.assertEqual(len([c for c in calls if c[:2] == ['pack', 'build']]), 9)
+            scans = [c for c in calls if SCANNER in c]
+            self.assertEqual(len(scans), 9)
+            self.assertTrue(all('--ignore-unfixed' in c and '--exit-code' in c for c in scans))
+            php = next(c for c in calls if c[:2] == ['pack', 'build'] and 'php:' in c[2])
+            self.assertIn(self.manifest()['images']['php_builder'], php)
+
+    def test_failed_build_cannot_record_smoke_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'release.json'
+            original = json.dumps(self.manifest())
+            path.write_text(original)
+            with patch('sys.argv', ['smoke.py', '--manifest', str(path), '--architecture', 'amd64', '--scanner', SCANNER]), patch('smoke.subprocess.run', side_effect=subprocess.CalledProcessError(1, ['pack'])):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    smoke.main()
+            self.assertEqual(path.read_text(), original)
+
+    def test_built_but_unrunnable_app_cannot_record_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'release.json'
+            path.write_text(json.dumps(self.manifest()))
+            with patch('sys.argv', ['smoke.py', '--manifest', str(path), '--architecture', 'amd64', '--scanner', SCANNER]), patch('smoke.subprocess.run', return_value=SimpleNamespace(stdout='wrong')):
+                with self.assertRaises(SystemExit):
+                    smoke.main()
+            self.assertNotIn('smoke_architectures', json.loads(path.read_text()))
+
+    def test_runtime_vulnerability_cannot_record_smoke_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'release.json'
+            path.write_text(json.dumps(self.manifest()))
+            with patch('sys.argv', ['smoke.py', '--manifest', str(path), '--architecture', 'amd64', '--scanner', SCANNER]), patch('smoke.subprocess.run', return_value=SimpleNamespace(stdout='cnb-smoke')), patch('smoke.scan_image', side_effect=subprocess.CalledProcessError(1, ['trivy'])):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    smoke.main()
+            self.assertNotIn('smoke_architectures', json.loads(path.read_text()))
+
+    def test_skill_update_preserves_existing_gates_and_is_idempotent(self):
+        source = '# Release\n- 只用这些工作流：`release.yml`。\n### 第 2 步：确认全量 E2E\n必须人明确回复「跑 E2E」。\n### 第 3 步\n两道审批由人批准。\n'
+        updated = update_release_skill.updated(source)
+        self.assertEqual(update_release_skill.updated(updated), updated)
+        self.assertIn('必须人明确回复「跑 E2E」。', updated)
+        self.assertIn('两道审批由人批准。', updated)
+        self.assertLess(updated.index(update_release_skill.SECTION), updated.index('### 第 2 步：'))
+        with self.assertRaises(ValueError):
+            update_release_skill.updated('# unexpected source layout\n')
+
+    def test_web_smoke_checks_response_and_always_removes_container(self):
+        import io
+        response = io.BytesIO(b'cnb-smoke')
+        response.status = 200
+        results = [SimpleNamespace(stdout='container'), SimpleNamespace(stdout='127.0.0.1:12345'), SimpleNamespace(stdout='')]
+        with patch('smoke.subprocess.run', side_effect=results) as run, patch('smoke.urllib.request.urlopen', return_value=response):
+            smoke.verify_http('image', 'arm64')
+            self.assertEqual(run.call_args.args[0], ['docker', 'rm', '-f', 'container'])
+        with patch('smoke.subprocess.run', side_effect=results) as run:
+            with self.assertRaisesRegex(ValueError, 'expected HTTP'):
+                smoke.verify_http('image', 'arm64', timeout=0)
+            self.assertEqual(run.call_args.args[0], ['docker', 'rm', '-f', 'container'])
+
+
+if __name__ == '__main__':
+    unittest.main()

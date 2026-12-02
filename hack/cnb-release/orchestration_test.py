@@ -1,0 +1,431 @@
+"""Hermetic release orchestration checks: no upstream or publication side effects."""
+import copy
+import base64
+import hashlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import inventory
+import release
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def pinned(reference):
+    return reference.split('@')[0] + '@sha256:' + 'a' * 64
+
+
+def languages(node='22.22.0'):
+    return {key: [{'version': version, 'default': True}] for key, version in
+            {'java': '17', 'nodejs': node, 'python': '3.14', 'golang': '1.25', 'dotnet': '8.0', 'php': '8.3'}.items()}
+
+
+def manifest_fixture(root):
+    """Create the complete three-package local candidate and its public bytes."""
+    work = root / 'work'
+    (work / 'packages').mkdir(parents=True)
+    (work / 'resources' / 'node').mkdir(parents=True)
+    resource = b'checked dependency'
+    (work / 'resources' / 'node' / 'engine.tgz').write_bytes(resource)
+    lock = {'schema_version': 1, 'release': 'v6.11.1-release', 'sources': {}}
+    snapshot = release.snapshot_id(lock)
+    lock['snapshot'] = snapshot
+    lock_path = root / 'repo/hack/cnb-release/lock.json'
+    release.write_json(lock_path, lock)
+    manifest = {'schema_version': 1, 'release': 'v6.11.1-release', 'snapshot': snapshot,
+                'images': {key: pinned('registry.example.invalid/rainbond/' + key + ':1')
+                           for key in ('builder', 'run', 'php_builder', 'php_run')},
+                'languages': languages(), 'nginx_buildpack_version': '1.3.8',
+                'lock_sha256': release.sha256(lock_path), 'sources': {}, 'buildpacks': [], 'smoke_architectures': ['amd64', 'arm64'],
+                'dependency_mirror': 'https://buildpack.example.invalid/cnb/releases/' + snapshot + '/dependencies',
+                'artifacts': [{'id': 'node', 'version': '22.22.0', 'buildpack': 'paketo-buildpacks/node-engine@8.0.2', 'uri': 'https://downloads.example.com/node/engine.tgz', 'architectures': ['amd64', 'arm64'], 'path': 'node/engine.tgz', 'sha256': digest(resource)}], 'packages': []}
+    public = {}
+    for arch, kind in [('amd64', 'dependencies'), ('arm64', 'dependencies'), ('all', 'images')]:
+        name = f'cnb-{kind}-{arch}.tar.gz'
+        data = (kind + '-' + arch).encode()
+        (work / 'packages' / name).write_bytes(data)
+        url = f'https://buildpack.example.invalid/cnb/releases/{snapshot}/packages/{digest(data)}/{name}'
+        manifest['packages'].append({'name': name, 'architecture': arch, 'kind': kind,
+                                     'sha256': digest(data), 'size': len(data), 'url': url})
+        public[url] = data
+    path = root / 'cnb-release.json'
+    release.write_json(path, manifest)
+    return path, work, manifest, public
+
+
+# capability_id: rainbond.release.cnb-orchestration
+class OrchestrationTests(unittest.TestCase):
+    @staticmethod
+    def _public_response(data):
+        response = io.BytesIO(data)
+        response.headers = {'Content-Length': str(len(data))}
+        return response
+
+    def test_resolve_freezes_source_commits_stable_versions_and_matching_base_pair(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json'):
+                (root / name).write_text('fixed preparer ' + name)
+            policy = {'sources': {'nodejs': 'goodrain/nodejs'},
+                      'builder_buildpacks': ['java'], 'node_buildpacks': ['nginx'],
+                      'defaults': {'java': '17', 'nodejs': '22'}, 'platform_api': '0.13', 'pnpm_major': 10,
+                      'buildkit_image': 'registry.example.invalid/rainbond/buildkit:v0.12.0',
+                      'tools': {'pack': {'module': 'github.com/buildpacks/pack/cmd/pack'}}}
+            release.write_json(root / 'policy.json', policy)
+            args = SimpleNamespace(release='v6.11.1-release', registry='registry.example.invalid/rainbond',
+                                   public_base='https://buildpack.example.invalid/cnb',
+                                   policy=root / 'policy.json', output=root / 'lock.json')
+            def request(url):
+                if url.endswith('/commits/main'):
+                    return {'sha': '1' * 40}
+                if url.startswith('https://go.dev/'):
+                    return [{'version': 'go1.27.4'}]
+                if url == 'https://registry.npmjs.org/pnpm/latest-10':
+                    return {'version': '10.9.1', 'dist': {'integrity': 'sha512-' + base64.b64encode(b'a' * 64).decode(), 'tarball': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz'}}
+                if url == 'https://registry.npmjs.org/pnpm/latest':
+                    return {'version': '11.0.0'}
+                if url.startswith('https://proxy.golang.org/'):
+                    return {'Version': 'v0.40.0'}
+                if url.endswith('/releases/latest'):
+                    return {'tag_name': 'v2.0.1', 'draft': False, 'prerelease': False}
+                raise AssertionError('unexpected upstream request: ' + url)
+            def run(command, **kwargs):
+                if command[:2] == ['crane', 'ls']:
+                    repository = command[2]
+                    if repository.endswith('ubuntu-noble-build'):
+                        return '0.0.73\n0.0.74\n0.0.999-rc.1\nlatest'
+                    if repository.endswith('ubuntu-noble-run'):
+                        return '0.0.73\n0.0.75\nlatest'
+                    return '0.3.1\n0.3.2-rc.1\nlatest'
+                if command[:2] == ['crane', 'config']:
+                    metadata = {'stack': {'runImage': {'image': 'docker.io/paketobuildpacks/run-jammy-full:0.1.1'}}}
+                    return json.dumps({'config': {'Labels': {'io.buildpacks.builder.metadata': json.dumps(metadata)}}})
+                raise AssertionError('unexpected command: ' + str(command))
+            with patch.object(release, 'HERE', root), patch.object(release, 'request_json', request), \
+                    patch.object(release, 'run', run), patch.object(release, 'pin_image', side_effect=pinned):
+                release.resolve(args)
+            lock = json.loads(args.output.read_text())
+            self.assertEqual(lock['sources']['nodejs']['commit'], '1' * 40)
+            self.assertEqual(lock['buildpacks']['java']['version'], '2.0.1')
+            self.assertIn(':0.0.73@sha256:', lock['base']['build'])
+            self.assertIn(':0.0.73@sha256:', lock['base']['run'])
+            self.assertEqual(lock['policy']['defaults']['nodejs'], '22')
+            self.assertEqual(lock['pnpm']['version'], '10.9.1')
+            self.assertEqual(lock['pnpm']['latest_available'], '11.0.0')
+            content = copy.deepcopy(lock)
+            snapshot = content.pop('snapshot')
+            self.assertEqual(snapshot, release.snapshot_id(content))
+            self.assertEqual(set(lock['preparer_sha256']), {'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json'})
+
+    def test_pin_image_rejects_missing_arm64_before_locking(self):
+        def run(command, **kwargs):
+            if command[:2] == ['crane', 'digest']:
+                return 'sha256:' + 'a' * 64
+            return json.dumps({'manifests': [{'platform': {'os': 'linux', 'architecture': 'amd64'}}]})
+        with patch.object(release, 'run', run):
+            with self.assertRaisesRegex(ValueError, 'both|arm64'):
+                release.pin_image('registry.example.invalid/rainbond/builder:1')
+
+    def _build_fixture(self, root):
+        defaults = {key: entries[0]['version'] for key, entries in languages().items()}
+        defaults['nodejs'] = '22'
+        lock = {'schema_version': 1, 'release': 'v6.11.1-release',
+                'registry': 'registry.example.invalid/rainbond', 'public_base': 'https://buildpack.example.invalid/cnb',
+                'sources': {name: {'repository': 'goodrain/' + name, 'commit': '1' * 40}
+                            for name in ('pnpm-install', 'pnpm-start', 'nodejs', 'builder')},
+                'buildpacks': {name: {'version': '1.2.3', 'image': pinned('docker.io/paketobuildpacks/' + name + ':1.2.3')}
+                               for name in ('node-engine', 'nginx', 'java')},
+                'base': {name: pinned('docker.io/paketobuildpacks/ubuntu-noble-' + name + ':0.0.73') for name in ('build', 'run')},
+                'php': {name: pinned('docker.io/paketobuildpacks/' + name + '-jammy-full:0.1.1') for name in ('builder', 'run')},
+                'lifecycle': {'version': '0.21.6', 'image': pinned('docker.io/buildpacksio/lifecycle:0.21.6')},
+                'buildkit': {'image': pinned('registry.example.invalid/rainbond/buildkit:v0.12.0'), 'latest_available': 'v0.25.0'},
+                'go_version': '1.27.4', 'go_image': pinned('docker.io/library/golang:1.27.4'),
+                'tools': {'govulncheck': {'module': 'golang.org/x/vuln/cmd/govulncheck', 'version': 'v1.1.4'}}, 'preparer_sha256': {},
+                'pnpm': {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128},
+                'policy': {'defaults': defaults, 'platform_api': '0.13'}}
+        lock['snapshot'] = release.snapshot_id(lock)
+        lock_path = root / 'lock.json'
+        release.write_json(lock_path, lock)
+        args = SimpleNamespace(lock=lock_path, work_dir=root / 'work', output=root / 'manifest.json', build_id='unit.1')
+        return args, lock
+
+    def _build_mocks(self, result_languages):
+        commands = []
+        sources = []
+        bundles = []
+        def ensure_source(source, destination):
+            destination.mkdir(parents=True, exist_ok=True)
+            sources.append(source['commit'])
+            if destination.name == 'builder':
+                path = destination / 'builders/builder/builder.toml'
+                path.parent.mkdir(parents=True)
+                data = {'build': {'image': 'old:1'}, 'run': {'images': [{'image': 'old:1'}]},
+                        'lifecycle': {'version': '0.1.0'}, 'stack': {'id': 'old'},
+                        'buildpacks': [{'uri': 'docker://docker.io/paketobuildpacks/java:1', 'version': '1'},
+                                       {'uri': 'docker://docker.io/rainbond/nodejs:1', 'version': '1'}],
+                        'order': [{'group': [{'id': 'paketo-buildpacks/java', 'version': '1'}]},
+                                  {'group': [{'id': 'paketo-buildpacks/nodejs', 'version': '1'}]}]}
+                path.write_text(release.toml_text(data))
+            elif destination.name == 'nodejs':
+                names = ['node-engine', 'nginx', 'pnpm-install', 'pnpm-start']
+                recipe = {'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '10.0.3'},
+                          'order': [{'group': [{'id': ('goodrain/' if name.startswith('pnpm') else 'paketo-buildpacks/') + name,
+                                                'version': '1'} for name in names]}]}
+                package = {'buildpack': {'uri': '.'}, 'dependencies': [{'uri': 'docker://docker.io/test/' + name + ':1'} for name in names]}
+                (destination / 'buildpack.toml').write_text(release.toml_text(recipe))
+                (destination / 'package.toml').write_text(release.toml_text(package))
+            else:
+                (destination / 'buildpack.toml').write_text('[buildpack]\nversion = "2.3.3"\n')
+                (destination / 'build.go').write_text('package pnpminstall\nimport ("fmt"; "os"; "strings")\nfunc install() {\n    pnpmVersion := os.Getenv("BP_PNPM_VERSION")\n    versionSource := "environment"\n    if pnpmVersion == "" {\n        versionSource = "default"\n        pnpmVersion = "latest"\n    }\n    args := []string{"install", "-g", fmt.Sprintf("pnpm@%s", pnpmVersion)}\n    _ = args\n    _ = versionSource\n    _ = strings.TrimSpace\n}\n')
+        def run(command, **kwargs):
+            commands.append([str(item) for item in command])
+            if command[:3] == ['go', 'list', '-m']:
+                return '{}'
+            if command[0] in ('go', 'gofmt', 'govulncheck', 'bash', 'pack', 'docker'):
+                return ''
+            if command[:2] == ['crane', 'digest']:
+                raise subprocess.CalledProcessError(1, command, output='', stderr='MANIFEST_UNKNOWN')
+            if command[:2] == ['crane', 'export']:
+                Path(command[-1]).write_bytes(b'rootfs')
+                return ''
+            raise AssertionError('unexpected external command: ' + str(command))
+        def extract(archive, root):
+            lifecycle = root / 'cnb/lifecycle/lifecycle.toml'
+            lifecycle.parent.mkdir(parents=True, exist_ok=True)
+            lifecycle.write_text('[api.platform]\nsupported = ["0.13"]\n')
+        def bundle(manifest, resources, output, architecture):
+            bundles.append(architecture)
+            Path(output).write_bytes(('dependencies-' + architecture).encode())
+        def archive(images, output):
+            bundles.append('images/all')
+            Path(output).write_bytes(b'all image indexes and blobs')
+        def package_buildpack(source, target, version):
+            if source.name == 'pnpm-install':
+                code = (source / 'build.go').read_text()
+                self.assertIn('pnpmVersion = "10.9.1"', code)
+                self.assertIn('if pnpmVersion == "10.9.1"', code)
+                self.assertIn('os.Getenv("CNB_BUILDPACK_DIR")', code)
+                self.assertIn('root = filepath.Join(buildpackDir, root)', code)
+                self.assertIn('https://buildpack.example.invalid/cnb/releases/', code)
+                self.assertIn('/dependencies/pnpm/-/pnpm-10.9.1.tgz', code)
+                self.assertIn('args = []string{"install", "-g", pnpmURI}', code)
+                self.assertIn('os.Getenv("BP_PNPM_VERSION")', code)
+            return pinned(target)
+        stack = [patch.object(release, 'ensure_source', ensure_source), patch.object(release, 'run', run),
+                 patch.object(release, 'package_buildpack', side_effect=package_buildpack),
+                 patch.object(release, 'copy_image', side_effect=lambda source, target: pinned(target)),
+                 patch.object(release, 'pin_image', side_effect=pinned), patch.object(release, 'extract_metadata', extract),
+                 patch.object(release, 'archive_images', archive),
+                 patch.object(inventory, 'inspect_roots', return_value={'schema_version': 1, 'buildpacks': [], 'languages': result_languages,
+                                                                       'nginx_buildpack_version': '1.3.8', 'artifacts': []}),
+                 patch.object(inventory, 'download_artifacts'), patch.object(inventory, 'bundle_artifacts', bundle)]
+        return stack, commands, sources, bundles
+
+    def test_build_keeps_default_series_and_emits_three_complete_package_types(self):
+        from contextlib import ExitStack
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            args, lock = self._build_fixture(root)
+            available = languages()
+            available['nodejs'].append({'version': '24.1.0', 'default': False})
+            patches, commands, sources, bundles = self._build_mocks(available)
+            with ExitStack() as stack:
+                for item in patches:
+                    stack.enter_context(item)
+                release.build(args)
+            result = json.loads(args.output.read_text())
+            self.assertEqual(sources, ['1' * 40] * 4)
+            self.assertEqual(bundles, ['amd64', 'arm64', 'images/all'])
+            self.assertEqual({(p['architecture'], p['kind']) for p in result['packages']},
+                             {('amd64', 'dependencies'), ('arm64', 'dependencies'), ('all', 'images')})
+            self.assertEqual([v['version'] for v in result['languages']['nodejs'] if v['default']], ['22.22.0'])
+            self.assertIn('/releases/' + lock['snapshot'] + '/dependencies', result['dependency_mirror'])
+            exports = [command for command in commands if command[:2] == ['crane', 'export']]
+            self.assertEqual(len(exports), 4)
+            self.assertEqual({command[command.index('--platform') + 1] for command in exports}, {'linux/amd64', 'linux/arm64'})
+            creation = next(command for command in commands if command[:3] == ['pack', 'builder', 'create'])
+            self.assertIn('linux/amd64', creation)
+            self.assertIn('linux/arm64', creation)
+            isolated = [command for command in commands if command[:2] == ['docker', 'run']]
+            self.assertEqual(len(isolated), 8)
+            for command in isolated:
+                self.assertIn('--cap-drop=ALL', command)
+                self.assertIn('--read-only', command)
+                self.assertNotIn('/var/run/docker.sock', ' '.join(command))
+                self.assertNotIn('GH_TOKEN', ' '.join(command))
+
+    def test_build_refuses_removed_default_instead_of_moving_node_major(self):
+        from contextlib import ExitStack
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            args, _ = self._build_fixture(root)
+            patches, _, _, bundles = self._build_mocks(languages('24.1.0'))
+            with ExitStack() as stack:
+                for item in patches:
+                    stack.enter_context(item)
+                with self.assertRaisesRegex(ValueError, 'default|supported'):
+                    release.build(args)
+            self.assertFalse(args.output.exists())
+            self.assertEqual(bundles, [])
+
+    def test_finalize_platform_and_console_can_be_repeated_without_snapshot_drift(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest_path, _, _, public = manifest_fixture(root)
+            repo, console = root / 'repo', root / 'console'
+            path = console / 'console/utils/cnb_build.py'
+            path.parent.mkdir(parents=True)
+            path.write_text('DEFAULT_CNB_BUILDER_IMAGE = "old"\nDEFAULT_PHP_CNB_BUILDER_IMAGE = "old-php"\n')
+            args = SimpleNamespace(manifest=manifest_path, repo=repo, console=console)
+            release.finalize(args)
+            once = manifest_path.read_bytes()
+            code = (repo / 'util/constants/cnb_release_generated.go').read_bytes()
+            release.finalize(args)
+            self.assertEqual(once, manifest_path.read_bytes())
+            self.assertEqual(code, (repo / 'util/constants/cnb_release_generated.go').read_bytes())
+            result = json.loads(once)
+            self.assertIn(result['images']['builder'], path.read_text())
+            with patch.object(inventory, '_safe_open', side_effect=lambda request, **kwargs: self._public_response(public[request.full_url])):
+                release.verify_prepared(result, repo, result['release'], console)
+
+    def test_verify_rejects_package_corruption_and_local_source_drift(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path, _, _, public = manifest_fixture(root)
+            repo = root / 'repo'
+            release.finalize(SimpleNamespace(manifest=path, repo=repo, console=None))
+            manifest = json.loads(path.read_text())
+            with patch.object(inventory, '_safe_open', return_value=self._public_response(b'tampered')):
+                with self.assertRaisesRegex(ValueError, 'checksum|size'):
+                    release.verify_prepared(manifest, repo, manifest['release'])
+            (repo / 'util/constants/cnb_release_generated.go').write_text('changed after prepare')
+            with patch.object(inventory, '_safe_open') as network:
+                with self.assertRaisesRegex(ValueError, 'changed|stale'):
+                    release.verify_prepared(manifest, repo, manifest['release'])
+                network.assert_not_called()
+
+    def test_publish_validates_all_local_packages_before_any_upload(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path, work, manifest, _ = manifest_fixture(root)
+            # Damage the last package: earlier valid packages must not be published first.
+            (work / 'packages' / manifest['packages'][-1]['name']).write_bytes(b'tampered')
+            args = SimpleNamespace(manifest=path, work_dir=work, prefix='tos://release-bucket/cnb', tosutil='tosutil')
+            with patch.object(release, 'upload_verified') as upload, patch.object(inventory, '_safe_open') as network:
+                with self.assertRaisesRegex(ValueError, 'checksum'):
+                    release.publish(args)
+                upload.assert_not_called()
+                network.assert_not_called()
+
+    def test_publish_writes_readiness_record_last_and_never_on_bad_public_readback(self):
+        for corrupt in (False, True):
+            with self.subTest(corrupt=corrupt), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                path, work, manifest, public = manifest_fixture(root)
+                args = SimpleNamespace(manifest=path, work_dir=work, prefix='tos://release-bucket/cnb', tosutil='tosutil')
+                def open_public(request, **kwargs):
+                    data = b'corrupt' if corrupt else public[request.full_url]
+                    return self._public_response(data)
+                with patch.object(release, 'upload_verified') as upload, patch.object(inventory, '_safe_open', open_public):
+                    if corrupt:
+                        with self.assertRaisesRegex(ValueError, 'checksum|match'):
+                            release.publish(args)
+                    else:
+                        release.publish(args)
+                destinations = [str(call.args[1]) for call in upload.call_args_list]
+                records = [destination for destination in destinations if destination.endswith('/cnb-release.json')]
+                if corrupt:
+                    self.assertEqual(records, [])
+                else:
+                    self.assertEqual(len(records), 1)
+                    self.assertEqual(destinations[-1], records[0])
+                    self.assertIn('/manifests/' + release.sha256(path) + '/', records[0])
+
+    def test_publication_phases_keep_resources_separate_from_ready_record(self):
+        for phase in ('resources_only', 'manifest_only'):
+            with self.subTest(phase=phase), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                path, work, _, public = manifest_fixture(root)
+                args = SimpleNamespace(manifest=path, work_dir=work, prefix='tos://release-bucket/cnb', tosutil='tosutil',
+                                       resources_only=phase == 'resources_only', manifest_only=phase == 'manifest_only')
+                def open_public(request, **kwargs):
+                    return self._public_response(public[request.full_url])
+                with patch.object(release, 'upload_verified') as upload, patch.object(inventory, '_safe_open', open_public):
+                    release.publish(args)
+                destinations = [str(call.args[1]) for call in upload.call_args_list]
+                if phase == 'resources_only':
+                    self.assertEqual(len(destinations), 4)
+                    self.assertFalse(any(item.endswith('/cnb-release.json') for item in destinations))
+                else:
+                    self.assertEqual(len(destinations), 1)
+                    self.assertTrue(destinations[0].endswith('/cnb-release.json'))
+
+    def test_gate_requires_smoke_success_on_both_architectures(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            _, _, manifest, _ = manifest_fixture(root)
+            manifest['smoke_architectures'] = ['amd64']
+            with patch.object(inventory, '_safe_open') as network:
+                with self.assertRaisesRegex(ValueError, 'both|architectures'):
+                    release.verify_prepared(manifest, root / 'repo', manifest['release'])
+                network.assert_not_called()
+
+    def test_offline_image_archive_preserves_all_platforms_and_original_names(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            images = {name: pinned('registry.example.invalid/rainbond/' + name + ':1')
+                      for name in ('builder', 'run', 'php_builder', 'php_run')}
+            commands = []
+            def copy(command, **kwargs):
+                commands.append(command)
+                self.assertEqual(command[:2], ['skopeo', 'copy'])
+                self.assertIn('--all', command)
+                self.assertIn('--preserve-digests', command)
+                layout, name = command[-1].removeprefix('oci:').split(':', 1)
+                layout = Path(layout)
+                blob_dir = layout / 'blobs/sha256'
+                blob_dir.mkdir(parents=True, exist_ok=True)
+                child = json.dumps({'manifests': [{'platform': {'os': 'linux', 'architecture': arch}}
+                                                   for arch in ('amd64', 'arm64')]}).encode()
+                checksum = digest(child)
+                (blob_dir / checksum).write_bytes(child)
+                index = json.loads((layout / 'index.json').read_text()) if (layout / 'index.json').exists() else {'manifests': []}
+                index['manifests'].append({'digest': 'sha256:' + checksum,
+                                          'annotations': {'org.opencontainers.image.ref.name': name}})
+                release.write_json(layout / 'index.json', index)
+                return ''
+            output = root / 'images.tar.gz'
+            with patch.object(release, 'run', copy):
+                release.archive_images(images, output)
+            self.assertEqual(len(commands), 4)
+            with tarfile.open(output, 'r:gz') as archive:
+                index = json.load(archive.extractfile('index.json'))
+                self.assertEqual({descriptor['annotations']['io.containerd.image.name'] for descriptor in index['manifests']},
+                                 {reference.split('@')[0] for reference in images.values()})
+                for descriptor in index['manifests']:
+                    blob = json.load(archive.extractfile('blobs/sha256/' + descriptor['digest'].split(':')[1]))
+                    self.assertEqual({item['platform']['architecture'] for item in blob['manifests']}, {'amd64', 'arm64'})
+
+    def test_tos_auth_failure_is_never_treated_as_missing_object(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'artifact'
+            source.write_bytes(b'artifact')
+            denied = subprocess.CalledProcessError(1, ['tosutil', 'stat'], output='', stderr='AccessDenied: authentication failed')
+            with patch.object(release, 'run', side_effect=denied) as command:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    release.upload_verified(source, 'tos://release-bucket/cnb/file', 'tosutil')
+                self.assertEqual(command.call_count, 1)
+                self.assertEqual(command.call_args[0][0][1], 'stat')
+
+
+if __name__ == '__main__':
+    unittest.main()
