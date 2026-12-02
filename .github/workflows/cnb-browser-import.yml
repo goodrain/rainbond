@@ -14,18 +14,40 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify and import reviewed source changes
-        env:
-          PATCH_SHA256: 4bba01d31f39ba0647df4ce245ac782ec61a2bf1b0694ca9f191c63f89216eb2
+      - name: Preserve the tested tree and repair the commit subject limit
         run: |
           set -euo pipefail
-          echo "${PATCH_SHA256}  cnb-reviewed-changes.patch.gz" | sha256sum -c -
-          gzip -dc cnb-reviewed-changes.patch.gz > "$RUNNER_TEMP/cnb-reviewed.patch"
-          git checkout -b codex/cnb-architecture-compatibility origin/main
-          git config user.name "ZhangSetSail"
-          git config user.email "101104760+ZhangSetSail@users.noreply.github.com"
-          git am "$RUNNER_TEMP/cnb-reviewed.patch"
-          git restore --source=origin/main --staged --worktree .github/workflows
-          git commit --amend --no-edit --reset-author --signoff
-          git push origin HEAD:codex/cnb-architecture-compatibility
-          echo "Review branch: https://github.com/goodrain/rainbond/compare/main...codex/cnb-architecture-compatibility" >> "$GITHUB_STEP_SUMMARY"
+          expected=36dfbf854bc8fc310a19142cd454de91d58b5c0d
+          parent=e24847d337ad65050901768063298a91abf05802
+          task_branch=codex/cnb-architecture-compatibility
+          backup=codex/cnb-message-backup-36dfbf854
+          git fetch --no-tags origin "refs/heads/$task_branch"
+          [ "$(git rev-parse FETCH_HEAD)" = "$expected" ] || { echo '::error::feature head changed; no history was rewritten'; exit 1; }
+          git merge-base --is-ancestor "$parent" "$expected"
+          expected_tree=$(git rev-parse "$expected^{tree}")
+          original_name=$(git show -s --format=%an "$expected")
+          original_email=$(git show -s --format=%ae "$expected")
+          [ "$original_email" = '101104760+ZhangSetSail@users.noreply.github.com' ]
+          backup_head=$(git ls-remote --heads origin "refs/heads/$backup" | cut -f1)
+          [ -z "$backup_head" ] || [ "$backup_head" = "$expected" ] || { echo '::error::backup branch already has different history'; exit 1; }
+          git push origin "$expected:refs/heads/$backup"
+          git checkout --detach "$parent"
+          git read-tree --reset -u "$expected"
+          [ "$(git write-tree)" = "$expected_tree" ]
+          git config user.name "$original_name"
+          git config user.email "$original_email"
+          subject='fix: verify CNB lifecycle APIs and locked buildpack identities'
+          [ "${#subject}" -le 72 ]
+          git commit --signoff -m "$subject"
+          [ "$(git rev-parse HEAD^{tree})" = "$expected_tree" ] || { echo '::error::tested tree changed; refusing to push'; exit 1; }
+          git push --force-with-lease=refs/heads/codex/cnb-architecture-compatibility:36dfbf854bc8fc310a19142cd454de91d58b5c0d origin HEAD:refs/heads/codex/cnb-architecture-compatibility
+          {
+            echo '### Recoverable commit-message correction'
+            echo
+            printf -- '- Previous feature head: `%s`\n' "$expected"
+            printf -- '- Backup branch: `%s`\n' "$backup"
+            printf -- '- Replacement head: `%s`\n' "$(git rev-parse HEAD)"
+            printf -- '- Verified unchanged tested tree: `%s`\n' "$expected_tree"
+            echo '- Only the three final commits were consolidated; source bytes and repository permissions are unchanged.'
+            echo '- Existing pull request: https://github.com/goodrain/rainbond/pull/2776'
+          } >> "$GITHUB_STEP_SUMMARY"
