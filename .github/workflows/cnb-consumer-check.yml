@@ -26,7 +26,7 @@ jobs:
       - name: Checkout fixed product archive implementation
         uses: actions/checkout@v4
         with:
-          ref: 0a37d46bb75c89383c379e5396d43bc922529ace
+          ref: e623b0ecb5ea4471cf7742e97730432ca1e57779
           path: product
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -97,7 +97,7 @@ jobs:
 
           version = checked([os.environ['TASK_CONTAINERD'], '--version'], label='containerd version').decode().strip()
           note('### Real standard ctr multiarch compatibility: ' + os.environ['CONTAINERD_CASE'] + '\n')
-          note('Containerd: `' + version + '`; public archive producer: `0a37d46bb75c89383c379e5396d43bc922529ace`.')
+          note('Containerd: `' + version + '`; public archive producer: `e623b0ecb5ea4471cf7742e97730432ca1e57779`.')
           note('The ROI command contract was checked locally at `e85811d83676d91587516ccaec3fee566fc85210`. This CI does not check out private ROI source or execute the ROI binary; it verifies the actual standard ctr command chain.')
           daemons, handles, registry_process = [], [], None
           registry = shutil.which('registry')
@@ -146,10 +146,13 @@ jobs:
                   raise RuntimeError(name+' private daemon startup failed: '+(directory/'daemon.log').read_text(errors='replace')[:4000])
 
               producer, consumer = start_daemon('producer'), start_daemon('consumer')
-              source = 'docker.io/library/alpine:3.20.3'
-              original = checked(['skopeo', 'inspect', '--raw', 'docker://'+source], label='public index discovery')
+              source = 'docker.io/moby/buildkit:v0.35.1'
+              fixed_source = 'docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c'
+              original = checked(['skopeo', 'inspect', '--raw', 'docker://'+fixed_source], label='public index discovery')
               index = json.loads(original)
               expected = dg(original)
+              if expected != fixed_source.rsplit('@', 1)[1]:
+                  raise RuntimeError('official BuildKit fixture index differs from its fixed digest')
               selected = {}
               for architecture in ('amd64', 'arm64'):
                   choices = [item for item in index.get('manifests', []) if item.get('platform', {}).get('os')=='linux' and item.get('platform', {}).get('architecture')==architecture]
@@ -157,7 +160,7 @@ jobs:
                       raise RuntimeError('public fixture does not have one verified linux/'+architecture+' manifest')
                   selected[architecture] = choices[0]
               archive = work/'cnb-images-all.tar.gz'
-              release.archive_images({'run':source+'@'+expected}, archive)
+              release.archive_images({'buildkit':source+'@'+expected}, archive)
               decompressor = subprocess.Popen(['gzip', '-dc', str(archive)], stdout=subprocess.PIPE)
               try:
                   checked(producer+['images', 'import', '--all-platforms', '--no-unpack', '-'], label='product full OCI import', stdin=decompressor.stdout)
@@ -166,7 +169,7 @@ jobs:
                   decompressed = decompressor.wait()
               if decompressed:
                   raise RuntimeError('actual product archive decompression failed')
-              target = 'localhost:'+str(port)+'/cnb/alpine:fixed-snapshot'
+              target = 'localhost:'+str(port)+'/cnb/buildkit:fixed-snapshot'
               # These are the actual ROI consumer verbs/flags. No push platform
               # filter or invented --all-platforms push option is added.
               checked(producer+['images', 'tag', '--force', source, target], label='ROI image tag')
@@ -180,7 +183,7 @@ jobs:
                   return rows[0][2]
               if image_digest(producer, target) != expected:
                   raise RuntimeError('producer tag no longer points to its original index')
-              root = '/v2/cnb/alpine/'
+              root = '/v2/cnb/buildkit/'
               headers = {'Accept':'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'}
               def http_get(descriptor):
                   media = descriptor.get('mediaType', '')
