@@ -84,7 +84,9 @@ class OrchestrationTests(unittest.TestCase):
                       'builder_buildpacks': ['java'], 'node_buildpacks': ['nginx'],
                       'defaults': {'java': '17', 'nodejs': '22'}, 'platform_api': '0.13', 'pnpm_major': 10,
                       'buildkit_image': 'registry.example.invalid/rainbond/buildkit:v0.12.0',
-                      'tools': {'pack': {'module': 'github.com/buildpacks/pack/cmd/pack'}}}
+                      'tools': {'pack': {'module': 'github.com/buildpacks/pack', 'module_root': 'github.com/buildpacks/pack', 'package': '.'},
+                                'crane': {'module': 'github.com/google/go-containerregistry/cmd/crane', 'module_root': 'github.com/google/go-containerregistry', 'package': './cmd/crane'},
+                                'terminal-cmd': {'module': 'example.com/tool/cmd', 'module_root': 'example.com/tool', 'package': './cmd'}}}
             release.write_json(root / 'policy.json', policy)
             args = SimpleNamespace(release='v6.11.1-release', registry='registry.example.invalid/rainbond',
                                    public_base='https://buildpack.example.invalid/cnb',
@@ -122,6 +124,11 @@ class OrchestrationTests(unittest.TestCase):
                     patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']):
                 release.resolve(args)
             lock = json.loads(args.output.read_text())
+            self.assertIn(('https://proxy.golang.org/github.com/buildpacks/pack/@latest', True), requests)
+            self.assertIn(('https://proxy.golang.org/github.com/google/go-containerregistry/@latest', True), requests)
+            self.assertIn(('https://proxy.golang.org/example.com/tool/@latest', True), requests)
+            self.assertNotIn(('https://proxy.golang.org/example.com/tool/cmd/@latest', True), requests)
+            self.assertEqual(lock['tools']['crane']['module'], 'github.com/google/go-containerregistry/cmd/crane')
             self.assertEqual(lock['sources']['nodejs']['commit'], '1' * 40)
             self.assertEqual(lock['buildpacks']['java']['version'], '2.0.1')
             self.assertIn(':0.0.73@sha256:', lock['base']['build'])
