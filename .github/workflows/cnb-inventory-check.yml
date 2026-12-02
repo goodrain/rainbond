@@ -1,0 +1,173 @@
+name: diagnostic-cnb-readonly-inventory
+
+on:
+  push:
+    branches:
+      - codex/cnb-browser-import-rainbond
+    paths:
+      - .github/workflows/cnb-inventory-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnb-inventory-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout the product feature revision under diagnosis
+        uses: actions/checkout@v4
+        with:
+          ref: codex/cnb-architecture-compatibility
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Record the actual feature commit
+        run: |
+          set -euo pipefail
+          actual_sha=$(git rev-parse HEAD)
+          printf 'Read-only CNB inventory source commit: `%s`\n' "$actual_sha" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Actual feature commit: %s\n' "$actual_sha"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+      - name: Install the same bootstrap registry inspector as preparation
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Resolve the actual latest read-only dependency lock
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 hack/cnb-release/release.py resolve \
+            --release v0.0.0-release \
+            --registry docker.io/rainbond \
+            --public-base https://buildpack.rainbond.com/cnb \
+            --output "$RUNNER_TEMP/cnb-inventory-lock.json"
+      - name: Read actual upstream metadata without building or publishing images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, shutil, subprocess, sys, tarfile, tempfile
+          from pathlib import Path, PurePosixPath
+          sys.path.insert(0, 'hack/cnb-release')
+          import inventory, release
+          work = Path(os.environ['RUNNER_TEMP']) / 'cnb-readonly-inventory'
+          work.mkdir()
+          lock = json.loads((Path(os.environ['RUNNER_TEMP'])/'cnb-inventory-lock.json').read_text())
+          if lock['release'] != 'v0.0.0-release':
+              raise SystemExit('diagnostic lock has the wrong non-release version')
+          root_metadata = {}
+
+          def export_metadata(image, architecture, destination):
+              # crane export is registry read-only. Keep only metadata and drain
+              # the large layers; no runtime binary, dependency or script runs.
+              with tempfile.TemporaryFile() as errors:
+                  process = subprocess.Popen(['crane','export','--platform','linux/'+architecture,image,'-'],stdout=subprocess.PIPE,stderr=errors)
+                  try:
+                      with tarfile.open(fileobj=process.stdout,mode='r|*') as archive:
+                          for member in archive:
+                              name = PurePosixPath(member.name.removeprefix('./'))
+                              if name.is_absolute() or '..' in name.parts:
+                                  raise ValueError('unsafe path in actual image archive')
+                              keep = (str(name).startswith('cnb/buildpacks/') and name.name=='buildpack.toml') or str(name)=='cnb/order.toml'
+                              if not member.isfile() or not keep:
+                                  continue
+                              if member.size > 16*1024*1024:
+                                  raise ValueError('upstream metadata exceeds bounded size')
+                              data = archive.extractfile(member).read()
+                              target = destination / name
+                              # Individual buildpack exports have no root order;
+                              # the main root order is constructed below from
+                              # these exact locked composite/leaf identities.
+                              if str(name)=='cnb/order.toml' and not str(destination).endswith('-php'):
+                                  continue
+                              if target.exists() and target.read_bytes()!=data:
+                                  raise ValueError('conflicting completed metadata at '+str(name))
+                              target.parent.mkdir(parents=True,exist_ok=True)
+                              target.write_bytes(data)
+                      while process.stdout.read(1024*1024):
+                          pass
+                  except BaseException:
+                      process.kill()
+                      process.wait()
+                      raise
+                  finally:
+                      process.stdout.close()
+                  if process.wait():
+                      errors.seek(0)
+                      # Registry pulls are anonymous here; no write secrets or
+                      # credential-bearing arguments are supplied to the CLI.
+                      sys.stderr.write(errors.read().decode('utf-8',errors='replace'))
+                      raise subprocess.CalledProcessError(process.returncode,['crane','export'])
+
+          # Language availability comes from these runtime providers. The
+          # pnpm/npm/yarn wrappers do not add another Node runtime version.
+          # This is metadata-only preflight, not a finished custom Builder.
+          providers = ('java','go','python','dotnet-core','node-engine','nginx')
+          for architecture in ('amd64','arm64'):
+              root = work/architecture
+              root.mkdir()
+              order = []
+              for name in providers:
+                  selected = lock['buildpacks'][name]
+                  export_metadata(selected['image'],architecture,root)
+                  order.append({'group':[{'id':'paketo-buildpacks/'+name,'version':selected['version']}]})
+              (root/'cnb').mkdir(exist_ok=True)
+              (root/'cnb/order.toml').write_text(release.toml_text({'order':order}))
+              root_metadata[architecture] = root
+          for architecture in lock['php']['architectures']:
+              root = work/(architecture+'-php')
+              root.mkdir()
+              export_metadata(lock['php']['builder'],architecture,root)
+              root_metadata[architecture+'-php'] = root
+
+          manifest = inventory.inspect_roots(root_metadata)
+          image_architectures = {
+              'noble_build':release.image_architectures(lock['base']['build']),
+              'noble_run':release.image_architectures(lock['base']['run']),
+              'php_builder':release.image_architectures(lock['php']['builder']),
+              'php_run':release.image_architectures(lock['php']['run']),
+              'buildkit':release.image_architectures(lock['buildkit']['image']),
+          }
+          metadata_defaults = {language: next((row['version'] for row in entries if row.get('default')), 'unresolved') for language, entries in manifest['languages'].items()}
+          mismatch = None
+          try:
+              manifest['languages'] = release.apply_defaults(manifest['languages'],lock['policy']['defaults'])
+          except ValueError as error:
+              mismatch = str(error)
+          lines = ['### Read-only latest upstream inventory preflight','',
+                   'No candidate image was built or pushed. No TOS/Docker write secret was supplied. Versions below come from actual locked upstream buildpack metadata, before custom Builder assembly and runtime smoke.','',
+                   'Snapshot: `'+lock['snapshot']+'`','',
+                   '| Language | Actual versions | Metadata default | Policy default | Selected default | Architectures |',
+                   '|---|---|---|---|---|---|']
+          for language in inventory.LANGUAGES:
+              entries = manifest['languages'].get(language,[])
+              versions = ', '.join(row['version'] for row in entries) or 'none'
+              default = next((row['version'] for row in entries if row.get('default')),'unresolved') if mismatch is None else 'unresolved (policy mismatch)'
+              architectures = ', '.join(manifest['language_architectures'].get(language,[])) or 'none'
+              line = '| '+' | '.join([language,versions,metadata_defaults.get(language,'unresolved'),lock['policy']['defaults'].get(language,'none'),default,architectures])+' |'
+              lines.append(line)
+              print(language+': versions='+versions+'; policy default='+lock['policy']['defaults'].get(language,'none')+'; selected='+default+'; architectures='+architectures)
+          lines += ['','| Actual source image | Linux architectures |','|---|---|']
+          for role, architectures in image_architectures.items():
+              lines.append('| '+role+' | '+', '.join(architectures)+' |')
+          if mismatch:
+              lines += ['','**Policy/default mismatch:** '+mismatch]
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+              summary.write('\n'.join(lines)+'\n')
+          if mismatch:
+              raise SystemExit(mismatch)
+          PY
+      - name: Record a failed preflight without replacing its original error
+        if: failure()
+        run: |
+          printf '\nRead-only inventory preflight **failed**. The preceding step retains the actual resolve/registry/metadata/policy error. No image was built, no object uploaded, and this diagnostic is not release evidence.\n' >> "$GITHUB_STEP_SUMMARY"

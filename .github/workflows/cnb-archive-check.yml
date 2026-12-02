@@ -197,14 +197,27 @@ jobs:
           }
           trap cleanup EXIT
           # Never use or stop Docker's existing daemon, root, state or socket.
+          # disabled_plugins is a configuration field, not a containerd CLI flag.
+          export TASK_CONTAINERD_DIR="$task_dir"
+          python3 - <<'PY_CONFIG'
+          import json, os
+          from pathlib import Path
+          directory = Path(os.environ['TASK_CONTAINERD_DIR'])
+          (directory/'config.toml').write_text('version = 2\nroot = '+json.dumps(str(directory/'root'))+'\nstate = '+json.dumps(str(directory/'state'))+'\ndisabled_plugins = ["io.containerd.grpc.v1.cri", "io.containerd.cri.v1.images", "io.containerd.cri.v1.runtime"]\n[grpc]\naddress = '+json.dumps(str(directory/'containerd.sock'))+'\n')
+          PY_CONFIG
           sudo sh -c 'printf "%s" "$$" > "$1"; shift; exec "$@"' _ "$task_dir/daemon.pid" "$task_containerd" \
-            --config /dev/null --root "$task_dir/root" --state "$task_dir/state" --address "$task_dir/containerd.sock" \
-            --disabled-plugins io.containerd.grpc.v1.cri,io.containerd.cri.v1.images,io.containerd.cri.v1.runtime --log-level error > "$task_dir/daemon.log" 2>&1 &
+            --config "$task_dir/config.toml" --log-level error > "$task_dir/daemon.log" 2>&1 &
           for attempt in $(seq 1 30); do
             if sudo "$task_ctr" --address "$task_dir/containerd.sock" version >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          sudo "$task_ctr" --address "$task_dir/containerd.sock" version >/dev/null
+          if ! sudo "$task_ctr" --address "$task_dir/containerd.sock" version >/dev/null 2>&1; then
+            echo 'Isolated containerd did not expose its private socket. Diagnostic daemon log:' >&2
+            sudo sed -n '1,160p' "$task_dir/daemon.log" >&2
+            echo 'Containerd consumer diagnostic **failed to start its isolated daemon**; product archive producer checks remain independent. The existing Docker daemon was not changed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo 'Consumer daemon started with a private TOML root/state/socket; no existing Docker/containerd daemon was changed.' >> "$GITHUB_STEP_SUMMARY"
           export TASK_CTR="$task_ctr" TASK_SOCKET="$task_dir/containerd.sock"
           python3 - <<'PY'
           import gzip, json, os, subprocess
