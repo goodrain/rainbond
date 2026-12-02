@@ -79,3 +79,29 @@ func DefaultCNBVersion(language string) string {
 	}
 	return ""
 }
+
+// Existing Noble builders support both architectures; legacy PHP uses the
+// amd64-only Jammy Full builder. New releases regenerate this inventory.
+var cnbReleaseArchitectures = map[string][]string{
+	"java":   {"amd64", "arm64"},
+	"nodejs": {"amd64", "arm64"},
+	"python": {"amd64", "arm64"},
+	"golang": {"amd64", "arm64"},
+	"dotnet": {"amd64", "arm64"},
+	"php":    {"amd64"},
+}
+
+// CNBArchitectures returns a copy of the language's verified target architectures.
+func CNBArchitectures(language string) []string {
+	return append([]string{}, cnbReleaseArchitectures[language]...)
+}
+
+// SupportsCNBArchitecture never guesses support for an unknown language or target.
+func SupportsCNBArchitecture(language, architecture string) bool {
+	for _, supported := range cnbReleaseArchitectures[language] {
+		if supported == architecture {
+			return true
+		}
+	}
+	return false
+}

@@ -85,6 +85,22 @@ def validate_manifest(manifest):
             defaults += entry["default"]
         if defaults != 1:
             raise ValueError(language + " must have exactly one default version")
+    language_architectures = manifest.get("language_architectures")
+    image_architectures = manifest.get("image_architectures")
+    if not isinstance(language_architectures, dict) or set(language_architectures) != set(LANGUAGES):
+        raise ValueError("language_architectures must contain actual support for every language")
+    if not isinstance(image_architectures, dict) or set(image_architectures) != set(images):
+        raise ValueError("image_architectures must contain actual support for every image")
+    for kind, records in (("language", language_architectures), ("image", image_architectures)):
+        for key, architectures in records.items():
+            if (not isinstance(architectures, list) or not architectures
+                    or any(arch not in ("amd64", "arm64") for arch in architectures)
+                    or len(set(architectures)) != len(architectures)):
+                raise ValueError(kind + " architecture support must be nonempty, unique amd64/arm64 entries")
+    for language, architectures in language_architectures.items():
+        builder, run = ("php_builder", "php_run") if language == "php" else ("builder", "run")
+        if not set(architectures) <= (set(image_architectures[builder]) & set(image_architectures[run])):
+            raise ValueError(language + " architecture support exceeds its builder/run images")
     nginx_version = manifest.get("nginx_buildpack_version")
     if not isinstance(nginx_version, str) or not re.fullmatch(NUMBER + r"\." + NUMBER + r"\." + NUMBER, nginx_version):
         raise ValueError("nginx_buildpack_version must be an exact numeric buildpack version")
@@ -133,6 +149,17 @@ def generate_files(manifest, repo_root=None):
                   "\tfor _, version := range cnbReleaseLanguages[language] {",
                   "\t\tif version.Default {", "\t\t\treturn version.Version", "\t\t}", "\t}",
                   '\treturn ""', "}", ""])
+    lines.extend(["// cnbReleaseArchitectures comes from completed image and language inventory.",
+                  "var cnbReleaseArchitectures = map[string][]string{"])
+    for language in LANGUAGES:
+        lines.append("\t" + json.dumps(language) + ": {" + ", ".join(json.dumps(arch) for arch in sorted(manifest["language_architectures"][language])) + "},")
+    lines.extend(["}", "", "// CNBArchitectures returns a copy of the language's verified target architectures.",
+                  "func CNBArchitectures(language string) []string {",
+                  "\treturn append([]string{}, cnbReleaseArchitectures[language]...)", "}", "",
+                  "// SupportsCNBArchitecture never guesses support for an unknown language or target.",
+                  "func SupportsCNBArchitecture(language, architecture string) bool {",
+                  "\tfor _, supported := range cnbReleaseArchitectures[language] {",
+                  "\t\tif supported == architecture { return true }", "\t}", "\treturn false", "}", ""])
     source = subprocess.run(["gofmt"], input="\n".join(lines), text=True, capture_output=True, check=True).stdout
     return {GENERATED_PATH: source}
 

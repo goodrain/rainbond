@@ -78,22 +78,53 @@ def stable_release(repository):
     return latest_stable([item['tag_name']])
 
 
-def pin_image(reference):
+def image_architectures(reference):
+    """Read real Linux architectures from a pinned index or single image config."""
+    if not isinstance(reference, str) or '@' not in reference or not DIGEST.fullmatch(reference.rsplit('@', 1)[1]):
+        raise ValueError('image architecture discovery requires a pinned SHA256 digest')
+    manifest = json.loads(run(['crane', 'manifest', reference]))
+    if not isinstance(manifest, dict):
+        raise ValueError('invalid image manifest')
+    if 'manifests' in manifest:
+        descriptors = manifest['manifests']
+        if not isinstance(descriptors, list) or not descriptors:
+            raise ValueError('image index must contain platform manifests')
+        arches = {item.get('platform', {}).get('architecture') for item in descriptors
+                  if isinstance(item, dict) and item.get('platform', {}).get('os') == 'linux'
+                  and item.get('platform', {}).get('architecture') in ('amd64', 'arm64')}
+    else:
+        if manifest.get('schemaVersion') != 2 or not isinstance(manifest.get('config'), dict) or not isinstance(manifest.get('layers'), list):
+            raise ValueError('single image must have a verifiable image config')
+        config = json.loads(run(['crane', 'config', reference]))
+        if not isinstance(config, dict) or config.get('os') != 'linux' or config.get('architecture') not in ('amd64', 'arm64'):
+            raise ValueError('single image config does not declare a supported Linux architecture')
+        arches = {config['architecture']}
+    if not arches:
+        raise ValueError('image has no verified supported Linux architecture')
+    return sorted(arches)
+
+
+def pin_image(reference, required_architectures=('amd64', 'arm64')):
+    required = set(required_architectures)
+    if not required or not required <= {'amd64', 'arm64'}:
+        raise ValueError('required image architectures must be an explicit supported nonempty set')
     digest = run(['crane', 'digest', reference])
     if not DIGEST.fullmatch(digest):
         raise ValueError(f'invalid image digest: {reference}')
+    if '@' in reference and reference.rsplit('@', 1)[1] != digest:
+        raise ValueError('image digest differs from its fixed reference')
     pinned = reference.split('@')[0] + '@' + digest
-    manifest = json.loads(run(['crane', 'manifest', pinned]))
-    arches = {item.get('platform', {}).get('architecture') for item in manifest.get('manifests', [])
-              if item.get('platform', {}).get('os') == 'linux'}
-    if not {'amd64', 'arm64'} <= arches:
-        raise ValueError(f'image must support both linux/amd64 and linux/arm64: {reference}')
+    arches = set(image_architectures(pinned))
+    if not required <= arches:
+        platforms = ' and '.join('linux/' + arch for arch in sorted(required))
+        raise ValueError(f'image must support {platforms}: {reference}')
     return pinned
 
 
-def latest_image(repository):
+def latest_image(repository, required_architectures=('amd64', 'arm64')):
     version = latest_stable(run(['crane', 'ls', repository]).splitlines())
-    return {'version': version.removeprefix('v'), 'image': pin_image(repository + ':' + version)}
+    image = pin_image(repository + ':' + version, required_architectures=required_architectures)
+    return {'version': version.removeprefix('v'), 'image': image, 'architectures': image_architectures(image)}
 
 
 def resolve(args):
@@ -120,10 +151,18 @@ def resolve(args):
     run_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-run']).splitlines())
     base = latest_stable(build_tags & run_tags)
     lock['base'] = {kind: pin_image(f'docker.io/paketobuildpacks/ubuntu-noble-{kind}:{base}') for kind in ('build', 'run')}
-    php = latest_image('docker.io/paketobuildpacks/builder-jammy-full')
+    php = latest_image('docker.io/paketobuildpacks/builder-jammy-full', required_architectures=('amd64',))
     metadata = json.loads(json.loads(run(['crane', 'config', '--platform', 'linux/amd64', php['image']]))['config']['Labels']['io.buildpacks.builder.metadata'])
     php_run = metadata['stack']['runImage']['image'] if 'stack' in metadata else metadata['runImages'][0]['image']
-    lock['php'] = {'builder': php['image'], 'run': pin_image(php_run)}
+    php_run_image = pin_image(php_run, required_architectures=php['architectures'])
+    lock['php'] = {'builder': php['image'], 'run': php_run_image, 'architectures': php['architectures']}
+    for arch in php['architectures']:
+        if arch == 'amd64':
+            continue
+        other = json.loads(json.loads(run(['crane', 'config', '--platform', 'linux/' + arch, php['image']]))['config']['Labels']['io.buildpacks.builder.metadata'])
+        other_run = other['stack']['runImage']['image'] if 'stack' in other else other['runImages'][0]['image']
+        if pin_image(other_run, required_architectures=php['architectures']) != php_run_image:
+            raise ValueError('PHP Builder architectures do not share one verified Run image')
     lock['lifecycle'] = {'version': stable_release('buildpacks/lifecycle').removeprefix('v')}
     # Pin the lifecycle image digest too; builder create receives this fixed image through its cache.
     lock['lifecycle']['image'] = pin_image('docker.io/buildpacksio/lifecycle:' + lock['lifecycle']['version'])
@@ -240,7 +279,7 @@ def ensure_source(source, destination):
         raise ValueError('source commit differs from lock')
 
 
-def copy_image(source, target):
+def copy_image(source, target, required_architectures=('amd64', 'arm64')):
     try:
         existing = run(['crane', 'digest', target])
     except subprocess.CalledProcessError as error:
@@ -250,7 +289,7 @@ def copy_image(source, target):
     else:
         if existing != source.split('@')[-1]:
             raise ValueError(f'refusing to overwrite image {target}')
-    return pin_image(target)
+    return pin_image(target, required_architectures=required_architectures)
 
 
 def package_buildpack(source, target, version):
@@ -406,8 +445,8 @@ def build(args):
     (node / 'package.toml').write_text(toml_text(package))
     node_image = package_buildpack(node, registry + '/nodejs:' + tag, version)
     images = {'run': copy_image(lock['base']['run'], registry + '/ubuntu-noble-run:' + tag),
-              'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag),
-              'php_builder': copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag)}
+              'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag, required_architectures=lock['php']['architectures']),
+              'php_builder': copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag, required_architectures=lock['php']['architectures'])}
     images['buildkit'] = lock['buildkit']['image']
     builder = work / 'builder' / 'builders/builder/builder.toml'
     config = tomllib.loads(builder.read_text())
@@ -429,9 +468,12 @@ def build(args):
     require_new_image(target)
     run(['pack', 'builder', 'create', target, '--config', builder, '--target', 'linux/amd64', '--target', 'linux/arm64', '--publish'])
     images['builder'] = pin_image(target)
+    actual_image_architectures = {name: image_architectures(image) for name, image in images.items()}
     roots = {}
     for arch in ('amd64', 'arm64'):
         for kind in ('builder', 'php_builder'):
+            if arch not in actual_image_architectures[kind]:
+                continue
             key = arch if kind == 'builder' else arch + '-php'
             root = work / 'metadata' / key
             archive = work / (key + '-rootfs.tar')
@@ -461,7 +503,7 @@ def build(args):
         'checksum': pnpm['checksum'], 'sha256': '', 'path': urllib.parse.urlsplit(pnpm['uri']).path.lstrip('/'),
         'architectures': ['amd64', 'arm64'], 'buildpack': 'goodrain/pnpm-install'})
     manifest.update({'schema_version': 1, 'release': lock['release'], 'snapshot': expected, 'sources': lock['sources'],
-                     'images': images, 'lock_sha256': sha256(args.lock), 'tools': lock['tools'],
+                     'images': images, 'image_architectures': actual_image_architectures, 'lock_sha256': sha256(args.lock), 'tools': lock['tools'],
                      'package_managers': {'pnpm': pnpm},
                      'buildkit': lock['buildkit'],
                      'offline_requirements': ['Private npm registry for application dependencies and requested pnpm overrides',
@@ -533,10 +575,14 @@ def summary(args):
         lines.append('| ' + ' | '.join([language, ', '.join(sorted(after, key=numeric)), ', '.join(sorted(after - before, key=numeric)) or '—',
                                       ', '.join(sorted(before - after, key=numeric)) or '—', default]) + ' |')
     lines += ['', f"Nginx buildpack: `{current['nginx_buildpack_version']}`", '',
-              'Candidate smoke builds passed on amd64 and arm64 for Java, Go, Python, .NET, PHP, npm, yarn, pnpm and Nginx.', '',
+              'Candidate smoke builds passed for each language only on its supported architectures; unsupported combinations are skipped and not counted as passed.', '',
               'Merge the matching Console source update, run full prerelease E2E on merged commits, then run release. The two publication approvals remain required.', '',
               'Updating the platform changes future builds. Existing application images require a rebuild and deployment to receive runtime security fixes.', '',
               'Offline packages include the CNB environment and declared runtime dependencies. Application npm/Maven/pip/Go/NuGet dependencies still require configured internal sources.']
+    lines += ['', 'Language architecture scope from the actual Builder inventory:', '', '| Language | Supported architectures |', '|---|---|']
+    for language in sorted(current['languages']):
+        arches = current.get('language_architectures', {}).get(language, [])
+        lines.append('| ' + language + ' | ' + (', '.join(arches) or 'unverified') + ' |')
     if current.get('buildpack_updates'):
         lines += ['', 'Embedded buildpacks with newer upstream releases (review composite compatibility before replacing):', '',
                   '| Buildpack | Selected | Latest stable |', '|---|---|---|']

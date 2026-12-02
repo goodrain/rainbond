@@ -69,6 +69,36 @@ def fixtures(languages):
     }
 
 
+
+FIXTURE_LANGUAGES = {"go": "golang", "npm": "nodejs", "pnpm": "nodejs", "yarn": "nodejs", "nginx": "nodejs"}
+
+
+def select_fixtures(manifest, architecture):
+    if architecture not in ("amd64", "arm64"):
+        raise ValueError('unknown smoke target architecture')
+    scope = manifest.get('language_architectures')
+    if not isinstance(scope, dict) or set(scope) != set(manifest['languages']):
+        raise ValueError('smoke requires actual language architecture inventory')
+    selected = {}
+    for name, fixture in fixtures(manifest['languages']).items():
+        language = FIXTURE_LANGUAGES.get(name, name)
+        supported = scope.get(language)
+        if (not isinstance(supported, list) or not supported
+                or any(arch not in ('amd64', 'arm64') for arch in supported)
+                or len(set(supported)) != len(supported)):
+            raise ValueError('invalid language architecture support')
+        if architecture in supported:
+            selected[name] = fixture
+        else:
+            message = f"Skipped {language.upper()} smoke on {architecture}: not supported by this release's actual builder inventory; supported: {', '.join(supported)}."
+            print(message)
+            if os.environ.get('GITHUB_STEP_SUMMARY'):
+                with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                    summary.write(message + '\n')
+    if not selected:
+        raise ValueError('no verified language fixtures support this architecture')
+    return selected
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', required=True)
@@ -76,7 +106,7 @@ def main():
     parser.add_argument('--scanner', required=True, help='digest-pinned scanner from the dependency lock')
     args = parser.parse_args()
     manifest = json.loads(Path(args.manifest).read_text())
-    for name, (files, env) in fixtures(manifest['languages']).items():
+    for name, (files, env) in select_fixtures(manifest, args.architecture).items():
         with tempfile.TemporaryDirectory() as tmp:
             for relative, contents in files.items():
                 path = Path(tmp) / relative

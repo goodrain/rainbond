@@ -20,7 +20,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def pinned(reference):
+def pinned(reference, **kwargs):
     return reference.split('@')[0] + '@sha256:' + 'a' * 64
 
 
@@ -45,6 +45,8 @@ def manifest_fixture(root):
                 'images': {key: pinned('registry.example.invalid/rainbond/' + key + ':1')
                            for key in ('builder', 'run', 'php_builder', 'php_run')},
                 'languages': languages(), 'nginx_buildpack_version': '1.3.8',
+                'image_architectures': {key: ['amd64'] if key.startswith('php_') else ['amd64', 'arm64'] for key in ('builder', 'run', 'php_builder', 'php_run')},
+                'language_architectures': {key: ['amd64'] if key == 'php' else ['amd64', 'arm64'] for key in languages()},
                 'lock_sha256': release.sha256(lock_path), 'sources': {}, 'buildpacks': [], 'smoke_architectures': ['amd64', 'arm64'],
                 'dependency_mirror': 'https://buildpack.example.invalid/cnb/releases/' + snapshot + '/dependencies',
                 'artifacts': [{'id': 'node', 'version': '22.22.0', 'buildpack': 'paketo-buildpacks/node-engine@8.0.2', 'uri': 'https://downloads.example.com/node/engine.tgz', 'architectures': ['amd64', 'arm64'], 'path': 'node/engine.tgz', 'sha256': digest(resource)}], 'packages': []}
@@ -111,7 +113,8 @@ class OrchestrationTests(unittest.TestCase):
                     return json.dumps({'config': {'Labels': {'io.buildpacks.builder.metadata': json.dumps(metadata)}}})
                 raise AssertionError('unexpected command: ' + str(command))
             with patch.object(release, 'HERE', root), patch.object(release, 'request_json', request), \
-                    patch.object(release, 'run', run), patch.object(release, 'pin_image', side_effect=pinned):
+                    patch.object(release, 'run', run), patch.object(release, 'pin_image', side_effect=pinned), \
+                    patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']):
                 release.resolve(args)
             lock = json.loads(args.output.read_text())
             self.assertEqual(lock['sources']['nodejs']['commit'], '1' * 40)
@@ -152,6 +155,7 @@ class OrchestrationTests(unittest.TestCase):
                 'tools': {'govulncheck': {'module': 'golang.org/x/vuln/cmd/govulncheck', 'version': 'v1.1.4'}}, 'preparer_sha256': {},
                 'pnpm': {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128},
                 'policy': {'defaults': defaults, 'platform_api': '0.13'}}
+        lock['php']['architectures'] = ['amd64']
         lock['snapshot'] = release.snapshot_id(lock)
         lock_path = root / 'lock.json'
         release.write_json(lock_path, lock)
@@ -222,10 +226,13 @@ class OrchestrationTests(unittest.TestCase):
             return pinned(target)
         stack = [patch.object(release, 'ensure_source', ensure_source), patch.object(release, 'run', run),
                  patch.object(release, 'package_buildpack', side_effect=package_buildpack),
-                 patch.object(release, 'copy_image', side_effect=lambda source, target: pinned(target)),
-                 patch.object(release, 'pin_image', side_effect=pinned), patch.object(release, 'extract_metadata', extract),
+                 patch.object(release, 'copy_image', side_effect=lambda source, target, **kwargs: pinned(target)),
+                 patch.object(release, 'pin_image', side_effect=pinned),
+                 patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']),
+                 patch.object(release, 'extract_metadata', extract),
                  patch.object(release, 'archive_images', archive),
                  patch.object(inventory, 'inspect_roots', return_value={'schema_version': 1, 'buildpacks': [], 'languages': result_languages,
+                                                                       'language_architectures': {key: ['amd64'] if key == 'php' else ['amd64', 'arm64'] for key in result_languages},
                                                                        'nginx_buildpack_version': '1.3.8', 'artifacts': []}),
                  patch.object(inventory, 'download_artifacts'), patch.object(inventory, 'bundle_artifacts', bundle)]
         return stack, commands, sources, bundles
@@ -250,7 +257,10 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual([v['version'] for v in result['languages']['nodejs'] if v['default']], ['22.22.0'])
             self.assertIn('/releases/' + lock['snapshot'] + '/dependencies', result['dependency_mirror'])
             exports = [command for command in commands if command[:2] == ['crane', 'export']]
-            self.assertEqual(len(exports), 4)
+            self.assertEqual(len(exports), 3)
+            self.assertNotIn('arm64-php', [Path(command[-1]).stem for command in exports])
+            self.assertEqual(result['image_architectures']['php_builder'], ['amd64'])
+            self.assertEqual(result['language_architectures']['php'], ['amd64'])
             self.assertEqual({command[command.index('--platform') + 1] for command in exports}, {'linux/amd64', 'linux/arm64'})
             creation = next(command for command in commands if command[:3] == ['pack', 'builder', 'create'])
             self.assertIn('linux/amd64', creation)

@@ -24,6 +24,8 @@ def fixture():
                       "golang": [{"version": "1.25", "default": True}],
                       "dotnet": [{"version": "8.0", "default": True}],
                       "php": [{"version": "8.3", "default": True}]},
+        "language_architectures": {language: (["amd64"] if language == "php" else ["amd64", "arm64"]) for language in platform.LANGUAGES},
+        "image_architectures": {role: (["amd64"] if role == "php_builder" else ["amd64", "arm64"]) for role in platform.IMAGE_CONSTANTS},
         "nginx_buildpack_version": "1.3.8",
     }
 
@@ -106,6 +108,33 @@ class PlatformReleaseTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 platform.apply_manifest(fixture(), root, check=True)
             self.assertEqual("drift", path.read_text())
+
+    def test_architectures_are_generated_from_actual_language_inventory(self):
+        manifest = fixture()
+        source = platform.generate_files(manifest)[platform.GENERATED_PATH]
+        self.assertIn('CNBArchitectures(language string)', source)
+        self.assertIn('SupportsCNBArchitecture(language, architecture string)', source)
+        self.assertRegex(source, r'"php":\s*\{"amd64"\}')
+        manifest["language_architectures"]["java"] = ["amd64"]
+        source = platform.generate_files(manifest)[platform.GENERATED_PATH]
+        self.assertRegex(source, r'"java":\s*\{"amd64"\}')
+
+    def test_rejects_missing_ambiguous_or_unavailable_architecture_evidence(self):
+        for change in ('missing', 'unknown', 'duplicate', 'unavailable', 'empty'):
+            with self.subTest(change=change):
+                manifest = fixture()
+                if change == 'missing':
+                    del manifest['language_architectures']
+                elif change == 'unknown':
+                    manifest['language_architectures']['java'] = ['riscv64']
+                elif change == 'duplicate':
+                    manifest['language_architectures']['java'] = ['amd64', 'amd64']
+                elif change == 'empty':
+                    manifest['language_architectures']['java'] = []
+                else:
+                    manifest['language_architectures']['php'] = ['amd64', 'arm64']
+                with self.assertRaisesRegex(ValueError, 'architecture'):
+                    platform.generate_files(manifest)
 
     def test_load_rejects_duplicate_keys(self):
         with tempfile.TemporaryDirectory() as folder:

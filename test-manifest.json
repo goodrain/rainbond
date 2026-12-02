@@ -3848,6 +3848,42 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.architecture-catalog",
+      "title": "Immutable CNB language architecture inventory",
+      "title_zh": "Immutable CNB language architecture inventory",
+      "interface_type": "package_function",
+      "interface": "util/constants.SupportsCNBArchitecture",
+      "code_paths": [
+        "util/constants/cnb_release_generated.go"
+      ],
+      "tests": [
+        {
+          "path": "util/constants/cnb_architectures_test.go",
+          "selector": "TestCNBArchitectureCatalogIsImmutableAndRejectsUnknowns"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-release.architecture-guard",
+      "title": "Reject unsupported CNB language target architectures",
+      "title_zh": "Reject unsupported CNB language target architectures",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb.applyVersionPolicy",
+      "code_paths": [
+        "builder/build/cnb/version_policy.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/architecture_policy_test.go",
+          "selector": "TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.catalog-seeds",
       "title": "Seed and retire database CNB versions against the generated release catalog",
       "title_zh": "Seed and retire database CNB versions against the generated release catalog",
@@ -3865,6 +3901,28 @@
         {
           "path": "db/mysql/mysql_long_version_test.go",
           "selector": "TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-release.language-architecture-api",
+      "title": "Expose actual target architectures without changing language record shape",
+      "title_zh": "Expose actual target architectures without changing language record shape",
+      "interface_type": "view_endpoint",
+      "interface": "GET /v2/cluster/langVersion",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_lang_architecture_test.go",
+          "selector": "TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence"
+        },
+        {
+          "path": "api/controller/cluster_lang_architecture_test.go",
+          "selector": "TestLanguageVersionResponsesPreserveNilAndEmptyLists"
         }
       ],
       "test_type": "regression",
@@ -8765,6 +8823,25 @@
         {
           "path": "builder/sources/registry/manifest_test.go",
           "selector": "TestManifestExistsAcceptsOCIManifestTypes"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-architectures",
+      "title": "Discover actual PHP image architectures without weakening Noble architecture requirements",
+      "title_zh": "Discover actual PHP image architectures without weakening Noble architecture requirements",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.py",
+      "code_paths": [
+        "hack/cnb-release/release.py",
+        "hack/cnb-release/inventory.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/architecture_test.py",
+          "selector": "ArchitectureTests"
         }
       ],
       "test_type": "regression",
