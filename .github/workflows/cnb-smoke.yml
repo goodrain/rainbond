@@ -1,0 +1,105 @@
+name: cnb-smoke
+
+on:
+  workflow_call:
+    inputs:
+      lock:
+        required: true
+        type: string
+      manifest:
+        required: true
+        type: string
+      architecture:
+        required: true
+        type: string
+      runner:
+        required: true
+        type: string
+    outputs:
+      payload:
+        description: Native architecture application smoke and scan result
+        value: ${{ jobs.smoke.outputs.payload }}
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    environment: release-v6
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 180
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free unused hosted-runner SDKs
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore lock, manifest and native runner contract
+        id: lock
+        env:
+          LOCK: ${{ inputs.lock }}
+          MANIFEST: ${{ inputs.manifest }}
+          ARCHITECTURE: ${{ inputs.architecture }}
+          RUNNER_LABEL: ${{ inputs.runner }}
+        run: |
+          set -euo pipefail
+          case "$ARCHITECTURE/$RUNNER_LABEL/$(uname -m)" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) echo '::error::smoke must run on its native standard hosted runner'; exit 1 ;; esac
+          CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/lock.json"
+          CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/manifest.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-smoke-docker" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import json, os
+          lock = json.load(open(os.environ['RUNNER_TEMP']+'/lock.json'))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('go='+lock['go_version']+'\n')
+          PY
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.lock.outputs.go }}
+      - name: Install locked build and inspection tools
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          lock = json.load(open(os.environ['RUNNER_TEMP']+'/lock.json'))
+          for name in ('pack', 'crane'):
+              tool = lock['tools'][name]
+              subprocess.run(['go','install',tool['module']+'@'+tool['version']],check=True)
+          PY
+      - name: Authenticate candidate registry reads
+        env:
+          REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME || secrets.DOCKER_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD || secrets.DOCKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REGISTRY_USERNAME" ] && [ -n "$REGISTRY_PASSWORD" ]; then
+            host=$(python3 -c 'import json,os; print(json.load(open(os.environ["RUNNER_TEMP"]+"/lock.json"))["registry"].split("/")[0])')
+            printf '%s' "$REGISTRY_PASSWORD" | docker login "$host" --username "$REGISTRY_USERNAME" --password-stdin
+          fi
+      - name: Scan environment images and build/run/scan the native applications
+        env:
+          ARCHITECTURE: ${{ inputs.architecture }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess
+          lock = json.load(open(os.environ['RUNNER_TEMP']+'/lock.json'))
+          manifest = json.load(open(os.environ['RUNNER_TEMP']+'/manifest.json'))
+          for image in manifest['images'].values():
+              subprocess.run(['docker','run','--rm','-v','/var/run/docker.sock:/var/run/docker.sock',
+                  '-v',os.environ['DOCKER_CONFIG']+':/root/.docker:ro',lock['scanner'],
+                  'image','--platform','linux/'+os.environ['ARCHITECTURE'],'--exit-code','1',
+                  '--ignore-unfixed','--severity','HIGH,CRITICAL',image],check=True)
+          PY
+          scanner=$(python3 -c 'import json,os;print(json.load(open(os.environ["RUNNER_TEMP"]+"/lock.json"))["scanner"])')
+          python3 hack/cnb-release/smoke.py --manifest "$RUNNER_TEMP/manifest.json" --architecture "$ARCHITECTURE" --scanner "$scanner"
+      - name: Pass the small native verification result
+        id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+      - name: Remove temporary registry credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-smoke-docker/config.json"

@@ -1,6 +1,7 @@
 name: pr-ci-build
 
 on:
+  workflow_dispatch:
   pull_request:
     types: [opened, edited, synchronize, labeled, unlabeled]
 
@@ -28,8 +29,16 @@ jobs:
       - name: Check test manifest
         run: make test-manifest-check
 
+      - name: Set up Python for release automation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Test release automation
         run: python3 -m unittest discover -s hack/release -p '*_test.py'
+
+      - name: Test CNB release preparation and hosted handoffs
+        run: python3 -m unittest discover -s hack/cnb-release -p '*_test.py'
 
   rainbond:
     needs: unit-test
