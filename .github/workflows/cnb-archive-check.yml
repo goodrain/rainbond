@@ -23,7 +23,7 @@ jobs:
       - name: Checkout the fixed product implementation under diagnosis
         uses: actions/checkout@v4
         with:
-          ref: 3e228ac531014df722323de8537b83cf4fcd89ca
+          ref: codex/cnb-architecture-compatibility
           persist-credentials: false
           fetch-depth: 1
       - uses: actions/setup-python@v5
@@ -80,7 +80,7 @@ jobs:
           # The additional tag is only a destination annotation. Digest-pinned
           # docker transports should resolve the object independently of it.
           child_reference = repo + ':' + tag + '-diagnostic-amd64@' + child_digest
-          (work / 'fixed-inputs.json').write_text(json.dumps({'source_commit':'3e228ac531014df722323de8537b83cf4fcd89ca','index':index_reference,'single_manifest':child_reference,'index_media_type':index.get('mediaType'),'child_media_type':child.get('mediaType')}, indent=2)+'\n')
+          (work / 'fixed-inputs.json').write_text(json.dumps({'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'index':index_reference,'single_manifest':child_reference,'index_media_type':index.get('mediaType'),'child_media_type':child.get('mediaType')}, indent=2)+'\n')
           print('Fixed public index:', index_digest)
           print('Fixed linux/amd64 manifest:', child_digest)
 
@@ -168,14 +168,14 @@ jobs:
           (work / 'consumer-inputs.json').write_text(json.dumps(consumers, indent=2)+'\n')
           (work / 'results.json').write_text(json.dumps(records, indent=2)+'\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
-              summary.write('### Real CNB archive diagnostic\n\nFixed source: `3e228ac531014df722323de8537b83cf4fcd89ca`\n\n')
+              summary.write('### Real CNB archive diagnostic\n\nFixed source: `'+subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()+'`\n\n')
               summary.write('Index: `'+index_digest+'`; amd64 manifest: `'+child_digest+'`.\n\n')
               for record in records:
                   summary.write('- '+record['case']+': **'+record['status']+'**'+(' — '+record['reason'] if record.get('reason') else '')+'\n')
               summary.write('\nThe canonical-source control is diagnostic only; it does not replace or alter product code.\n')
           print(json.dumps(records, indent=2))
           if failures:
-              raise SystemExit('unchanged product archive compatibility failed: '+', '.join(failures))
+              raise SystemExit('product archive compatibility failed: '+', '.join(failures))
           PY
       - name: Import successful product archives using an isolated existing containerd
         if: always() && steps.archive.outcome != 'skipped'

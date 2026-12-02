@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 3e228ac531014df722323de8537b83cf4fcd89ca
+          ref: codex/cnb-architecture-compatibility
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -61,7 +61,7 @@ jobs:
               statuses=re.findall(r'(?i)(?:status(?:\s*code)?|http(?:\s*code)?)\W{0,6}([1-5][0-9]{2})',message)
               print('New probe object stat categories:',categories,'HTTP:',statuses)
           try:
-              release.run([client,'cp',source,destination,*options])
+              release.upload_verified(source,destination,client)
               release.run([client,'cp',destination,readback,*options])
           except subprocess.CalledProcessError as error:
               message=(error.output or '')+(error.stderr or '')
