@@ -211,6 +211,30 @@ def verify_lifecycle_architecture(archive, architecture):
         raise ValueError('lifecycle archive is missing its executable binaries')
 
 
+def verify_lifecycle_api(image, architecture, required):
+    # Pack records the lifecycle descriptor in this standard image label; it
+    # does not embed lifecycle.toml in the finished Builder filesystem.
+    if not isinstance(image, str) or '@' not in image or not DIGEST.fullmatch(image.rsplit('@', 1)[1]):
+        raise ValueError('lifecycle API validation requires a pinned image digest')
+    config = json.loads(run(['crane', 'config', '--platform', 'linux/' + architecture, image]))
+    if not isinstance(config, dict) or config.get('os') != 'linux' or config.get('architecture') != architecture:
+        raise ValueError('lifecycle Builder config differs from linux/' + architecture)
+    metadata = config
+    for field in ('config', 'Labels', 'io.buildpacks.builder.metadata'):
+        if not isinstance(metadata, dict) or field not in metadata:
+            raise ValueError('Builder lifecycle metadata label is missing or invalid')
+        metadata = metadata[field]
+    if not isinstance(metadata, str):
+        raise ValueError('Builder lifecycle metadata label must contain JSON')
+    supported = json.loads(metadata)
+    for field in ('lifecycle', 'apis', 'platform', 'supported'):
+        if not isinstance(supported, dict) or field not in supported:
+            raise ValueError('Builder lifecycle platform API metadata is missing or invalid')
+        supported = supported[field]
+    if not isinstance(supported, list) or any(not isinstance(api, str) for api in supported) or required not in supported:
+        raise ValueError('selected lifecycle does not support Rainbond platform API')
+
+
 def latest_image(repository, required_architectures=('amd64', 'arm64')):
     version = latest_stable(run(['crane', 'ls', repository]).splitlines())
     image = pin_image(repository + ':' + version, required_architectures=required_architectures)
@@ -476,23 +500,27 @@ def _package_source_file(source, path):
     return resolved
 
 
-def package_buildpack(source, target, version):
-    require_new_image(target)
+def package_buildpack(source, target, version, *, expected_id, allowed_dependencies=()):
     source = Path(source).resolve(strict=True)
     for name in ('buildpack.toml', 'package.toml'):
         path = source / name
         if path.is_symlink() or not _package_source_file(source, path).is_file():
             raise ValueError('buildpack package metadata must be regular files, not links')
     recipe = tomllib.loads((source / 'buildpack.toml').read_text())
+    if not isinstance(recipe.get('buildpack'), dict) or recipe['buildpack'].get('id') != expected_id:
+        raise ValueError('buildpack identity differs from its locked provider')
     recipe['buildpack']['version'] = version
     config = tomllib.loads((source / 'package.toml').read_text())
     dependencies = config.get('dependencies', [])
-    if recipe['buildpack']['id'] in ('goodrain/pnpm-install', 'goodrain/pnpm-start') and dependencies:
+    if expected_id in ('goodrain/pnpm-install', 'goodrain/pnpm-start') and dependencies:
         raise ValueError('PNPM leaf packages must not declare dependencies')
     if (not isinstance(dependencies, list) or any(not isinstance(item, dict)
             or not isinstance(item.get('uri'), str) or not item['uri'].startswith('docker://')
             or not IMAGE.fullmatch(item['uri'].removeprefix('docker://')) for item in dependencies)):
         raise ValueError('buildpack dependencies must be pinned Docker image references')
+    uris = [item['uri'] for item in dependencies]
+    if len(uris) != len(set(allowed_dependencies)) or set(uris) != set(allowed_dependencies):
+        raise ValueError('buildpack package differs from its locked dependencies')
     patterns = recipe.get('metadata', {}).get('include-files', ['buildpack.toml'])
     if not isinstance(patterns, list) or any(not isinstance(pattern, str) or not pattern
             or PurePosixPath(pattern).is_absolute() or '..' in PurePosixPath(pattern).parts
@@ -527,6 +555,7 @@ def package_buildpack(source, target, version):
         (staging / 'buildpack.toml').write_text(toml_text(recipe))
         config['buildpack']['uri'] = '.'
         (staging / 'package.toml').write_text(toml_text(config))
+        require_new_image(target)
         run(['pack', 'buildpack', 'package', target, '--config', str(staging / 'package.toml'), '--publish'], cwd=staging)
     return pin_image(target)
 
@@ -687,13 +716,14 @@ def build(args):
         (work / (name + '-modules.json')).write_text(run([*container, 'go', 'list', '-m', '-u', '-json', 'all']))
         run([*container, 'bash', 'scripts/build.sh', '--target', 'linux/amd64', '--target', 'linux/arm64'])
         target = registry + '/' + name + ':' + tag
-        pins[name] = {'version': version, 'image': package_buildpack(source, target, version)}
+        pins[name] = {'version': version, 'image': package_buildpack(source, target, version, expected_id='goodrain/' + name)}
     node = work / 'nodejs'
     version = tomllib.loads((node / 'buildpack.toml').read_text())['buildpack']['version'].split('-')[0] + '-rainbond.' + expected
     recipe, package = rewrite_node(tomllib.loads((node / 'buildpack.toml').read_text()), tomllib.loads((node / 'package.toml').read_text()), pins, version)
     (node / 'buildpack.toml').write_text(toml_text(recipe))
     (node / 'package.toml').write_text(toml_text(package))
-    node_image = package_buildpack(node, registry + '/nodejs:' + tag, version)
+    node_image = package_buildpack(node, registry + '/nodejs:' + tag, version, expected_id='paketo-buildpacks/nodejs',
+                                   allowed_dependencies=[item['uri'] for item in package['dependencies']])
     images = {'run': copy_image(lock['base']['run'], registry + '/ubuntu-noble-run:' + tag),
               'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag, required_architectures=lock['php']['architectures']),
               'php_builder': copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag, required_architectures=lock['php']['architectures'])}
@@ -724,6 +754,7 @@ def build(args):
             archive = work / (key + '-rootfs.tar')
             run(['crane', 'export', '--platform', 'linux/' + arch, images[kind], archive])
             verify_lifecycle_architecture(archive, arch)
+            verify_lifecycle_api(images[kind], arch, lock['policy']['platform_api'])
             extract_metadata(archive, root)
             archive.unlink()
             roots[key] = root
@@ -754,12 +785,6 @@ def build(args):
                                               'Private Maven/Gradle, pip, Go and NuGet sources for application dependencies'],
                      'dependency_mirror': lock['public_base'] + '/releases/' + expected + '/dependencies'})
     manifest['languages'] = apply_defaults(manifest['languages'], lock['policy']['defaults'])
-    # Check lifecycle platform API before producing anything releasable.
-    for root in roots.values():
-        lifecycle = tomllib.loads((root / 'cnb/lifecycle/lifecycle.toml').read_text())
-        supported = lifecycle.get('api', {}).get('platform', {}).get('supported', [])
-        if lock['policy']['platform_api'] not in supported:
-            raise ValueError('selected lifecycle does not support Rainbond platform API')
     if getattr(args, 'images_only', False):
         write_json(args.output, manifest)
         return

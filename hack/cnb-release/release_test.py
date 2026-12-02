@@ -15,6 +15,33 @@ import release
 
 # capability_id: rainbond.release.cnb-snapshot
 class SnapshotTests(unittest.TestCase):
+    def test_lifecycle_platform_api_uses_each_fixed_image_config_metadata(self):
+        image = 'registry.example.invalid/builder:1@sha256:' + 'a' * 64
+        metadata = {'lifecycle': {'version': '0.21.30', 'api': {'platform': '0.7'},
+                                 'apis': {'platform': {'supported': ['0.7', '0.13', '0.15']}}}}
+        config = {'os': 'linux', 'architecture': 'arm64',
+                  'config': {'Labels': {'io.buildpacks.builder.metadata': json.dumps(metadata)}}}
+        with patch.object(release, 'run', return_value=json.dumps(config)) as run:
+            release.verify_lifecycle_api(image, 'arm64', '0.13')
+        run.assert_called_once_with(['crane', 'config', '--platform', 'linux/arm64', image])
+
+    def test_lifecycle_platform_api_rejects_missing_malformed_and_incompatible_metadata(self):
+        image = 'registry.example.invalid/builder:1@sha256:' + 'a' * 64
+        for metadata in [None, 'not-json', json.dumps([]), json.dumps({'lifecycle': None}),
+                         json.dumps({'lifecycle': {'api': {'platform': '0.13'}}}),
+                         *[json.dumps({'lifecycle': {'apis': {'platform': {'supported': supported}}}})
+                           for supported in (None, '0.13', ['0.14'], ['0.13', 14])]]:
+            with self.subTest(metadata=metadata):
+                config = {'os': 'linux', 'architecture': 'amd64',
+                          'config': {'Labels': {'io.buildpacks.builder.metadata': metadata}}}
+                with patch.object(release, 'run', return_value=json.dumps(config)), self.assertRaises(ValueError):
+                    release.verify_lifecycle_api(image, 'amd64', '0.13')
+        for os_name, arch in [('linux', 'amd64'), ('windows', 'arm64')]:
+            config = {'os': os_name, 'architecture': arch}
+            with self.subTest(os=os_name, arch=arch), patch.object(release, 'run', return_value=json.dumps(config)), \
+                    self.assertRaisesRegex(ValueError, 'config'):
+                release.verify_lifecycle_api(image, 'arm64', '0.13')
+
     def test_builder_assembly_pins_each_lifecycle_platform_and_combines_verified_children(self):
         self._builder_assembly_case()
 
@@ -297,7 +324,7 @@ class SnapshotTests(unittest.TestCase):
                 with patch.object(release, 'require_new_image'), patch.object(release, 'run') as command, \
                         patch.object(release, 'pin_image') as pin:
                     with self.assertRaisesRegex(ValueError, 'unsafe|outside|relative|contain|link'):
-                        release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1')
+                        release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1', expected_id='goodrain/pnpm-install')
                     command.assert_not_called()
                     pin.assert_not_called()
 
@@ -323,7 +350,7 @@ class SnapshotTests(unittest.TestCase):
                 self.assertEqual(tomllib.loads((staging / 'buildpack.toml').read_text())['buildpack']['version'], '1.0.1')
             with patch.object(release, 'require_new_image'), patch.object(release, 'run', side_effect=package) as command, \
                     patch.object(release, 'pin_image', return_value='pinned-result'):
-                self.assertEqual(release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1'), 'pinned-result')
+                self.assertEqual(release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1', expected_id='goodrain/pnpm-install'), 'pinned-result')
                 command.assert_called_once()
 
     def test_pnpm_leaf_packages_cannot_add_unlocked_or_local_dependencies(self):
@@ -336,8 +363,38 @@ class SnapshotTests(unittest.TestCase):
                     (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'}, 'dependencies': [{'uri': dependency}]}))
                     with patch.object(release, 'require_new_image'), patch.object(release, 'run') as command, patch.object(release, 'pin_image'):
                         with self.assertRaisesRegex(ValueError, 'leaf.*dependencies'):
-                            release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1')
+                            release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1', expected_id=provider)
                         command.assert_not_called()
+
+    def test_packaging_cannot_disguise_a_leaf_as_a_composite_with_an_extra_pinned_dependency(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            (source / 'buildpack.toml').write_text(release.toml_text({
+                'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '1.0.0'}}))
+            (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'},
+                'dependencies': [{'uri': 'docker://docker.io/example/unlocked:1@sha256:' + 'a' * 64}]}))
+            with patch.object(release, 'require_new_image') as require, patch.object(release, 'run') as command:
+                with self.assertRaisesRegex(ValueError, 'identity'):
+                    release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1', expected_id='goodrain/pnpm-install')
+            require.assert_not_called()
+            command.assert_not_called()
+
+    def test_composite_dependency_set_must_match_the_callers_locked_uris_exactly(self):
+        good = 'docker://docker.io/example/locked:1@sha256:' + 'a' * 64
+        extra = 'docker://docker.io/example/unlocked:1@sha256:' + 'b' * 64
+        for uris in ([], [good, extra], [good, good], [extra]):
+            with self.subTest(uris=uris), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder)
+                (source / 'buildpack.toml').write_text(release.toml_text({
+                    'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '1.0.0'}}))
+                (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'},
+                    'dependencies': [{'uri': uri} for uri in uris]}))
+                with patch.object(release, 'require_new_image') as require, patch.object(release, 'run') as command:
+                    with self.assertRaisesRegex(ValueError, 'locked dependencies'):
+                        release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1',
+                                                  expected_id='paketo-buildpacks/nodejs', allowed_dependencies=[good])
+                require.assert_not_called()
+                command.assert_not_called()
 
     def test_composite_packaging_requires_pinned_docker_dependencies(self):
         import tomllib
@@ -351,11 +408,11 @@ class SnapshotTests(unittest.TestCase):
                     self.assertEqual(tomllib.loads((Path(cwd) / 'package.toml').read_text())['dependencies'], [{'uri': good}])
                 with patch.object(release, 'require_new_image'), patch.object(release, 'run', side_effect=package) as command, patch.object(release, 'pin_image'):
                     if uri == good:
-                        release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1')
+                        release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1', expected_id='paketo-buildpacks/nodejs', allowed_dependencies=[good])
                         command.assert_called_once()
                     else:
                         with self.assertRaisesRegex(ValueError, 'dependencies.*pinned'):
-                            release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1')
+                            release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1', expected_id='paketo-buildpacks/nodejs', allowed_dependencies=[good])
                         command.assert_not_called()
 
     def test_pnpm_metadata_contract_updates_only_declared_configuration(self):

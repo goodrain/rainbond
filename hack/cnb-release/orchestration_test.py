@@ -228,8 +228,10 @@ class OrchestrationTests(unittest.TestCase):
                                                       for arch in ('amd64', 'arm64')]})
                 return json.dumps({'schemaVersion': 2, 'config': {}, 'layers': []})
             if command[:2] == ['crane', 'config']:
-                architecture = 'arm64' if 'arm64@' in command[-1] or command[-1].endswith('c' * 64) else 'amd64'
-                return json.dumps({'os': 'linux', 'architecture': architecture})
+                architecture = 'arm64' if 'linux/arm64' in command or 'arm64@' in command[-1] or command[-1].endswith('c' * 64) else 'amd64'
+                metadata = {'lifecycle': {'apis': {'platform': {'supported': ['0.13']}}}}
+                return json.dumps({'os': 'linux', 'architecture': architecture,
+                                   'config': {'Labels': {'io.buildpacks.builder.metadata': json.dumps(metadata)}}})
             if command[:2] == ['crane', 'export']:
                 machine = 183 if 'linux/arm64' in command else 62
                 with tarfile.open(command[-1], 'w') as stream:
@@ -241,16 +243,24 @@ class OrchestrationTests(unittest.TestCase):
                 return ''
             raise AssertionError('unexpected external command: ' + str(command))
         def extract(archive, root):
-            lifecycle = root / 'cnb/lifecycle/lifecycle.toml'
-            lifecycle.parent.mkdir(parents=True, exist_ok=True)
-            lifecycle.write_text('[api.platform]\nsupported = ["0.13"]\n')
+            # Actual Pack Builders do not contain a lifecycle.toml descriptor.
+            root.mkdir(parents=True, exist_ok=True)
         def bundle(manifest, resources, output, architecture):
             bundles.append(architecture)
             Path(output).write_bytes(('dependencies-' + architecture).encode())
         def archive(images, output):
             bundles.append('images/all')
             Path(output).write_bytes(b'all image indexes and blobs')
-        def package_buildpack(source, target, version):
+        def package_buildpack(source, target, version, *, expected_id, allowed_dependencies=()):
+            expected = 'paketo-buildpacks/nodejs' if source.name == 'nodejs' else 'goodrain/' + source.name
+            self.assertEqual(expected_id, expected)
+            if source.name == 'nodejs':
+                self.assertEqual(set(allowed_dependencies), {
+                    'docker://' + pinned('docker.io/paketobuildpacks/' + name + ':1.2.3') for name in ('node-engine', 'nginx')
+                } | {'docker://' + pinned(target.rsplit('/nodejs:', 1)[0] + '/' + name + ':' + target.rsplit(':', 1)[1])
+                     for name in ('pnpm-install', 'pnpm-start')})
+            else:
+                self.assertEqual(allowed_dependencies, ())
             if source.name == 'pnpm-install':
                 import tomllib
                 self.assertEqual((source / 'build.go').read_text(), FORK_GO_SOURCE)
@@ -299,6 +309,10 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(result['image_architectures']['php_builder'], ['amd64'])
             self.assertEqual(result['language_architectures']['php'], ['amd64'])
             self.assertEqual({command[command.index('--platform') + 1] for command in exports}, {'linux/amd64', 'linux/arm64'})
+            api_checks = [command for command in commands if command[:2] == ['crane', 'config'] and '--platform' in command]
+            self.assertEqual(len(api_checks), 3)
+            self.assertEqual([command[command.index('--platform') + 1] for command in api_checks],
+                             ['linux/amd64', 'linux/amd64', 'linux/arm64'])
             creation = [command for command in commands if command[:3] == ['pack', 'builder', 'create']]
             self.assertEqual(len(creation), 2)
             import tomllib
