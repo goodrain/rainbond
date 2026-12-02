@@ -97,6 +97,7 @@ type VMBuildItem struct {
 	// Delivery artifacts have their own identity and never modify runtime builds.
 	SkipVersionStore  bool `json:"-"`
 	cleanupAdmission  *nativeBuildAdmission
+	sourceMedia       string
 	Logger            event.Logger `json:"logger"`
 	Arch              string       `json:"arch"`
 	VMImageSource     string       `json:"vm_image_source"`
@@ -159,7 +160,7 @@ func (v *VMBuildItem) vmBuild(sourcePath string) error {
 		fileInfoList[0].Name(),
 	)
 	renderStarted := time.Now()
-	dockerfile, validatedDisk, err := renderVMSourceDockerfileChecked(sourcePath, fileInfoList[0].Name())
+	dockerfile, validatedDisk, media, err := renderVMSourceDockerfileWithMedia(sourcePath, fileInfoList[0].Name())
 	if err == nil && validatedDisk {
 		err = v.validateVMDiskRuntimeBinding()
 	}
@@ -212,6 +213,7 @@ func (v *VMBuildItem) vmBuild(sourcePath string) error {
 			return err
 		}
 	}
+	v.sourceMedia = media
 	storeVersionStarted := time.Now()
 	if err := recordVMBuildStage(v.Logger, "vm_version_store", storeVersionStarted, v.storeVersionInfo(imageName), map[string]interface{}{
 		"service_id":     v.ServiceID,
@@ -308,6 +310,14 @@ func (v *VMBuildItem) storeVersionInfo(imageName string) error {
 	if !v.ownsBuildVersion(version) {
 		return errExistingVMVersionUnverified
 	}
+	media := v.sourceMedia
+	if v.VMImageSource == "" {
+		media, err = v.existingSourceMedia(imageName)
+		if err != nil {
+			return err
+		}
+	}
+	version.VMSourceMedia = media
 	version.DeliveredType = "image"
 	version.DeliveredPath = imageName
 	if version.ImageName == "" {
@@ -320,6 +330,31 @@ func (v *VMBuildItem) storeVersionInfo(imageName string) error {
 	version.FinalStatus = "success"
 	version.FinishTime = time.Now()
 	return v.cleanupAdmission.saveVersion(version)
+}
+
+// Existing assets inherit only the current successful server-owned version of
+// the exact artifact in this tenant. Conflicting/legacy metadata stays unknown;
+// no source is downloaded and no historical version is rewritten.
+func (v *VMBuildItem) existingSourceMedia(imageName string) (string, error) {
+	var versions []model.VersionInfo
+	err := db.GetManager().DB().Table("tenant_service_version AS version").Select("version.*").
+		Joins("JOIN tenant_services AS service ON service.service_id = version.service_id AND service.deploy_version = version.build_version").
+		Where("service.tenant_id = ? AND service.extend_method = ? AND version.kind = ? AND version.final_status = ? AND version.delivered_type = ? AND version.delivered_path = ?", v.TenantID, "vm", "build_from_vm", "success", "image", imageName).
+		Find(&versions).Error
+	if err != nil {
+		return "", err
+	}
+	media := ""
+	for _, version := range versions {
+		if version.VMSourceMedia != "iso" && version.VMSourceMedia != "disk" {
+			return "", nil
+		}
+		if media != "" && media != version.VMSourceMedia {
+			return "", nil
+		}
+		media = version.VMSourceMedia
+	}
+	return media, nil
 }
 
 // UpdateVersionInfo stores the final status of the VM build event.
@@ -385,32 +420,37 @@ func renderVMSourceDockerfile(sourcePath, fileName string) (string, error) {
 }
 
 func renderVMSourceDockerfileChecked(sourcePath, fileName string) (string, bool, error) {
+	dockerfile, validated, _, err := renderVMSourceDockerfileWithMedia(sourcePath, fileName)
+	return dockerfile, validated, err
+}
+
+func renderVMSourceDockerfileWithMedia(sourcePath, fileName string) (string, bool, string, error) {
 	if !sourceutil.IsSafeVMImageFileName(fileName) && !sourceutil.IsSafeVMVMDKInputFileName(fileName) {
-		return "", false, fmt.Errorf("unsafe VM source file name")
+		return "", false, "", fmt.Errorf("unsafe VM source file name")
 	}
 	vmdk, err := sourceutil.InspectVMDKFile(filepath.Join(sourcePath, fileName))
 	if err != nil {
-		return "", false, err
+		return "", false, "", err
 	}
 	if vmdk {
 		const staged = "source.vmdk"
 		if fileName != staged {
 			if _, err := os.Lstat(filepath.Join(sourcePath, staged)); !os.IsNotExist(err) {
-				return "", false, fmt.Errorf("vm_vmdk_staging_conflict: 请清理旧的源文件，只保留一个VMDK")
+				return "", false, "", fmt.Errorf("vm_vmdk_staging_conflict: 请清理旧的源文件，只保留一个VMDK")
 			}
 			if err := os.Rename(filepath.Join(sourcePath, fileName), filepath.Join(sourcePath, staged)); err != nil {
-				return "", false, err
+				return "", false, "", err
 			}
 		}
 		envs := map[string]string{"VM_PATH": staged, "CONVERTER_IMAGE": utils.GetenvDefault("VM_QCOW2_CONVERTER_IMAGE", defaultVMQCOW2ConverterImage)}
-		return strings.TrimPrefix(util.ParseVariable(vmVMDKDockerfileTmpl, envs), "\n"), true, nil
+		return strings.TrimPrefix(util.ParseVariable(vmVMDKDockerfileTmpl, envs), "\n"), true, "disk", nil
 	}
 	if err := sourceutil.InspectVMNativeDiskFile(filepath.Join(sourcePath, fileName)); err != nil {
-		return "", false, err
+		return "", false, "", err
 	}
 	media, err := sourceutil.InspectVMImageMediaFile(filepath.Join(sourcePath, fileName))
 	if err != nil {
-		return "", false, err
+		return "", false, "", err
 	}
 	envs := map[string]string{
 		"VM_PATH":         fileName,
@@ -418,12 +458,17 @@ func renderVMSourceDockerfileChecked(sourcePath, fileName string) (string, bool,
 	}
 	switch media {
 	case sourceutil.VMImageMediaISO:
-		return strings.TrimPrefix(util.ParseVariable(vmISODockerfileTmpl, envs), "\n"), false, nil
+		return strings.TrimPrefix(util.ParseVariable(vmISODockerfileTmpl, envs), "\n"), false, "iso", nil
 	case sourceutil.VMImageMediaDisk:
-		return strings.TrimPrefix(util.ParseVariable(vmDiskValidationDockerfileTmpl, envs), "\n"), true, nil
+		return strings.TrimPrefix(util.ParseVariable(vmDiskValidationDockerfileTmpl, envs), "\n"), true, "disk", nil
 	}
 	dockerfile, err := renderVMDockerfile(fileName)
-	return dockerfile, resolveVMDiskBuildStrategy(fileName) == vmDiskBuildStrategyValidateDisk, err
+	validated := resolveVMDiskBuildStrategy(fileName) == vmDiskBuildStrategyValidateDisk
+	mediaResult := ""
+	if validated && err == nil {
+		mediaResult = "disk"
+	}
+	return dockerfile, validated, mediaResult, err
 }
 
 func resolveVMDiskBuildStrategy(fileName string) vmDiskBuildStrategy {

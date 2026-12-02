@@ -9,7 +9,7 @@ import (
 	v1 "github.com/goodrain/rainbond/worker/appm/types/v1"
 )
 
-func loadVMRestoreBindingView(as *v1.AppService, manager db.Manager) error {
+func loadVMRestoreBindingView(as *v1.AppService, manager db.Manager, inspectUnmapped bool) error {
 	if as.GetVirtualMachine() == nil || manager == nil || manager.DB() == nil {
 		return nil
 	}
@@ -19,7 +19,9 @@ func loadVMRestoreBindingView(as *v1.AppService, manager db.Manager) error {
 	if err != nil {
 		return err
 	}
-	if len(state.State.Bindings) == 0 {
+	// A new ISO must also prove that an unmapped canonical root is absent;
+	// an old PVC/DV without a mapping is not permission to make it blank.
+	if len(state.State.Bindings) == 0 && !inspectUnmapped {
 		return nil
 	}
 	clients := k8s.Default()

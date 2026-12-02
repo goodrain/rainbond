@@ -11997,6 +11997,48 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-build.trusted-source-media",
+      "title": "Persist trusted VM source media with the successful artifact",
+      "title_zh": "Persist trusted VM source media with the successful artifact",
+      "interface_type": "workflow",
+      "interface": "builder/exector.VMBuildItem.storeVersionInfo",
+      "code_paths": [
+        "builder/exector/build_from_vm.go",
+        "db/model/version.go",
+        "db/mysql/dao/version.go",
+        "api/model/service_model.go",
+        "builder/api/controller/versionController.go"
+      ],
+      "tests": [
+        {
+          "path": "db/model/version_vm_media_test.go",
+          "selector": "TestVersionMediaCannotBeImportedFromClientJSON"
+        },
+        {
+          "path": "builder/exector/vm_source_media_test.go",
+          "selector": "TestVMSourceMediaComesFromInspectedBytes"
+        },
+        {
+          "path": "builder/exector/vm_source_media_test.go",
+          "selector": "TestExistingVMInheritsOnlyCurrentSameTenantSuccessfulArtifactMedia"
+        },
+        {
+          "path": "builder/exector/vm_source_media_test.go",
+          "selector": "TestVMSourceMediaAndArtifactCommitTogether"
+        },
+        {
+          "path": "api/controller/version_vm_media_test.go",
+          "selector": "TestWritableBuildVersionCannotForgeVMSourceMedia"
+        },
+        {
+          "path": "builder/api/controller/version_vm_media_test.go",
+          "selector": "TestWritableArtifactPathCannotReuseAnotherArtifactsMedia"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-build.vmdk-runtime-binding",
       "title": "Bind validated disk artifacts to this task registry root",
       "title_zh": "\u5c06\u5df2\u6821\u9a8c\u78c1\u76d8\u5236\u54c1\u7ed1\u5b9a\u5230\u672c\u6b21\u4efb\u52a1\u6839\u76d8",
@@ -15071,6 +15113,38 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-runtime.installer-media-selection",
+      "title": "Observe nullable native installer selection without claiming guest state",
+      "title_zh": "Observe nullable native installer selection without claiming guest state",
+      "interface_type": "handler_method",
+      "interface": "api.handler.ServiceAction.GetStatus",
+      "code_paths": [
+        "api/model/model.go",
+        "api/handler/service.go",
+        "api/handler/service_vm_media.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/service_vm_media_test.go",
+          "selector": "TestVMInstallerMediaSelectionIsNullableNativeTemplateObservation"
+        },
+        {
+          "path": "api/handler/service_vm_media_test.go",
+          "selector": "TestVMStatusIncludesMediaFromTheAlreadyReadNativeVM"
+        },
+        {
+          "path": "api/handler/service_vm_media_test.go",
+          "selector": "TestInstallerStatusJSONPreservesFalseAndOmitsUnknownOrNonVM"
+        },
+        {
+          "path": "api/handler/service_vm_media_test.go",
+          "selector": "TestRealGetStatusProjectsVMInstallerOnlyForVMs"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-runtime.non-root-login-boundary",
       "title": "Reject root VM login before persistence",
       "title_zh": "\u865a\u62df\u673a\u9996\u6b21\u767b\u5f55\u62d2\u7edd root \u5e76\u5728\u6301\u4e45\u5316\u524d\u8fd4\u56de400",
@@ -15259,6 +15333,60 @@
         {
           "path": "api/handler/service_vm_power_status_test.go",
           "selector": "TestStoppedImportRequiresConfirmedPowerAndAbsentVMI"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.vm-runtime.trusted-source-media",
+      "title": "Render verified ISO media without replacing bound VM disks",
+      "title_zh": "Render verified ISO media without replacing bound VM disks",
+      "interface_type": "workflow",
+      "interface": "worker/appm/conversion.applyEffectiveVMSourceMedia",
+      "code_paths": [
+        "worker/appm/conversion/vm_source_media.go",
+        "worker/appm/conversion/version.go",
+        "worker/appm/volume/vm_source_media.go",
+        "worker/appm/volume/share-file.go",
+        "worker/appm/conversion/vm_restore_binding.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/appm/conversion/vm_source_media_test.go",
+          "selector": "TestDetectedISOUnderIMGCreatesInstallerAndIndependentBlankRoot"
+        },
+        {
+          "path": "worker/appm/conversion/vm_source_media_test.go",
+          "selector": "TestDetectedMediaDoesNotReinsertEjectedInstallerOrReplaceMappedDisks"
+        },
+        {
+          "path": "worker/appm/conversion/vm_source_media_test.go",
+          "selector": "TestTrustedMediaRejectsWrongVersionAndConflictingInitialLayout"
+        },
+        {
+          "path": "worker/appm/conversion/vm_source_media_test.go",
+          "selector": "TestDetectedISOPreservesDataImportsAndRejectsAnotherRootArtifact"
+        },
+        {
+          "path": "api/handler/vm_source_media_power_test.go",
+          "selector": "TestOrdinaryPowerPreservesDetectedISOAndManualInstallerRemoval"
+        },
+        {
+          "path": "worker/appm/conversion/vm_source_media_test.go",
+          "selector": "TestVerifiedISOContainerDiskKeepsExactArtifactRegistry"
+        },
+        {
+          "path": "worker/appm/conversion/vm_source_media_test.go",
+          "selector": "TestVerifiedISOCannotReclassifyUnmappedExistingRoot"
+        },
+        {
+          "path": "worker/appm/conversion/vm_source_media_resolver_test.go",
+          "selector": "TestVMSourceMediaDefaultResolverFindsUnprovisionedRootBeforeFirstISO"
+        },
+        {
+          "path": "worker/appm/conversion/vm_source_media_resolver_test.go",
+          "selector": "TestVMSourceMediaBoundRegistryRootKeepsDiskBootWhenSourceBecomesISO"
         }
       ],
       "test_type": "regression",

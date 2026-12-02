@@ -52,6 +52,9 @@ func (c *VersionInfoDaoImpl) DeleteVersionByServiceID(serviceID string) error {
 // AddModel AddModel
 func (c *VersionInfoDaoImpl) AddModel(mo model.Interface) error {
 	result := mo.(*model.VersionInfo)
+	// Imported/new rows have no trusted content result. Native VM builds set it
+	// together with their successful artifact through the existing update path.
+	result.VMSourceMedia = ""
 	result.CommitMsg = truncateVersionCommitMsg(result.CommitMsg)
 	return cleanupguard.WithReferenceMutation(c.DB, versionReferenceScopes(result), func(tx *gorm.DB) error {
 		var oldResult model.VersionInfo

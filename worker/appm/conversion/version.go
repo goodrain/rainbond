@@ -108,14 +108,22 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 }
 
 func tenantServiceVersion(as *v1.AppService, dbmanager db.Manager, resolveBindings bool) error {
-	if resolveBindings {
-		if err := loadVMRestoreBindingView(as, dbmanager); err != nil {
-			return err
-		}
-	}
 	version, err := dbmanager.VersionInfoDao().GetVersionByDeployVersion(as.DeployVersion, as.ServiceID)
 	if err != nil {
 		return fmt.Errorf("get service deploy version %s failure %s", as.DeployVersion, err.Error())
+	}
+
+	media := ""
+	if as.GetVirtualMachine() != nil {
+		media, err = volume.VMSourceMedia(version, as.ServiceID, as.DeployVersion)
+		if err != nil {
+			return err
+		}
+	}
+	if resolveBindings {
+		if err := loadVMRestoreBindingView(as, dbmanager, media == "iso"); err != nil {
+			return err
+		}
 	}
 
 	if !as.RestoreRender {
@@ -130,6 +138,14 @@ func tenantServiceVersion(as *v1.AppService, dbmanager db.Manager, resolveBindin
 		return fmt.Errorf("conv service envs failure %s", err.Error())
 	}
 
+	if as.GetVirtualMachine() != nil {
+		if err := hydrateVMRuntimeExtensionSet(as, dbmanager); err != nil {
+			return fmt.Errorf("hydrate vm runtime extension set failure: %v", err)
+		}
+	}
+	if err := applyEffectiveVMSourceMedia(as, version); err != nil {
+		return err
+	}
 	dv, err := createVolumes(as, version, envs, envVarSecrets, dbmanager)
 	if err != nil {
 		return fmt.Errorf("create volume in pod template error :%s", err.Error())
@@ -159,11 +175,6 @@ func tenantServiceVersion(as *v1.AppService, dbmanager db.Manager, resolveBindin
 		vct, err = getVolumeClaimTemplate(as, dbmanager)
 		if err != nil {
 			return fmt.Errorf("get volumeclaimtemplate failure: %v", err)
-		}
-	}
-	if as.GetVirtualMachine() != nil {
-		if err := hydrateVMRuntimeExtensionSet(as, dbmanager); err != nil {
-			return fmt.Errorf("hydrate vm runtime extension set failure: %v", err)
 		}
 	}
 	annotations, err := createPodAnnotations(as, dbmanager)
@@ -221,7 +232,7 @@ func tenantServiceVersion(as *v1.AppService, dbmanager db.Manager, resolveBindin
 		var rootBlankDataVolumeName string
 		volumes, vmDataVolumeTemplates, rootBlankDataVolumeName = prepareVMImageBootVolumes(
 			bootPath,
-			fmt.Sprintf("%v/%v", builder.REGISTRYDOMAIN, version.ImageName),
+			vmVersionImage(version),
 			volumes,
 			vmDataVolumeTemplates,
 		)
@@ -1779,6 +1790,7 @@ func prepareVMImageBootDisks(path vmBootPath, disks []kubevirtv1.Disk, rootBlank
 }
 
 func appendISOInstallerDisk(disks []kubevirtv1.Disk, rootBootOrder *uint) []kubevirtv1.Disk {
+	readOnly := true
 	updated := append([]kubevirtv1.Disk(nil), disks...)
 	for i := range updated {
 		if updated[i].BootOrder == nil {
@@ -1795,7 +1807,8 @@ func appendISOInstallerDisk(disks []kubevirtv1.Disk, rootBootOrder *uint) []kube
 		BootOrder: &bootOrder,
 		DiskDevice: kubevirtv1.DiskDevice{
 			CDRom: &kubevirtv1.CDRomTarget{
-				Bus: kubevirtv1.DiskBusSATA,
+				Bus:      kubevirtv1.DiskBusSATA,
+				ReadOnly: &readOnly,
 			},
 		},
 		Name: "vmimage",

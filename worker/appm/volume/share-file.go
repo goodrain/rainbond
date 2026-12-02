@@ -127,6 +127,11 @@ func (v *ShareFileVolume) CreateVolume(define *Define) error {
 			)
 			importConfig = &cfg
 		}
+		var err error
+		importConfig, err = v.effectiveRootImport(importConfig)
+		if err != nil {
+			return err
+		}
 		vo, dvTemplate, manualClaim, err := buildVMVolumeSource(claim, labels, annotations, volumeMountPath, importConfig)
 		if err != nil {
 			return fmt.Errorf("build VM volume source for volume %q: %w", v.svm.VolumeName, err)
