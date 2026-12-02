@@ -51,6 +51,67 @@ class SnapshotTests(unittest.TestCase):
                 release.extract_metadata(archive, Path(tmp) / 'root')
             self.assertFalse((Path(tmp) / 'outside').exists())
 
+    def test_archive_extraction_maps_real_absolute_image_metadata_into_its_private_root(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, destination = root / 'image.tar', root / 'metadata'
+            # Actual Java 22.11.0 crane export begins with these absolute image
+            # paths, including ordinary executable links outside our allowlist.
+            members = [('/cnb/buildpacks/paketo-buildpacks_ca-certificates', tarfile.DIRTYPE, b''),
+                       ('/cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/bin/build', tarfile.SYMTYPE, b''),
+                       ('/cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/buildpack.toml', tarfile.REGTYPE, b'api = "0.7"\n'),
+                       ('./cnb/order.toml', tarfile.REGTYPE, b'order = []\n'),
+                       ('/cnb/lifecycle/lifecycle.toml', tarfile.REGTYPE, b'[api.platform]\nsupported = ["0.13"]\n'),
+                       ('/etc/fixture', tarfile.REGTYPE, b'not metadata')]
+            with tarfile.open(archive, 'w') as stream:
+                for name, kind, data in members:
+                    member = tarfile.TarInfo(name)
+                    member.type, member.size = kind, len(data)
+                    if kind == tarfile.SYMTYPE:
+                        member.linkname = '/outside-executable'
+                    stream.addfile(member, io.BytesIO(data) if kind == tarfile.REGTYPE else None)
+            release.extract_metadata(archive, destination)
+            actual = {str(path.relative_to(destination)): path.read_bytes() for path in destination.rglob('*') if path.is_file()}
+            self.assertEqual(actual, {name.lstrip('/').removeprefix('./'): data for name, kind, data in members
+                                     if name.endswith(('/buildpack.toml', '/order.toml', '/lifecycle.toml'))})
+            self.assertFalse((destination / 'etc').exists())
+            self.assertFalse((destination / 'cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/bin').exists())
+
+    def test_archive_metadata_path_rejects_traversal_and_metadata_links(self):
+        for name, kind in [('/cnb/buildpacks/../outside/buildpack.toml', tarfile.REGTYPE),
+                           ('cnb/buildpacks/a/../../outside/buildpack.toml', tarfile.REGTYPE),
+                           ('/cnb/buildpacks/a/1/buildpack.toml', tarfile.SYMTYPE),
+                           ('cnb/buildpacks/a/1/buildpack.toml', tarfile.SYMTYPE),
+                           ('/cnb/order.toml', tarfile.LNKTYPE)]:
+            with self.subTest(name=name, kind=kind), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                archive, destination = root / 'image.tar', root / 'metadata'
+                with tarfile.open(archive, 'w') as stream:
+                    member = tarfile.TarInfo(name)
+                    member.type = kind
+                    if kind in (tarfile.SYMTYPE, tarfile.LNKTYPE):
+                        member.linkname = '/outside-metadata'
+                    stream.addfile(member)
+                with self.assertRaisesRegex(ValueError, 'unsafe path|metadata.*link'):
+                    release.extract_metadata(archive, destination)
+                self.assertFalse(destination.exists())
+
+    def test_archive_metadata_cannot_follow_a_preexisting_destination_link(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive, destination, outside = root / 'image.tar', root / 'metadata', root / 'outside'
+            outside.mkdir()
+            destination.mkdir()
+            (destination / 'cnb').symlink_to(outside, target_is_directory=True)
+            with tarfile.open(archive, 'w') as stream:
+                member = tarfile.TarInfo('/cnb/order.toml')
+                data = b'order = []\n'
+                member.size = len(data)
+                stream.addfile(member, io.BytesIO(data))
+            with self.assertRaisesRegex(ValueError, 'unsafe.*destination'):
+                release.extract_metadata(archive, destination)
+            self.assertFalse((outside / 'order.toml').exists())
+
     def test_rewrite_node_preserves_custom_pnpm_orders_and_pins_dependencies(self):
         recipe = {'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '1.0.0'},
                   'order': [{'group': [{'id': 'goodrain/pnpm-install', 'version': '1.0.0'}]}]}

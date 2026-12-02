@@ -277,19 +277,39 @@ def rewrite_node(recipe, package, pins, version):
     return recipe, package
 
 
+def metadata_member_path(member):
+    # crane export preserves image-root /cnb/... paths from real Paketo layers.
+    # Treat that root as a coordinate inside our private destination, never as
+    # a host filesystem path. Validate traversal before removing the root.
+    path = PurePosixPath(member.name)
+    if '..' in path.parts or '\\' in member.name:
+        raise ValueError('unsafe path in image archive')
+    path = PurePosixPath(str(path).lstrip('/'))
+    if not (str(path).startswith('cnb/buildpacks/') and path.name == 'buildpack.toml'
+            or str(path) in ('cnb/order.toml', 'cnb/lifecycle/lifecycle.toml')):
+        return None
+    if member.issym() or member.islnk():
+        raise ValueError('buildpack metadata must not be a link')
+    if not member.isfile():
+        return None
+    if member.size > 16 * 1024 * 1024:
+        raise ValueError('buildpack metadata is too large')
+    return path
+
+
 def extract_metadata(archive, destination):
-    destination = Path(destination)
+    destination = Path(destination).resolve()
     with tarfile.open(archive, 'r:*') as stream:
         for member in stream:
-            path = PurePosixPath(member.name.removeprefix('./'))
-            if path.is_absolute() or '..' in path.parts:
-                raise ValueError('unsafe path in image archive')
-            if not member.isfile() or not (str(path).startswith('cnb/buildpacks/') and path.name == 'buildpack.toml'
-                                            or str(path) in ('cnb/order.toml', 'cnb/lifecycle/lifecycle.toml')):
+            path = metadata_member_path(member)
+            if path is None:
                 continue
-            if member.size > 16 * 1024 * 1024:
-                raise ValueError('buildpack metadata is too large')
             target = destination / path
+            for existing in (target, *target.parents):
+                if existing == destination:
+                    break
+                if existing.is_symlink():
+                    raise ValueError('unsafe metadata destination link')
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(stream.extractfile(member).read())
 
