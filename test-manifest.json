@@ -11740,6 +11740,45 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-build.empty-upload-cache-recovery",
+      "title": "Recover an absent or empty uploaded disk cache without overwriting existing entries",
+      "title_zh": "Recover an absent or empty uploaded disk cache without overwriting existing entries",
+      "interface_type": "package_function",
+      "interface": "builder/sourceutil.ReadLocalPackageDir",
+      "code_paths": [
+        "builder/sourceutil/local_package.go",
+        "builder/exector/build_from_vm.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/sourceutil/local_package_test.go",
+          "selector": "TestReadLocalPackageDirRecoversEmptyCacheFromStorage"
+        },
+        {
+          "path": "builder/sourceutil/local_package_test.go",
+          "selector": "TestReadLocalPackageDirDownloadFailurePreservesPartialData"
+        },
+        {
+          "path": "builder/sourceutil/local_package_test.go",
+          "selector": "TestReadLocalPackageDirDoesNotDownloadOverNonemptyOrUnreadableSource"
+        },
+        {
+          "path": "builder/sourceutil/local_package_test.go",
+          "selector": "TestReadLocalPackageDirEmptyAfterDownloadIsNotSuccess"
+        },
+        {
+          "path": "builder/sourceutil/local_package_test.go",
+          "selector": "TestReadLocalPackageDirEmptyCacheWithoutStorageIsNotSuccess"
+        },
+        {
+          "path": "builder/exector/vm_local_cache_recovery_test.go",
+          "selector": "TestVMLocalPackagePreparationFeedsRecoveredBytesToBuild"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-build.existing-asset-version",
       "title": "Record an existing VM artifact before version activation and deployment",
       "title_zh": "Record an existing VM artifact before version activation and deployment",

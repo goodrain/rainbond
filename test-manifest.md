@@ -606,6 +606,7 @@
 | rainbond.vm-build.content-media-routing | 按实际内容选择光驱或磁盘流程并验证运行制品绑定 | active | regression | renderVMSourceDockerfileChecked | builder/exector/vm_image_media_test.go::TestISOContentRenamedAsDiskUsesInstallerMedia<br>builder/exector/vm_image_media_test.go::TestStructuredDiskRenamedAsISOStillRequiresValidationAndBinding<br>builder/exector/vm_image_media_test.go::TestMediaProbeDoesNotBypassDiskDependencyChecks<br>builder/exector/vm_image_media_test.go::TestUnknownAndWrappedMediaKeepExistingBuildRouting<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaDetectsISOWithoutTrustingExtension<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaPrioritizesStructuredDiskMagic<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaKeepsUnknownAndWrappedInputsOnLegacyPath<br>builder/sourceutil/vm_image_media_test.go::TestVMImageMediaRejectsUnsafeFiles |
 | rainbond.vm-build.definite-predispatch-failure | Finalize exact VM build attempts rejected before queue dispatch | active | regression | api/handler.OperationHandler.build | api/handler/service_vm_predispatch_test.go |
 | rainbond.vm-build.durable-predispatch-event | Durably complete VM builds rejected before queue dispatch | active | regression | api/handler.failVMBuildBeforeDispatch | api/handler/service_vm_predispatch_delivery_test.go<br>db/mysql/dao/event_vm_predispatch_test.go |
+| rainbond.vm-build.empty-upload-cache-recovery | Recover an absent or empty uploaded disk cache without overwriting existing entries | active | regression | builder/sourceutil.ReadLocalPackageDir | builder/sourceutil/local_package_test.go::TestReadLocalPackageDirRecoversEmptyCacheFromStorage<br>builder/sourceutil/local_package_test.go::TestReadLocalPackageDirDownloadFailurePreservesPartialData<br>builder/sourceutil/local_package_test.go::TestReadLocalPackageDirDoesNotDownloadOverNonemptyOrUnreadableSource<br>builder/sourceutil/local_package_test.go::TestReadLocalPackageDirEmptyAfterDownloadIsNotSuccess<br>builder/sourceutil/local_package_test.go::TestReadLocalPackageDirEmptyCacheWithoutStorageIsNotSuccess<br>builder/exector/vm_local_cache_recovery_test.go::TestVMLocalPackagePreparationFeedsRecoveredBytesToBuild |
 | rainbond.vm-build.existing-asset-version | Record an existing VM artifact before version activation and deployment | active | regression | builder/exector.exectorManager.buildFromVM | builder/exector/vm_existing_asset_test.go |
 | rainbond.vm-build.img-content-detection | 校验实际磁盘内容并保留原始扇区交由CDI导入 | active | regression | builder/exector.renderVMDockerfile | builder/exector/build_from_vm_content_test.go::TestVMDiskValidationPreservesGuestContent<br>builder/exector/build_from_vm_content_test.go::TestVMDiskValidationRejectsInvalidOrDependentImages<br>builder/exector/build_from_vm_test.go::TestRenderVMDockerfileRejectsUnsafeFileNames<br>builder/exector/build_from_vm_test.go::TestRenderVMDockerfileRetainsArchiveAndISOPaths |
 | rainbond.vm-build.local-source-boundary | 限制虚拟机本地上传目录的读取和清理范围 | active | regression | sourceutil.ValidateVMLocalPackageSource | builder/sourceutil/vm_local_source_test.go::TestVMLocalSourceOnlyAllowsManagedSingleEventDirectory<br>builder/sourceutil/vm_local_source_test.go::TestVMLocalSourceRejectsAnyDirectorySymlinkOrNonDirectory<br>builder/parser/vm_service_compat_test.go::TestVMServiceParseRejectsUnmanagedLocalPathBeforeReading<br>builder/exector/build_from_vm_test.go::TestRunVMBuildRejectsUnmanagedLocalPathBeforeAnyReadOrCleanup |
@@ -6868,6 +6869,16 @@
 - 业务入口: `api/handler.failVMBuildBeforeDispatch`
 - 代码路径: `api/handler/service_operation.go`, `db/dao/dao.go`, `db/mysql/dao/event.go`
 - 测试路径: `api/handler/service_vm_predispatch_delivery_test.go`, `db/mysql/dao/event_vm_predispatch_test.go`
+
+### Recover an absent or empty uploaded disk cache without overwriting existing entries
+
+- Capability ID: `rainbond.vm-build.empty-upload-cache-recovery`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `builder/sourceutil.ReadLocalPackageDir`
+- 代码路径: `builder/sourceutil/local_package.go`, `builder/exector/build_from_vm.go`
+- 测试路径: `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirRecoversEmptyCacheFromStorage`, `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirDownloadFailurePreservesPartialData`, `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirDoesNotDownloadOverNonemptyOrUnreadableSource`, `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirEmptyAfterDownloadIsNotSuccess`, `builder/sourceutil/local_package_test.go::TestReadLocalPackageDirEmptyCacheWithoutStorageIsNotSuccess`, `builder/exector/vm_local_cache_recovery_test.go::TestVMLocalPackagePreparationFeedsRecoveredBytesToBuild`
 
 ### Record an existing VM artifact before version activation and deployment
 
