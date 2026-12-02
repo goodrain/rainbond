@@ -21,7 +21,8 @@ COPY . /go/src/github.com/goodrain/rainbond
 WORKDIR /go/src/github.com/goodrain/rainbond
 RUN CGO_CFLAGS="-D_LARGEFILE64_SOURCE -D_GNU_SOURCE" go build -tags "sqlite_omit_load_extension netgo" -ldflags "-w -s -X github.com/goodrain/rainbond/cmd.version=$RELEASE_DESC" -o /run/rainbond-api ./cmd/api;
 
-FROM ubuntu:24.04 AS compress
+# UPX packs target binaries without executing them; run it on the build host.
+FROM --platform=$BUILDPLATFORM ubuntu:24.04 AS compress
 RUN apt-get update && apt -y install upx
 COPY --from=compile /run/rainbond-api /run/rainbond-api
 
