@@ -15,6 +15,137 @@ import release
 
 # capability_id: rainbond.release.cnb-snapshot
 class SnapshotTests(unittest.TestCase):
+    def test_builder_assembly_pins_each_lifecycle_platform_and_combines_verified_children(self):
+        self._builder_assembly_case()
+
+    def test_builder_assembly_rejects_incomplete_or_mislabelled_final_index(self):
+        for invalid in ('missing', 'swapped', 'wrong-digest'):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'index'):
+                self._builder_assembly_case(invalid)
+
+    def _builder_assembly_case(self, invalid=None):
+        with tempfile.TemporaryDirectory() as folder:
+            target = 'registry.example.invalid/builder:candidate'
+            lifecycle = 'registry.example.invalid/lifecycle:1@sha256:' + 'a' * 64
+            child_refs = {arch: target + '-' + arch + '@sha256:' + digit * 64
+                          for arch, digit in [('amd64', 'b'), ('arm64', 'c')]}
+            fixed = target + '@sha256:' + 'd' * 64
+            creation = []
+            config = {'build': {'image': 'fixed-build'}, 'run': {'images': [{'image': 'fixed-run'}]}}
+            def platform_image(reference, arch):
+                if reference == lifecycle:
+                    return lifecycle.split('@')[0] + '@sha256:' + ('e' if arch == 'amd64' else 'f') * 64
+                self.assertEqual(reference, child_refs[arch])
+                return reference
+            def pin(reference, **kwargs):
+                if reference == target:
+                    self.assertEqual(kwargs['required_architectures'], ('amd64', 'arm64'))
+                    return fixed
+                arch = reference.rsplit('-', 1)[1]
+                self.assertEqual(kwargs['required_architectures'], (arch,))
+                return child_refs[arch]
+            def run(command, **kwargs):
+                if command[:3] == ['pack', 'builder', 'create']:
+                    import tomllib
+                    recipe = tomllib.loads(Path(command[command.index('--config') + 1]).read_text())
+                    creation.append((command[3], command[command.index('--target') + 1], recipe))
+                    self.assertEqual(command.count('--target'), 1)
+                elif command[:3] == ['crane', 'index', 'append']:
+                    self.assertEqual(command, ['crane', 'index', 'append', '--manifest', child_refs['amd64'],
+                                               '--manifest', child_refs['arm64'], '--tag', target])
+                else:
+                    self.assertEqual(command, ['crane', 'manifest', fixed])
+                    rows = [{'digest': child_refs[arch].rsplit('@', 1)[1],
+                             'platform': {'os': 'linux', 'architecture': arch}} for arch in ('amd64', 'arm64')]
+                    if invalid == 'missing':
+                        rows.pop()
+                    elif invalid == 'swapped':
+                        rows[1]['platform']['architecture'] = 'amd64'
+                    elif invalid == 'wrong-digest':
+                        rows[1]['digest'] = 'sha256:' + '1' * 64
+                    return json.dumps({'manifests': rows})
+                return ''
+            with patch.object(release, 'run', run), patch.object(release, 'platform_image', platform_image), \
+                    patch.object(release, 'pin_image', pin), patch.object(release, 'require_new_image') as require:
+                result = release.create_builder_images(config, Path(folder) / 'builder.toml', target, lifecycle)
+            self.assertEqual(result, fixed)
+            self.assertEqual(require.call_args_list, [unittest.mock.call(target), unittest.mock.call(target + '-amd64'),
+                                                       unittest.mock.call(target + '-arm64')])
+            self.assertEqual(len(creation), 2)
+            for arch, (name, platform, recipe) in zip(('amd64', 'arm64'), creation):
+                self.assertEqual((name, platform), (target + '-' + arch, 'linux/' + arch))
+                self.assertEqual(recipe['lifecycle']['uri'], 'docker://' + platform_image(lifecycle, arch))
+                self.assertEqual(recipe['build'], config['build'])
+                self.assertEqual(recipe['run'], config['run'])
+            self.assertNotIn('lifecycle', config)
+
+    def test_platform_image_resolves_locked_index_and_checks_real_child_config(self):
+        parent = 'registry.example.invalid/lifecycle:1@sha256:' + 'a' * 64
+        child = parent.split('@')[0] + '@sha256:' + 'b' * 64
+        commands = []
+        def run(command, **kwargs):
+            commands.append(command)
+            if command[:2] == ['crane', 'digest']:
+                self.assertEqual(command, ['crane', 'digest', '--platform', 'linux/arm64', parent])
+                return child.rsplit('@', 1)[1]
+            self.assertEqual(command[-1], child)
+            if command[1] == 'manifest':
+                return json.dumps({'schemaVersion': 2, 'config': {}, 'layers': []})
+            return json.dumps({'os': 'linux', 'architecture': 'arm64'})
+        with patch.object(release, 'run', run):
+            self.assertEqual(release.platform_image(parent, 'arm64'), child)
+        self.assertEqual([command[1] for command in commands], ['digest', 'manifest', 'config'])
+
+    def test_platform_image_rejects_index_wrong_config_and_invalid_digest(self):
+        parent = 'registry.example.invalid/lifecycle:1@sha256:' + 'a' * 64
+        for digest, manifest, config in [
+                ('sha256:' + 'b' * 64, {'manifests': []}, {'os': 'linux', 'architecture': 'arm64'}),
+                ('sha256:' + 'b' * 64, {'schemaVersion': 2, 'config': {}, 'layers': []}, {'os': 'linux', 'architecture': 'amd64'}),
+                ('sha256:' + 'b' * 64, {'schemaVersion': 2, 'config': {}, 'layers': []}, {'os': 'windows', 'architecture': 'arm64'}),
+                ('not-a-digest', {}, {})]:
+            with self.subTest(digest=digest, manifest=manifest, config=config):
+                def run(command, **kwargs):
+                    return digest if command[1] == 'digest' else json.dumps(manifest if command[1] == 'manifest' else config)
+                with patch.object(release, 'run', run), self.assertRaises(ValueError):
+                    release.platform_image(parent, 'arm64')
+
+    def test_lifecycle_archive_verifies_both_real_elf_binaries_without_following_links(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / 'rootfs.tar'
+            for arch, machine in [('amd64', 62), ('arm64', 183)]:
+                with self.subTest(arch=arch):
+                    with tarfile.open(archive, 'w') as stream:
+                        for name in ('lifecycle', 'launcher'):
+                            header = b'\x7fELF\x02\x01\x01' + bytes(11) + machine.to_bytes(2, 'little')
+                            member = tarfile.TarInfo('/cnb/lifecycle/' + name)
+                            member.size = len(header)
+                            stream.addfile(member, io.BytesIO(header))
+                        member = tarfile.TarInfo('/cnb/lifecycle/creator')
+                        member.type, member.linkname = tarfile.SYMTYPE, 'lifecycle'
+                        stream.addfile(member)
+                    release.verify_lifecycle_architecture(archive, arch)
+
+    def test_lifecycle_archive_rejects_wrong_machine_missing_binary_and_links(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / 'rootfs.tar'
+            correct = b'\x7fELF\x02\x01\x01' + bytes(11) + (183).to_bytes(2, 'little')
+            for binaries in [
+                    [('lifecycle', correct), ('launcher', correct[:18] + (62).to_bytes(2, 'little'))],
+                    [('lifecycle', correct)], [('lifecycle', correct), ('launcher', b'not ELF')],
+                    [('lifecycle', correct), ('launcher', None)]]:
+                with self.subTest(binaries=binaries):
+                    with tarfile.open(archive, 'w') as stream:
+                        for name, data in binaries:
+                            member = tarfile.TarInfo('cnb/lifecycle/' + name)
+                            if data is None:
+                                member.type, member.linkname = tarfile.SYMTYPE, 'lifecycle'
+                                stream.addfile(member)
+                            else:
+                                member.size = len(data)
+                                stream.addfile(member, io.BytesIO(data))
+                    with self.assertRaisesRegex(ValueError, 'lifecycle|ELF'):
+                        release.verify_lifecycle_architecture(archive, 'arm64')
+
     def test_stable_versions_exclude_prerelease_and_floating_tags(self):
         self.assertEqual(release.latest_stable(['latest', '2', 'v2.4.0', '2.5.0-rc.1', '2.3.9']), 'v2.4.0')
         with self.assertRaises(ValueError):
