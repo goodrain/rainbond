@@ -255,6 +255,9 @@ class OrchestrationTests(unittest.TestCase):
             with ExitStack() as stack:
                 for item in patches:
                     stack.enter_context(item)
+                stack.enter_context(patch.object(release.os, 'getuid', return_value=1001))
+                stack.enter_context(patch.object(release.os, 'getgid', return_value=1002))
+                stack.enter_context(patch.dict(release.os.environ, {'HOME': '/host-home-placeholder', 'GH_TOKEN': 'host-token-placeholder'}))
                 release.build(args)
             result = json.loads(args.output.read_text())
             self.assertEqual(sources, ['1' * 40] * 4)
@@ -278,9 +281,22 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(len(isolated), 8)
             for command in isolated:
                 self.assertIn('--cap-drop=ALL', command)
+                self.assertIn('--security-opt=no-new-privileges', command)
                 self.assertIn('--read-only', command)
+                self.assertEqual(command[command.index('--user') + 1], '1001:1002')
+                self.assertEqual(command[command.index('--tmpfs') + 1], '/tmp:rw,exec,nosuid')
+                env = [command[index + 1] for index, item in enumerate(command) if item == '-e']
+                self.assertEqual(set(env), {'HOME=/tmp/cnb-home', 'GOCACHE=/go/cache', 'GOFLAGS=-mod=readonly', 'GOTOOLCHAIN=local'})
+                mounts = [command[index + 1] for index, item in enumerate(command) if item == '-v']
+                self.assertEqual(len(mounts), 2)
+                self.assertIn(mounts[0], [str(args.work_dir.resolve() / name) + ':/workspace' for name in ('pnpm-install', 'pnpm-start')])
+                self.assertIn(mounts[1], [str(args.work_dir.resolve() / (name + '-go-cache')) + ':/go' for name in ('pnpm-install', 'pnpm-start')])
+                self.assertNotIn('--privileged', command)
+                self.assertNotIn('--env-file', command)
                 self.assertNotIn('/var/run/docker.sock', ' '.join(command))
                 self.assertNotIn('GH_TOKEN', ' '.join(command))
+                self.assertNotIn('/host-home-placeholder', ' '.join(command))
+                self.assertNotIn('host-token-placeholder', ' '.join(command))
 
     def test_build_refuses_removed_default_instead_of_moving_node_major(self):
         from contextlib import ExitStack

@@ -486,10 +486,11 @@ def build(args):
         # token, registry auth or later TOS credentials to source code.
         cache = work / (name + '-go-cache')
         cache.mkdir()
-        container = ['docker', 'run', '--rm', '--cap-drop=ALL', '--security-opt=no-new-privileges',
+        container = ['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}',
+                     '--cap-drop=ALL', '--security-opt=no-new-privileges',
                      '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid', '-v', str(source) + ':/workspace',
                      '-v', str(cache) + ':/go', '-w', '/workspace', '-e', 'GOCACHE=/go/cache',
-                     '-e', 'GOFLAGS=-mod=readonly', '-e', 'GOTOOLCHAIN=local', lock['go_image']]
+                     '-e', 'HOME=/tmp/cnb-home', '-e', 'GOFLAGS=-mod=readonly', '-e', 'GOTOOLCHAIN=local', lock['go_image']]
         # The fork's own unit.sh selects Unit; its integration suite otherwise
         # inspects an implicit default Builder and pulls unpinned test fixtures.
         run([*container, 'go', 'test', './...', '-run', 'Unit'])
