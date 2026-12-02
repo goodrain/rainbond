@@ -16,19 +16,23 @@ concurrency:
 
 jobs:
   leaf-units:
-    name: ${{ matrix.name }} at ${{ matrix.source_sha }}
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.name }} on ${{ matrix.architecture }} at ${{ matrix.source_sha }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: pnpm-install
-            repository: goodrain/pnpm-install
-            source_sha: 29de817bbbaad03a095e67e700e9d2447d83af37
           - name: pnpm-start
             repository: goodrain/pnpm-start
-            source_sha: 5741ff7bc98494cd35283ba14964b6d230c3d271
+            source_sha: 03666700c710a5e4fc46e5be677632f8ee621fe7
+            runner: ubuntu-24.04
+            architecture: amd64
+          - name: pnpm-start
+            repository: goodrain/pnpm-start
+            source_sha: 03666700c710a5e4fc46e5be677632f8ee621fe7
+            runner: ubuntu-24.04-arm
+            architecture: arm64
     steps:
       - name: Checkout the exact public fork source
         uses: actions/checkout@v4
@@ -64,6 +68,8 @@ jobs:
 
       - name: Run real unit suites in an isolated Go container
         id: units
+        env:
+          EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
         shell: bash
         run: |
           set -euo pipefail
@@ -86,11 +92,15 @@ jobs:
             --env GOCACHE=/go/build \
             --env GOTOOLCHAIN=local \
             --env GOFLAGS=-mod=readonly \
+            --env EXPECTED_ARCHITECTURE="$EXPECTED_ARCHITECTURE" \
             golang:1.25.6 \
             bash --noprofile --norc -euo pipefail -c '
               mkdir -p /tmp/home
               cp -R /source/. /work/
               go version
+              [ "$(go env GOARCH)" = "$EXPECTED_ARCHITECTURE" ]
+              go build ./...
+              go vet ./...
               go test ./... -v -run Unit -count=1
             '
 

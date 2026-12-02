@@ -1,0 +1,129 @@
+name: diagnostic-cnb-trivy-api
+
+on:
+  push:
+    branches:
+      - codex/cnb-browser-import-rainbond
+    paths:
+      - .github/workflows/cnb-trivy-api-check.yml
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cnb-trivy-api-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  classify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Classify the fixed Trivy release endpoint without exposing responses
+        env:
+          DIAGNOSTIC_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.error
+          import urllib.request
+
+          ENDPOINT = 'https://api.github.com/repos/aquasecurity/trivy/releases/latest'
+          LIMIT = 128 * 1024
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  # This diagnostic never follows an authorization-bearing
+                  # request to another URL, including a repository redirect.
+                  return None
+
+          def rate_remaining(headers):
+              value = headers.get('X-RateLimit-Remaining', '')
+              return int(value) if re.fullmatch(r'[0-9]{1,10}', value) else None
+
+          def category(status, remaining, body):
+              if status == 200:
+                  return 'success'
+              if status in (403, 429) and remaining == 0:
+                  return 'primary_rate_limit'
+              try:
+                  document = json.loads(body)
+                  message = document.get('message', '') if isinstance(document, dict) else ''
+                  message = message.lower() if isinstance(message, str) else ''
+              except (ValueError, UnicodeError):
+                  message = ''
+              # Only fixed labels can leave this function. The response itself
+              # may contain sensitive data and is never printed or persisted.
+              known = (
+                  ('api rate limit exceeded', 'primary_rate_limit'),
+                  ('secondary rate limit', 'secondary_rate_limit'),
+                  ('abuse detection mechanism', 'abuse_rate_limit'),
+                  ('resource not accessible by integration', 'integration_access_denied'),
+                  ('resource not accessible by personal access token', 'token_access_denied'),
+                  ('saml enforcement', 'organization_saml_policy'),
+                  ('ip allow list', 'organization_ip_policy'),
+                  ('ip address restrictions', 'organization_ip_policy'),
+                  ('bad credentials', 'invalid_credentials'),
+                  ('repository access blocked', 'repository_access_blocked'),
+              )
+              for text, label in known:
+                  if text in message:
+                      return label
+              if status in (301, 302, 303, 307, 308):
+                  return 'redirect_not_followed'
+              if status == 404:
+                  return 'not_found'
+              return 'unclassified_http_error'
+
+          # Prove the output is a whitelist label even for an unexpected
+          # response. No external code, credentials, or response fixtures run.
+          assert category(403, 0, b'') == 'primary_rate_limit'
+          assert category(403, 9, b'{"message":"Resource not accessible by integration"}') == 'integration_access_denied'
+          assert category(403, 9, b'{"message":"You have exceeded a secondary rate limit"}') == 'secondary_rate_limit'
+          assert category(403, 9, b'{"message":"sensitive-response-sentinel"}') == 'unclassified_http_error'
+          assert category(200, 9, b'') == 'success'
+          assert rate_remaining({'X-RateLimit-Remaining': '9'}) == 9
+          assert rate_remaining({'X-RateLimit-Remaining': 'response-sentinel'}) is None
+
+          def probe(mode, token):
+              headers = {'User-Agent': 'rainbond-cnb-readonly-diagnostic', 'Accept': 'application/json'}
+              if token:
+                  headers['Authorization'] = 'Bearer ' + token
+              request = urllib.request.Request(ENDPOINT, headers=headers)
+              result = {'mode': mode, 'http': 0, 'category': 'transport_error', 'rate_remaining': None}
+              try:
+                  with urllib.request.build_opener(NoRedirect()).open(request, timeout=45) as response:
+                      result.update(http=response.status,
+                                    rate_remaining=rate_remaining(response.headers))
+                      result['category'] = category(result['http'], result['rate_remaining'], b'')
+              except urllib.error.HTTPError as error:
+                  try:
+                      result.update(http=error.code,
+                                    rate_remaining=rate_remaining(error.headers))
+                      result['category'] = category(result['http'], result['rate_remaining'], error.read(LIMIT))
+                  except Exception:
+                      result['category'] = 'unclassified_http_error'
+                  finally:
+                      error.close()
+              except Exception:
+                  # Never stringify network errors, redirects, headers or URLs.
+                  pass
+              print(json.dumps(result, sort_keys=True), flush=True)
+              return result
+
+          token = os.environ.get('DIAGNOSTIC_GITHUB_TOKEN', '')
+          if not token:
+              raise SystemExit('The diagnostic requires the default read-only GitHub token')
+          results = [probe('authenticated', token), probe('anonymous', None)]
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+              summary.write('### Trivy API access classification\n\n')
+              summary.write('| Mode | HTTP | Whitelist category | Rate remaining |\n| --- | --- | --- | --- |\n')
+              for result in results:
+                  remaining = result['rate_remaining']
+                  summary.write(f"| {result['mode']} | {result['http']} | {result['category']} | {remaining if remaining is not None else 'unknown'} |\n")
+              summary.write('\nRead-only diagnostic only; this does not run a scanner or satisfy release validation.\n')
+          PY
