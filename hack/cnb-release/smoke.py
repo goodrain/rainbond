@@ -61,7 +61,7 @@ def fixtures(languages):
             'Program.cs': 'System.Console.WriteLine("cnb-smoke");'}, {'BP_DOTNET_FRAMEWORK_VERSION': defaults['dotnet'] + '.*'}),
         'php': ({'composer.json': '{"name":"rainbond/smoke","require":{}}', 'index.php': '<?php echo "cnb-smoke";'}, {'BP_PHP_VERSION': defaults['php'] + '.*'}),
         'npm': ({'package.json': json.dumps(node), 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
-        'pnpm': ({'package.json': json.dumps(node), 'pnpm-lock.yaml': "lockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\nimporters:\n  .: {}\n", 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
+        'pnpm': ({'package.json': json.dumps({**node, 'scripts': {'start': 'pnpm exec node index.js'}}), 'pnpm-lock.yaml': "lockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\nimporters:\n  .: {}\n", 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
         'yarn': ({'package.json': json.dumps({**node, 'packageManager': 'yarn@1.22.22'}), 'yarn.lock': '# yarn lockfile v1\n', 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
         'nginx': ({'package.json': json.dumps({**node, 'scripts': {'build': 'node build.js'}}),
             'build.js': 'const fs=require("fs");fs.mkdirSync("dist",{recursive:true});fs.writeFileSync("dist/index.html","cnb-smoke");'},

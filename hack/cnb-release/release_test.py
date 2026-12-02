@@ -62,6 +62,100 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(config['dependencies'][0]['uri'], 'docker://' + pin)
         self.assertEqual(config['buildpack']['uri'], '.')
 
+    def test_pnpm_metadata_contract_updates_only_declared_configuration(self):
+        import copy
+        import inventory
+        import tomllib
+        pnpm = {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128}
+        document = {'api': '0.7', 'buildpack': {'id': 'goodrain/pnpm-install', 'version': '2.3.3'},
+                    'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}],
+                    'metadata': {'include-files': ['buildpack.toml', 'linux/*/bin/*'],
+                                 'default-versions': {'pnpm': '10.8.1', 'other': '1.0.0'},
+                                 'dependencies': [{'id': 'other', 'opaque': 'preserved'}, {'id': 'pnpm', 'version': '10.8.1'}]}}
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'source'
+            source.mkdir()
+            path = source / 'buildpack.toml'
+            path.write_text(release.toml_text(document))
+            code = source / 'build.go'
+            original_code = b'package pnpminstall\n// committed metadata reader must remain unchanged\n'
+            code.write_bytes(original_code)
+            release.configure_pnpm_metadata(source, pnpm)
+            updated = tomllib.loads(path.read_text())
+            self.assertEqual(updated['metadata']['default-versions'], {'pnpm': '10.9.1', 'other': '1.0.0'})
+            actual_dependency = next(item for item in updated['metadata']['dependencies'] if item['id'] == 'pnpm')
+            self.assertEqual(actual_dependency, {'id': 'pnpm', **pnpm, 'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}]})
+            self.assertEqual(updated['metadata']['dependencies'][0], document['metadata']['dependencies'][0])
+            self.assertEqual(updated['metadata']['include-files'], document['metadata']['include-files'])
+            self.assertEqual(updated['buildpack'], document['buildpack'])
+            self.assertEqual(code.read_bytes(), original_code)
+            roots = {}
+            for arch in ('amd64', 'arm64'):
+                root = Path(folder) / arch
+                config = root / 'cnb/buildpacks/goodrain_pnpm-install/2.3.3/buildpack.toml'
+                config.parent.mkdir(parents=True)
+                # Keep the real PNPM record only for the completed-image fixture.
+                runtime_metadata = copy.deepcopy(updated)
+                runtime_metadata['metadata']['dependencies'] = [actual_dependency]
+                config.write_text(release.toml_text(runtime_metadata))
+                roots[arch] = root
+            manifest = inventory.inspect_roots(roots)
+            release.validate_pnpm_inventory(manifest, pnpm)
+            self.assertEqual(len(manifest['artifacts']), 1)
+            self.assertEqual(manifest['artifacts'][0]['architectures'], ['amd64', 'arm64'])
+
+    def test_pnpm_metadata_contract_rejects_old_or_ambiguous_forks_before_writes(self):
+        import copy
+        pnpm = {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128}
+        baseline = {'buildpack': {'id': 'goodrain/pnpm-install', 'version': '2.3.3'},
+                    'metadata': {'default-versions': {'pnpm': '10.8.1'}, 'dependencies': [{'id': 'pnpm'}]}}
+        for invalid in ('missing-default', 'missing-dependency', 'duplicate', 'wrong-provider', 'bad-lock-uri', 'bad-lock-checksum'):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as folder:
+                document, lock = copy.deepcopy(baseline), dict(pnpm)
+                if invalid == 'missing-default':
+                    del document['metadata']['default-versions']
+                elif invalid == 'missing-dependency':
+                    document['metadata']['dependencies'] = []
+                elif invalid == 'duplicate':
+                    document['metadata']['dependencies'].append({'id': 'pnpm'})
+                elif invalid == 'wrong-provider':
+                    document['buildpack']['id'] = 'other/provider'
+                elif invalid == 'bad-lock-uri':
+                    lock['uri'] = 'https://example.invalid/pnpm.tgz'
+                else:
+                    lock['checksum'] = 'sha512:invalid'
+                path = Path(folder) / 'buildpack.toml'
+                original = release.toml_text(document)
+                path.write_text(original)
+                with self.assertRaises(ValueError):
+                    release.configure_pnpm_metadata(Path(folder), lock)
+                self.assertEqual(path.read_text(), original)
+
+    def test_finished_pnpm_inventory_must_match_the_lock_exactly(self):
+        import copy
+        pnpm = {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128}
+        artifact = {'id': 'pnpm', **pnpm, 'sha256': '', 'path': 'pnpm/-/pnpm-10.9.1.tgz',
+                    'architectures': ['amd64', 'arm64'], 'buildpack': 'goodrain/pnpm-install@2.3.3-rainbond.fixture'}
+        manifest = {'artifacts': [artifact], 'buildpacks': [{'id': 'goodrain/pnpm-install', 'version': '2.3.3-rainbond.fixture', 'arch': arch} for arch in ('amd64', 'arm64')]}
+        release.validate_pnpm_inventory(manifest, pnpm)
+        for invalid in ('missing', 'duplicate', 'version', 'uri', 'checksum', 'architecture', 'provider', 'missing-provider-arch'):
+            with self.subTest(invalid=invalid):
+                altered = copy.deepcopy(manifest)
+                if invalid == 'missing':
+                    altered['artifacts'] = []
+                elif invalid == 'duplicate':
+                    altered['artifacts'].append(dict(artifact))
+                elif invalid == 'architecture':
+                    altered['artifacts'][0]['architectures'] = ['amd64']
+                elif invalid == 'provider':
+                    altered['artifacts'][0]['buildpack'] = 'other/provider@1.0.0'
+                elif invalid == 'missing-provider-arch':
+                    altered['buildpacks'].pop()
+                else:
+                    altered['artifacts'][0][invalid] += '-mismatch'
+                with self.assertRaises(ValueError):
+                    release.validate_pnpm_inventory(altered, pnpm)
+
     def test_manifest_gate_rejects_missing_packages_and_tampered_recipe(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -186,6 +280,50 @@ class SnapshotTests(unittest.TestCase):
             output = (root / 'summary.md').read_text()
             self.assertIn('| java | 17, 21 | 17, 21 | 13 | 17 |', output)
             self.assertIn('rebuild and deployment', output)
+
+    def test_request_json_http_failure_reports_only_safe_endpoint_and_status(self):
+        import contextlib
+        import traceback
+        import urllib.error
+        url = 'https://user-placeholder:credential-placeholder@registry.npmjs.org/pnpm/latest-10?token=query-placeholder'
+        failure = urllib.error.HTTPError(url, 403, 'response-reason-placeholder', {'X-Private': 'response-header-placeholder'}, io.BytesIO(b'response-body-placeholder'))
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.dict(os.environ, {'GH_TOKEN': 'auth-placeholder'}, clear=True), patch('release.urllib.request.urlopen', side_effect=failure), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            with self.assertRaises(ValueError) as raised:
+                release.request_json(url)
+        output = str(raised.exception) + stdout.getvalue() + stderr.getvalue() + ''.join(traceback.format_exception(raised.exception))
+        self.assertIn('HTTP 403', output)
+        self.assertIn('registry.npmjs.org/pnpm/latest-10', output)
+        for private in ('user-placeholder', 'credential-placeholder', 'query-placeholder', 'response-reason-placeholder', 'response-header-placeholder', 'response-body-placeholder', 'auth-placeholder', '?token='):
+            self.assertNotIn(private, output)
+        self.assertTrue(raised.exception.__suppress_context__)
+        self.assertTrue(failure.fp.closed)
+
+    def test_request_json_auth_is_limited_to_https_github_including_redirects(self):
+        calls, handlers = [], []
+        def opened(request, **kwargs):
+            calls.append(request)
+            return io.BytesIO(b'{"ok": true}')
+        def opener(handler):
+            handlers.append(handler)
+            return SimpleNamespace(open=opened)
+        urls = ('https://api.github.com/repos/goodrain/rainbond',
+                'https://go.dev/dl/?mode=json', 'http://api.github.com/repos/goodrain/rainbond',
+                'https://api.github.com.example.invalid/repos/test',
+                'https://user-placeholder:credential-placeholder@api.github.com/repos/test')
+        with patch.dict(os.environ, {'GH_TOKEN': 'auth-placeholder'}, clear=True), patch('release.urllib.request.urlopen', side_effect=opened), patch('release.urllib.request.build_opener', side_effect=opener):
+            for url in urls:
+                self.assertEqual(release.request_json(url), {'ok': True})
+        self.assertEqual(calls[0].get_header('Authorization'), 'Bearer auth-placeholder')
+        self.assertTrue(all(request.get_header('Authorization') is None for request in calls[1:]))
+        self.assertTrue(all(request.get_header('Accept') == 'application/json' for request in calls))
+        self.assertEqual(len(handlers), 1)
+        handler = handlers[0]
+        for target in ('https://registry.npmjs.org/redirect', 'http://api.github.com/redirect'):
+            redirected = handler.redirect_request(calls[0], None, 302, 'Found', {}, target)
+            self.assertIsNone(redirected.get_header('Authorization'))
+        same = handler.redirect_request(calls[0], None, 302, 'Found', {}, 'https://api.github.com/renamed')
+        self.assertEqual(same.get_header('Authorization'), 'Bearer auth-placeholder')
 
     def test_external_commands_keep_arguments_separate_and_surface_failure(self):
         with patch('release.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='result\n', stderr='')) as command:

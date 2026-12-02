@@ -33,6 +33,9 @@ class SmokeTests(unittest.TestCase):
                     fixture = Path(command[command.index('--path') + 1])
                     if 'pnpm' in command[2]:
                         self.assertTrue((fixture / 'pnpm-lock.yaml').is_file())
+                        self.assertEqual(json.loads((fixture / 'package.json').read_text())['scripts']['start'], 'pnpm exec node index.js')
+                    if any('cnb-smoke-' + manager + ':' in command[2] for manager in ('npm', 'yarn')):
+                        self.assertEqual(json.loads((fixture / 'package.json').read_text())['scripts']['start'], 'node index.js')
                     self.assertIn('--run-image', command)
                     self.assertIn('BP_DEPENDENCY_MIRROR=https://example.com/releases/abc/dependencies', command)
                 return SimpleNamespace(stdout='cnb-smoke\n')
@@ -94,6 +97,21 @@ class SmokeTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     smoke.main()
             self.assertNotIn('smoke_architectures', json.loads(path.read_text()))
+
+    def test_missing_pnpm_in_launch_layer_cannot_record_architecture_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'release.json'
+            original = json.dumps(self.manifest())
+            path.write_text(original)
+            def execute(command, **kwargs):
+                if command[:2] == ['docker', 'run'] and command[-1] == 'cnb-smoke-pnpm:amd64':
+                    raise subprocess.CalledProcessError(127, command, stderr='pnpm: not found')
+                return SimpleNamespace(stdout='cnb-smoke')
+            with patch('sys.argv', ['smoke.py', '--manifest', str(path), '--architecture', 'amd64', '--scanner', SCANNER]), patch('smoke.subprocess.run', side_effect=execute), patch('smoke.verify_http'):
+                with self.assertRaises(subprocess.CalledProcessError) as failure:
+                    smoke.main()
+            self.assertEqual(failure.exception.returncode, 127)
+            self.assertEqual(path.read_text(), original)
 
     def test_runtime_vulnerability_cannot_record_smoke_success(self):
         with tempfile.TemporaryDirectory() as tmp:

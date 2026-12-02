@@ -16,6 +16,9 @@ import inventory
 import release
 
 
+FORK_GO_SOURCE = 'package pnpminstall\n// Pinned fork implementation reads the declared metadata contract.\n'
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -188,8 +191,11 @@ class OrchestrationTests(unittest.TestCase):
                 (destination / 'buildpack.toml').write_text(release.toml_text(recipe))
                 (destination / 'package.toml').write_text(release.toml_text(package))
             else:
-                (destination / 'buildpack.toml').write_text('[buildpack]\nversion = "2.3.3"\n')
-                (destination / 'build.go').write_text('package pnpminstall\nimport ("fmt"; "os"; "strings")\nfunc install() {\n    pnpmVersion := os.Getenv("BP_PNPM_VERSION")\n    versionSource := "environment"\n    if pnpmVersion == "" {\n        versionSource = "default"\n        pnpmVersion = "latest"\n    }\n    args := []string{"install", "-g", fmt.Sprintf("pnpm@%s", pnpmVersion)}\n    _ = args\n    _ = versionSource\n    _ = strings.TrimSpace\n}\n')
+                recipe = {'buildpack': {'id': 'goodrain/' + destination.name, 'version': '2.3.3'}}
+                if destination.name == 'pnpm-install':
+                    recipe['metadata'] = {'default-versions': {'pnpm': '10.8.1'}, 'dependencies': [{'id': 'pnpm', 'version': '10.8.1'}]}
+                (destination / 'buildpack.toml').write_text(release.toml_text(recipe))
+                (destination / 'build.go').write_text(FORK_GO_SOURCE)
         def run(command, **kwargs):
             commands.append([str(item) for item in command])
             if command[:3] == ['go', 'list', '-m']:
@@ -214,15 +220,11 @@ class OrchestrationTests(unittest.TestCase):
             Path(output).write_bytes(b'all image indexes and blobs')
         def package_buildpack(source, target, version):
             if source.name == 'pnpm-install':
-                code = (source / 'build.go').read_text()
-                self.assertIn('pnpmVersion = "10.9.1"', code)
-                self.assertIn('if pnpmVersion == "10.9.1"', code)
-                self.assertIn('os.Getenv("CNB_BUILDPACK_DIR")', code)
-                self.assertIn('root = filepath.Join(buildpackDir, root)', code)
-                self.assertIn('https://buildpack.example.invalid/cnb/releases/', code)
-                self.assertIn('/dependencies/pnpm/-/pnpm-10.9.1.tgz', code)
-                self.assertIn('args = []string{"install", "-g", pnpmURI}', code)
-                self.assertIn('os.Getenv("BP_PNPM_VERSION")', code)
+                import tomllib
+                self.assertEqual((source / 'build.go').read_text(), FORK_GO_SOURCE)
+                metadata = tomllib.loads((source / 'buildpack.toml').read_text())['metadata']
+                self.assertEqual(metadata['default-versions']['pnpm'], '10.9.1')
+                self.assertEqual(metadata['dependencies'], [{'id': 'pnpm', 'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128, 'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}]}])
             return pinned(target)
         stack = [patch.object(release, 'ensure_source', ensure_source), patch.object(release, 'run', run),
                  patch.object(release, 'package_buildpack', side_effect=package_buildpack),
@@ -231,9 +233,9 @@ class OrchestrationTests(unittest.TestCase):
                  patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']),
                  patch.object(release, 'extract_metadata', extract),
                  patch.object(release, 'archive_images', archive),
-                 patch.object(inventory, 'inspect_roots', return_value={'schema_version': 1, 'buildpacks': [], 'languages': result_languages,
+                 patch.object(inventory, 'inspect_roots', return_value={'schema_version': 1, 'buildpacks': [{'id': 'goodrain/pnpm-install', 'version': '2.3.3-rainbond.fixture', 'arch': arch} for arch in ('amd64', 'arm64')], 'languages': result_languages,
                                                                        'language_architectures': {key: ['amd64'] if key == 'php' else ['amd64', 'arm64'] for key in result_languages},
-                                                                       'nginx_buildpack_version': '1.3.8', 'artifacts': []}),
+                                                                       'nginx_buildpack_version': '1.3.8', 'artifacts': [{'id': 'pnpm', 'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128, 'sha256': '', 'path': 'pnpm/-/pnpm-10.9.1.tgz', 'architectures': ['amd64', 'arm64'], 'buildpack': 'goodrain/pnpm-install@2.3.3-rainbond.fixture'}]}),
                  patch.object(inventory, 'download_artifacts'), patch.object(inventory, 'bundle_artifacts', bundle)]
         return stack, commands, sources, bundles
 
@@ -265,6 +267,8 @@ class OrchestrationTests(unittest.TestCase):
             creation = next(command for command in commands if command[:3] == ['pack', 'builder', 'create'])
             self.assertIn('linux/amd64', creation)
             self.assertIn('linux/arm64', creation)
+            self.assertFalse(any(command[0] == 'gofmt' for command in commands))
+            self.assertEqual(len([item for item in result['artifacts'] if item['id'] == 'pnpm']), 1)
             isolated = [command for command in commands if command[:2] == ['docker', 'run']]
             self.assertEqual(len(isolated), 8)
             for command in isolated:

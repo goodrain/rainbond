@@ -8,7 +8,14 @@ Run **prepare-cnb-release** with the same `vX.Y.Z-release` that will be passed t
    four Goodrain fork commits in `lock.json`.
 2. Rebuild the custom pnpm buildpacks and Node.js composite without replacing
    Rainbond's pnpm/Nginx order. The pnpm fallback stays on the policy's major
-   line; its exact distribution and integrity are pinned and mirrored.
+   line; its exact distribution and integrity are pinned and mirrored. The
+   pnpm-install fork owns the configuration contract: `[metadata.default-versions]`
+   declares `pnpm`, and one `[[metadata.dependencies]]` PNPM record declares the
+   exact version, official npm tarball URI, SHA512 checksum and Linux amd64/arm64
+   targets. Preparation updates only these two TOML blocks; it never patches Go
+   source or runs source-rewriting gofmt. A fork missing this contract is rejected.
+   The completed Builder inventory must contain that same PNPM artifact/provider
+   on both architectures; no dependency is manually invented in the manifest.
 3. Create the dual architecture Builder. Read its actual buildpack metadata and
    PHP Builder metadata; derive the six supported language lists from the
    active dependency graphs and their actual supported architectures. PHP uses

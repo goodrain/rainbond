@@ -52,11 +52,34 @@ def run(args, cwd=None, env=None):
 
 
 def request_json(url):
+    parsed = urllib.parse.urlsplit(url)
     headers = {'User-Agent': 'rainbond-cnb-release', 'Accept': 'application/json'}
-    if urllib.parse.urlsplit(url).hostname == 'api.github.com' and os.environ.get('GH_TOKEN'):
+    github_auth = (parsed.scheme == 'https' and parsed.hostname == 'api.github.com'
+                   and parsed.username is None and parsed.password is None and os.environ.get('GH_TOKEN'))
+    if github_auth:
         headers['Authorization'] = 'Bearer ' + os.environ['GH_TOKEN']
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
-        return json.load(response)
+
+    class GitHubAuthRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, request, fp, code, message, response_headers, newurl):
+            redirected = super().redirect_request(request, fp, code, message, response_headers, newurl)
+            target = urllib.parse.urlsplit(newurl)
+            if redirected is not None and (target.scheme != 'https' or target.hostname != 'api.github.com'
+                                           or target.username is not None or target.password is not None):
+                redirected.remove_header('Authorization')
+            return redirected
+
+    opening = urllib.request.build_opener(GitHubAuthRedirect()).open if github_auth else urllib.request.urlopen
+    try:
+        with opening(urllib.request.Request(url, headers=headers), timeout=120) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        # Report only the fixed request's hostname/path and protocol status.
+        # URL queries, userinfo, headers, response reasons and bodies may carry
+        # credentials; never format the original exception or its redirect URL.
+        endpoint = (parsed.hostname or '<unknown-host>') + urllib.parse.quote(parsed.path or '/', safe='/@:._-')
+        status = error.code
+        error.close()
+        raise ValueError(f'upstream HTTP {status}: {endpoint}') from None
 
 
 def numeric(value):
@@ -376,6 +399,60 @@ def archive_images(images, output):
                         path.unlink()
 
 
+def _locked_pnpm_dependency(pnpm):
+    if not isinstance(pnpm, dict) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', str(pnpm.get('version', ''))):
+        raise ValueError('PNPM lock requires an exact stable version')
+    expected_uri = 'https://registry.npmjs.org/pnpm/-/pnpm-' + pnpm['version'] + '.tgz'
+    if pnpm.get('uri') != expected_uri or not re.fullmatch(r'sha512:[0-9a-f]{128}', str(pnpm.get('checksum', ''))):
+        raise ValueError('PNPM lock requires its official npm tarball and SHA512 integrity')
+    return {'id': 'pnpm', 'version': pnpm['version'], 'uri': expected_uri, 'checksum': pnpm['checksum'],
+            'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}]}
+
+
+def configure_pnpm_metadata(source, pnpm):
+    """Set the fork's declared dependency contract; never rewrite Go source."""
+    dependency = _locked_pnpm_dependency(pnpm)
+    path = Path(source) / 'buildpack.toml'
+    document = tomllib.loads(path.read_text())
+    metadata = document.get('metadata')
+    defaults = metadata.get('default-versions') if isinstance(metadata, dict) else None
+    dependencies = metadata.get('dependencies') if isinstance(metadata, dict) else None
+    if (not isinstance(document.get('buildpack'), dict) or document['buildpack'].get('id') != 'goodrain/pnpm-install'
+            or not isinstance(defaults, dict) or not isinstance(defaults.get('pnpm'), str) or not defaults['pnpm']
+            or not isinstance(dependencies, list) or any(not isinstance(item, dict) for item in dependencies)):
+        raise ValueError('PNPM fork must implement default-versions/dependencies metadata before release preparation')
+    matches = [index for index, item in enumerate(dependencies) if item.get('id') == 'pnpm']
+    if len(matches) != 1:
+        raise ValueError('PNPM fork must declare exactly one PNPM metadata dependency')
+    defaults['pnpm'] = dependency['version']
+    dependencies[matches[0]] = dependency
+    path.write_text(toml_text(document))
+
+
+def validate_pnpm_inventory(manifest, pnpm):
+    """Require finished Builder metadata to contain the locked real artifact."""
+    import inventory
+    expected = _locked_pnpm_dependency(pnpm)
+    artifacts = [item for item in manifest.get('artifacts', []) if isinstance(item, dict) and item.get('id') == 'pnpm']
+    if len(artifacts) != 1:
+        raise ValueError('completed Builder inventory must contain exactly one PNPM dependency')
+    actual = artifacts[0]
+    if any(actual.get(key) != expected[key] for key in ('version', 'uri', 'checksum')):
+        raise ValueError('completed PNPM dependency version, URI or checksum differs from the lock')
+    if (not isinstance(actual.get('architectures'), list) or sorted(actual['architectures']) != ['amd64', 'arm64']
+            or actual.get('path') != urllib.parse.urlsplit(expected['uri']).path.lstrip('/')):
+        raise ValueError('completed PNPM dependency must cover both architectures at its declared URI path')
+    provider, separator, version = str(actual.get('buildpack', '')).rpartition('@')
+    if separator != '@' or provider != 'goodrain/pnpm-install' or not version:
+        raise ValueError('completed PNPM dependency has an unexpected buildpack provider')
+    architectures = {row.get('arch') for row in manifest.get('buildpacks', [])
+                     if row.get('id') == provider and row.get('version') == version}
+    if architectures != {'amd64', 'arm64'}:
+        raise ValueError('completed PNPM provider metadata is absent on an expected architecture')
+    if inventory._checksums(actual).get('sha512') != expected['checksum'].split(':', 1)[1]:
+        raise ValueError('completed PNPM integrity differs from the lock')
+
+
 def build(args):
     import inventory
     lock = json.loads(Path(args.lock).read_text())
@@ -401,40 +478,7 @@ def build(args):
         source = work / name
         version = tomllib.loads((source / 'buildpack.toml').read_text())['buildpack']['version'].split('-')[0] + '-rainbond.' + expected
         if name == 'pnpm-install':
-            # Keep package.json/BP_PNPM_VERSION precedence; only replace the
-            # unbounded fallback. Fail if the fork has changed this code path.
-            source_file = source / 'build.go'
-            contents, count = re.subn(r'pnpmVersion = "latest"', 'pnpmVersion = ' + json.dumps(lock['pnpm']['version']), source_file.read_text())
-            if count != 1:
-                raise ValueError('pnpm fallback source changed; review before rebuilding')
-            source_file.write_text(contents)
-            original = 'args := []string{"install", "-g", fmt.Sprintf("pnpm@%s", pnpmVersion)}'
-            if contents.count(original) != 1:
-                raise ValueError('pnpm installation source changed; review before rebuilding')
-            dependency_path = urllib.parse.urlsplit(lock['pnpm']['uri']).path.lstrip('/')
-            fixed_uri = lock['public_base'] + '/releases/' + expected + '/dependencies/' + dependency_path
-            replacement = original + '''
-        if pnpmVersion == ''' + json.dumps(lock['pnpm']['version']) + ''' {
-            pnpmURI := ''' + json.dumps(fixed_uri) + '''
-            if mirror := os.Getenv("BP_DEPENDENCY_MIRROR"); mirror != "" {
-                if strings.HasPrefix(mirror, "file://") {
-                    root := strings.TrimPrefix(mirror, "file://")
-                    if !filepath.IsAbs(root) {
-                        buildpackDir := os.Getenv("CNB_BUILDPACK_DIR")
-                        if buildpackDir == "" {
-                            return packit.BuildResult{}, fmt.Errorf("CNB_BUILDPACK_DIR is required to resolve an offline pnpm mirror")
-                        }
-                        root = filepath.Join(buildpackDir, root)
-                    }
-                    pnpmURI = filepath.Join(root, ''' + json.dumps(dependency_path) + ''')
-                } else {
-                    pnpmURI = strings.TrimRight(mirror, "/") + "/" + ''' + json.dumps(dependency_path) + '''
-                }
-            }
-            args = []string{"install", "-g", pnpmURI}
-        }'''
-            source_file.write_text(contents.replace(original, replacement))
-            run(['gofmt', '-w', source_file])
+            configure_pnpm_metadata(source, lock['pnpm'])
         # External fork tests/scripts run in a short-lived unprivileged container.
         # Do not expose the host process environment, Docker socket, GitHub write
         # token, registry auth or later TOS credentials to source code.
@@ -515,9 +559,7 @@ def build(args):
             if row not in manifest['buildpack_updates']:
                 manifest['buildpack_updates'].append(row)
     pnpm = lock['pnpm']
-    manifest['artifacts'].append({'id': 'pnpm', 'version': pnpm['version'], 'uri': pnpm['uri'],
-        'checksum': pnpm['checksum'], 'sha256': '', 'path': urllib.parse.urlsplit(pnpm['uri']).path.lstrip('/'),
-        'architectures': ['amd64', 'arm64'], 'buildpack': 'goodrain/pnpm-install'})
+    validate_pnpm_inventory(manifest, pnpm)
     manifest.update({'schema_version': 1, 'release': lock['release'], 'snapshot': expected, 'sources': lock['sources'],
                      'images': images, 'image_architectures': actual_image_architectures, 'lock_sha256': sha256(args.lock), 'tools': lock['tools'],
                      'package_managers': {'pnpm': pnpm},
