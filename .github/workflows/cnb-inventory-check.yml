@@ -51,10 +51,10 @@ jobs:
           sys.path.insert(0, 'hack/cnb-release')
           import release
           original = release.request_json
-          def traced(url):
+          def traced(url, **kwargs):
               parsed = urllib.parse.urlsplit(url)
               print('Reading upstream metadata:', parsed.hostname, parsed.path, flush=True)
-              return original(url)
+              return original(url, **kwargs)
           release.request_json = traced
           release.resolve(argparse.Namespace(release='v0.0.0-release', registry='docker.io/rainbond',
               public_base='https://buildpack.rainbond.com/cnb', policy=release.HERE/'policy.json',
