@@ -29,13 +29,6 @@ jobs:
           ref: 0a37d46bb75c89383c379e5396d43bc922529ace
           path: product
           persist-credentials: false
-      - name: Checkout fixed merged ROI consumer commands
-        uses: actions/checkout@v4
-        with:
-          repository: goodrain/roi
-          ref: e85811d83676d91587516ccaec3fee566fc85210
-          path: roi
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -102,15 +95,10 @@ jobs:
           def dg(data):
               return 'sha256:' + hashlib.sha256(data).hexdigest()
 
-          roi = Path('roi/internal/sourcebuild/cnb_release.go').read_text()
-          service = Path('roi/internal/sourcebuild/service.go').read_text()
-          if ('images import --all-platforms --no-unpack -' not in roi
-                  or ' images push ' not in roi or ' content fetch --all-platforms ' not in roi
-                  or '--plain-http ' not in service):
-              raise RuntimeError('fixed ROI consumer command contract changed; update the diagnostic explicitly')
           version = checked([os.environ['TASK_CONTAINERD'], '--version'], label='containerd version').decode().strip()
-          note('### Real ROI multiarch consumer: ' + os.environ['CONTAINERD_CASE'] + '\n')
-          note('Containerd: `' + version + '`; ROI: `e85811d83676d91587516ccaec3fee566fc85210`; product: `0a37d46bb75c89383c379e5396d43bc922529ace`.')
+          note('### Real standard ctr multiarch compatibility: ' + os.environ['CONTAINERD_CASE'] + '\n')
+          note('Containerd: `' + version + '`; public archive producer: `0a37d46bb75c89383c379e5396d43bc922529ace`.')
+          note('The ROI command contract was checked locally at `e85811d83676d91587516ccaec3fee566fc85210`. This CI does not check out private ROI source or execute the ROI binary; it verifies the actual standard ctr command chain.')
           daemons, handles, registry_process = [], [], None
           registry = shutil.which('registry')
           if not registry:

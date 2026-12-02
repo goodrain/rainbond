@@ -23,14 +23,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: pnpm-start
-            repository: goodrain/pnpm-start
-            source_sha: 03666700c710a5e4fc46e5be677632f8ee621fe7
+          - name: pnpm-install
+            repository: goodrain/pnpm-install
+            source_sha: 782d17225b36be53555dbce914703b3289eabbaf
             runner: ubuntu-24.04
             architecture: amd64
-          - name: pnpm-start
-            repository: goodrain/pnpm-start
-            source_sha: 03666700c710a5e4fc46e5be677632f8ee621fe7
+          - name: pnpm-install
+            repository: goodrain/pnpm-install
+            source_sha: 782d17225b36be53555dbce914703b3289eabbaf
             runner: ubuntu-24.04-arm
             architecture: arm64
     steps:
