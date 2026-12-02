@@ -23,14 +23,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: pnpm-start
-            repository: goodrain/pnpm-start
-            source_sha: a498bbe5cec7f558ef5e12e7c1b32d9f501ae0c8
+          - name: pnpm-install
+            repository: goodrain/pnpm-install
+            source_sha: 7a6b00f942e2fdedb73af4a5ba293220589014b9
             runner: ubuntu-24.04
             architecture: amd64
-          - name: pnpm-start
-            repository: goodrain/pnpm-start
-            source_sha: a498bbe5cec7f558ef5e12e7c1b32d9f501ae0c8
+          - name: pnpm-install
+            repository: goodrain/pnpm-install
+            source_sha: 7a6b00f942e2fdedb73af4a5ba293220589014b9
             runner: ubuntu-24.04-arm
             architecture: arm64
     steps:
@@ -63,6 +63,7 @@ jobs:
             printf -- '- Declared toolchain minimum: `%s`\n' "$go_directive"
             echo '- Runtime: official `golang:1.27.4`; `GOTOOLCHAIN=local`.'
             echo '- Command follows `scripts/unit.sh`: `go test ./... -v -run Unit -count=1`.'
+            echo '- Source security gate: unmodified `govulncheck@v1.10.0 ./...` must pass on each native architecture.'
             echo '- Diagnostic only; this does not replace the product release toolchain or security gates.'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -102,6 +103,7 @@ jobs:
               go build ./...
               go vet ./...
               go test ./... -v -run Unit -count=1
+              go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
             '
 
       - name: Record actual unit outcome
