@@ -1,0 +1,31 @@
+name: import-reviewed-cnb-changes
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-browser-import.yml]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'goodrain/rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and import source changes on a clean branch
+        env:
+          PATCH_SHA256: 0eb5ace4cf679510ec18eb5070d568b940a079045c03ab2ee7ad62158baa2443
+        run: |
+          set -euo pipefail
+          echo "${PATCH_SHA256}  cnb-reviewed-changes.patch.gz" | sha256sum -c -
+          gzip -dc cnb-reviewed-changes.patch.gz > "$RUNNER_TEMP/cnb-reviewed.patch"
+          git checkout -b codex/cnb-release-automation origin/main
+          git config user.name "ZhangSetSail"
+          git config user.email "101104760+ZhangSetSail@users.noreply.github.com"
+          git am "$RUNNER_TEMP/cnb-reviewed.patch"
+          git restore --source=origin/main --staged --worktree .github/workflows
+          git commit --amend --no-edit --reset-author --signoff
+          git push origin HEAD:codex/cnb-release-automation
+          echo "Review branch: https://github.com/goodrain/rainbond/compare/main...codex/cnb-release-automation" >> "$GITHUB_STEP_SUMMARY"
