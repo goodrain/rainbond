@@ -15189,6 +15189,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-runtime.definitive-startup-rejection-cleanup",
+      "title": "Clean only newly created startup media after definitive VM admission rejection",
+      "title_zh": "Clean only newly created startup media after definitive VM admission rejection",
+      "interface_type": "workflow",
+      "interface": "worker/appm/controller.startController.startOne",
+      "code_paths": [
+        "worker/appm/controller/start.go",
+        "worker/appm/controller/vm_startup_rejection.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/appm/controller/vm_startup_rejection_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-runtime.disk-layout-attr-triggers-spec-sync",
       "title": "Treat vm_disk_layout as a VM spec sync attribute",
       "title_zh": "\u5c06 vm_disk_layout \u89c6\u4e3a\u89e6\u53d1 VM \u89c4\u683c\u540c\u6b65\u7684\u5c5e\u6027",
