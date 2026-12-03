@@ -1,0 +1,44 @@
+name: diagnostic-existing-roi-contents-read
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-roi-existing-read-check.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-browser-import-rainbond'
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 5
+    steps:
+      - name: Read only the fixed ROI commit and print its identity match
+        env:
+          GH_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        shell: python3 {0}
+        run: |
+          import json,os,re,subprocess,sys
+          SHA='7e95bfee41d788aaa8473a24b5dd7ec99fbc58c8'
+          TREE='124ca38b4446a8edb77e93d336225d5aa6b54909'
+          
+          def probe():
+              if not os.environ.get('GH_TOKEN'):
+                  return {'existing_token_configured':False,'exact_commit_read':False}
+              try:
+                  process=subprocess.run(['gh','api','repos/goodrain/roi/git/commits/'+SHA],capture_output=True,text=True,check=False,timeout=45)
+              except (subprocess.SubprocessError,OSError):
+                  return {'existing_token_configured':True,'exact_commit_read':False,'transport_error':True}
+              if process.returncode:
+                  status=re.search(r'HTTP\s+([0-9]{3})',process.stderr)
+                  return {'existing_token_configured':True,'exact_commit_read':False,'http_status':int(status.group(1)) if status else None}
+              try:data=json.loads(process.stdout)
+              except (ValueError,TypeError):return {'existing_token_configured':True,'exact_commit_read':False,'invalid_response':True}
+              matched=data.get('sha')==SHA and data.get('tree',{}).get('sha')==TREE
+              return {'existing_token_configured':True,'exact_commit_read':matched,'sha':data.get('sha') if matched else None,'tree':data.get('tree',{}).get('sha') if matched else None}
+          
+          if __name__=='__main__':
+              result=probe();print(json.dumps(result,sort_keys=True))
+              if os.environ.get('GITHUB_STEP_SUMMARY'):
+                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:out.write('Existing token exact ROI commit read: `'+str(result['exact_commit_read']).lower()+'`\n\n```json\n'+json.dumps(result,sort_keys=True)+'\n```\n')
+              sys.exit(0 if result['exact_commit_read'] else 1)
