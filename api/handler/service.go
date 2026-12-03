@@ -32,6 +32,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/goodrain/rainbond/pkg/filemanager"
 	vmrestore "github.com/goodrain/rainbond/pkg/vmrestore"
 
 	"github.com/goodrain/rainbond/util/portprotocol"
@@ -4399,46 +4400,43 @@ func TransStatus(eStatus string) string {
 
 // FileManageInfo lists files at a path in the component's selected container.
 func (s *ServiceAction) FileManageInfo(serviceID, podName, tarPath, containerName, namespace string) ([]apimodel.FileInfo, error) {
-	var fileInfos []apimodel.FileInfo
-
-	// 获取服务信息
-	service, err := db.GetManager().TenantServiceDao().GetServiceByID(serviceID)
+	service, err := s.getDBManager().TenantServiceDao().GetServiceByID(serviceID)
 	if err != nil {
 		return nil, err
+	}
+	if service == nil {
+		return nil, ErrFileTargetForbidden
 	}
 	if containerName == "" {
 		containerName = service.K8sComponentName
 	}
-
-	// 执行 shell 命令 `ls -p -1`，列出指定路径下的文件和目录
-	output, err := s.executeCommand(podName, namespace, containerName, buildFileManageListCommand(tarPath))
+	scope, err := s.ResolveFileVolume(context.Background(), serviceID, service.TenantID, podName, namespace, containerName, "", tarPath)
 	if err != nil {
 		return nil, err
 	}
-
-	// 按行解析命令输出
-	files := strings.Split(output, "\n")
-	for _, file := range files {
-		file = strings.TrimSpace(file) // 去除行首尾空格
-		if len(file) == 0 {
-			continue // 跳过空行
+	manager := filemanager.Manager{Scope: *scope, Run: func(ctx context.Context, command []string, _ io.Reader, output, _ io.Writer) error {
+		stdout, _, exitCode, truncated, err := s.ExecCommand(podName, namespace, containerName, command, PodExecDefaultTimeoutSeconds)
+		if err != nil {
+			return err
 		}
-
-		// 判断是否为目录（以 "/" 结尾）
-		if strings.HasSuffix(file, "/") {
-			fileInfos = append(fileInfos, apimodel.FileInfo{
-				Title:  strings.TrimSuffix(file, "/"), // 去掉末尾的 "/"
-				IsLeaf: true,                          // 目录
-			})
-		} else {
-			fileInfos = append(fileInfos, apimodel.FileInfo{
-				Title:  file,  // 文件名
-				IsLeaf: false, // 文件
-			})
+		if truncated {
+			return filemanager.ErrLimit
 		}
+		if exitCode != 0 {
+			return fmt.Errorf("file listing failed with exit code %d", exitCode)
+		}
+		_, err = io.WriteString(output, stdout)
+		return err
+	}}
+	entries, err := manager.List(context.Background())
+	if err != nil {
+		return nil, err
 	}
-
-	return fileInfos, nil
+	infos := make([]apimodel.FileInfo, 0, len(entries))
+	for _, entry := range entries {
+		infos = append(infos, apimodel.FileInfo{Title: entry.Name, IsLeaf: entry.Type == "directory"})
+	}
+	return infos, nil
 }
 
 func buildFileManageListCommand(tarPath string) []string {

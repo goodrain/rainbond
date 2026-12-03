@@ -287,6 +287,13 @@
 | rainbond.event-log.require-log-identity | Reject log list requests without a component identity | active | regression | GET /v2/cluster/log-file | api/controller/event_log_test.go::TestLogListRejectsMissingLogIdentity |
 | rainbond.eventlog.file-store | 事件日志文件存储的追加读取与清理 | active | regression | api/eventlog/store.JSONLinesFileStore | api/eventlog/store/filestore_test.go::TestJSONLinesFileStore |
 | rainbond.eventlog.file-store-concurrency | 事件日志文件存储支持并发写入 | active | regression | api/eventlog/store.JSONLinesFileStore.Append | api/eventlog/store/filestore_test.go::TestFileStoreConcurrency |
+| rainbond.file-manager.archive-isolation | Bound archives and prevent link traversal | active | regression | pkg/filemanager.Manager.Archive | pkg/filemanager/manager_test.go::TestArchiveAndDownload<br>pkg/filemanager/manager_test.go::TestUntrustedArchiveAndCancellation<br>pkg/filemanager/manager_test.go::TestConcurrentSameNameDownloads<br>pkg/filemanager/manager_test.go::TestTransferRejectsIgnoredStreamWriteFailures |
+| rainbond.file-manager.atomic-upload | Preserve files on interrupted uploads | active | regression | pkg/filemanager.Manager.Put | pkg/filemanager/manager_test.go::TestAtomicUpload |
+| rainbond.file-manager.authoritative-volume-scope | Resolve configured volumes against actual container mounts | active | regression | api/handler.ServiceAction.ResolveFileVolume | api/handler/file_volume_test.go::TestResolveMountedFileScope |
+| rainbond.file-manager.scoped-operations | Constrain file operations to an authorized volume | active | regression | pkg/filemanager.Manager.Delete | pkg/filemanager/manager_test.go::TestScopedOperations<br>pkg/filemanager/manager_test.go::TestLimitsAndNestedMounts<br>pkg/filemanager/manager_test.go::TestDeleteValidatesWholeSelectionBeforeMutation<br>pkg/filemanager/manager_test.go::TestListPreservesNamesAndRejectsIncompleteOutput |
+| rainbond.file-operate.authentication | Require authentication before accessing file handlers | active | regression | websocket.FileOperateRoutes | api/api_routers/websocket/file_operate_test.go::TestFileOperateRoutesRejectAnonymousRequests<br>api/api_routers/websocket/file_operate_test.go::TestFileOperateRoutesRequireTrustedScopeAfterAuthentication |
+| rainbond.file-operate.component-target-authorization | Reject file operations on foreign component targets | active | regression | api/handler.ServiceAction.ValidateFileTarget | api/handler/file_access_test.go::TestValidateFileTarget<br>api/handler/file_access_test.go::TestFileManageListRejectsForeignPodBeforeExec |
+| rainbond.file-operate.trusted-component-scope | Require trusted component scope for file operations | active | regression | middleware.FileOperationScope | api/middleware/file_operate_test.go::TestFileOperationScope |
 | rainbond.file-operate.upload-folder-path-traversal | 文件操作上传拒绝不安全相对路径 | active | regression | api/controller.resolveUploadRelativePath | api/controller/service_monitor_upload_test.go::TestResolveUploadRelativePathRejectsTraversal |
 | rainbond.file-operate.upload-folder-relative-path | 文件操作上传保留文件夹路径 | active | regression | api/controller.resolveUploadRelativePath | api/controller/service_monitor_upload_test.go::TestResolveUploadRelativePathPreservesFolderFromContentDisposition |
 | rainbond.filepersistence.volcengine-client-init | 幂等初始化并复用火山引擎 NAS 客户端 | active | regression | pkg/component/filepersistence.VolcengineProvider.init | pkg/component/filepersistence/volcengine_test.go::TestVolcengineProviderInitIsIdempotent |
@@ -3707,6 +3714,76 @@
 - 业务入口: `api/eventlog/store.JSONLinesFileStore.Append`
 - 代码路径: `api/eventlog/store/filestore.go`
 - 测试路径: `api/eventlog/store/filestore_test.go::TestFileStoreConcurrency`
+
+### Bound archives and prevent link traversal
+
+- Capability ID: `rainbond.file-manager.archive-isolation`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/filemanager.Manager.Archive`
+- 代码路径: `pkg/filemanager/manager.go`, `api/controller/file_manager.go`
+- 测试路径: `pkg/filemanager/manager_test.go::TestArchiveAndDownload`, `pkg/filemanager/manager_test.go::TestUntrustedArchiveAndCancellation`, `pkg/filemanager/manager_test.go::TestConcurrentSameNameDownloads`, `pkg/filemanager/manager_test.go::TestTransferRejectsIgnoredStreamWriteFailures`
+
+### Preserve files on interrupted uploads
+
+- Capability ID: `rainbond.file-manager.atomic-upload`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/filemanager.Manager.Put`
+- 代码路径: `pkg/filemanager/manager.go`, `api/controller/service_monitor.go`
+- 测试路径: `pkg/filemanager/manager_test.go::TestAtomicUpload`
+
+### Resolve configured volumes against actual container mounts
+
+- Capability ID: `rainbond.file-manager.authoritative-volume-scope`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.ServiceAction.ResolveFileVolume`
+- 代码路径: `api/handler/file_volume.go`
+- 测试路径: `api/handler/file_volume_test.go::TestResolveMountedFileScope`
+
+### Constrain file operations to an authorized volume
+
+- Capability ID: `rainbond.file-manager.scoped-operations`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/filemanager.Manager.Delete`
+- 代码路径: `pkg/filemanager/manager.go`
+- 测试路径: `pkg/filemanager/manager_test.go::TestScopedOperations`, `pkg/filemanager/manager_test.go::TestLimitsAndNestedMounts`, `pkg/filemanager/manager_test.go::TestDeleteValidatesWholeSelectionBeforeMutation`, `pkg/filemanager/manager_test.go::TestListPreservesNamesAndRejectsIncompleteOutput`
+
+### Require authentication before accessing file handlers
+
+- Capability ID: `rainbond.file-operate.authentication`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `websocket.FileOperateRoutes`
+- 代码路径: `api/api_routers/websocket/websocket.go`
+- 测试路径: `api/api_routers/websocket/file_operate_test.go::TestFileOperateRoutesRejectAnonymousRequests`, `api/api_routers/websocket/file_operate_test.go::TestFileOperateRoutesRequireTrustedScopeAfterAuthentication`
+
+### Reject file operations on foreign component targets
+
+- Capability ID: `rainbond.file-operate.component-target-authorization`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.ServiceAction.ValidateFileTarget`
+- 代码路径: `api/handler/file_access.go`, `api/handler/service.go`
+- 测试路径: `api/handler/file_access_test.go::TestValidateFileTarget`, `api/handler/file_access_test.go::TestFileManageListRejectsForeignPodBeforeExec`
+
+### Require trusted component scope for file operations
+
+- Capability ID: `rainbond.file-operate.trusted-component-scope`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `middleware.FileOperationScope`
+- 代码路径: `api/middleware/file_operate.go`
+- 测试路径: `api/middleware/file_operate_test.go::TestFileOperationScope`
 
 ### 文件操作上传拒绝不安全相对路径
 
