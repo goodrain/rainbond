@@ -36,9 +36,39 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo 'Source revision guard passed'
           git merge-base --is-ancestor c485ab7cecac26da98ab1ecefbc29d2d33b3d4ce HEAD
+          echo 'Source ancestry guard passed'
           git diff --exit-code c485ab7cecac26da98ab1ecefbc29d2d33b3d4ce HEAD -- . ':(exclude).github/workflows/cnb-test-recovery.yml'
-          test ! -e "$HOME/.docker/config.json"
+          echo 'Only the recovery workflow differs from the reviewed base'
+          python3 - <<'PYAUTHPATH'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          auth = root / 'cnb-recovery-docker'
+          config = auth / 'config.json'
+          registry = root / 'cnb-recovery-registry.json'
+          if root.is_symlink() or not root.is_dir() or auth.is_symlink() or config.is_symlink():
+              raise SystemExit('isolated registry paths must be real and unlinked')
+          if registry.exists() or registry.is_symlink():
+              raise SystemExit('isolated registry auth file must not already exist')
+          if auth.exists():
+              if not auth.is_dir() or any(path.name != 'config.json' for path in auth.iterdir()):
+                  raise SystemExit('isolated Docker directory must contain only its empty configuration')
+          else:
+              auth.mkdir(mode=0o700)
+          if config.exists():
+              if not config.is_file() or json.loads(config.read_text()) != {'auths': {}}:
+                  raise SystemExit('isolated Docker configuration must have no credentials')
+          else:
+              with config.open('x') as output:
+                  output.write('{"auths":{}}\n')
+          config.chmod(0o600)
+          with open(os.environ['GITHUB_ENV'], 'a') as output:
+              output.write('DOCKER_CONFIG=' + str(auth) + '\n')
+              output.write('REGISTRY_AUTH_FILE=' + str(registry) + '\n')
+          print('Isolated registry authentication is empty')
+          PYAUTHPATH
       - name: Free unused hosted-runner SDKs
         run: bash hack/cnb-release/free-space.sh
       - uses: actions/setup-python@v5
@@ -75,13 +105,7 @@ jobs:
           Path('hack/cnb-release/lock.json').write_bytes((root / 'lock.json').read_bytes())
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('go=' + lock['go_version'] + '\n')
-          with open(os.environ['GITHUB_ENV'], 'a') as output:
-              output.write('DOCKER_CONFIG=' + os.environ['RUNNER_TEMP'] + '/cnb-recovery-docker\n')
-              output.write('REGISTRY_AUTH_FILE=' + os.environ['RUNNER_TEMP'] + '/cnb-recovery-registry.json\n')
           PYRESTORE
-          export DOCKER_CONFIG="$RUNNER_TEMP/cnb-recovery-docker"
-          install -d -m 700 "$DOCKER_CONFIG"
-          printf '{"auths":{}}\n' > "$DOCKER_CONFIG/config.json"
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ steps.restore.outputs.go }}
