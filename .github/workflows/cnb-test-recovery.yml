@@ -1,0 +1,412 @@
+name: cnb-test-recovery-6d76
+
+# Test-only continuation of source run 47110179448. No Git tag, GitHub release,
+# platform release workflow, latest tag, deployment, or production gate changes.
+on:
+  push:
+    branches: [codex/cnb-test-recovery-6d76]
+    paths: [.github/workflows/cnb-test-recovery.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cnb-test-recovery-6d76
+  cancel-in-progress: false
+
+jobs:
+  images:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-test-recovery-6d76'
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 180
+    outputs:
+      lock: ${{ steps.lock-payload.outputs.payload }}
+      manifest: ${{ steps.payload.outputs.payload }}
+      go: ${{ steps.restore.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the isolated caller source and test-only branch
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor c485ab7cecac26da98ab1ecefbc29d2d33b3d4ce HEAD
+          git diff --exit-code c485ab7cecac26da98ab1ecefbc29d2d33b3d4ce HEAD -- . ':(exclude).github/workflows/cnb-test-recovery.yml'
+          test ! -e "$HOME/.docker/config.json"
+      - name: Free unused hosted-runner SDKs
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore the byte-verified helper and five original source records
+        id: restore
+        run: |
+          set -euo pipefail
+          python3 - <<'PYRESTORE'
+          import base64, gzip, hashlib, json, os
+          from pathlib import Path
+          expected = {'lock.json': 'e48d72b379722df7ab9bdc3f2ef0576e6d5f0112b92b727fff71c5feffc219d0', 'buildkit-amd64.json': '28c82d004d7da053cc2d4664f74686004c717f911d0e3f52bc12f88ce0a637e4', 'buildkit-arm64.json': '6f4a14b57b0b6e6eb3b51b4678daebc716d7ec6cbae78cd8f3069a0fb16337ba', 'noble-amd64.json': 'beda567eafaccc0f26af80ecc25394cf56334da4c08cedfc993ee8e0f6b6ce5b', 'noble-arm64.json': 'ecf0278601354760d8d957a6ad578c0e0fc552102db8e51b42425bf61c4bd934', 'recover.py': '263560058f79acc0e8be4bdd7ead0777902a3f8546bb4ab90348d3685ec23f5b'}
+          encoded = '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'
+          raw = gzip.decompress(base64.b64decode(encoded, validate=True))
+          if hashlib.sha256(raw).hexdigest() != 'bc650bc1c075f6779a2f2cf2d1bb32a46471f8a9362b55b754fa77f930e6a9ec':
+              raise SystemExit('recovery source kit bytes differ')
+          values = json.loads(raw)
+          if set(values) != set(expected):
+              raise SystemExit('recovery source kit must contain exactly the audited helper and five original inputs')
+          root = Path(os.environ['RUNNER_TEMP']) / 'cnb-recovery-inputs'
+          root.mkdir(mode=0o700)
+          for name, value in values.items():
+              data = base64.b64decode(value, validate=True)
+              if hashlib.sha256(data).hexdigest() != expected[name]:
+                  raise SystemExit('recovery input bytes differ: ' + name)
+              path = Path('hack/cnb-release/recover_test_only.py') if name == 'recover.py' else root / name
+              if path.exists() or path.is_symlink():
+                  raise SystemExit('recovery input path must be fresh')
+              path.write_bytes(data)
+          lock = json.loads((root / 'lock.json').read_text())
+          if lock['snapshot'] != '6d76cd1fd77dcac7' or lock['release'] != 'v0.0.0-release' or lock['registry'] != 'docker.io/rainbond':
+              raise SystemExit('recovery must retain the original isolated test snapshot and registry')
+          Path('hack/cnb-release/lock.json').write_bytes((root / 'lock.json').read_bytes())
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('go=' + lock['go_version'] + '\n')
+          with open(os.environ['GITHUB_ENV'], 'a') as output:
+              output.write('DOCKER_CONFIG=' + os.environ['RUNNER_TEMP'] + '/cnb-recovery-docker\n')
+              output.write('REGISTRY_AUTH_FILE=' + os.environ['RUNNER_TEMP'] + '/cnb-recovery-registry.json\n')
+          PYRESTORE
+          export DOCKER_CONFIG="$RUNNER_TEMP/cnb-recovery-docker"
+          install -d -m 700 "$DOCKER_CONFIG"
+          printf '{"auths":{}}\n' > "$DOCKER_CONFIG/config.json"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.restore.outputs.go }}
+      - name: Install the original lock tools before credentials exist
+        run: |
+          set -euo pipefail
+          python3 -m py_compile hack/cnb-release/recover_test_only.py
+          python3 hack/cnb-release/release.py install-tools --lock hack/cnb-release/lock.json
+      - name: Verify original workflow receipts and inspect the existing immutable products
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 hack/cnb-release/recover_test_only.py inspect --inputs "$RUNNER_TEMP/cnb-recovery-inputs" --output "$RUNNER_TEMP/source-products.json"
+      - name: Prepare only the genuine PHP repair record without registry or GitHub credentials
+        run: |
+          set -euo pipefail
+          test ! -e "$REGISTRY_AUTH_FILE"
+          python3 - <<'PYCREDENTIALS'
+          import json, os
+          from pathlib import Path
+          if any(os.environ.get(key) for key in ('GH_TOKEN','GITHUB_TOKEN','CNB_REGISTRY_USERNAME','CNB_REGISTRY_PASSWORD','DOCKER_USERNAME','DOCKER_PASSWORD')):
+              raise SystemExit('source preparation must not receive registry or GitHub credentials')
+          if json.loads(Path(os.environ['DOCKER_CONFIG'], 'config.json').read_text()) != {'auths': {}}:
+              raise SystemExit('source preparation requires the empty isolated Docker credential store')
+          PYCREDENTIALS
+          python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
+      - name: Guard the single new recovery target before authentication
+        env:
+          RECOVERY_BUILD: ${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTARGET'
+          import json, os, re
+          lock = json.load(open('hack/cnb-release/lock.json'))
+          build = os.environ['RECOVERY_BUILD']
+          if lock['registry'] != 'docker.io/rainbond' or lock['snapshot'] != '6d76cd1fd77dcac7' or not re.fullmatch(r'[0-9]+\.[0-9]+', build):
+              raise SystemExit('invalid isolated recovery registry/snapshot/run identity')
+          target = 'docker.io/rainbond/builder-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.recover.' + build
+          with open(os.environ['GITHUB_ENV'], 'a') as output:
+              output.write('PHP_RECOVERY_TARGET=' + target + '\n')
+          PYTARGET
+          PHP_RECOVERY_TARGET="docker.io/rainbond/builder-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.recover.$RECOVERY_BUILD"
+          # A unique recovery target must not already exist; never overwrite source-run images.
+          if crane digest "$PHP_RECOVERY_TARGET" > "$RUNNER_TEMP/recovery-existing-digest" 2> "$RUNNER_TEMP/recovery-existing-error"; then
+            echo '::error::recovery target already exists'; exit 1
+          elif ! grep -Eq 'MANIFEST_UNKNOWN|NAME_UNKNOWN|404' "$RUNNER_TEMP/recovery-existing-error"; then
+            echo '::error::could not prove the new recovery target is absent'; exit 1
+          fi
+      - name: Authenticate only the fixed candidate registry after all PHP source work
+        env:
+          CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+          CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: python3 hack/cnb-release/registry_auth.py --lock hack/cnb-release/lock.json
+      - name: Publish only the already scanned fixed PHP OCI layout
+        run: python3 hack/cnb-release/php_candidate.py publish --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --target "$PHP_RECOVERY_TARGET" --output "$RUNNER_TEMP/php-builder-result.json"
+      - name: Remove registry credentials before read-only metadata completion
+        run: rm -f "$DOCKER_CONFIG/config.json" "$REGISTRY_AUTH_FILE"
+      - name: Inventory existing products with separate source and recovery run identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test ! -e "$DOCKER_CONFIG/config.json"
+          python3 hack/cnb-release/recover_test_only.py inventory --inputs "$RUNNER_TEMP/cnb-recovery-inputs" --products "$RUNNER_TEMP/source-products.json" --php-result "$RUNNER_TEMP/php-builder-result.json" --work-dir "$RUNNER_TEMP/cnb-recovery-inventory" --output "$RUNNER_TEMP/base-manifest.json"
+      - name: Pass the original unchanged lock
+        id: lock-payload
+        run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json --log-lock
+      - name: Pass the verified recovered inventory
+        id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/base-manifest.json"
+      - name: Remove temporary registry credentials after any failure
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-recovery-docker/config.json" "$RUNNER_TEMP/cnb-recovery-registry.json"
+
+  dependencies-amd64:
+    needs: images
+    uses: goodrain/rainbond/.github/workflows/cnb-package.yml@855448ecffc73d47a2e16964a130894e784cf172
+    with:
+      lock: ${{ needs.images.outputs.lock }}
+      manifest: ${{ needs.images.outputs.manifest }}
+      architecture: amd64
+      kind: dependencies
+    secrets: inherit
+
+  dependencies-arm64:
+    needs: images
+    uses: goodrain/rainbond/.github/workflows/cnb-package.yml@855448ecffc73d47a2e16964a130894e784cf172
+    with:
+      lock: ${{ needs.images.outputs.lock }}
+      manifest: ${{ needs.images.outputs.manifest }}
+      architecture: arm64
+      kind: dependencies
+    secrets: inherit
+
+  image-package:
+    needs: images
+    uses: goodrain/rainbond/.github/workflows/cnb-package.yml@855448ecffc73d47a2e16964a130894e784cf172
+    with:
+      lock: ${{ needs.images.outputs.lock }}
+      manifest: ${{ needs.images.outputs.manifest }}
+      architecture: all
+      kind: images
+    secrets: inherit
+
+  assemble:
+    needs: [images, dependencies-amd64, dependencies-arm64, image-package]
+    runs-on: ubuntu-24.04
+    outputs:
+      manifest: ${{ steps.payload.outputs.payload }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 855448ecffc73d47a2e16964a130894e784cf172
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore base image inventory
+        env:
+          CNB_PAYLOAD: ${{ needs.images.outputs.manifest }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/base-manifest.json"
+      - name: Restore amd64 dependency result
+        env:
+          CNB_PAYLOAD: ${{ needs.dependencies-amd64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/deps-amd64.json"
+      - name: Restore arm64 dependency result
+        env:
+          CNB_PAYLOAD: ${{ needs.dependencies-arm64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/deps-arm64.json"
+      - name: Restore complete OCI archive result
+        env:
+          CNB_PAYLOAD: ${{ needs.image-package.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/images-all.json"
+      - name: Assemble only matching complete package parts
+        run: python3 hack/cnb-release/hosted.py assemble --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
+      - id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+
+  smoke-amd64:
+    needs: [images, assemble]
+    uses: goodrain/rainbond/.github/workflows/cnb-smoke.yml@855448ecffc73d47a2e16964a130894e784cf172
+    with:
+      lock: ${{ needs.images.outputs.lock }}
+      manifest: ${{ needs.assemble.outputs.manifest }}
+      architecture: amd64
+      runner: ubuntu-24.04
+    secrets: inherit
+
+  smoke-arm64:
+    needs: [images, assemble]
+    uses: goodrain/rainbond/.github/workflows/cnb-smoke.yml@855448ecffc73d47a2e16964a130894e784cf172
+    with:
+      lock: ${{ needs.images.outputs.lock }}
+      manifest: ${{ needs.assemble.outputs.manifest }}
+      architecture: arm64
+      runner: ubuntu-24.04-arm
+    secrets: inherit
+
+  finalize:
+    needs: [images, assemble, smoke-amd64, smoke-arm64]
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      CONSOLE_REPO: goodrain/rainbond-console
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 855448ecffc73d47a2e16964a130894e784cf172
+          path: rainbond
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CONSOLE_REPO }}
+          ref: 1356a21d80703868c4c9003afb3e7bedeb5bf292
+          path: console
+          token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ needs.images.outputs.go }}
+      - name: Install native Go build dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev
+      - name: Restore lock and assembled manifest
+        working-directory: rainbond
+        env:
+          LOCK: ${{ needs.images.outputs.lock }}
+          MANIFEST: ${{ needs.assemble.outputs.manifest }}
+        run: |
+          CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file hack/cnb-release/lock.json
+          CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/manifest.json"
+      - name: Restore amd64 smoke result
+        working-directory: rainbond
+        env:
+          CNB_PAYLOAD: ${{ needs.smoke-amd64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/smokes/amd64.json"
+      - name: Restore arm64 smoke result
+        working-directory: rainbond
+        env:
+          CNB_PAYLOAD: ${{ needs.smoke-arm64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/smokes/arm64.json"
+      - name: Merge strictly verified smoke results and generate source changes
+        working-directory: rainbond
+        run: |
+          set -euo pipefail
+          if [ -f hack/cnb-release/cnb-release.json ]; then cp hack/cnb-release/cnb-release.json "$RUNNER_TEMP/previous-cnb-release.json"; fi
+          python3 hack/cnb-release/hosted.py merge-smoke --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
+          python3 hack/cnb-release/release.py finalize --manifest hack/cnb-release/cnb-release.json --repo . --console ../console
+          python3 hack/cnb-release/release.py summary --manifest hack/cnb-release/cnb-release.json --previous "$RUNNER_TEMP/previous-cnb-release.json" --output "$RUNNER_TEMP/cnb-summary.md"
+          python3 - <<'PYHANDOFF'
+          import os
+          from pathlib import Path
+          path = Path(os.environ['RUNNER_TEMP']) / 'cnb-summary.md'
+          text = path.read_text()
+          original = 'Merge the matching Console source update, run full prerelease E2E on merged commits, then run release. The two publication approvals remain required.'
+          if text.count(original) != 1:
+              raise SystemExit('production summary contract changed')
+          text = text.replace(original, 'Use the matching source candidates only for the reviewed dev-cnb test package. No formal platform release, Git tag, latest image, or deployment is authorized.')
+          path.write_text('Test-only recovery of snapshot 6d76cd1fd77dcac7 from source run 47110179448. The original internal CNB release identifier remains unchanged.\n\n' + text)
+          PYHANDOFF
+      - name: Verify generated platform sources
+        working-directory: rainbond
+        run: |
+          set -euo pipefail
+          go test ./builder/parser/code ./builder/build/cnb ./db/mysql ./util/constants
+          go build ./...
+          go vet ./...
+      - name: Install checksum-pinned TOS client
+        env:
+          TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+          TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${TOSUTIL_URL:?configure TOSUTIL_URL}"
+          : "${TOSUTIL_SHA256:?configure TOSUTIL_SHA256}"
+          [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+          printf '%s  %s\n' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tosutil"
+      - name: Publish only immutable readiness metadata and checksum
+        working-directory: rainbond
+        env:
+          TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+          TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+          TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+          TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+          TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+        run: |
+          set -euo pipefail
+          : "${TOS_ACCESS_KEY:?configure dedicated CNB_TOS_ACCESS_KEY in cnb-release}"
+          : "${TOS_SECRET_KEY:?configure dedicated CNB_TOS_SECRET_KEY in cnb-release}"
+          : "${TOS_ENDPOINT:?configure CNB_TOS_ENDPOINT}"
+          : "${TOS_REGION:?configure CNB_TOS_REGION}"
+          : "${TOS_PREFIX:?configure CNB_TOS_PREFIX}"
+          export TOSUTIL_CONFIG="$RUNNER_TEMP/cnb-final-tos.config"
+          install -m 600 /dev/null "$TOSUTIL_CONFIG"
+          "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" >/dev/null
+          chmod 600 "$TOSUTIL_CONFIG"
+          python3 - <<'PY'
+          import os, re, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/cnb-release')
+          import release
+          manifest = Path('hack/cnb-release/cnb-release.json')
+          import json
+          value = json.loads(manifest.read_text())
+          snapshot = value['snapshot']
+          if snapshot != '6d76cd1fd77dcac7' or value['release'] != 'v0.0.0-release' or value.get('test_recovery', {}).get('test_only') is not True:
+              raise SystemExit('readiness upload requires this exact recovered test snapshot')
+          prefix = os.environ['TOS_PREFIX'].rstrip('/') + '/releases/' + snapshot + '/manifests/' + release.sha256(manifest)
+          if not re.fullmatch(r'tos://[a-z0-9-]+/[A-Za-z0-9/_-]+', prefix):
+              raise SystemExit('invalid immutable TOS metadata prefix')
+          for path in (manifest, Path(str(manifest) + '.sha256')):
+              release.upload_verified(path, prefix + '/' + path.name, os.environ['RUNNER_TEMP'] + '/tosutil')
+          PY
+      - name: Open Console source update PR
+        id: console-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: console
+          token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          branch: codex/cnb-test-catalog-6d76
+          base: main
+          commit-message: 'chore: prepare CNB test image defaults'
+          title: 'chore: synchronize CNB defaults for test snapshot 6d76cd1fd77dcac7'
+          body: 'Test-only catalog for the original 6d76cd1fd77dcac7 snapshot. No formal platform release, Git tag or deployment is authorized.'
+          add-paths: console/utils/cnb_build.py
+      - name: Open platform preparation PR
+        id: platform-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: rainbond
+          branch: codex/cnb-test-catalog-6d76
+          base: main
+          commit-message: 'chore: prepare locked CNB test dependencies'
+          title: 'chore: prepare CNB dependencies for test snapshot 6d76cd1fd77dcac7'
+          body-path: ${{ runner.temp }}/cnb-summary.md
+          add-paths: |
+            hack/cnb-release/lock.json
+            hack/cnb-release/cnb-release.json
+            hack/cnb-release/cnb-release.json.sha256
+            util/constants/cnb_release_generated.go
+      - name: Run required checks for the generated platform PR
+        if: steps.platform-pr.outputs.pull-request-operation == 'created' || steps.platform-pr.outputs.pull-request-operation == 'updated'
+        working-directory: rainbond
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: codex/cnb-test-catalog-6d76
+        run: gh workflow run pr-ci-build.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+      - name: Describe release handoff
+        env:
+          PLATFORM_PR: ${{ steps.platform-pr.outputs.pull-request-url }}
+          CONSOLE_PR: ${{ steps.console-pr.outputs.pull-request-url }}
+        run: |
+          printf 'Platform: %s\n\nConsole: %s\n\nTest-only source candidates. Build only the reviewed dev-cnb test package; do not invoke a formal release or deployment.\n' "$PLATFORM_PR" "$CONSOLE_PR" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove temporary TOS credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-final-tos.config"
