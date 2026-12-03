@@ -22,7 +22,7 @@ PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
-                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json')
+                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py')
 KIND_IMAGE = 'docker.io/kindest/node:v1.30.4@sha256:' + 'a' * 64
 
 
@@ -622,41 +622,22 @@ class OrchestrationTests(unittest.TestCase):
                     release.verify_prepared(manifest, root / 'repo', manifest['release'])
                 network.assert_not_called()
 
-    def test_offline_image_archive_preserves_all_platforms_and_original_names(self):
+    def test_offline_image_archive_keeps_the_fixed_inputs_and_actual_architecture_inventory(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             images = {name: pinned('registry.example.invalid/rainbond/' + name + ':1')
                       for name in ('builder', 'run', 'php_builder', 'php_run')}
-            commands = []
-            def copy(command, **kwargs):
-                commands.append(command)
-                self.assertEqual(command[:2], ['skopeo', 'copy'])
-                self.assertIn('--all', command)
-                self.assertIn('--preserve-digests', command)
-                layout, name = command[-1].removeprefix('oci:').split(':', 1)
-                layout = Path(layout)
-                blob_dir = layout / 'blobs/sha256'
-                blob_dir.mkdir(parents=True, exist_ok=True)
-                child = json.dumps({'manifests': [{'platform': {'os': 'linux', 'architecture': arch}}
-                                                   for arch in ('amd64', 'arm64')]}).encode()
-                checksum = digest(child)
-                (blob_dir / checksum).write_bytes(child)
-                index = json.loads((layout / 'index.json').read_text()) if (layout / 'index.json').exists() else {'manifests': []}
-                index['manifests'].append({'digest': 'sha256:' + checksum,
-                                          'annotations': {'org.opencontainers.image.ref.name': name}})
-                release.write_json(layout / 'index.json', index)
-                return ''
+            architectures = {name: (['amd64'] if name == 'php_builder' else ['amd64', 'arm64']) for name in images}
+            def package(selected, actual, output, **kwargs):
+                self.assertEqual(selected, images)
+                self.assertEqual(actual, architectures)
+                Path(output).write_bytes(b'verified original multi-architecture OCI bytes')
             output = root / 'images.tar.gz'
-            with patch.object(release, 'run', copy):
+            with patch.object(release, 'image_architectures', side_effect=lambda image: architectures[next(name for name,value in images.items() if value == image)]), \
+                    patch.object(release.oci_archive, 'archive', side_effect=package) as archive:
                 release.archive_images(images, output)
-            self.assertEqual(len(commands), 4)
-            with tarfile.open(output, 'r:gz') as archive:
-                index = json.load(archive.extractfile('index.json'))
-                self.assertEqual({descriptor['annotations']['io.containerd.image.name'] for descriptor in index['manifests']},
-                                 {reference.split('@')[0] for reference in images.values()})
-                for descriptor in index['manifests']:
-                    blob = json.load(archive.extractfile('blobs/sha256/' + descriptor['digest'].split(':')[1]))
-                    self.assertEqual({item['platform']['architecture'] for item in blob['manifests']}, {'amd64', 'arm64'})
+            self.assertEqual(archive.call_count, 1)
+            self.assertTrue(output.is_file())
 
     def test_tos_auth_failure_is_never_treated_as_missing_object(self):
         with tempfile.TemporaryDirectory() as folder:
