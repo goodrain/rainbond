@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import io
 import json
@@ -11,10 +12,461 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import release
+import buildkit_repair
+import php_repair
 
 
 # capability_id: rainbond.release.cnb-snapshot
 class SnapshotTests(unittest.TestCase):
+    def test_noble_index_uses_native_config_and_preserves_component_versions(self):
+        for invalid in (None, 'child-config', 'index-digest', 'index-missing'):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as folder:
+                repair = {'recipe_version': 'audited', 'recipe_sha256': 'b' * 64,
+                          'upstream_images': {'go': 'upstream'}}
+                lock = {'snapshot': '1' * 16, 'registry': 'registry.example.invalid/rainbond',
+                        'buildpacks': {'go': {'version': '4.0.1', 'image': 'upstream'},
+                                      'java': {'version': '1.0.0', 'image': 'untouched'}},
+                        'noble_repair': repair}
+                target = lock['registry'] + '/go:tag-noble'
+                children = {arch: target + '-' + arch + '@sha256:' + digit * 64
+                            for arch, digit in [('amd64', 'c'), ('arm64', 'd')]}
+                rows = [{'platform': {'os': 'linux', 'architecture': arch}, 'digest': image.rsplit('@', 1)[-1]}
+                        for arch, image in children.items()]
+                raw_index = json.dumps({'schemaVersion': 2, 'manifests': rows})
+                final = target + '@sha256:' + hashlib.sha256(raw_index.encode()).hexdigest()
+                for arch, image in children.items():
+                    (Path(folder) / (arch + '.json')).write_text(json.dumps({
+                        'schema_version': 1, 'snapshot': lock['snapshot'], 'build_id': 'run.1',
+                        'architecture': arch, 'complete': True, 'repair': repair,
+                        'evidence_sha256': 'f' * 64, 'images': {'go': image}}))
+                calls = []
+                def inspect(command):
+                    calls.append(command)
+                    if command[:2] == ['crane', 'digest']:
+                        return command[-1].rsplit('@', 1)[-1]
+                    if command[:2] == ['crane', 'config']:
+                        arch = next(arch for arch, image in children.items() if image == command[-1])
+                        return json.dumps({'os': 'linux', 'architecture': 'amd64' if invalid == 'child-config' else arch})
+                    if command[:2] == ['crane', 'manifest']:
+                        if command[-1] != final:
+                            return json.dumps({'schemaVersion': 2, 'config': {}, 'layers': []})
+                        actual = copy.deepcopy(rows)
+                        if invalid == 'index-digest': actual[1]['digest'] = 'sha256:' + '0' * 64
+                        if invalid == 'index-missing': actual.pop()
+                        return json.dumps({'schemaVersion': 2, 'manifests': actual})
+                    return ''
+                with patch.object(release, 'resolve_noble_repair', return_value=repair), \
+                        patch.object(release, 'require_new_image'), patch.object(release, 'pin_image', return_value=final), \
+                        patch.object(release, 'run', inspect):
+                    if invalid:
+                        with self.assertRaisesRegex(ValueError, 'config|index'):
+                            release.create_noble_buildpacks(lock, folder, 'tag', 'run.1')
+                    else:
+                        pins, record = release.create_noble_buildpacks(lock, folder, 'tag', 'run.1')
+                        self.assertEqual(pins['go'], {'version': '4.0.1', 'image': final})
+                        self.assertEqual(pins['java'], lock['buildpacks']['java'])
+                        self.assertEqual(record['images'], {'go': final})
+                        self.assertEqual(record['index_manifests'], {'go': raw_index})
+                writes = [command for command in calls if command[:3] == ['crane', 'index', 'append']]
+                if invalid == 'child-config': self.assertEqual(writes, [])
+                else:
+                    self.assertEqual(writes, [['crane', 'index', 'append', '--manifest', children['amd64'],
+                                              '--manifest', children['arm64'], '--tag', target]])
+
+    def test_noble_readiness_requires_complete_matching_native_source_proofs(self):
+        repair = {'recipe_version': 'audited', 'recipe_sha256': 'a' * 64, 'upstream_images': {'go': 'upstream'}}
+        lock = {'registry': 'docker.io/rainbond', 'release': 'v0.0.0-release', 'snapshot': '1' * 16,
+                'buildpacks': {}, 'noble_repair': repair}
+        prefix = 'docker.io/rainbond/go:0.0.0-cnb.' + lock['snapshot'] + '.run.1-noble'
+        native = {arch: {'schema_version': 1, 'snapshot': lock['snapshot'], 'architecture': arch, 'complete': True, 'repair': repair,
+                        'build_id': 'run.1', 'evidence_sha256': 'd' * 64,
+                        'images': {'go': prefix + '-' + arch + '@sha256:' + digit * 64}}
+                  for arch, digit in [('amd64', 'b'), ('arm64', 'c')]}
+        raw_index = json.dumps({'schemaVersion': 2, 'manifests': [
+            {'platform': {'os': 'linux', 'architecture': arch}, 'digest': part['images']['go'].rsplit('@', 1)[-1]}
+            for arch, part in native.items()]})
+        manifest = {'noble_repair': {**repair, 'images': {'go': prefix + '@sha256:' + hashlib.sha256(raw_index.encode()).hexdigest()},
+                                    'native_images': native, 'index_manifests': {'go': raw_index}}}
+        with patch.object(release, 'resolve_noble_repair', return_value=repair):
+            self.assertTrue(release.verify_noble_repair(lock, manifest))
+            for invalid in ('missing', 'arch', 'run', 'recipe', 'schema', 'index-digest', 'child-digest', 'index-bytes'):
+                changed = copy.deepcopy(manifest)
+                part = changed['noble_repair']['native_images']['arm64']
+                if invalid == 'missing': changed['noble_repair']['native_images'].pop('arm64')
+                elif invalid == 'arch': part['architecture'] = 'amd64'
+                elif invalid == 'run': part['build_id'] = 'other.1'
+                elif invalid == 'schema': part['schema_version'] = True
+                elif invalid == 'index-digest': changed['noble_repair']['images']['go'] = prefix + '@sha256:' + 'f' * 64
+                elif invalid == 'child-digest': part['images']['go'] = prefix + '-arm64@sha256:' + 'f' * 64
+                elif invalid == 'index-bytes': changed['noble_repair']['index_manifests']['go'] = raw_index + ' '
+                else: part['repair']['recipe_sha256'] = 'f' * 64
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    release.verify_noble_repair(lock, changed)
+
+    def test_noble_source_repair_rejects_stale_partial_or_cross_arch_results_before_registry_writes(self):
+        repair = {'recipe_version': 'noble-test', 'recipe_sha256': 'b' * 64,
+                  'upstream_images': {'go': 'docker.io/paketobuildpacks/go:1@sha256:' + 'a' * 64}}
+        lock = {'snapshot': '1' * 16, 'registry': 'registry.example.invalid/rainbond',
+                'buildpacks': {'go': {'version': '1', 'image': repair['upstream_images']['go']}}, 'noble_repair': repair}
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            records = {arch: {'schema_version': 1, 'snapshot': lock['snapshot'], 'build_id': 'run.1',
+                'architecture': arch, 'complete': True, 'repair': copy.deepcopy(repair), 'evidence_sha256': 'e' * 64,
+                'images': {'go': lock['registry'] + '/go:tag-noble-' + arch + '@sha256:' + digit * 64}}
+                for arch, digit in [('amd64', 'c'), ('arm64', 'd')]}
+            for invalid in ('missing', 'arch', 'snapshot', 'role', 'recipe', 'target'):
+                with self.subTest(invalid=invalid):
+                    for path in directory.glob('*.json'): path.unlink()
+                    parts = copy.deepcopy(records)
+                    if invalid == 'missing': parts.pop('arm64')
+                    elif invalid == 'recipe': parts['arm64']['repair']['recipe_sha256'] = '0' * 64
+                    elif invalid == 'role': parts['arm64']['images'] = {}
+                    elif invalid == 'target': parts['arm64']['images']['go'] = records['amd64']['images']['go']
+                    else: parts['arm64']['architecture' if invalid == 'arch' else invalid] = 'wrong'
+                    for arch, part in parts.items(): (directory / (arch + '.json')).write_text(json.dumps(part))
+                    with patch.object(release, 'resolve_noble_repair', return_value=repair), patch.object(release, 'run') as run, self.assertRaises(ValueError):
+                        release.create_noble_buildpacks(lock, directory, 'tag', 'run.1')
+                    run.assert_not_called()
+
+    def test_candidate_visibility_is_checked_with_an_empty_auth_store(self):
+        image = 'registry.example.invalid/rainbond/run:candidate@sha256:' + 'a' * 64
+        def inspect(command, **kwargs):
+            self.assertEqual(command, ['crane', 'manifest', image])
+            auth = Path(kwargs['env']['DOCKER_CONFIG']) / 'config.json'
+            self.assertEqual(json.loads(auth.read_text()), {'auths': {}})
+            self.assertEqual(kwargs['env']['REGISTRY_AUTH_FILE'], str(auth))
+            return '{}'
+        with patch.object(release, 'run', inspect):
+            release.require_public_candidates({'run': image})
+        with patch.object(release, 'run', side_effect=subprocess.CalledProcessError(1, ['crane'], stderr='UNAUTHORIZED')):
+            with self.assertRaisesRegex(ValueError, 'public|anonymously'):
+                release.require_public_candidates({'run': image})
+
+    def test_exact_audited_php_builder_locks_its_explicit_source_repair(self):
+        compiler = 'docker.io/library/golang:1.27.4@sha256:' + 'b' * 64
+        with patch.object(release, 'pin_image', return_value=compiler) as pin:
+            result = release.resolve_php_repair(php_repair.BASE_IMAGE)
+        self.assertEqual(result, {'recipe_version': php_repair.RECIPE_VERSION,
+            'recipe_sha256': release.sha256(release.HERE / 'php-remediation.json'), 'go_image': compiler})
+        pin.assert_called_once_with('docker.io/library/golang:1.27.4')
+        with patch.object(release, 'pin_image') as pin:
+            self.assertIsNone(release.resolve_php_repair('docker.io/paketobuildpacks/builder-jammy-full:future@sha256:' + 'a' * 64))
+        pin.assert_not_called()
+
+    def test_known_vulnerable_php_builder_cannot_use_missing_or_partial_repair(self):
+        lock = {'snapshot': '1' * 16, 'php': {'builder': php_repair.BASE_IMAGE}}
+        with patch.object(release, 'run') as run:
+            with self.assertRaisesRegex(ValueError, 'repair'):
+                release.select_php_builder(lock, None, 'registry.example.invalid/php:candidate')
+        run.assert_not_called()
+        lock['php']['repair'] = {'recipe_version': php_repair.RECIPE_VERSION,
+            'recipe_sha256': release.sha256(release.HERE / 'php-remediation.json'),
+            'go_image': 'docker.io/library/golang:1.27.4@sha256:' + 'b' * 64}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'result.json'
+            record = {'schema_version': 1, 'snapshot': lock['snapshot'], 'upstream_builder': php_repair.BASE_IMAGE,
+                      'repair_required': True, 'repair': copy.deepcopy(lock['php']['repair']), 'complete': False,
+                      'selected_targets': [php_repair.load_recipe()['targets'][0]['image_path']],
+                      'image': 'registry.example.invalid/php:candidate@sha256:' + 'c' * 64,
+                      'evidence_sha256': 'd' * 64}
+            path.write_text(json.dumps(record))
+            with patch.object(release, 'run') as run, self.assertRaisesRegex(ValueError, 'complete|repair'):
+                release.select_php_builder(lock, path, 'registry.example.invalid/php:candidate')
+            run.assert_not_called()
+
+    def test_complete_php_repair_binds_all_targets_snapshot_and_actual_native_child(self):
+        target = 'registry.example.invalid/rainbond/builder-jammy-full:candidate'
+        lock = {'snapshot': '1' * 16, 'php': {'builder': php_repair.BASE_IMAGE,
+                'repair': {'recipe_version': php_repair.RECIPE_VERSION,
+                           'recipe_sha256': release.sha256(release.HERE / 'php-remediation.json'),
+                           'go_image': 'docker.io/library/golang:1.27.4@sha256:' + 'b' * 64}}}
+        record = {'schema_version': 1, 'snapshot': lock['snapshot'], 'upstream_builder': lock['php']['builder'],
+                  'repair_required': True, 'repair': copy.deepcopy(lock['php']['repair']), 'complete': True,
+                  'selected_targets': [item['image_path'] for item in php_repair.load_recipe()['targets']],
+                  'image': target + '@sha256:' + 'c' * 64, 'evidence_sha256': 'd' * 64}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'result.json'
+            path.write_text(json.dumps(record))
+            with patch.object(release, 'platform_image', return_value=record['image']) as inspect:
+                self.assertEqual(release.select_php_builder(lock, path, target), (record['image'], record))
+            inspect.assert_called_once_with(record['image'], 'amd64')
+            for field in ('snapshot', 'upstream_builder', 'image', 'selected_targets'):
+                changed = copy.deepcopy(record)
+                changed[field] = [*changed[field][:-1], changed[field][0]] if field == 'selected_targets' else 'wrong'
+                path.write_text(json.dumps(changed))
+                with self.subTest(field=field), patch.object(release, 'platform_image') as inspect, self.assertRaises(ValueError):
+                    release.select_php_builder(lock, path, target)
+                inspect.assert_not_called()
+
+    def test_image_copy_must_preserve_the_already_scanned_source_digest(self):
+        source = 'registry.example.invalid/source:fixed@sha256:' + 'a' * 64
+        target = 'registry.example.invalid/candidate:run'
+        for exists in (False, True):
+            for same in (False, True):
+                with self.subTest(exists=exists, same=same):
+                    def run(command):
+                        if command[:2] == ['crane', 'digest']:
+                            if not exists:
+                                raise subprocess.CalledProcessError(1, command, stderr='MANIFEST_UNKNOWN')
+                            return source.rsplit('@', 1)[-1]
+                        return ''
+                    copied = target + '@sha256:' + ('a' if same else 'b') * 64
+                    with patch.object(release, 'run', run), patch.object(release, 'pin_image', return_value=copied):
+                        if same:
+                            self.assertEqual(release.copy_image(source, target), copied)
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'digest'):
+                                release.copy_image(source, target)
+
+    def test_exact_audited_buildkit_candidate_locks_its_explicit_native_repair(self):
+        policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
+        compiler = 'docker.io/library/golang:1.27.4-alpine3.24@sha256:' + 'b' * 64
+        with patch.object(release, 'stable_release', return_value='v0.35.1'), \
+                patch.object(release, 'pin_image', side_effect=[buildkit_repair.BASE_IMAGE, compiler]):
+            actual = release.resolve_buildkit(policy)
+        self.assertEqual(actual['repair'], {'recipe_version': buildkit_repair.RECIPE_VERSION,
+            'recipe_sha256': release.sha256(release.HERE / 'buildkit-remediation.json'), 'go_image': compiler})
+
+    def test_buildkit_repair_assembly_requires_both_native_results_bound_to_the_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            lock = {'snapshot': '1' * 16, 'buildkit': {'image': buildkit_repair.BASE_IMAGE, 'version': '0.35.1',
+                    'repair': {'recipe_version': buildkit_repair.RECIPE_VERSION,
+                               'recipe_sha256': release.sha256(release.HERE / 'buildkit-remediation.json'),
+                               'go_image': 'docker.io/library/golang:1.27.4-alpine3.24@sha256:' + 'd' * 64}}}
+            target = 'registry.example.invalid/rainbond/buildkit:candidate'
+            records = {}
+            for architecture in ('amd64', 'arm64'):
+                records[architecture] = {'schema_version': 1, 'snapshot': lock['snapshot'], 'build_id': 'job.1',
+                    'architecture': architecture, 'upstream_image': buildkit_repair.BASE_IMAGE,
+                    'image': target + '-' + architecture + '@sha256:' + ('a' if architecture == 'amd64' else 'b') * 64,
+                    'repair': copy.deepcopy(lock['buildkit']['repair']), 'evidence_sha256': 'f' * 64}
+            for invalid in ('missing', 'image', 'arch', 'snapshot', 'build_id', 'recipe'):
+                with self.subTest(invalid=invalid):
+                    actual = copy.deepcopy(records)
+                    if invalid == 'missing':
+                        actual.pop('arm64')
+                    elif invalid == 'recipe':
+                        actual['arm64']['repair']['recipe_sha256'] = 'e' * 64
+                    else:
+                        field = {'arch': 'architecture'}.get(invalid, invalid)
+                        actual['arm64'][field] = 'wrong'
+                    for path in directory.glob('*.json'):
+                        path.unlink()
+                    for architecture, record in actual.items():
+                        (directory / (architecture + '.json')).write_text(json.dumps(record))
+                    with patch.object(release, 'run') as run, self.assertRaises(ValueError):
+                        release.create_buildkit_image(lock, directory, target, 'job.1')
+                    run.assert_not_called()
+
+            for architecture, record in records.items():
+                (directory / (architecture + '.json')).write_text(json.dumps(record))
+            final = target + '@sha256:' + 'e' * 64
+            rows = [{'platform': {'os': 'linux', 'architecture': arch}, 'digest': record['image'].rsplit('@', 1)[-1]}
+                    for arch, record in records.items()]
+            for corrupt in (False, True):
+                actual = copy.deepcopy(rows)
+                if corrupt:
+                    actual[1]['digest'] = 'sha256:' + '0' * 64
+                def run(command):
+                    if command[:2] == ['crane', 'manifest']:
+                        return json.dumps({'schemaVersion': 2, 'manifests': actual})
+                    return ''
+                with patch.object(release, 'platform_image', side_effect=lambda image, arch: image), \
+                        patch.object(release, 'require_new_image'), patch.object(release, 'pin_image', return_value=final), \
+                        patch.object(release, 'run', run):
+                    if corrupt:
+                        with self.assertRaisesRegex(ValueError, 'index'):
+                            release.create_buildkit_image(lock, directory, target, 'job.1')
+                    else:
+                        image, metadata = release.create_buildkit_image(lock, directory, target, 'job.1')
+                        self.assertEqual(image, final)
+                        self.assertEqual(metadata['upstream_image'], lock['buildkit']['image'])
+                        self.assertEqual(metadata['native_images'], records)
+
+    def test_buildkit_resolves_the_official_latest_stable_and_allows_new_zero_major_minors(self):
+        policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
+        with patch.object(release, 'stable_release', return_value='v0.36.2') as latest, \
+                patch.object(release, 'pin_image', return_value='verified-image') as pin:
+            result = release.resolve_buildkit(policy)
+        latest.assert_called_once_with('moby/buildkit')
+        pin.assert_called_once_with('docker.io/moby/buildkit:v0.36.2')
+        self.assertEqual(result, {'version': '0.36.2', 'image': 'verified-image', 'latest_available': 'v0.36.2'})
+
+    def test_buildkit_rejects_known_old_and_unreviewed_major_releases(self):
+        policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
+        for version in ('v0.12.0', 'v0.35.0', 'v1.0.0', 'v2.0.1'):
+            with self.subTest(version=version), patch.object(release, 'stable_release', return_value=version), \
+                    patch.object(release, 'pin_image') as pin, self.assertRaisesRegex(ValueError, 'compatibility review'):
+                release.resolve_buildkit(policy)
+            pin.assert_not_called()
+
+    def test_buildkit_never_falls_back_when_the_latest_candidate_lacks_an_architecture(self):
+        policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
+        with patch.object(release, 'stable_release', return_value='v0.35.1'), \
+                patch.object(release, 'pin_image', side_effect=ValueError('image must support linux/arm64')) as pin, \
+                self.assertRaisesRegex(ValueError, 'arm64'):
+            release.resolve_buildkit(policy)
+        pin.assert_called_once()
+
+    def test_lifecycle_platform_api_uses_each_fixed_image_config_metadata(self):
+        image = 'registry.example.invalid/builder:1@sha256:' + 'a' * 64
+        metadata = {'lifecycle': {'version': '0.21.30', 'api': {'platform': '0.7'},
+                                 'apis': {'platform': {'supported': ['0.7', '0.13', '0.15']}}}}
+        config = {'os': 'linux', 'architecture': 'arm64',
+                  'config': {'Labels': {'io.buildpacks.builder.metadata': json.dumps(metadata)}}}
+        with patch.object(release, 'run', return_value=json.dumps(config)) as run:
+            release.verify_lifecycle_api(image, 'arm64', '0.13')
+        run.assert_called_once_with(['crane', 'config', '--platform', 'linux/arm64', image])
+
+    def test_lifecycle_platform_api_rejects_missing_malformed_and_incompatible_metadata(self):
+        image = 'registry.example.invalid/builder:1@sha256:' + 'a' * 64
+        for metadata in [None, 'not-json', json.dumps([]), json.dumps({'lifecycle': None}),
+                         json.dumps({'lifecycle': {'api': {'platform': '0.13'}}}),
+                         *[json.dumps({'lifecycle': {'apis': {'platform': {'supported': supported}}}})
+                           for supported in (None, '0.13', ['0.14'], ['0.13', 14])]]:
+            with self.subTest(metadata=metadata):
+                config = {'os': 'linux', 'architecture': 'amd64',
+                          'config': {'Labels': {'io.buildpacks.builder.metadata': metadata}}}
+                with patch.object(release, 'run', return_value=json.dumps(config)), self.assertRaises(ValueError):
+                    release.verify_lifecycle_api(image, 'amd64', '0.13')
+        for os_name, arch in [('linux', 'amd64'), ('windows', 'arm64')]:
+            config = {'os': os_name, 'architecture': arch}
+            with self.subTest(os=os_name, arch=arch), patch.object(release, 'run', return_value=json.dumps(config)), \
+                    self.assertRaisesRegex(ValueError, 'config'):
+                release.verify_lifecycle_api(image, 'arm64', '0.13')
+
+    def test_builder_assembly_pins_each_lifecycle_platform_and_combines_verified_children(self):
+        self._builder_assembly_case()
+
+    def test_builder_assembly_rejects_incomplete_or_mislabelled_final_index(self):
+        for invalid in ('missing', 'swapped', 'wrong-digest'):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'index'):
+                self._builder_assembly_case(invalid)
+
+    def _builder_assembly_case(self, invalid=None):
+        with tempfile.TemporaryDirectory() as folder:
+            target = 'registry.example.invalid/builder:candidate'
+            lifecycle = 'registry.example.invalid/lifecycle:1@sha256:' + 'a' * 64
+            child_refs = {arch: target + '-' + arch + '@sha256:' + digit * 64
+                          for arch, digit in [('amd64', 'b'), ('arm64', 'c')]}
+            fixed = target + '@sha256:' + 'd' * 64
+            creation = []
+            config = {'build': {'image': 'fixed-build'}, 'run': {'images': [{'image': 'fixed-run'}]}}
+            def platform_image(reference, arch):
+                if reference == lifecycle:
+                    return lifecycle.split('@')[0] + '@sha256:' + ('e' if arch == 'amd64' else 'f') * 64
+                self.assertEqual(reference, child_refs[arch])
+                return reference
+            def pin(reference, **kwargs):
+                if reference == target:
+                    self.assertEqual(kwargs['required_architectures'], ('amd64', 'arm64'))
+                    return fixed
+                arch = reference.rsplit('-', 1)[1]
+                self.assertEqual(kwargs['required_architectures'], (arch,))
+                return child_refs[arch]
+            def run(command, **kwargs):
+                if command[:3] == ['pack', 'builder', 'create']:
+                    import tomllib
+                    recipe = tomllib.loads(Path(command[command.index('--config') + 1]).read_text())
+                    creation.append((command[3], command[command.index('--target') + 1], recipe))
+                    self.assertEqual(command.count('--target'), 1)
+                elif command[:3] == ['crane', 'index', 'append']:
+                    self.assertEqual(command, ['crane', 'index', 'append', '--manifest', child_refs['amd64'],
+                                               '--manifest', child_refs['arm64'], '--tag', target])
+                else:
+                    self.assertEqual(command, ['crane', 'manifest', fixed])
+                    rows = [{'digest': child_refs[arch].rsplit('@', 1)[1],
+                             'platform': {'os': 'linux', 'architecture': arch}} for arch in ('amd64', 'arm64')]
+                    if invalid == 'missing':
+                        rows.pop()
+                    elif invalid == 'swapped':
+                        rows[1]['platform']['architecture'] = 'amd64'
+                    elif invalid == 'wrong-digest':
+                        rows[1]['digest'] = 'sha256:' + '1' * 64
+                    return json.dumps({'manifests': rows})
+                return ''
+            with patch.object(release, 'run', run), patch.object(release, 'platform_image', platform_image), \
+                    patch.object(release, 'pin_image', pin), patch.object(release, 'require_new_image') as require:
+                result = release.create_builder_images(config, Path(folder) / 'builder.toml', target, lifecycle)
+            self.assertEqual(result, fixed)
+            self.assertEqual(require.call_args_list, [unittest.mock.call(target), unittest.mock.call(target + '-amd64'),
+                                                       unittest.mock.call(target + '-arm64')])
+            self.assertEqual(len(creation), 2)
+            for arch, (name, platform, recipe) in zip(('amd64', 'arm64'), creation):
+                self.assertEqual((name, platform), (target + '-' + arch, 'linux/' + arch))
+                self.assertEqual(recipe['lifecycle']['uri'], 'docker://' + platform_image(lifecycle, arch))
+                self.assertEqual(recipe['build'], config['build'])
+                self.assertEqual(recipe['run'], config['run'])
+            self.assertNotIn('lifecycle', config)
+
+    def test_platform_image_resolves_locked_index_and_checks_real_child_config(self):
+        parent = 'registry.example.invalid/lifecycle:1@sha256:' + 'a' * 64
+        child = parent.split('@')[0] + '@sha256:' + 'b' * 64
+        commands = []
+        def run(command, **kwargs):
+            commands.append(command)
+            if command[:2] == ['crane', 'digest']:
+                self.assertEqual(command, ['crane', 'digest', '--platform', 'linux/arm64', parent])
+                return child.rsplit('@', 1)[1]
+            self.assertEqual(command[-1], child)
+            if command[1] == 'manifest':
+                return json.dumps({'schemaVersion': 2, 'config': {}, 'layers': []})
+            return json.dumps({'os': 'linux', 'architecture': 'arm64'})
+        with patch.object(release, 'run', run):
+            self.assertEqual(release.platform_image(parent, 'arm64'), child)
+        self.assertEqual([command[1] for command in commands], ['digest', 'manifest', 'config'])
+
+    def test_platform_image_rejects_index_wrong_config_and_invalid_digest(self):
+        parent = 'registry.example.invalid/lifecycle:1@sha256:' + 'a' * 64
+        for digest, manifest, config in [
+                ('sha256:' + 'b' * 64, {'manifests': []}, {'os': 'linux', 'architecture': 'arm64'}),
+                ('sha256:' + 'b' * 64, {'schemaVersion': 2, 'config': {}, 'layers': []}, {'os': 'linux', 'architecture': 'amd64'}),
+                ('sha256:' + 'b' * 64, {'schemaVersion': 2, 'config': {}, 'layers': []}, {'os': 'windows', 'architecture': 'arm64'}),
+                ('not-a-digest', {}, {})]:
+            with self.subTest(digest=digest, manifest=manifest, config=config):
+                def run(command, **kwargs):
+                    return digest if command[1] == 'digest' else json.dumps(manifest if command[1] == 'manifest' else config)
+                with patch.object(release, 'run', run), self.assertRaises(ValueError):
+                    release.platform_image(parent, 'arm64')
+
+    def test_lifecycle_archive_verifies_both_real_elf_binaries_without_following_links(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / 'rootfs.tar'
+            for arch, machine in [('amd64', 62), ('arm64', 183)]:
+                with self.subTest(arch=arch):
+                    with tarfile.open(archive, 'w') as stream:
+                        for name in ('lifecycle', 'launcher'):
+                            header = b'\x7fELF\x02\x01\x01' + bytes(11) + machine.to_bytes(2, 'little')
+                            member = tarfile.TarInfo('/cnb/lifecycle/' + name)
+                            member.size = len(header)
+                            stream.addfile(member, io.BytesIO(header))
+                        member = tarfile.TarInfo('/cnb/lifecycle/creator')
+                        member.type, member.linkname = tarfile.SYMTYPE, 'lifecycle'
+                        stream.addfile(member)
+                    release.verify_lifecycle_architecture(archive, arch)
+
+    def test_lifecycle_archive_rejects_wrong_machine_missing_binary_and_links(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / 'rootfs.tar'
+            correct = b'\x7fELF\x02\x01\x01' + bytes(11) + (183).to_bytes(2, 'little')
+            for binaries in [
+                    [('lifecycle', correct), ('launcher', correct[:18] + (62).to_bytes(2, 'little'))],
+                    [('lifecycle', correct)], [('lifecycle', correct), ('launcher', b'not ELF')],
+                    [('lifecycle', correct), ('launcher', None)]]:
+                with self.subTest(binaries=binaries):
+                    with tarfile.open(archive, 'w') as stream:
+                        for name, data in binaries:
+                            member = tarfile.TarInfo('cnb/lifecycle/' + name)
+                            if data is None:
+                                member.type, member.linkname = tarfile.SYMTYPE, 'lifecycle'
+                                stream.addfile(member)
+                            else:
+                                member.size = len(data)
+                                stream.addfile(member, io.BytesIO(data))
+                    with self.assertRaisesRegex(ValueError, 'lifecycle|ELF'):
+                        release.verify_lifecycle_architecture(archive, 'arm64')
+
     def test_stable_versions_exclude_prerelease_and_floating_tags(self):
         self.assertEqual(release.latest_stable(['latest', '2', 'v2.4.0', '2.5.0-rc.1', '2.3.9']), 'v2.4.0')
         with self.assertRaises(ValueError):
@@ -62,6 +514,7 @@ class SnapshotTests(unittest.TestCase):
                        ('/cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/buildpack.toml', tarfile.REGTYPE, b'api = "0.7"\n'),
                        ('./cnb/order.toml', tarfile.REGTYPE, b'order = []\n'),
                        ('/cnb/lifecycle/lifecycle.toml', tarfile.REGTYPE, b'[api.platform]\nsupported = ["0.13"]\n'),
+                       (r'usr/lib/systemd/system/system-systemd\x2dcryptsetup.slice', tarfile.REGTYPE, b'not metadata'),
                        ('/etc/fixture', tarfile.REGTYPE, b'not metadata')]
             with tarfile.open(archive, 'w') as stream:
                 for name, kind, data in members:
@@ -75,11 +528,14 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(actual, {name.lstrip('/').removeprefix('./'): data for name, kind, data in members
                                      if name.endswith(('/buildpack.toml', '/order.toml', '/lifecycle.toml'))})
             self.assertFalse((destination / 'etc').exists())
+            self.assertFalse((destination / 'usr').exists())
             self.assertFalse((destination / 'cnb/buildpacks/paketo-buildpacks_ca-certificates/3.14.8/bin').exists())
 
     def test_archive_metadata_path_rejects_traversal_and_metadata_links(self):
         for name, kind in [('/cnb/buildpacks/../outside/buildpack.toml', tarfile.REGTYPE),
                            ('cnb/buildpacks/a/../../outside/buildpack.toml', tarfile.REGTYPE),
+                           (r'cnb/buildpacks/a\unsafe/1/buildpack.toml', tarfile.REGTYPE),
+                           (r'usr/lib/systemd/system/../system-systemd\x2dcryptsetup.slice', tarfile.REGTYPE),
                            ('/cnb/buildpacks/a/1/buildpack.toml', tarfile.SYMTYPE),
                            ('cnb/buildpacks/a/1/buildpack.toml', tarfile.SYMTYPE),
                            ('/cnb/order.toml', tarfile.LNKTYPE)]:
@@ -122,6 +578,136 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(result['order'][0]['group'][0]['version'], '2.0.0')
         self.assertEqual(config['dependencies'][0]['uri'], 'docker://' + pin)
         self.assertEqual(config['buildpack']['uri'], '.')
+
+    def test_packaging_rejects_source_escape_patterns_and_symlinks_before_pack(self):
+        for case in ('parent-pattern', 'absolute-pattern', 'parent-directory-link',
+                     'absolute-file-link', 'absolute-internal-link', 'relocated-link-escape',
+                     'recipe-link', 'package-config-link'):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                source, outside = root / 'source', root / 'outside'
+                source.mkdir()
+                outside.mkdir()
+                (outside / 'config.json').write_text('synthetic-host-boundary-sentinel')
+                (source / 'bin').mkdir()
+                (source / 'bin/run').write_text('local-executable-fixture')
+                patterns = ['buildpack.toml', 'bin/*']
+                if case == 'parent-pattern':
+                    patterns.append('../outside/config.json')
+                elif case == 'absolute-pattern':
+                    patterns.append(str(outside / 'config.json'))
+                elif case == 'parent-directory-link':
+                    (source / 'bin/run').unlink()
+                    (source / 'bin').rmdir()
+                    (source / 'bin').symlink_to(outside, target_is_directory=True)
+                elif case == 'absolute-file-link':
+                    (source / 'bin/build').symlink_to(outside / 'config.json')
+                elif case == 'absolute-internal-link':
+                    (source / 'bin/build').symlink_to(source / 'bin/run')
+                elif case == 'relocated-link-escape':
+                    (source / 'bin/build').symlink_to('../../source/bin/run')
+                recipe = {'buildpack': {'id': 'goodrain/pnpm-install', 'version': '1.0.0'},
+                          'metadata': {'include-files': patterns}}
+                config = {'buildpack': {'uri': '.'}}
+                for name, data in [('buildpack.toml', recipe), ('package.toml', config)]:
+                    (source / name).write_text(release.toml_text(data))
+                if case in ('recipe-link', 'package-config-link'):
+                    name = 'buildpack.toml' if case == 'recipe-link' else 'package.toml'
+                    (source / name).rename(outside / name)
+                    (source / name).symlink_to(outside / name)
+                with patch.object(release, 'require_new_image'), patch.object(release, 'run') as command, \
+                        patch.object(release, 'pin_image') as pin:
+                    with self.assertRaisesRegex(ValueError, 'unsafe|outside|relative|contain|link'):
+                        release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1', expected_id='goodrain/pnpm-install')
+                    command.assert_not_called()
+                    pin.assert_not_called()
+
+    def test_packaging_preserves_normal_internal_executable_links_in_private_staging(self):
+        import tomllib
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'source'
+            binaries = source / 'linux/amd64/bin'
+            binaries.mkdir(parents=True)
+            (binaries / 'run').write_text('local-executable-fixture')
+            (binaries / 'build').symlink_to('run')
+            recipe = {'buildpack': {'id': 'goodrain/pnpm-install', 'version': '1.0.0'},
+                      'metadata': {'include-files': ['buildpack.toml', 'linux/*/bin/*']}}
+            (source / 'buildpack.toml').write_text(release.toml_text(recipe))
+            (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'}, 'targets': [{'os': 'linux', 'arch': 'amd64'}]}))
+            def package(command, cwd=None):
+                staging = Path(cwd)
+                link = staging / 'linux/amd64/bin/build'
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(os.readlink(link), 'run')
+                self.assertEqual(link.read_text(), 'local-executable-fixture')
+                self.assertTrue(link.resolve().is_relative_to(staging.resolve()))
+                self.assertEqual(tomllib.loads((staging / 'buildpack.toml').read_text())['buildpack']['version'], '1.0.1')
+            with patch.object(release, 'require_new_image'), patch.object(release, 'run', side_effect=package) as command, \
+                    patch.object(release, 'pin_image', return_value='pinned-result'):
+                self.assertEqual(release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1', expected_id='goodrain/pnpm-install'), 'pinned-result')
+                command.assert_called_once()
+
+    def test_pnpm_leaf_packages_cannot_add_unlocked_or_local_dependencies(self):
+        for provider in ('goodrain/pnpm-install', 'goodrain/pnpm-start'):
+            for dependency in ('file:///outside/buildpack.tgz', '../../outside/buildpack.tgz',
+                               'docker://docker.io/example/buildpack:1@sha256:' + 'a' * 64):
+                with self.subTest(provider=provider, dependency=dependency), tempfile.TemporaryDirectory() as folder:
+                    source = Path(folder)
+                    (source / 'buildpack.toml').write_text(release.toml_text({'buildpack': {'id': provider, 'version': '1.0.0'}}))
+                    (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'}, 'dependencies': [{'uri': dependency}]}))
+                    with patch.object(release, 'require_new_image'), patch.object(release, 'run') as command, patch.object(release, 'pin_image'):
+                        with self.assertRaisesRegex(ValueError, 'leaf.*dependencies'):
+                            release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1', expected_id=provider)
+                        command.assert_not_called()
+
+    def test_packaging_cannot_disguise_a_leaf_as_a_composite_with_an_extra_pinned_dependency(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            (source / 'buildpack.toml').write_text(release.toml_text({
+                'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '1.0.0'}}))
+            (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'},
+                'dependencies': [{'uri': 'docker://docker.io/example/unlocked:1@sha256:' + 'a' * 64}]}))
+            with patch.object(release, 'require_new_image') as require, patch.object(release, 'run') as command:
+                with self.assertRaisesRegex(ValueError, 'identity'):
+                    release.package_buildpack(source, 'localhost/review/pnpm:1', '1.0.1', expected_id='goodrain/pnpm-install')
+            require.assert_not_called()
+            command.assert_not_called()
+
+    def test_composite_dependency_set_must_match_the_callers_locked_uris_exactly(self):
+        good = 'docker://docker.io/example/locked:1@sha256:' + 'a' * 64
+        extra = 'docker://docker.io/example/unlocked:1@sha256:' + 'b' * 64
+        for uris in ([], [good, extra], [good, good], [extra]):
+            with self.subTest(uris=uris), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder)
+                (source / 'buildpack.toml').write_text(release.toml_text({
+                    'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '1.0.0'}}))
+                (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'},
+                    'dependencies': [{'uri': uri} for uri in uris]}))
+                with patch.object(release, 'require_new_image') as require, patch.object(release, 'run') as command:
+                    with self.assertRaisesRegex(ValueError, 'locked dependencies'):
+                        release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1',
+                                                  expected_id='paketo-buildpacks/nodejs', allowed_dependencies=[good])
+                require.assert_not_called()
+                command.assert_not_called()
+
+    def test_composite_packaging_requires_pinned_docker_dependencies(self):
+        import tomllib
+        good = 'docker://docker.io/example/buildpack:1@sha256:' + 'a' * 64
+        for uri in (good, 'file:///outside/buildpack.tgz', '../outside/buildpack.tgz', 'docker://docker.io/example/buildpack:latest'):
+            with self.subTest(uri=uri), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder)
+                (source / 'buildpack.toml').write_text(release.toml_text({'buildpack': {'id': 'paketo-buildpacks/nodejs', 'version': '1.0.0'}}))
+                (source / 'package.toml').write_text(release.toml_text({'buildpack': {'uri': '.'}, 'dependencies': [{'uri': uri}]}))
+                def package(command, cwd=None):
+                    self.assertEqual(tomllib.loads((Path(cwd) / 'package.toml').read_text())['dependencies'], [{'uri': good}])
+                with patch.object(release, 'require_new_image'), patch.object(release, 'run', side_effect=package) as command, patch.object(release, 'pin_image'):
+                    if uri == good:
+                        release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1', expected_id='paketo-buildpacks/nodejs', allowed_dependencies=[good])
+                        command.assert_called_once()
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'dependencies.*pinned'):
+                            release.package_buildpack(source, 'localhost/review/nodejs:1', '1.0.1', expected_id='paketo-buildpacks/nodejs', allowed_dependencies=[good])
+                        command.assert_not_called()
 
     def test_pnpm_metadata_contract_updates_only_declared_configuration(self):
         import copy
@@ -440,6 +1026,89 @@ class SnapshotTests(unittest.TestCase):
                 release.run(['tool'])
         with patch.dict(os.environ, {}, clear=True), patch('release.urllib.request.urlopen', return_value=io.BytesIO(b'{"ok":true}')):
             self.assertEqual(release.request_json('https://api.github.com/repos/goodrain/test'), {'ok': True})
+
+
+    def test_tool_contract_separates_module_root_and_main_package(self):
+        tools = {
+            'pack': {'module': 'github.com/buildpacks/pack', 'module_root': 'github.com/buildpacks/pack', 'package': '.'},
+            'crane': {'module': 'github.com/google/go-containerregistry/cmd/crane', 'module_root': 'github.com/google/go-containerregistry', 'package': './cmd/crane'},
+            'govulncheck': {'module': 'golang.org/x/vuln/cmd/govulncheck', 'module_root': 'golang.org/x/vuln', 'package': './cmd/govulncheck'},
+        }
+        for name, tool in tools.items():
+            with self.subTest(tool=name):
+                self.assertEqual(release.tool_module(tool), (tool['module_root'], tool['package']))
+        for invalid in (
+            {'module': 'github.com/buildpacks/pack/cmd/pack'},
+            {**tools['pack'], 'package': '../outside'},
+            {**tools['pack'], 'module': 'github.com/other/unlocked'},
+            {**tools['pack'], 'version_symbol': 'unlocked/pkg.Version'},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                release.tool_module(invalid)
+
+    def test_install_tools_respects_verified_source_replaces_and_official_version_symbol(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'verified-pack-source'
+            source.mkdir()
+            original = 'module github.com/buildpacks/pack\nreplace example.com/library => example.com/library v1.3.2\n'
+            (source / 'go.mod').write_text(original)
+            tool = {'module': 'github.com/buildpacks/pack', 'module_root': 'github.com/buildpacks/pack',
+                    'package': '.', 'install_from_source': True, 'version': 'v0.40.11', 'version_symbol': 'github.com/buildpacks/pack/pkg/client.Version'}
+            lock_path = root / 'lock.json'
+            release.write_json(lock_path, {'tools': {'pack': tool}})
+            commands = []
+            def run(command, *, cwd=None, env=None):
+                commands.append(command)
+                self.assertEqual(env['GOSUMDB'], 'sum.golang.org')
+                self.assertEqual(env['GOPROXY'], 'https://proxy.golang.org')
+                self.assertEqual(env['GONOSUMDB'], '')
+                self.assertEqual(env['GOPRIVATE'], '')
+                self.assertEqual(env['GOWORK'], 'off')
+                if command[:4] == ['go', 'mod', 'download', '-json']:
+                    self.assertEqual(command[4], 'github.com/buildpacks/pack@v0.40.11')
+                    return json.dumps({'Path': tool['module_root'], 'Version': tool['version'], 'Dir': str(source), 'Sum': 'h1:' + 'a' * 43 + '='})
+                self.assertEqual(cwd, source)
+                self.assertEqual(command, ['go', 'install', '-mod=readonly', '-trimpath', '-ldflags',
+                                          '-X github.com/buildpacks/pack/pkg/client.Version=0.40.11', '.'])
+                self.assertEqual((source / 'go.mod').read_text(), original)
+                return ''
+            with patch.object(release, 'run', run), patch.dict(os.environ, {'GOSUMDB': 'off', 'GOPRIVATE': '*'}):
+                release.install_tools(SimpleNamespace(lock=lock_path, tools=['pack']))
+            self.assertEqual(len(commands), 2)
+            self.assertEqual((source / 'go.mod').read_text(), original)
+
+    def test_standard_go_tools_keep_versioned_executable_module_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            tool = {'module': 'github.com/google/go-containerregistry/cmd/crane',
+                    'module_root': 'github.com/google/go-containerregistry', 'package': './cmd/crane', 'version': 'v0.22.1'}
+            lock_path = root / 'lock.json'
+            release.write_json(lock_path, {'tools': {'crane': tool}})
+            with patch.object(release, 'run', return_value='') as run:
+                release.install_tools(SimpleNamespace(lock=lock_path, tools=['crane']))
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0], ['go', 'install', tool['module'] + '@v0.22.1'])
+            self.assertEqual(run.call_args.kwargs['env']['GOSUMDB'], 'sum.golang.org')
+
+    def test_install_tools_does_not_build_unverified_or_different_module(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'module'
+            source.mkdir()
+            tool = {'module': 'github.com/buildpacks/pack', 'module_root': 'github.com/buildpacks/pack', 'package': '.', 'install_from_source': True, 'version': 'v0.40.11'}
+            lock_path = root / 'lock.json'
+            release.write_json(lock_path, {'tools': {'pack': tool}})
+            valid = {'Path': tool['module_root'], 'Version': tool['version'], 'Dir': str(source), 'Sum': 'h1:' + 'a' * 43 + '='}
+            for field, value in [('Path', 'github.com/other/module'), ('Version', 'v0.40.10'), ('Dir', str(root / 'missing')), ('Sum', ''), ('Error', 'checksum mismatch')]:
+                with self.subTest(field=field), patch.object(release, 'run', return_value=json.dumps({**valid, field: value})) as run:
+                    with self.assertRaises(ValueError):
+                        release.install_tools(SimpleNamespace(lock=lock_path, tools=['pack']))
+                    self.assertEqual(run.call_count, 1)
+            with patch.object(release, 'run', side_effect=subprocess.CalledProcessError(1, ['go'])) as run:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    release.install_tools(SimpleNamespace(lock=lock_path, tools=['pack']))
+                self.assertEqual(run.call_count, 1)
 
 
 if __name__ == '__main__':

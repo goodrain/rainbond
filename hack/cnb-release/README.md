@@ -4,7 +4,7 @@ Run **prepare-cnb-release** with the same `vX.Y.Z-release` that will be passed t
 **release**. This is a pre-E2E stage, not a third platform publication approval.
 
 1. Resolve the latest stable upstream buildpacks, matching Noble build/run base,
-   PHP Builder and its own run image, lifecycle, Go tools and scanner. Fix the
+   PHP Builder and its own run image, lifecycle, BuildKit, Go tools and scanner. Fix the
    four Goodrain fork commits in `lock.json`.
    Only Trivy's public GitHub latest-release lookup is anonymous, because its
    organization IP policy rejects the Actions installation token. Other GitHub
@@ -30,8 +30,8 @@ Run **prepare-cnb-release** with the same `vX.Y.Z-release` that will be passed t
 4. Verify upstream SHA256/SHA512, mirror resources to TOS, and package dependencies
    for amd64/arm64 plus **one full multi-architecture OCI image archive**. Mirror
    layout preserves the paths expected by `BP_DEPENDENCY_MIRROR`.
-5. Scan each image only on architectures it actually supports for fixable
-   HIGH/CRITICAL vulnerabilities. Build/run each supported language and Node
+5. Scan each image only on architectures it actually supports for all
+   HIGH/CRITICAL vulnerabilities, including findings without a published fix. Build/run each supported language and Node
    package manager on its native runner. On arm64, PHP is explicitly skipped
    with its unsupported reason in the job summary, never recorded as tested. Scan
    every finished application image as well, covering runtime JDK/Node/Nginx
@@ -51,7 +51,54 @@ runners. Images, each dependency architecture, the complete OCI archive, and
 native smoke verification run in separate jobs. Dependencies are verified,
 uploaded, archived and deleted one at a time. Small compressed JSON records pass
 through job outputs; large packages go directly to TOS, avoiding Actions artifact
-storage quotas. No self-hosted machine or paid larger runner is required.
+storage quotas. Only public PHP scan JSON and its exact applicability evidence
+use a small Actions artifact retained for three days. No self-hosted machine or
+paid larger runner is required.
+
+BuildKit resolution selects the latest official stable release within the
+explicit range `>=0.35.1, <1.0.0`. A new 0.x minor still has to pass both native
+engine and strict scan gates; an unknown 1.x requires compatibility review. The
+audited 0.35.1 image has an explicit source/module/APK repair recipe. Its native
+jobs rebuild real executables and upgrade signed fixed APKs before authenticating
+to the candidate registry. They preserve the other upstream image files and
+record source commits, full module/vendor/patch hashes, compiler, ELF architecture,
+and actual installed package versions. An absent repair marker cannot make that
+known vulnerable upstream digest acceptable. The final two-child index is checked
+against each actual native image config.
+
+Both Dockerfile and VM worker Pods use the same daemonless command helper. It
+selects the upstream cgroup entrypoint when available while preserving explicit
+`BUILDKITD` and image overrides. Acceptance runs actual `RUN`, push, cold local and
+registry cache reuse, VM uncompressed output, and a privileged Pod with the worker's
+real command/mount/argument contract on native amd64 and arm64 Kind 1.30.4 nodes.
+The node image digest, observed kubelet/runtime/kernel/cgroup, selected BuildKit
+digest and fixed worker source hashes bind each proof. This exercises the current
+Kubernetes 1.30/containerd 1.7 baseline on the hosted kernel/cgroup-v2 environment;
+it does not claim execution coverage of older customer kernels or cgroup-v1 nodes.
+The official runc requirements remain compatible with the installer's Linux 4.15
+minimum; this change does not upgrade the host Kubernetes, kernel or containerd.
+
+PHP's audited `linux-libc-dev` findings concern kernel implementation code absent
+from its userspace-header package. The checked-in assessment enumerates exact
+image child digests, architectures, package PURLs/versions, 668 CVE IDs and primary
+file/CNA evidence hashes. A copied or rebuilt image must be exported again and
+match the audited package and every header-file fingerprint before inheritance.
+The raw Trivy JSON and original severities remain intact, with separate explicit
+`not_affected` / `vulnerable_code_not_present` dispositions and OpenVEX output.
+New CVEs, changed headers, other packages and actual Go/ar findings remain blocking.
+This is an image-component assessment, with no conclusion about the host kernel.
+
+Noble's audited buildpack releases have their own exact source repair recipe.
+Both native jobs rebuild the 32 affected executable targets in their original OCI
+layers, preserving buildpack IDs, versions, order and dependency metadata. Each
+role must pass its upstream unit tests, reachable-vulnerability check and strict
+image scan before registry authentication. Preparation verifies each real native
+config and combines exactly those two child manifests; readiness rehashes the
+saved index bytes and checks both native digests again. Noble's Ubuntu 24.04
+`linux-libc-dev` assessment is separate from PHP's Jammy assessment: it covers only
+its 353 enumerated CVEs and exact native package/header fingerprints. A derived
+Builder must export and verify those bytes again; other packages and new findings
+remain blocking.
 
 Retries reuse the candidate branch's lock. Set `refresh=true` only to explicitly
 check upstream again. Before a candidate PR exists, use **Re-run failed jobs** or
@@ -73,6 +120,14 @@ remains global; this adds no architecture database or new management API.
 Supporting an end-of-life language and providing a security fix are
 separate decisions: a new Builder cannot manufacture an upstream security patch.
 
+This official candidate changes the Go default from 1.25 to 1.26. The pinned
+Go buildpack 4.23.6 (`sha256:ab3e428983a1925b6e581babc916018e87db5ae40ca829563c8838962e2b7e2f`)
+contains Go Distribution 2.11.5: its finished Noble metadata on both amd64 and
+arm64 removes 1.25 and recommends `1.26.*`. Existing components' explicit Go
+versions are not rewritten; an unavailable explicit version still fails rather
+than moving to another line. Future removal of a default requires an explicit
+review of this central policy; preparation keeps its existing rejection gate.
+
 Updating a platform affects subsequent builds. Existing application images and
 running containers receive runtime security fixes only after rebuilding and
 deploying the applications. This pipeline does not restart customer workloads.
@@ -84,9 +139,15 @@ internal mirrors. They are not automatically crawled from customer source code.
 
 Set repository variables:
 
+This pipeline supports public candidate images. Preparation checks every completed
+image using an empty registry authentication store before emitting its inventory;
+the isolated BuildKit/Kind and PHP assessment jobs also read anonymously. Configure
+`CNB_REGISTRY` so the candidate images are publicly readable. Private candidate
+registry transport is outside this version's supported scope and fails preparation.
+
 | Variable | Value |
 |---|---|
-| `CNB_REGISTRY` | Registry namespace for new candidate images, e.g. `registry.example.com/rainbond` |
+| `CNB_REGISTRY` | Publicly readable registry namespace for new candidate images, e.g. `docker.io/rainbond` |
 | `CNB_PUBLIC_BASE` | HTTPS prefix mapped to the TOS prefix below, e.g. `https://buildpack.example.com/cnb` |
 | `CNB_TOS_PREFIX` | Corresponding `tos://bucket/cnb` prefix; pipeline only appends `releases/<snapshot>/...` |
 | `CNB_TOS_ENDPOINT`, `CNB_TOS_REGION` | TOS endpoint and region |
@@ -95,7 +156,10 @@ Set repository variables:
 
 Candidate image jobs reuse the existing `release-v6` environment's
 `DOCKER_USERNAME` / `DOCKER_PASSWORD`; repository `CNB_REGISTRY_USERNAME` /
-`CNB_REGISTRY_PASSWORD` can explicitly override these. Configure the dedicated
+`CNB_REGISTRY_PASSWORD` can explicitly override these as a complete pair. Partial
+pairs are rejected. Docker Hub fallback credentials are sent only to Docker Hub
+hosts; other registry hosts require the dedicated pair for publishing, while
+optional public reads stay anonymous. Configure the dedicated
 `cnb-release` environment with `CNB_TOS_ACCESS_KEY` / `CNB_TOS_SECRET_KEY` and its
 TOS variables. Scope this account to the candidate
 image namespace and snapshot prefix. Do not expand the existing release-publish
@@ -125,6 +189,32 @@ Fork rehearsals must use their own registry namespace, bucket/prefix and public
 base. Do not point a rehearsal at production write credentials. The resolver and
 tests are read-only; the build/publish stage performs the configured writes.
 
+## Locked Go tool installation
+
+Each tool keeps its full executable import path in `module`, while `module_root`
+and the relative main `package` identify the versioned Go module independently.
+Resolution queries the declared module root; it does not infer it by splitting
+`/cmd/`. The `govulncheck` executable import remains available to the isolated
+source scanner.
+
+Prepare, native smoke and the builder diagnostic use the same installer:
+
+```sh
+python3 hack/cnb-release/release.py install-tools --lock hack/cnb-release/lock.json
+```
+
+The installer requires the official Go proxy and checksum database. Ordinary
+CLI tools keep their versioned executable import installation (`go install
+module@version`). Pack explicitly selects `install_from_source`: download the
+exact locked module, then run `go install -mod=readonly` from that verified
+source directory, preserving upstream `go.mod` replacements. Pack 0.40.11 has
+its main package at the module root and an official replacement, so installing
+`cmd/pack@version` or merely changing that to `module@version` does not work.
+Its official `pkg/client.Version` linker symbol is set to the locked release;
+otherwise a source build reports `0.0.0`. The locked Go toolchain must already
+be selected. A prior lock without the explicit source contract must be freshly
+resolved rather than edited in place.
+
 ## Local validation
 
 ```sh
@@ -135,7 +225,8 @@ go build ./...
 go vet ./...
 ```
 
-`util/constants/cnb_release_generated.go` initially records the old real tags as
-`legacy-bootstrap`; it is intentionally not release evidence. The first prepared
-release replaces it with actual digest-pinned inventory. No fictional digest or
-offline upload receipt is checked into the bootstrap change.
+`util/constants/cnb_release_generated.go` retains `legacy-bootstrap` until the
+first complete prepared release. Its BuildKit and PHP pins identify candidates
+that passed their actual native source, strict scan and runtime checks; the Noble
+Builder and the complete package/readiness record still come from preparation.
+No fictional digest or offline upload receipt is checked into the bootstrap.

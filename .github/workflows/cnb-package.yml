@@ -58,14 +58,11 @@ jobs:
       - name: Authenticate OCI archive reads
         if: inputs.kind == 'images'
         env:
-          REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME || secrets.DOCKER_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD || secrets.DOCKER_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [ -n "$REGISTRY_USERNAME" ] && [ -n "$REGISTRY_PASSWORD" ]; then
-            host=$(python3 -c 'import json,os; print(json.load(open(os.environ["RUNNER_TEMP"]+"/lock.json"))["registry"].split("/")[0])')
-            printf '%s' "$REGISTRY_PASSWORD" | skopeo login --authfile "$REGISTRY_AUTH_FILE" "$host" --username "$REGISTRY_USERNAME" --password-stdin
-          fi
+          CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+          CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --clients skopeo --authfile "$REGISTRY_AUTH_FILE" --optional
       - name: Install checksum-pinned TOS client
         env:
           TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}

@@ -59,7 +59,10 @@ func platformHelperEnvironmentReferences(component string, env []corev1.EnvVar, 
 		for _, arch := range []string{"amd64", "arm64"} {
 			images = append(images, path.Join(domain, get("RUNNER_IMAGE_NAME", "runner:latest-"+arch)), path.Join(domain, get("BUILDER_IMAGE_NAME", "builder:latest-"+arch)))
 		}
-		for _, name := range []string{constants.CNBBuilderImageName, constants.CNBRunImageName, constants.PHPCNBBuilderImageName, constants.PHPCNBRunImageName} {
+		// Online defaults use the full catalog references. Offline imports also
+		// retain their local aliases, even when no build Pod currently uses them.
+		images = append(images, constants.CNBBuilderImage, constants.CNBRunImage, constants.PHPCNBBuilderImage, constants.PHPCNBRunImage, constants.CNBBuildKitImage)
+		for _, name := range []string{constants.CNBBuilderImageName, constants.CNBRunImageName, constants.PHPCNBBuilderImageName, constants.PHPCNBRunImageName, constants.CNBBuildKitImageName} {
 			images = append(images, path.Join(domain, name))
 		}
 		for _, key := range []string{"CNB_BUILDER_IMAGE", "CNB_RUN_IMAGE"} {

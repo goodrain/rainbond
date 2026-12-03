@@ -11,8 +11,11 @@ import unittest
 from unittest.mock import patch
 
 import hosted
+import buildkit_proof
 import inventory
 import release
+
+KIND_IMAGE = 'docker.io/kindest/node:v1.30.4@sha256:' + 'd' * 64
 
 
 def sha(data):
@@ -38,10 +41,24 @@ def fixture(root):
                 'nginx_buildpack_version': '1.3.8',
                 'dependency_mirror': 'https://cdn.example.com/cnb/releases/123456789abcdef0/dependencies',
                 'images': {name: 'registry.example.com/rainbond/' + name + ':1@sha256:' + 'a' * 64
-                           for name in ('builder', 'run', 'php_builder', 'php_run')}}
+                           for name in ('builder', 'run', 'php_builder', 'php_run', 'buildkit')},
+                'worker_sha256': {name: 'b' * 64 for name in buildkit_proof.WORKER_FILES}}
+    manifest['buildkit'] = {'image': manifest['images']['buildkit'], 'kind_image': KIND_IMAGE}
     path = root / 'base.json'
     release.write_json(path, manifest)
     return path, manifest, bodies
+
+
+def native_result(manifest, arch):
+    result = copy.deepcopy(manifest)
+    result['smoke_architectures'] = [arch]
+    result['buildkit_smoke'] = {arch: {
+        'schema_version': 1, 'image': manifest['images']['buildkit'], 'architecture': arch,
+        'kind_image': manifest['buildkit']['kind_image'],
+        'worker_sha256': copy.deepcopy(manifest['worker_sha256']),
+        'checks': {name: True for name in buildkit_proof.CHECKS},
+        'kernel': '6.8.0-fixture', 'cgroup': 'v2'}}
+    return result
 
 
 # capability_id: rainbond.release.cnb-hosted
@@ -127,6 +144,21 @@ class HostedTests(unittest.TestCase):
                     hosted.package(args)
             self.assertFalse(output.exists())
 
+    def test_images_package_requires_the_buildkit_image_before_archiving_or_uploading(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path, manifest, _ = fixture(root)
+            manifest['images'].pop('buildkit')
+            release.write_json(path, manifest)
+            args = SimpleNamespace(manifest=path, kind='images', architecture='all', work_dir=root / 'work',
+                                   output=root / 'part.json', tos_prefix='tos://release-bucket/cnb', tosutil='tosutil')
+            with patch.object(release, 'archive_images') as archive, patch.object(release, 'upload_verified') as upload:
+                with self.assertRaisesRegex(ValueError, 'image|BuildKit|buildkit'):
+                    hosted.package(args)
+            archive.assert_not_called()
+            upload.assert_not_called()
+            self.assertFalse(args.output.exists())
+
     def test_exact_three_parts_assemble_and_missing_or_conflicting_parts_fail(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -183,19 +215,69 @@ class HostedTests(unittest.TestCase):
             results = root / 'results'
             results.mkdir()
             for arch in ('amd64', 'arm64'):
-                release.write_json(results / (arch + '.json'), {**base, 'smoke_architectures': [arch]})
+                release.write_json(results / (arch + '.json'), native_result(base, arch))
             args = SimpleNamespace(manifest=path, results_dir=results, output=root / 'smoke.json')
             hosted.merge_smoke(args)
-            self.assertEqual(json.loads(args.output.read_text())['smoke_architectures'], ['amd64', 'arm64'])
+            merged = json.loads(args.output.read_text())
+            self.assertEqual(merged['smoke_architectures'], ['amd64', 'arm64'])
+            self.assertEqual(set(merged['buildkit_smoke']), {'amd64', 'arm64'})
+            self.assertTrue(buildkit_proof.verify_ready(merged))
             changed = copy.deepcopy(base)
             changed['release'] = 'v9.9.9-release'
             changed['smoke_architectures'] = ['arm64']
             release.write_json(results / 'arm64.json', changed)
             with self.assertRaisesRegex(ValueError, 'changed|match|base'):
                 hosted.merge_smoke(args)
-            release.write_json(results / 'arm64.json', {**base, 'smoke_architectures': ['amd64']})
+            release.write_json(results / 'arm64.json', native_result(base, 'amd64'))
             with self.assertRaisesRegex(ValueError, 'architecture|both|duplicate'):
                 hosted.merge_smoke(args)
+
+    def test_merge_smoke_rejects_legacy_wrong_image_architecture_and_stale_worker_proofs(self):
+        for case in ('legacy', 'missing', 'extra', 'image', 'architecture', 'worker', 'kubernetes', 'kind-image', 'missing-kind'):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                path, base, _ = fixture(root)
+                results = root / 'results'
+                results.mkdir()
+                release.write_json(results / 'amd64.json', native_result(base, 'amd64'))
+                result = native_result(base, 'arm64')
+                if case == 'legacy':
+                    result.pop('buildkit_smoke')
+                elif case == 'missing':
+                    result['buildkit_smoke'] = {}
+                elif case == 'extra':
+                    result['buildkit_smoke']['amd64'] = native_result(base, 'amd64')['buildkit_smoke']['amd64']
+                elif case == 'image':
+                    result['buildkit_smoke']['arm64']['image'] = base['images']['buildkit'].replace('a' * 64, 'c' * 64)
+                elif case == 'architecture':
+                    result['buildkit_smoke']['arm64']['architecture'] = 'amd64'
+                elif case == 'worker':
+                    result['buildkit_smoke']['arm64']['worker_sha256'][buildkit_proof.WORKER_FILES[0]] = 'c' * 64
+                elif case == 'kind-image':
+                    result['buildkit_smoke']['arm64']['kind_image'] = 'docker.io/kindest/node:v1.37.0@sha256:' + 'e' * 64
+                elif case == 'missing-kind':
+                    result['buildkit_smoke']['arm64'].pop('kind_image')
+                else:
+                    result['buildkit_smoke']['arm64']['checks']['kubernetes_pod'] = False
+                release.write_json(results / 'arm64.json', result)
+                args = SimpleNamespace(manifest=path, results_dir=results, output=root / 'smoke.json')
+                with self.assertRaises(ValueError):
+                    hosted.merge_smoke(args)
+                self.assertFalse(args.output.exists())
+
+    def test_merge_smoke_propagates_final_ready_validation_before_writing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path, base, _ = fixture(root)
+            results = root / 'results'
+            results.mkdir()
+            for arch in ('amd64', 'arm64'):
+                release.write_json(results / (arch + '.json'), native_result(base, arch))
+            args = SimpleNamespace(manifest=path, results_dir=results, output=root / 'smoke.json')
+            with patch.object(buildkit_proof, 'verify_ready', side_effect=ValueError('ready gate rejected')):
+                with self.assertRaisesRegex(ValueError, 'ready gate'):
+                    hosted.merge_smoke(args)
+            self.assertFalse(args.output.exists())
 
     def test_rejects_invalid_kind_architecture_before_external_actions(self):
         with tempfile.TemporaryDirectory() as folder:

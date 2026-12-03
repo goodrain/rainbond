@@ -1,0 +1,93 @@
+{
+  "image": "docker.io/paketobuildpacks/run-jammy-full@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f",
+  "child": "docker.io/paketobuildpacks/run-jammy-full@sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+  "raw_sha256": "1a8635fe1ab24a36ccdef8aeaa1e4a57b6de736dd2d52cc0b01a517f2d2d3a98",
+  "SchemaVersion": 2,
+  "ArtifactType": "container_image",
+  "ArtifactName": "docker.io/paketobuildpacks/run-jammy-full@sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+  "Metadata": {
+    "RepoDigests": [
+      "paketobuildpacks/run-jammy-full@sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b"
+    ],
+    "OS": {
+      "Family": "ubuntu",
+      "Name": "22.04"
+    },
+    "ImageConfig": {
+      "architecture": "amd64",
+      "os": "linux"
+    }
+  },
+  "Results": [
+    {
+      "Target": "docker.io/paketobuildpacks/run-jammy-full@sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b (ubuntu 22.04)",
+      "Class": "os-pkgs",
+      "Type": "ubuntu",
+      "PackagesType": "list",
+      "PackagesCount": 552,
+      "VulnerabilitiesType": "list",
+      "VulnerabilitiesCount": 4863,
+      "HeaderPackages": [
+        {
+          "Name": "linux-libc-dev",
+          "Version": "5.15.0",
+          "Release": "204.214",
+          "Epoch": null,
+          "Arch": "amd64",
+          "Identifier": {
+            "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04"
+          },
+          "present_keys": [
+            "AnalyzedBy",
+            "Arch",
+            "ID",
+            "Identifier",
+            "InstalledFiles",
+            "Layer",
+            "Licenses",
+            "Maintainer",
+            "Name",
+            "Release",
+            "Repository",
+            "SrcName",
+            "SrcRelease",
+            "SrcVersion",
+            "Version"
+          ]
+        }
+      ],
+      "FirstHeaderFinding": {
+        "VulnerabilityID": "CVE-2023-53867",
+        "PkgName": "linux-libc-dev",
+        "InstalledVersion": "5.15.0-204.214",
+        "FixedVersion": null,
+        "Severity": "CRITICAL",
+        "Status": "affected",
+        "PkgIdentifier": {
+          "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04"
+        },
+        "present_keys": [
+          "CVSS",
+          "DataSource",
+          "Description",
+          "Fingerprint",
+          "InstalledVersion",
+          "LastModifiedDate",
+          "Layer",
+          "PkgID",
+          "PkgIdentifier",
+          "PkgName",
+          "PrimaryURL",
+          "PublishedDate",
+          "References",
+          "Severity",
+          "SeveritySource",
+          "Status",
+          "Title",
+          "VendorSeverity",
+          "VulnerabilityID"
+        ]
+      }
+    }
+  ]
+}

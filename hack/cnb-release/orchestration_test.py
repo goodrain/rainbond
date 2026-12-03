@@ -13,10 +13,17 @@ import unittest
 from unittest.mock import patch
 
 import inventory
+import buildkit_proof
 import release
 
 
 FORK_GO_SOURCE = 'package pnpminstall\n// Pinned fork implementation reads the declared metadata contract.\n'
+PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json',
+                  'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
+                  'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
+                  'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
+                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json')
+KIND_IMAGE = 'docker.io/kindest/node:v1.30.4@sha256:' + 'a' * 64
 
 
 def digest(data):
@@ -32,6 +39,26 @@ def languages(node='22.22.0'):
             {'java': '17', 'nodejs': node, 'python': '3.14', 'golang': '1.25', 'dotnet': '8.0', 'php': '8.3'}.items()}
 
 
+def source_fixture(repo):
+    for relative in buildkit_proof.WORKER_FILES:
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('fixed worker ' + relative)
+    directory = repo / 'hack/cnb-release'
+    directory.mkdir(parents=True, exist_ok=True)
+    for name in PREPARER_FILES:
+        (directory / name).write_text('fixed preparer ' + name)
+    return directory
+
+
+def native_proofs(manifest):
+    return {arch: {'schema_version': 1, 'image': manifest['images']['buildkit'], 'architecture': arch,
+                   'kind_image': manifest['buildkit']['kind_image'],
+                   'worker_sha256': copy.deepcopy(manifest['worker_sha256']),
+                   'checks': {name: True for name in buildkit_proof.CHECKS},
+                   'kernel': '6.8.0-fixture', 'cgroup': 'v2'} for arch in ('amd64', 'arm64')}
+
+
 def manifest_fixture(root):
     """Create the complete three-package local candidate and its public bytes."""
     work = root / 'work'
@@ -39,20 +66,28 @@ def manifest_fixture(root):
     (work / 'resources' / 'node').mkdir(parents=True)
     resource = b'checked dependency'
     (work / 'resources' / 'node' / 'engine.tgz').write_bytes(resource)
-    lock = {'schema_version': 1, 'release': 'v6.11.1-release', 'sources': {}}
+    repo = root / 'repo'
+    preparers = source_fixture(repo)
+    lock = {'schema_version': 1, 'release': 'v6.11.1-release', 'sources': {},
+            'worker_sha256': buildkit_proof.source_hashes(repo),
+            'preparer_sha256': {name: release.sha256(preparers / name) for name in PREPARER_FILES},
+            'buildkit': {'image': pinned('registry.example.invalid/rainbond/buildkit:1'), 'kind_image': KIND_IMAGE}}
     snapshot = release.snapshot_id(lock)
     lock['snapshot'] = snapshot
     lock_path = root / 'repo/hack/cnb-release/lock.json'
     release.write_json(lock_path, lock)
     manifest = {'schema_version': 1, 'release': 'v6.11.1-release', 'snapshot': snapshot,
                 'images': {key: pinned('registry.example.invalid/rainbond/' + key + ':1')
-                           for key in ('builder', 'run', 'php_builder', 'php_run')},
+                           for key in ('builder', 'run', 'php_builder', 'php_run', 'buildkit')},
                 'languages': languages(), 'nginx_buildpack_version': '1.3.8',
-                'image_architectures': {key: ['amd64'] if key.startswith('php_') else ['amd64', 'arm64'] for key in ('builder', 'run', 'php_builder', 'php_run')},
+                'image_architectures': {key: ['amd64'] if key.startswith('php_') else ['amd64', 'arm64'] for key in ('builder', 'run', 'php_builder', 'php_run', 'buildkit')},
                 'language_architectures': {key: ['amd64'] if key == 'php' else ['amd64', 'arm64'] for key in languages()},
                 'lock_sha256': release.sha256(lock_path), 'sources': {}, 'buildpacks': [], 'smoke_architectures': ['amd64', 'arm64'],
+                'worker_sha256': copy.deepcopy(lock['worker_sha256']),
+                'buildkit': copy.deepcopy(lock['buildkit']),
                 'dependency_mirror': 'https://buildpack.example.invalid/cnb/releases/' + snapshot + '/dependencies',
                 'artifacts': [{'id': 'node', 'version': '22.22.0', 'buildpack': 'paketo-buildpacks/node-engine@8.0.2', 'uri': 'https://downloads.example.com/node/engine.tgz', 'architectures': ['amd64', 'arm64'], 'path': 'node/engine.tgz', 'sha256': digest(resource)}], 'packages': []}
+    manifest['buildkit_smoke'] = native_proofs(manifest)
     public = {}
     for arch, kind in [('amd64', 'dependencies'), ('arm64', 'dependencies'), ('all', 'images')]:
         name = f'cnb-{kind}-{arch}.tar.gz'
@@ -78,17 +113,20 @@ class OrchestrationTests(unittest.TestCase):
     def test_resolve_freezes_source_commits_stable_versions_and_matching_base_pair(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name in ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json'):
-                (root / name).write_text('fixed preparer ' + name)
+            repo = root / 'repo'
+            here = source_fixture(repo)
             policy = {'sources': {'nodejs': 'goodrain/nodejs'},
                       'builder_buildpacks': ['java'], 'node_buildpacks': ['nginx'],
                       'defaults': {'java': '17', 'nodejs': '22'}, 'platform_api': '0.13', 'pnpm_major': 10,
-                      'buildkit_image': 'registry.example.invalid/rainbond/buildkit:v0.12.0',
-                      'tools': {'pack': {'module': 'github.com/buildpacks/pack/cmd/pack'}}}
-            release.write_json(root / 'policy.json', policy)
+                      'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0',
+                                   'kind_image': KIND_IMAGE},
+                      'tools': {'pack': {'module': 'github.com/buildpacks/pack', 'module_root': 'github.com/buildpacks/pack', 'package': '.'},
+                                'crane': {'module': 'github.com/google/go-containerregistry/cmd/crane', 'module_root': 'github.com/google/go-containerregistry', 'package': './cmd/crane'},
+                                'terminal-cmd': {'module': 'example.com/tool/cmd', 'module_root': 'example.com/tool', 'package': './cmd'}}}
+            release.write_json(here / 'policy.json', policy)
             args = SimpleNamespace(release='v6.11.1-release', registry='registry.example.invalid/rainbond',
                                    public_base='https://buildpack.example.invalid/cnb',
-                                   policy=root / 'policy.json', output=root / 'lock.json')
+                                   policy=here / 'policy.json', output=root / 'lock.json')
             requests = []
             def request(url, *, github_auth=True):
                 requests.append((url, github_auth))
@@ -102,6 +140,8 @@ class OrchestrationTests(unittest.TestCase):
                     return {'version': '11.0.0'}
                 if url.startswith('https://proxy.golang.org/'):
                     return {'Version': 'v0.40.0'}
+                if url == 'https://api.github.com/repos/moby/buildkit/releases/latest':
+                    return {'tag_name': 'v0.36.2', 'draft': False, 'prerelease': False}
                 if url.endswith('/releases/latest'):
                     return {'tag_name': 'v2.0.1', 'draft': False, 'prerelease': False}
                 raise AssertionError('unexpected upstream request: ' + url)
@@ -117,11 +157,16 @@ class OrchestrationTests(unittest.TestCase):
                     metadata = {'stack': {'runImage': {'image': 'docker.io/paketobuildpacks/run-jammy-full:0.1.1'}}}
                     return json.dumps({'config': {'Labels': {'io.buildpacks.builder.metadata': json.dumps(metadata)}}})
                 raise AssertionError('unexpected command: ' + str(command))
-            with patch.object(release, 'HERE', root), patch.object(release, 'request_json', request), \
+            with patch.object(release, 'HERE', here), patch.object(release, 'request_json', request), \
                     patch.object(release, 'run', run), patch.object(release, 'pin_image', side_effect=pinned), \
                     patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']):
                 release.resolve(args)
             lock = json.loads(args.output.read_text())
+            self.assertIn(('https://proxy.golang.org/github.com/buildpacks/pack/@latest', True), requests)
+            self.assertIn(('https://proxy.golang.org/github.com/google/go-containerregistry/@latest', True), requests)
+            self.assertIn(('https://proxy.golang.org/example.com/tool/@latest', True), requests)
+            self.assertNotIn(('https://proxy.golang.org/example.com/tool/cmd/@latest', True), requests)
+            self.assertEqual(lock['tools']['crane']['module'], 'github.com/google/go-containerregistry/cmd/crane')
             self.assertEqual(lock['sources']['nodejs']['commit'], '1' * 40)
             self.assertEqual(lock['buildpacks']['java']['version'], '2.0.1')
             self.assertIn(':0.0.73@sha256:', lock['base']['build'])
@@ -129,13 +174,19 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(lock['policy']['defaults']['nodejs'], '22')
             self.assertEqual(lock['pnpm']['version'], '10.9.1')
             self.assertEqual(lock['pnpm']['latest_available'], '11.0.0')
+            self.assertEqual(lock['buildkit']['version'], '0.36.2')
+            self.assertEqual(lock['buildkit']['image'], pinned('docker.io/moby/buildkit:v0.36.2'))
+            self.assertEqual(lock['buildkit']['kind_image'], policy['buildkit']['kind_image'])
+            self.assertEqual(lock['worker_sha256'], buildkit_proof.source_hashes(repo))
             self.assertEqual([url for url, authenticated in requests if not authenticated],
                              ['https://api.github.com/repos/aquasecurity/trivy/releases/latest'])
             self.assertEqual(lock['scanner'], pinned('docker.io/aquasec/trivy:2.0.1'))
             content = copy.deepcopy(lock)
             snapshot = content.pop('snapshot')
             self.assertEqual(snapshot, release.snapshot_id(content))
-            self.assertEqual(set(lock['preparer_sha256']), {'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json'})
+            self.assertEqual(tuple(release.PREPARER_FILES), PREPARER_FILES)
+            self.assertEqual(set(lock['preparer_sha256']), set(PREPARER_FILES))
+            self.assertEqual(lock['preparer_sha256'], {name: release.sha256(here / name) for name in PREPARER_FILES})
 
     def test_pin_image_rejects_missing_arm64_before_locking(self):
         def run(command, **kwargs):
@@ -158,9 +209,12 @@ class OrchestrationTests(unittest.TestCase):
                 'base': {name: pinned('docker.io/paketobuildpacks/ubuntu-noble-' + name + ':0.0.73') for name in ('build', 'run')},
                 'php': {name: pinned('docker.io/paketobuildpacks/' + name + '-jammy-full:0.1.1') for name in ('builder', 'run')},
                 'lifecycle': {'version': '0.21.6', 'image': pinned('docker.io/buildpacksio/lifecycle:0.21.6')},
-                'buildkit': {'image': pinned('registry.example.invalid/rainbond/buildkit:v0.12.0'), 'latest_available': 'v0.25.0'},
+                'buildkit': {'image': pinned('docker.io/moby/buildkit:v0.35.1'),
+                             'latest_available': 'v0.35.1', 'kind_image': KIND_IMAGE},
                 'go_version': '1.27.4', 'go_image': pinned('docker.io/library/golang:1.27.4'),
-                'tools': {'govulncheck': {'module': 'golang.org/x/vuln/cmd/govulncheck', 'version': 'v1.1.4'}}, 'preparer_sha256': {},
+                'tools': {'govulncheck': {'module': 'golang.org/x/vuln/cmd/govulncheck', 'version': 'v1.1.4'}},
+                'preparer_sha256': {name: release.sha256(release.HERE / name) for name in PREPARER_FILES},
+                'worker_sha256': buildkit_proof.source_hashes(release.HERE.parent.parent),
                 'pnpm': {'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128},
                 'policy': {'defaults': defaults, 'platform_api': '0.13'}}
         lock['php']['architectures'] = ['amd64']
@@ -208,22 +262,52 @@ class OrchestrationTests(unittest.TestCase):
             if command[0] in ('go', 'gofmt', 'govulncheck', 'bash', 'pack', 'docker'):
                 return ''
             if command[:2] == ['crane', 'digest']:
+                if '--platform' in command:
+                    if 'lifecycle:' in command[-1]:
+                        return 'sha256:' + ('b' if 'linux/amd64' in command else 'c') * 64
+                    return 'sha256:' + 'a' * 64
                 raise subprocess.CalledProcessError(1, command, output='', stderr='MANIFEST_UNKNOWN')
+            if command[:3] == ['crane', 'index', 'append']:
+                return ''
+            if command[:2] == ['crane', 'manifest']:
+                if 'ubuntu-noble-builder:' in command[-1] and not any(arch + '@' in command[-1] for arch in ('amd64', 'arm64')):
+                    return json.dumps({'manifests': [{'digest': 'sha256:' + 'a' * 64, 'platform': {'os': 'linux', 'architecture': arch}}
+                                                      for arch in ('amd64', 'arm64')]})
+                return json.dumps({'schemaVersion': 2, 'config': {}, 'layers': []})
+            if command[:2] == ['crane', 'config']:
+                architecture = 'arm64' if 'linux/arm64' in command or 'arm64@' in command[-1] or command[-1].endswith('c' * 64) else 'amd64'
+                metadata = {'lifecycle': {'apis': {'platform': {'supported': ['0.13']}}}}
+                return json.dumps({'os': 'linux', 'architecture': architecture,
+                                   'config': {'Labels': {'io.buildpacks.builder.metadata': json.dumps(metadata)}}})
             if command[:2] == ['crane', 'export']:
-                Path(command[-1]).write_bytes(b'rootfs')
+                machine = 183 if 'linux/arm64' in command else 62
+                with tarfile.open(command[-1], 'w') as stream:
+                    for name in ('lifecycle', 'launcher'):
+                        data = b'\x7fELF\x02\x01\x01' + bytes(11) + machine.to_bytes(2, 'little')
+                        member = tarfile.TarInfo('/cnb/lifecycle/' + name)
+                        member.size = len(data)
+                        stream.addfile(member, io.BytesIO(data))
                 return ''
             raise AssertionError('unexpected external command: ' + str(command))
         def extract(archive, root):
-            lifecycle = root / 'cnb/lifecycle/lifecycle.toml'
-            lifecycle.parent.mkdir(parents=True, exist_ok=True)
-            lifecycle.write_text('[api.platform]\nsupported = ["0.13"]\n')
+            # Actual Pack Builders do not contain a lifecycle.toml descriptor.
+            root.mkdir(parents=True, exist_ok=True)
         def bundle(manifest, resources, output, architecture):
             bundles.append(architecture)
             Path(output).write_bytes(('dependencies-' + architecture).encode())
         def archive(images, output):
             bundles.append('images/all')
             Path(output).write_bytes(b'all image indexes and blobs')
-        def package_buildpack(source, target, version):
+        def package_buildpack(source, target, version, *, expected_id, allowed_dependencies=()):
+            expected = 'paketo-buildpacks/nodejs' if source.name == 'nodejs' else 'goodrain/' + source.name
+            self.assertEqual(expected_id, expected)
+            if source.name == 'nodejs':
+                self.assertEqual(set(allowed_dependencies), {
+                    'docker://' + pinned('docker.io/paketobuildpacks/' + name + ':1.2.3') for name in ('node-engine', 'nginx')
+                } | {'docker://' + pinned(target.rsplit('/nodejs:', 1)[0] + '/' + name + ':' + target.rsplit(':', 1)[1])
+                     for name in ('pnpm-install', 'pnpm-start')})
+            else:
+                self.assertEqual(allowed_dependencies, ())
             if source.name == 'pnpm-install':
                 import tomllib
                 self.assertEqual((source / 'build.go').read_text(), FORK_GO_SOURCE)
@@ -260,6 +344,7 @@ class OrchestrationTests(unittest.TestCase):
                 stack.enter_context(patch.dict(release.os.environ, {'HOME': '/host-home-placeholder', 'GH_TOKEN': 'host-token-placeholder'}))
                 release.build(args)
             result = json.loads(args.output.read_text())
+            self.assertEqual(result['worker_sha256'], lock['worker_sha256'])
             self.assertEqual(sources, ['1' * 40] * 4)
             self.assertEqual(bundles, ['amd64', 'arm64', 'images/all'])
             self.assertEqual({(p['architecture'], p['kind']) for p in result['packages']},
@@ -272,9 +357,18 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(result['image_architectures']['php_builder'], ['amd64'])
             self.assertEqual(result['language_architectures']['php'], ['amd64'])
             self.assertEqual({command[command.index('--platform') + 1] for command in exports}, {'linux/amd64', 'linux/arm64'})
-            creation = next(command for command in commands if command[:3] == ['pack', 'builder', 'create'])
-            self.assertIn('linux/amd64', creation)
-            self.assertIn('linux/arm64', creation)
+            api_checks = [command for command in commands if command[:2] == ['crane', 'config'] and '--platform' in command]
+            self.assertEqual(len(api_checks), 3)
+            self.assertEqual([command[command.index('--platform') + 1] for command in api_checks],
+                             ['linux/amd64', 'linux/amd64', 'linux/arm64'])
+            creation = [command for command in commands if command[:3] == ['pack', 'builder', 'create']]
+            self.assertEqual(len(creation), 2)
+            import tomllib
+            for arch, command, digit in zip(('amd64', 'arm64'), creation, ('b', 'c')):
+                self.assertEqual(command.count('--target'), 1)
+                self.assertEqual(command[command.index('--target') + 1], 'linux/' + arch)
+                recipe = tomllib.loads(Path(command[command.index('--config') + 1]).read_text())
+                self.assertEqual(recipe['lifecycle']['uri'], 'docker://' + lock['lifecycle']['image'].split('@')[0] + '@sha256:' + digit * 64)
             self.assertFalse(any(command[0] == 'gofmt' for command in commands))
             self.assertEqual(len([item for item in result['artifacts'] if item['id'] == 'pnpm']), 1)
             isolated = [command for command in commands if command[:2] == ['docker', 'run']]
@@ -312,6 +406,53 @@ class OrchestrationTests(unittest.TestCase):
             self.assertFalse(args.output.exists())
             self.assertEqual(bundles, [])
 
+    def test_build_rejects_incomplete_or_stale_source_locks_before_external_actions(self):
+        for case in ('old-worker', 'stale-worker', 'empty-preparers', 'missing-preparer', 'extra-preparer', 'invalid-preparer'):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                args, lock = self._build_fixture(root)
+                if case == 'old-worker':
+                    lock.pop('worker_sha256')
+                elif case == 'stale-worker':
+                    lock['worker_sha256'][buildkit_proof.WORKER_FILES[0]] = 'c' * 64
+                elif case == 'empty-preparers':
+                    lock['preparer_sha256'] = {}
+                elif case == 'missing-preparer':
+                    lock['preparer_sha256'].pop('buildkit_proof.py')
+                elif case == 'extra-preparer':
+                    lock['preparer_sha256']['unknown.py'] = 'c' * 64
+                else:
+                    lock['preparer_sha256']['buildkit_proof.py'] = True
+                lock.pop('snapshot')
+                lock['snapshot'] = release.snapshot_id(lock)
+                release.write_json(args.lock, lock)
+                with patch.object(release, 'ensure_source') as source, patch.object(release, 'run') as external:
+                    with self.assertRaisesRegex(ValueError, 'worker|prepar|source'):
+                        release.build(args)
+                source.assert_not_called()
+                external.assert_not_called()
+                self.assertFalse(args.work_dir.exists())
+
+    def test_preparer_fingerprint_rejects_missing_linked_and_changed_known_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            directory = source_fixture(root / 'repo')
+            hashes = {name: release.sha256(directory / name) for name in PREPARER_FILES}
+            self.assertEqual(release.preparer_hashes(directory), hashes)
+            self.assertTrue(release.verify_preparers(hashes, directory))
+            path = directory / 'buildkit_proof.py'
+            path.write_text('changed after dependency lock')
+            with self.assertRaisesRegex(ValueError, 'prepar|changed'):
+                release.verify_preparers(hashes, directory)
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, 'prepar|missing'):
+                release.preparer_hashes(directory)
+            outside = root / 'outside.py'
+            outside.write_text('linked source')
+            path.symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, 'prepar|linked'):
+                release.preparer_hashes(directory)
+
     def test_finalize_platform_and_console_can_be_repeated_without_snapshot_drift(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -347,6 +488,68 @@ class OrchestrationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'changed|stale'):
                     release.verify_prepared(manifest, repo, manifest['release'])
                 network.assert_not_called()
+
+    def test_prepared_gate_rejects_current_worker_and_preparer_drift_before_http(self):
+        for relative in (buildkit_proof.WORKER_FILES[0], 'hack/cnb-release/buildkit_proof.py'):
+            with self.subTest(path=relative), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                path, _, _, _ = manifest_fixture(root)
+                repo = root / 'repo'
+                release.finalize(SimpleNamespace(manifest=path, repo=repo, console=None))
+                manifest = json.loads(path.read_text())
+                (repo / relative).write_text('changed after native acceptance')
+                with patch.object(inventory, '_safe_open') as network:
+                    with self.assertRaisesRegex(ValueError, 'worker|prepar|source'):
+                        release.verify_prepared(manifest, repo, manifest['release'])
+                network.assert_not_called()
+
+    def test_ready_publish_and_prepared_gate_reject_unbound_native_proofs_before_side_effects(self):
+        for case in ('legacy', 'missing-arm64', 'wrong-image', 'wrong-architecture', 'stale-worker', 'wrong-kind', 'missing-kind'):
+            for manifest_only in (False, True):
+                with self.subTest(case=case, manifest_only=manifest_only), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder)
+                    path, work, manifest, _ = manifest_fixture(root)
+                    if case == 'legacy':
+                        manifest.pop('buildkit_smoke')
+                    elif case == 'missing-arm64':
+                        manifest['buildkit_smoke'].pop('arm64')
+                    elif case == 'wrong-image':
+                        manifest['buildkit_smoke']['arm64']['image'] = pinned('registry.example.invalid/other:1')
+                    elif case == 'wrong-architecture':
+                        manifest['buildkit_smoke']['arm64']['architecture'] = 'amd64'
+                    elif case == 'wrong-kind':
+                        manifest['buildkit_smoke']['arm64']['kind_image'] = 'docker.io/kindest/node:v1.37.0@sha256:' + 'e' * 64
+                    elif case == 'missing-kind':
+                        manifest['buildkit_smoke']['arm64'].pop('kind_image')
+                    else:
+                        manifest['buildkit_smoke']['arm64']['worker_sha256'][buildkit_proof.WORKER_FILES[0]] = 'c' * 64
+                    release.write_json(path, manifest)
+                    args = SimpleNamespace(manifest=path, work_dir=work, prefix='tos://release-bucket/cnb',
+                                           tosutil='tosutil', manifest_only=manifest_only, resources_only=False)
+                    with patch.object(release, 'upload_verified') as upload, patch.object(inventory, '_safe_open') as network:
+                        with self.assertRaises(ValueError):
+                            release.publish(args)
+                        upload.assert_not_called()
+                        network.assert_not_called()
+                        with self.assertRaises(ValueError):
+                            release.verify_prepared(manifest, root / 'repo', manifest['release'])
+                        network.assert_not_called()
+
+    def test_prepared_gate_rejects_a_self_consistent_kind_proof_for_a_different_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path, _, _, _ = manifest_fixture(root)
+            repo = root / 'repo'
+            release.finalize(SimpleNamespace(manifest=path, repo=repo, console=None))
+            manifest = json.loads(path.read_text())
+            modern = 'docker.io/kindest/node:v1.37.0@sha256:' + 'e' * 64
+            manifest['buildkit']['kind_image'] = modern
+            for proof in manifest['buildkit_smoke'].values():
+                proof['kind_image'] = modern
+            with patch.object(inventory, '_safe_open') as network:
+                with self.assertRaisesRegex(ValueError, 'BuildKit|Kind|kind'):
+                    release.verify_prepared(manifest, repo, manifest['release'])
+            network.assert_not_called()
 
     def test_publish_validates_all_local_packages_before_any_upload(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -390,6 +593,11 @@ class OrchestrationTests(unittest.TestCase):
             with self.subTest(phase=phase), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 path, work, _, public = manifest_fixture(root)
+                if phase == 'resources_only':
+                    candidate = json.loads(path.read_text())
+                    candidate.pop('buildkit_smoke')
+                    candidate.pop('smoke_architectures')
+                    release.write_json(path, candidate)
                 args = SimpleNamespace(manifest=path, work_dir=work, prefix='tos://release-bucket/cnb', tosutil='tosutil',
                                        resources_only=phase == 'resources_only', manifest_only=phase == 'manifest_only')
                 def open_public(request, **kwargs):

@@ -53,6 +53,7 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/eapache/channels"
 	"github.com/goodrain/rainbond/builder"
+	"github.com/goodrain/rainbond/builder/buildkit"
 	jobc "github.com/goodrain/rainbond/builder/job"
 	"github.com/goodrain/rainbond/builder/mirror"
 	"github.com/goodrain/rainbond/builder/model"
@@ -633,7 +634,7 @@ func ImageBuild(arch, contextDir, RbdNamespace, ServiceID, DeployVersion string,
 		Image:     BuildKitImage,
 		Stdin:     true,
 		StdinOnce: true,
-		Command:   []string{"buildctl-daemonless.sh"},
+		Command:   buildkit.DaemonlessCommand(),
 		Env: []corev1.EnvVar{
 			{
 				Name:  "BUILDCTL_CONNECT_RETRIES_MAX",
