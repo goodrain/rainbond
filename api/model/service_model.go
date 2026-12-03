@@ -29,10 +29,11 @@ type BuildListRespVO struct {
 
 // BuildVersion -
 type BuildVersion struct {
-	BuildVersion string `json:"build_version"` //唯一
-	EventID      string `json:"event_id"`
-	ServiceID    string `json:"service_id"`
-	Kind         string `json:"kind"` //kind
+	VMSourceMedia string `json:"vm_source_media,omitempty"`
+	BuildVersion  string `json:"build_version"` //唯一
+	EventID       string `json:"event_id"`
+	ServiceID     string `json:"service_id"`
+	Kind          string `json:"kind"` //kind
 	//DeliveredType app version delivered type
 	//image: this is a docker image
 	//slug: this is a source code tar file

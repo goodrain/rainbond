@@ -32,6 +32,7 @@ import (
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/worker/appm/conversion"
+	appv1 "github.com/goodrain/rainbond/worker/appm/types/v1"
 	"github.com/jinzhu/gorm"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -367,14 +368,14 @@ func (s *ServiceAction) syncVirtualMachineSpecForService(serviceID string) error
 	if shouldDeferVirtualMachineSpecSync(extensionSet) {
 		return nil
 	}
-	desiredVM, err := s.buildDesiredVirtualMachine(serviceID)
-	if err != nil || desiredVM == nil {
+	rendered, err := conversion.RenderVMForRuntimeSync(s.getDBManager(), serviceID, existingVM)
+	if err != nil || rendered == nil {
 		return err
 	}
-	if err := s.syncVirtualMachineConfigMaps(serviceID); err != nil {
+	if err := s.syncRenderedVirtualMachineConfigMaps(rendered); err != nil {
 		return err
 	}
-	return s.syncVirtualMachineSpec(existingVM, desiredVM)
+	return s.syncVirtualMachineSpec(existingVM, rendered.GetVirtualMachine())
 }
 
 func (s *ServiceAction) loadVMRuntimeSpecExtensionSet(componentID string) (map[string]string, error) {
@@ -399,29 +400,23 @@ func shouldDeferVirtualMachineSpecSync(extensionSet map[string]string) bool {
 	return false
 }
 
-func (s *ServiceAction) buildDesiredVirtualMachine(serviceID string) (*kubevirtv1.VirtualMachine, error) {
-	appService, err := conversion.InitAppService(false, s.getDBManager(), serviceID, nil)
-	if err != nil {
-		return nil, err
-	}
-	return appService.GetVirtualMachine(), nil
-}
-
-func (s *ServiceAction) syncVirtualMachineConfigMaps(serviceID string) error {
-	if s == nil || s.kubeClient == nil {
+func (s *ServiceAction) syncRenderedVirtualMachineConfigMaps(appService *appv1.AppService) error {
+	if s == nil || s.kubeClient == nil || appService == nil {
 		return nil
-	}
-	appService, err := conversion.InitAppService(false, s.getDBManager(), serviceID, nil)
-	if err != nil {
-		return err
 	}
 	vm := appService.GetVirtualMachine()
-	if vm == nil {
+	if vm == nil || vm.Spec.Template == nil {
 		return nil
+	}
+	referenced := map[string]bool{}
+	for _, volume := range vm.Spec.Template.Spec.Volumes {
+		if volume.ConfigMap != nil {
+			referenced[volume.ConfigMap.Name] = true
+		}
 	}
 	namespace := vm.Namespace
 	for _, cm := range appService.GetConfigMaps() {
-		if cm == nil {
+		if cm == nil || !referenced[cm.Name] {
 			continue
 		}
 		existing, err := s.kubeClient.CoreV1().ConfigMaps(namespace).Get(context.Background(), cm.Name, metav1.GetOptions{})
@@ -458,6 +453,9 @@ func (s *ServiceAction) syncVirtualMachineSpec(existingVM, desiredVM *kubevirtv1
 		if currentVM.UID != existingVM.UID {
 			return fmt.Errorf("VM identity changed before synchronizing its specification")
 		}
+		if !sameObservedVMStorage(existingVM, currentVM) {
+			return vmrestore.ErrConflict
+		}
 		updatedVM, changed := applyVirtualMachineSpec(currentVM, desiredVM)
 		if !changed {
 			return nil
@@ -465,6 +463,25 @@ func (s *ServiceAction) syncVirtualMachineSpec(existingVM, desiredVM *kubevirtv1
 		_, err = vmrestore.UpdateObservedRuntimeVM(context.Background(), s.kubevirtClient.DynamicClient(), currentVM, updatedVM)
 		return err
 	})
+}
+
+func sameObservedVMStorage(observed, current *kubevirtv1.VirtualMachine) bool {
+	if observed == nil || current == nil || !reflect.DeepEqual(observed.Spec.DataVolumeTemplates, current.Spec.DataVolumeTemplates) {
+		return false
+	}
+	if observed.Spec.Template == nil || current.Spec.Template == nil {
+		return observed.Spec.Template == nil && current.Spec.Template == nil
+	}
+	persistent := func(vm *kubevirtv1.VirtualMachine) map[string]kubevirtv1.Volume {
+		result := map[string]kubevirtv1.Volume{}
+		for _, volume := range vm.Spec.Template.Spec.Volumes {
+			if volume.DataVolume != nil || volume.PersistentVolumeClaim != nil {
+				result[volume.Name] = volume
+			}
+		}
+		return result
+	}
+	return reflect.DeepEqual(persistent(observed), persistent(current)) && reflect.DeepEqual(observed.Spec.DataVolumeTemplates, current.Spec.DataVolumeTemplates)
 }
 
 func applyVirtualMachineSpec(existingVM, desiredVM *kubevirtv1.VirtualMachine) (*kubevirtv1.VirtualMachine, bool) {

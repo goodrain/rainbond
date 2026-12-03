@@ -697,6 +697,8 @@ type StatusList struct {
 	PodList       []PodsList     `json:"pod_list"`
 	VMRestore     *VMRestore     `json:"vm_restore,omitempty"`
 	VMGuest       *VMGuestStatus `json:"vm_guest,omitempty"`
+	// VMInstallerMediaSelected describes native next-start selection, not guest mounts.
+	VMInstallerMediaSelected *bool `json:"vm_installer_media_selected,omitempty"`
 }
 
 // VMGuestStatus is a current observation of the guest agent channel.

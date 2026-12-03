@@ -688,8 +688,13 @@ func (s *ServiceAction) resolveVMServiceRuntimeStatus(serviceID string) (string,
 }
 
 func (s *ServiceAction) resolveVMServiceRuntimeStatusWithGuest(serviceID string) (string, bool, *apimodel.VMGuestStatus) {
+	status, ok, guest, _ := s.resolveVMServiceRuntimeStatusWithMedia(serviceID)
+	return status, ok, guest
+}
+
+func (s *ServiceAction) resolveVMServiceRuntimeStatusWithMedia(serviceID string) (string, bool, *apimodel.VMGuestStatus, *bool) {
 	if s == nil || (s.kubevirtClient == nil && (s.getVirtualMachineByServiceIDHook == nil || s.getVirtualMachineInstanceByServiceIDHook == nil)) {
-		return "", false, resolveVMGuestStatus(nil, nil, true)
+		return "", false, resolveVMGuestStatus(nil, nil, true), nil
 	}
 	vm, vmErr := s.getVirtualMachineByServiceID(serviceID)
 	if vmErr != nil {
@@ -700,22 +705,23 @@ func (s *ServiceAction) resolveVMServiceRuntimeStatusWithGuest(serviceID string)
 		logrus.Warningf("service id: %s; failed to get virtual machine instance: %v", serviceID, vmiErr)
 	}
 	guest := resolveVMGuestStatus(vm, vmi, vmErr != nil || vmiErr != nil)
+	selected := resolveVMInstallerMediaSelected(vm, vmErr != nil)
 	// Importing disks can keep printableStatus at Provisioning after Stop.
 	// Report the observed power state only when both reads succeeded and no
 	// instance remains; a failed VMI lookup must not enable deletion.
 	if vmErr == nil && vmiErr == nil && vm != nil && vmi == nil &&
 		(vm.Spec.RunStrategy != nil && *vm.Spec.RunStrategy == v1.RunStrategyHalted ||
 			vm.Spec.Running != nil && !*vm.Spec.Running) {
-		return "closed", true, guest
+		return "closed", true, guest, selected
 	}
 	transitionStatus, hasTransitionStatus := resolveVMTransitionStatus(vm, vmi)
 	if transitionStatus == "abnormal" {
-		return transitionStatus, true, guest
+		return transitionStatus, true, guest, selected
 	}
 	if restoreStatus, ok := s.resolveVMDataVolumeRuntimeStatus(vm, vmi, transitionStatus); ok {
-		return restoreStatus, true, guest
+		return restoreStatus, true, guest, selected
 	}
-	return transitionStatus, hasTransitionStatus, guest
+	return transitionStatus, hasTransitionStatus, guest, selected
 }
 
 func resolveVMTransitionStatus(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance) (string, bool) {
@@ -2956,8 +2962,9 @@ func (s *ServiceAction) GetStatus(serviceID string) (*apimodel.StatusList, error
 		sl.StatusCN = TransStatus(status)
 	}
 	if services.IsVM() {
-		vmStatus, ok, guest := s.resolveVMServiceRuntimeStatusWithGuest(serviceID)
+		vmStatus, ok, guest, selected := s.resolveVMServiceRuntimeStatusWithMedia(serviceID)
 		sl.VMGuest = guest
+		sl.VMInstallerMediaSelected = selected
 		if ok {
 			sl.CurStatus = vmStatus
 			sl.StatusCN = TransStatus(vmStatus)

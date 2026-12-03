@@ -1,6 +1,7 @@
 package sourceutil
 
 import (
+	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -50,7 +51,9 @@ func (f *fakeStorage) SaveChunk(sessionID string, chunkIndex int, reader multipa
 	return "", nil
 }
 
-func (f *fakeStorage) MergeChunks(sessionID string, outputPath string, totalChunks int) error { return nil }
+func (f *fakeStorage) MergeChunks(sessionID string, outputPath string, totalChunks int) error {
+	return nil
+}
 
 func (f *fakeStorage) ChunkExists(sessionID string, chunkIndex int) bool { return false }
 
@@ -122,5 +125,117 @@ func TestReadLocalPackageDirUsesExistingDirectoryWithoutStorageDownload(t *testi
 	}
 	if fake.downloadCalls != 0 {
 		t.Fatalf("expected no storage download, got %d calls", fake.downloadCalls)
+	}
+}
+
+func localPackageStorage(t *testing.T, client storage.InterfaceStorage) {
+	t.Helper()
+	component := storage.Default()
+	if component == nil {
+		component = storage.New()
+	}
+	before := component.StorageCli
+	component.StorageCli = client
+	t.Cleanup(func() { component.StorageCli = before })
+}
+
+// capability_id: rainbond.vm-build.empty-upload-cache-recovery
+func TestReadLocalPackageDirRecoversEmptyCacheFromStorage(t *testing.T) {
+	cache := t.TempDir()
+	original := []byte("authoritative uploaded disk bytes")
+	backend := &fakeStorage{downloadFn: func(source, destination string) error {
+		if source != cache || destination != cache {
+			t.Fatal("download escaped the same uploaded source")
+		}
+		return os.WriteFile(filepath.Join(destination, "disk.raw"), original, 0600)
+	}}
+	localPackageStorage(t, backend)
+	entries, err := ReadLocalPackageDir(cache)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "disk.raw" || backend.downloadCalls != 1 {
+		t.Fatalf("empty cache did not recover: entries=%v calls=%d err=%v", entries, backend.downloadCalls, err)
+	}
+	actual, err := os.ReadFile(filepath.Join(cache, "disk.raw"))
+	if err != nil || string(actual) != string(original) {
+		t.Fatal("authoritative disk bytes changed")
+	}
+}
+
+func TestReadLocalPackageDirDownloadFailurePreservesPartialData(t *testing.T) {
+	cache := t.TempDir()
+	failure := errors.New("storage download failed")
+	backend := &fakeStorage{downloadFn: func(_, destination string) error {
+		if err := os.WriteFile(filepath.Join(destination, "unknown-partial"), []byte("keep"), 0600); err != nil {
+			return err
+		}
+		return failure
+	}}
+	localPackageStorage(t, backend)
+	entries, err := ReadLocalPackageDir(cache)
+	if !errors.Is(err, failure) || len(entries) != 0 || backend.downloadCalls != 1 {
+		t.Fatalf("download failure was hidden: %v, entries=%v calls=%d", err, entries, backend.downloadCalls)
+	}
+	if data, err := os.ReadFile(filepath.Join(cache, "unknown-partial")); err != nil || string(data) != "keep" {
+		t.Fatal("failed download data was removed or changed")
+	}
+}
+
+func TestReadLocalPackageDirDoesNotDownloadOverNonemptyOrUnreadableSource(t *testing.T) {
+	for _, kind := range []string{"multiple-files", "directory-entry", "not-a-directory", "invalid-path", "permission-denied"} {
+		t.Run(kind, func(t *testing.T) {
+			cache := t.TempDir()
+			source := cache
+			wantError := false
+			switch kind {
+			case "multiple-files":
+				for _, name := range []string{"first.img", "second.img"} {
+					if err := os.WriteFile(filepath.Join(cache, name), []byte(name), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			case "directory-entry":
+				if err := os.Mkdir(filepath.Join(cache, "unknown"), 0700); err != nil {
+					t.Fatal(err)
+				}
+			case "not-a-directory":
+				source = filepath.Join(cache, "file")
+				if err := os.WriteFile(source, []byte("keep"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				wantError = true
+			case "invalid-path":
+				source += "\x00invalid"
+				wantError = true
+			case "permission-denied":
+				if os.Geteuid() == 0 {
+					t.Skip("root bypasses filesystem permission bits; non-directory and invalid-path error cases still run")
+				}
+				if err := os.Chmod(cache, 0); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod(cache, 0700) })
+				wantError = true
+			}
+			backend := &fakeStorage{}
+			localPackageStorage(t, backend)
+			_, err := ReadLocalPackageDir(source)
+			if (err != nil) != wantError || backend.downloadCalls != 0 {
+				t.Fatalf("nonempty/unreadable source downloaded or masked: calls=%d error=%v", backend.downloadCalls, err)
+			}
+		})
+	}
+}
+
+func TestReadLocalPackageDirEmptyAfterDownloadIsNotSuccess(t *testing.T) {
+	backend := &fakeStorage{}
+	localPackageStorage(t, backend)
+	if entries, err := ReadLocalPackageDir(t.TempDir()); err == nil || len(entries) != 0 || backend.downloadCalls != 1 {
+		t.Fatalf("empty download claimed success: entries=%v calls=%d error=%v", entries, backend.downloadCalls, err)
+	}
+}
+
+func TestReadLocalPackageDirEmptyCacheWithoutStorageIsNotSuccess(t *testing.T) {
+	localPackageStorage(t, nil)
+	if _, err := ReadLocalPackageDir(t.TempDir()); err == nil {
+		t.Fatal("empty cache with no authoritative client claimed success")
 	}
 }

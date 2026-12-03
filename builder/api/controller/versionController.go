@@ -33,6 +33,7 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+// GetVersionByEventID returns the build version for an event.
 func GetVersionByEventID(w http.ResponseWriter, r *http.Request) {
 	eventID := strings.TrimSpace(chi.URLParam(r, "eventID"))
 
@@ -43,6 +44,7 @@ func GetVersionByEventID(w http.ResponseWriter, r *http.Request) {
 	httputil.ReturnSuccess(r, w, version)
 }
 
+// UpdateVersionByEventID updates the existing build result fields.
 func UpdateVersionByEventID(w http.ResponseWriter, r *http.Request) {
 	eventID := strings.TrimSpace(chi.URLParam(r, "eventID"))
 
@@ -87,6 +89,8 @@ func UpdateVersionByEventID(w http.ResponseWriter, r *http.Request) {
 	}
 	httputil.ReturnSuccess(r, w, nil)
 }
+
+// GetVersionByServiceID returns successful versions of a component.
 func GetVersionByServiceID(w http.ResponseWriter, r *http.Request) {
 	serviceID := strings.TrimSpace(chi.URLParam(r, "serviceID"))
 
@@ -96,6 +100,8 @@ func GetVersionByServiceID(w http.ResponseWriter, r *http.Request) {
 	}
 	httputil.ReturnSuccess(r, w, versions)
 }
+
+// DeleteVersionByEventID deletes the version belonging to an event.
 func DeleteVersionByEventID(w http.ResponseWriter, r *http.Request) {
 	eventID := strings.TrimSpace(chi.URLParam(r, "eventID"))
 
@@ -120,6 +126,8 @@ func DeleteVersionByEventID(w http.ResponseWriter, r *http.Request) {
 	}
 	httputil.ReturnSuccess(r, w, nil)
 }
+
+// UpdateDeliveredPath updates the artifact locator without transferring content trust.
 func UpdateDeliveredPath(w http.ResponseWriter, r *http.Request) {
 	in, err := ioutil.ReadAll(r.Body)
 	if err != nil {
@@ -153,6 +161,10 @@ func UpdateDeliveredPath(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A writable artifact locator cannot transfer a prior content inspection.
+	if version.DeliveredType != dt || version.DeliveredPath != dp {
+		version.VMSourceMedia = ""
+	}
 	version.DeliveredType = dt
 	version.DeliveredPath = dp
 	if version.DeliveredType == "slug" {
