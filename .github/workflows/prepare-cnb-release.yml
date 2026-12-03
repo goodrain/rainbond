@@ -117,8 +117,44 @@ jobs:
         id: payload
         run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json --log-lock
 
-  images:
+  buildkit-amd64:
     needs: lock
+    uses: ./.github/workflows/cnb-buildkit-image.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      architecture: amd64
+      runner: ubuntu-24.04
+    secrets: inherit
+
+  buildkit-arm64:
+    needs: lock
+    uses: ./.github/workflows/cnb-buildkit-image.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      architecture: arm64
+      runner: ubuntu-24.04-arm
+    secrets: inherit
+
+  noble-amd64:
+    needs: lock
+    uses: ./.github/workflows/cnb-noble-buildpacks.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      architecture: amd64
+      runner: ubuntu-24.04
+    secrets: inherit
+
+  noble-arm64:
+    needs: lock
+    uses: ./.github/workflows/cnb-noble-buildpacks.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      architecture: arm64
+      runner: ubuntu-24.04-arm
+    secrets: inherit
+
+  images:
+    needs: [lock, buildkit-amd64, buildkit-arm64, noble-amd64, noble-arm64]
     environment: release-v6
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -152,21 +188,43 @@ jobs:
           python3 hack/cnb-release/release.py install-tools --lock hack/cnb-release/lock.json
           sudo apt-get update -qq
           sudo apt-get install -y skopeo
+      - name: Restore the two exact native BuildKit results
+        env:
+          AMD64: ${{ needs.buildkit-amd64.outputs.payload }}
+          ARM64: ${{ needs.buildkit-arm64.outputs.payload }}
+        run: |
+          CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/amd64.json"
+          CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/arm64.json"
+      - name: Rebuild and strictly scan the audited PHP source candidate without registry credentials
+        run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
+      - name: Restore the two exact native Noble source repair results
+        env:
+          AMD64: ${{ needs.noble-amd64.outputs.payload }}
+          ARM64: ${{ needs.noble-arm64.outputs.payload }}
+        run: |
+          CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/noble-results/amd64.json"
+          CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/noble-results/arm64.json"
       - name: Authenticate the candidate registry
         env:
-          REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME || secrets.DOCKER_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD || secrets.DOCKER_PASSWORD }}
-        run: |
-          set -euo pipefail
-          : "${REGISTRY_USERNAME:?configure CNB_REGISTRY_USERNAME or DOCKER_USERNAME}"
-          : "${REGISTRY_PASSWORD:?configure CNB_REGISTRY_PASSWORD or DOCKER_PASSWORD}"
-          host=$(python3 -c 'import json; print(json.load(open("hack/cnb-release/lock.json"))["registry"].split("/")[0])')
-          printf '%s' "$REGISTRY_PASSWORD" | docker login "$host" --username "$REGISTRY_USERNAME" --password-stdin
-          printf '%s' "$REGISTRY_PASSWORD" | skopeo login --authfile "$REGISTRY_AUTH_FILE" "$host" --username "$REGISTRY_USERNAME" --password-stdin
+          CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+          CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: python3 hack/cnb-release/registry_auth.py --lock hack/cnb-release/lock.json --clients docker skopeo --authfile "$REGISTRY_AUTH_FILE"
       - name: Build immutable images and inventory only
         env:
           BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
-        run: python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
+        run: |
+          set -euo pipefail
+          php_target=$(python3 - <<'PY'
+          import json, os
+          lock = json.load(open('hack/cnb-release/lock.json'))
+          tag = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.' + os.environ['BUILD_ID']
+          print(lock['registry'] + '/builder-jammy-full:' + tag)
+          PY
+          )
+          python3 hack/cnb-release/php_candidate.py publish --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --target "$php_target" --output "$RUNNER_TEMP/php-builder-result.json"
+          python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --buildkit-results-dir "$RUNNER_TEMP/buildkit-results" --noble-results-dir "$RUNNER_TEMP/noble-results" --php-builder-result "$RUNNER_TEMP/php-builder-result.json" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
       - name: Pass the small image inventory
         id: payload
         run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/base-manifest.json"
