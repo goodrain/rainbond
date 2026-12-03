@@ -1,0 +1,107 @@
+name: diagnostic-cnb-native-scan-reader
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-native-scan-reader.yml]
+permissions:
+  actions: read
+jobs:
+  read:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-browser-import-rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Guard only the fixed public report scope
+        run: |
+          test "$GITHUB_REPOSITORY" = goodrain/rainbond
+          test "$GITHUB_REF" = refs/heads/codex/cnb-browser-import-rainbond
+      - name: Require the two exact original artifact identities from the fixed failed scan run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 {0}
+        run: |
+          import json,subprocess
+          for artifact_id,name in [(15779566848,'cnb-header-scan-amd64-1'),(15779711282,'cnb-header-scan-arm64-1')]:
+              result=subprocess.run(['gh','api','repos/goodrain/rainbond/actions/artifacts/'+str(artifact_id)],check=True,capture_output=True,text=True)
+              value=json.loads(result.stdout)
+              if value.get('id')!=artifact_id or value.get('name')!=name or value.get('expired')is not False or value.get('workflow_run',{}).get('id')!=47212975778 or value.get('size_in_bytes',0)>32*1024*1024:raise SystemExit('exact original artifact identity differs')
+              print(json.dumps({'artifact_id':artifact_id,'name':name,'source_run':47212975778,'archive_digest':value.get('digest'),'bytes':value.get('size_in_bytes')},sort_keys=True))
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-header-scan-amd64-1
+          repository: goodrain/rainbond
+          run-id: 47212975778
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cnb-header-read/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-header-scan-arm64-1
+          repository: goodrain/rainbond
+          run-id: 47212975778
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cnb-header-read/arm64
+      - name: Read only original public JSON findings, exact file hashes and scan metadata
+        shell: python3 {0}
+        run: |
+          """Read only the two fixed public CNB scan artifacts; never execute their files."""
+          import base64,collections,gzip,hashlib,json,os,stat
+          from pathlib import Path
+
+          ROOT=Path(os.environ['RUNNER_TEMP'])/'cnb-header-read'
+          MAX_FILE=128*1024*1024
+
+          def checked(path):
+              if ROOT not in path.parents:raise ValueError('report escaped fixed artifact directory')
+              for p in (path,*path.parents):
+                  if p==ROOT.parent:break
+                  if p.is_symlink():raise ValueError('linked artifact entry rejected')
+              info=path.lstat()
+              if not stat.S_ISREG(info.st_mode)or info.st_size>MAX_FILE:raise ValueError('bounded regular JSON report required')
+              return path.read_bytes()
+
+          def emit(label,value):
+              text=json.dumps({'label':label,**value},sort_keys=True,ensure_ascii=True,separators=(',',':'))
+              if len(text)>768*1024:raise ValueError('bounded JSON report summary required')
+              print(text)
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\n'+text+'\n```\n')
+
+          for architecture in ('amd64','arm64'):
+              scope=ROOT/architecture
+              if scope.is_symlink()or not scope.is_dir():raise ValueError('both exact downloaded artifacts are required')
+              paths=sorted(scope.rglob('*.json'))
+              if not paths or len(paths)>100:raise ValueError('bounded actual JSON report file set required')
+              total=0;inventory=[];classifications=[]
+              for path in paths:
+                  if 'auth'in path.relative_to(scope).parts:raise ValueError('credential paths are outside the public report scope')
+                  data=checked(path);total+=len(data)
+                  if total>512*1024*1024:raise ValueError('artifact expansion exceeds bounded read-only scope')
+                  inventory.append({'path':str(path.relative_to(scope)),'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
+                  if path.name=='classification.json':classifications.append((path,data))
+              emit('CNB-SCAN-FILES-'+architecture,{'source_run':47212975778,'artifact_id':{'amd64':15779566848,'arm64':15779711282}[architecture],'files':inventory})
+              if not classifications:raise ValueError('actual classification output is required')
+              for path,data in classifications:
+                  value=json.loads(data);report=value['raw_report'];metadata=report.get('Metadata',{});rows=[]
+                  if value.get('architecture')!=architecture:raise ValueError('scan report architecture differs from its fixed artifact')
+                  for block in value.get('blocking',[]):
+                      ri,fi=block['result_index'],block['finding_index'];result=report['Results'][ri];finding=result['Vulnerabilities'][fi]
+                      if finding!=block['finding']:raise ValueError('blocking finding does not match the original raw result index')
+                      if finding.get('Severity')not in ('HIGH','CRITICAL'):raise ValueError('blocking record severity differs')
+                      row={'result_index':ri,'finding_index':fi,'Target':result.get('Target'),'Class':result.get('Class'),'Type':result.get('Type')}
+                      for field in ('VulnerabilityID','PkgName','PkgID','PkgPath','InstalledVersion','FixedVersion','Severity','Status','SrcName','SrcVersion','SrcRelease','Layer','PkgIdentifier','PrimaryURL','Title','DataSource'):
+                          if field in finding:row[field]=finding[field]
+                      rows.append(row)
+                  original=path.parent/'trivy-raw.json';raw=checked(original);raw_sha=hashlib.sha256(raw).hexdigest()
+                  if value.get('raw_file_sha256')!=raw_sha or json.loads(raw)!=report:raise ValueError('classification must preserve exact original raw report bytes and data')
+                  config=metadata.get('ImageConfig',{})
+                  summary={'source_run':47212975778,'report_path':str(path.relative_to(scope)),'classification_file_sha256':hashlib.sha256(data).hexdigest(),
+                           'image':value.get('image'),'child_digest':value.get('child_digest'),'architecture':architecture,'assessment_sha256':value.get('assessment_sha256'),
+                           'raw_file_sha256':raw_sha,'raw_report_sha256':value.get('raw_report_sha256'),'raw_report_bytes':len(raw),
+                           'scan_metadata':{'SchemaVersion':report.get('SchemaVersion'),'ArtifactName':report.get('ArtifactName'),'ArtifactType':report.get('ArtifactType'),
+                                            'OS':metadata.get('OS'),'RepoDigests':metadata.get('RepoDigests'),'ImageID':metadata.get('ImageID'),
+                                            'ImageConfig':{k:config.get(k)for k in ('architecture','os','created')},'CreatedAt':report.get('CreatedAt')},
+                           'blocking_count':len(rows),'blocking':rows,'disposition_counts':dict(collections.Counter(d.get('status')for d in value.get('dispositions',[])))}
+                  emit('CNB-SCAN-BLOCKERS-'+architecture,summary)
+                  if len(raw)<=2*1024*1024:
+                      compressed=gzip.compress(raw,mtime=0)
+                      if len(compressed)<=96*1024:
+                          emit('CNB-SCAN-ORIGINAL-RAW-'+architecture,{'path':str(original.relative_to(scope)),'sha256':raw_sha,'bytes':len(raw),'gzip_base64':base64.b64encode(compressed).decode()})
