@@ -1,0 +1,159 @@
+name: diagnostic-cnb-buildkit-repair
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-buildkit-repair-check.yml]
+permissions:
+  contents: read
+jobs:
+  inputs:
+    runs-on: ubuntu-24.04
+    outputs:
+      compiler: ${{ steps.resolve.outputs.compiler }}
+      registry: ${{ steps.resolve.outputs.registry }}
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      - name: Resolve and validate official public compiler and registry
+        id: resolve
+        shell: python3 {0}
+        run: |
+          import json, os, re, subprocess
+          from pathlib import Path
+          cfg=Path(os.environ['RUNNER_TEMP'])/'repair-resolve-docker';cfg.mkdir();(cfg/'config.json').write_text('{}')
+          env=dict(os.environ,DOCKER_CONFIG=str(cfg),REGISTRY_AUTH_FILE=str(cfg/'config.json'))
+          def run(args):return subprocess.run(args,env=env,check=True,text=True,capture_output=True,timeout=120).stdout.strip()
+          resolved={}
+          for role,image in [('compiler','docker.io/library/golang:1.27.4-alpine3.24'),('registry','docker.io/library/registry:3')]:
+              digest=run(['crane','digest',image])
+              if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest):raise SystemExit('invalid official input digest')
+              fixed=image+'@'+digest
+              for arch in ('amd64','arm64'):
+                  config=json.loads(run(['crane','config','--platform','linux/'+arch,fixed]))
+                  if config.get('os')!='linux' or config.get('architecture')!=arch:raise SystemExit('official input does not support both native architectures')
+              resolved[role]=fixed
+          with open(os.environ['GITHUB_OUTPUT'],'a') as output:
+              for role,image in resolved.items():output.write(role+'='+image+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:output.write('Fixed official public inputs: `'+json.dumps(resolved,sort_keys=True)+'`.\n')
+  repair:
+    needs: inputs
+    name: Repair BuildKit on ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      REPAIR_ARCH: ${{ matrix.arch }}
+      COMPILER_IMAGE: ${{ needs.inputs.outputs.compiler }}
+      REGISTRY_IMAGE: ${{ needs.inputs.outputs.registry }}
+    steps:
+      - name: Check native runner and initialize isolated paths
+        run: |
+          set -euo pipefail
+          case "$REPAIR_ARCH/$(uname -m)" in amd64/x86_64|arm64/aarch64) ;; *) exit 1 ;; esac
+          task_dir="$RUNNER_TEMP/cnb-buildkit-repair"
+          install -d -m700 "$task_dir" "$task_dir/docker"
+          printf '%s\n' '{"auths":{}}' > "$task_dir/docker/config.json"
+          echo "REPAIR_DIR=$task_dir" >> "$GITHUB_ENV"
+          echo "DOCKER_CONFIG=$task_dir/docker" >> "$GITHUB_ENV"
+      - name: Free unused hosted runner SDKs
+        if: runner.environment == 'github-hosted'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      - name: Restore the frozen tested public codekit
+        shell: python3 {0}
+        run: |
+          import base64,gzip,hashlib,json,os
+          from pathlib import Path
+          payload=base64.b64decode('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',validate=True)
+          if hashlib.sha256(payload).hexdigest()!='92a9b7132453275e1e2c7a678a6093b4fecfedf3931c90532ed346cebffb944f':raise SystemExit('codekit hash mismatch')
+          files=json.loads(gzip.decompress(payload))
+          if set(files)!={'buildkit_repair.py','buildkit-remediation.json'}:raise SystemExit('unexpected codekit file')
+          root=Path(os.environ['REPAIR_DIR'])/'source';root.mkdir()
+          for name,text in files.items():(root/name).write_text(text)
+          recipe=root/'buildkit-remediation.json'
+          lock={'buildkit':{'version':'0.35.1','image':'docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c','repair':{'recipe_version':'0.35.1-rainbond.1','recipe_sha256':hashlib.sha256(recipe.read_bytes()).hexdigest(),'go_image':os.environ['COMPILER_IMAGE']}}}
+          (root/'lock.json').write_text(json.dumps(lock))
+      - name: Start an anonymous private loopback registry
+        shell: python3 {0}
+        run: |
+          import json,os,subprocess,time,urllib.request
+          from pathlib import Path
+          name='cnb-repair-'+os.environ['REPAIR_ARCH']+'-'+os.environ['GITHUB_RUN_ID']
+          subprocess.run(['docker','run','--detach','--rm','--name',name,'--publish','127.0.0.1::5000',os.environ['REGISTRY_IMAGE']],check=True,capture_output=True,text=True)
+          info=json.loads(subprocess.run(['docker','inspect',name],check=True,capture_output=True,text=True).stdout)[0]
+          ports=info['NetworkSettings']['Ports']['5000/tcp']
+          if len(ports)!=1 or ports[0]['HostIp']!='127.0.0.1':raise SystemExit('registry must bind only loopback')
+          address='127.0.0.1:'+ports[0]['HostPort']
+          for attempt in range(100):
+              try:
+                  with urllib.request.urlopen('http://'+address+'/v2/',timeout=1) as response:
+                      if response.status==200:break
+              except OSError:time.sleep(.1)
+          else:raise SystemExit('private registry did not start')
+          with open(os.environ['GITHUB_ENV'],'a') as output:output.write('REPAIR_REGISTRY_NAME='+name+'\nREPAIR_TARGET='+address+'/rainbond/buildkit:repair-'+os.environ['REPAIR_ARCH']+'\n')
+      - name: Build and verify the actual native security derivative
+        id: build
+        run: |
+          set -euo pipefail
+          python3 "$REPAIR_DIR/source/buildkit_repair.py" --lock "$REPAIR_DIR/source/lock.json" --architecture "$REPAIR_ARCH" --work-dir "$REPAIR_DIR/build" --target "$REPAIR_TARGET" --output "$REPAIR_DIR/result.json"
+      - name: Strictly scan the exact verified derivative
+        id: scan
+        shell: python3 {0}
+        run: |
+          import json,os,re,subprocess
+          from pathlib import Path
+          root=Path(os.environ['REPAIR_DIR']);result=json.loads((root/'result.json').read_text());image=result['image']
+          remote=json.loads(subprocess.run(['crane','manifest','--platform','linux/'+os.environ['REPAIR_ARCH'],image],check=True,capture_output=True,text=True).stdout)
+          config=remote['config']['digest']
+          archive=root/'candidate.tar'
+          subprocess.run(['docker','save','--output',str(archive),config],check=True)
+          cache=root/'trivy-cache';cache.mkdir()
+          report=root/'trivy.json'
+          scanner='docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+          process=subprocess.run(['docker','run','--rm','--platform','linux/'+os.environ['REPAIR_ARCH'],'--mount','type=bind,source='+str(root)+',target=/data','--mount','type=bind,source='+str(cache)+',target=/cache','--env','TRIVY_CACHE_DIR=/cache',scanner,'image','--input','/data/candidate.tar','--scanners','vuln','--severity','HIGH,CRITICAL','--ignore-unfixed=false','--exit-code','1','--format','json','--output','/data/trivy.json'],check=False)
+          if not report.is_file():raise SystemExit('scanner did not return a report')
+          data=json.loads(report.read_text());findings=[]
+          if not isinstance(data.get('Results'),list):raise SystemExit('scanner report is incomplete')
+          for target in data['Results']:
+              for item in target.get('Vulnerabilities') or []:
+                  if item.get('Severity') in ('HIGH','CRITICAL'):findings.append({'target':target.get('Target'),**{k:item.get(k) for k in ('VulnerabilityID','PkgName','InstalledVersion','FixedVersion','Severity','Status')}})
+          (root/'scan-safe-summary.json').write_text(json.dumps({'image':image,'architecture':os.environ['REPAIR_ARCH'],'exit_code':process.returncode,'findings':findings},indent=2))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
+              output.write('### Actual repaired image strict scan\n\n`'+image+'`\n\nHIGH/CRITICAL records: '+str(len(findings))+'; exit '+str(process.returncode)+'.\n\n')
+              if findings:output.write('```json\n'+json.dumps(findings,indent=2)+'\n```\n')
+          if process.returncode or findings:raise SystemExit(1)
+      - name: Report only actual results
+        if: always()
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+        shell: python3 {0}
+        run: |
+          import json,os
+          from pathlib import Path
+          root=Path(os.environ.get('REPAIR_DIR',os.environ['RUNNER_TEMP']))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
+              output.write('### Native BuildKit security derivative diagnostic\n\nArchitecture: `'+os.environ['REPAIR_ARCH']+'`; build: **'+os.environ['BUILD_OUTCOME']+'**; scan: **'+os.environ['SCAN_OUTCOME']+'**.\n\n')
+              if os.environ['BUILD_OUTCOME']=='success' and (root/'result.json').is_file():
+                  data=json.loads((root/'result.json').read_text())
+                  public={key:data[key] for key in ('image','architecture','recipe_version','recipe_sha256','compiler_image','compiler','sources','apks')}
+                  output.write('```json\n'+json.dumps(public,indent=2)+'\n```\n')
+              output.write('No production credentials, external registry writes, formal release or READY marker. Engine/Pod compatibility is a separate required verification after the security derivative passes.\n')
+      - name: Stop only this task registry
+        if: always()
+        run: |
+          if [ -n "${REPAIR_REGISTRY_NAME:-}" ]; then docker rm -f "$REPAIR_REGISTRY_NAME" >/dev/null; fi
