@@ -15,6 +15,7 @@ import tempfile
 from urllib.request import Request
 
 import inventory
+import buildkit_proof
 import release
 
 SELECTORS = {('dependencies', 'amd64'), ('dependencies', 'arm64'), ('images', 'all')}
@@ -123,7 +124,7 @@ def package(args):
         for reference in manifest.get('images', {}).values():
             if not isinstance(reference, str) or not release.IMAGE.fullmatch(reference):
                 raise ValueError('all image archive references must be digest pinned')
-        if not {'builder', 'run', 'php_builder', 'php_run'} <= manifest.get('images', {}).keys():
+        if not {'builder', 'run', 'php_builder', 'php_run', 'buildkit'} <= manifest.get('images', {}).keys():
             raise ValueError('missing image archive references')
         release.archive_images(manifest['images'], output)
         verified = []
@@ -211,23 +212,35 @@ def assemble(args):
 
 def merge_smoke(args):
     base = _load(args.manifest)
+    if not isinstance(base, dict):
+        raise ValueError('smoke base manifest must be an object')
     paths = _json_files(args.results_dir)
     if len(paths) != 2:
         raise ValueError('both architecture smoke results are required')
-    expected = {key: value for key, value in base.items() if key != 'smoke_architectures'}
+    native_fields = {'smoke_architectures', 'buildkit_smoke'}
+    expected = {key: value for key, value in base.items() if key not in native_fields}
     architectures = set()
+    proofs = {}
     for path in paths:
         result = _load(path)
-        if {key: value for key, value in result.items() if key != 'smoke_architectures'} != expected:
+        if not isinstance(result, dict) or {key: value for key, value in result.items() if key not in native_fields} != expected:
             raise ValueError('smoke result changed the base manifest')
         arches = result.get('smoke_architectures')
         if not isinstance(arches, list) or len(arches) != 1 or arches[0] not in ('amd64', 'arm64') or arches[0] in architectures:
             raise ValueError('invalid or duplicate smoke architecture')
-        architectures.add(arches[0])
+        arch = arches[0]
+        supplied = result.get('buildkit_smoke')
+        if not isinstance(supplied, dict) or set(supplied) != {arch}:
+            raise ValueError('smoke result must contain exactly its own architecture BuildKit proof')
+        buildkit_proof.validate_result(base, supplied[arch], arch)
+        proofs[arch] = copy.deepcopy(supplied[arch])
+        architectures.add(arch)
     if architectures != {'amd64', 'arm64'}:
         raise ValueError('both smoke architectures must pass')
     result = copy.deepcopy(base)
     result['smoke_architectures'] = sorted(architectures)
+    result['buildkit_smoke'] = proofs
+    buildkit_proof.verify_ready(result)
     release.write_json(args.output, result)
     return result
 

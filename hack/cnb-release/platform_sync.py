@@ -21,6 +21,7 @@ IMAGE_CONSTANTS = {
     "run": ("CNBRunImage", "CNBRunImageName"),
     "php_builder": ("PHPCNBBuilderImage", "PHPCNBBuilderImageName"),
     "php_run": ("PHPCNBRunImage", "PHPCNBRunImageName"),
+    "buildkit": ("CNBBuildKitImage", "CNBBuildKitImageName"),
 }
 GENERATED_PATH = "util/constants/cnb_release_generated.go"
 NUMBER = r"(?:0|[1-9][0-9]{0,3})"
@@ -59,7 +60,7 @@ def validate_manifest(manifest):
         raise ValueError("release must be v<major>.<minor>.<patch>-release")
     images = manifest.get("images")
     if not isinstance(images, dict):
-        raise ValueError("images must contain all four pinned image references")
+        raise ValueError("images must contain every required pinned image reference")
     for key in IMAGE_CONSTANTS:
         value = images.get(key)
         if not isinstance(value, str) or len(value) > 1024 or not IMAGE_FORMAT.fullmatch(value):

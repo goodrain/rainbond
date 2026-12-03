@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import io
 import json
@@ -11,10 +12,303 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import release
+import buildkit_repair
+import php_repair
 
 
 # capability_id: rainbond.release.cnb-snapshot
 class SnapshotTests(unittest.TestCase):
+    def test_noble_index_uses_native_config_and_preserves_component_versions(self):
+        for invalid in (None, 'child-config', 'index-digest', 'index-missing'):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as folder:
+                repair = {'recipe_version': 'audited', 'recipe_sha256': 'b' * 64,
+                          'upstream_images': {'go': 'upstream'}}
+                lock = {'snapshot': '1' * 16, 'registry': 'registry.example.invalid/rainbond',
+                        'buildpacks': {'go': {'version': '4.0.1', 'image': 'upstream'},
+                                      'java': {'version': '1.0.0', 'image': 'untouched'}},
+                        'noble_repair': repair}
+                target = lock['registry'] + '/go:tag-noble'
+                children = {arch: target + '-' + arch + '@sha256:' + digit * 64
+                            for arch, digit in [('amd64', 'c'), ('arm64', 'd')]}
+                rows = [{'platform': {'os': 'linux', 'architecture': arch}, 'digest': image.rsplit('@', 1)[-1]}
+                        for arch, image in children.items()]
+                raw_index = json.dumps({'schemaVersion': 2, 'manifests': rows})
+                final = target + '@sha256:' + hashlib.sha256(raw_index.encode()).hexdigest()
+                for arch, image in children.items():
+                    (Path(folder) / (arch + '.json')).write_text(json.dumps({
+                        'schema_version': 1, 'snapshot': lock['snapshot'], 'build_id': 'run.1',
+                        'architecture': arch, 'complete': True, 'repair': repair,
+                        'evidence_sha256': 'f' * 64, 'images': {'go': image}}))
+                calls = []
+                def inspect(command):
+                    calls.append(command)
+                    if command[:2] == ['crane', 'digest']:
+                        return command[-1].rsplit('@', 1)[-1]
+                    if command[:2] == ['crane', 'config']:
+                        arch = next(arch for arch, image in children.items() if image == command[-1])
+                        return json.dumps({'os': 'linux', 'architecture': 'amd64' if invalid == 'child-config' else arch})
+                    if command[:2] == ['crane', 'manifest']:
+                        if command[-1] != final:
+                            return json.dumps({'schemaVersion': 2, 'config': {}, 'layers': []})
+                        actual = copy.deepcopy(rows)
+                        if invalid == 'index-digest': actual[1]['digest'] = 'sha256:' + '0' * 64
+                        if invalid == 'index-missing': actual.pop()
+                        return json.dumps({'schemaVersion': 2, 'manifests': actual})
+                    return ''
+                with patch.object(release, 'resolve_noble_repair', return_value=repair), \
+                        patch.object(release, 'require_new_image'), patch.object(release, 'pin_image', return_value=final), \
+                        patch.object(release, 'run', inspect):
+                    if invalid:
+                        with self.assertRaisesRegex(ValueError, 'config|index'):
+                            release.create_noble_buildpacks(lock, folder, 'tag', 'run.1')
+                    else:
+                        pins, record = release.create_noble_buildpacks(lock, folder, 'tag', 'run.1')
+                        self.assertEqual(pins['go'], {'version': '4.0.1', 'image': final})
+                        self.assertEqual(pins['java'], lock['buildpacks']['java'])
+                        self.assertEqual(record['images'], {'go': final})
+                        self.assertEqual(record['index_manifests'], {'go': raw_index})
+                writes = [command for command in calls if command[:3] == ['crane', 'index', 'append']]
+                if invalid == 'child-config': self.assertEqual(writes, [])
+                else:
+                    self.assertEqual(writes, [['crane', 'index', 'append', '--manifest', children['amd64'],
+                                              '--manifest', children['arm64'], '--tag', target]])
+
+    def test_noble_readiness_requires_complete_matching_native_source_proofs(self):
+        repair = {'recipe_version': 'audited', 'recipe_sha256': 'a' * 64, 'upstream_images': {'go': 'upstream'}}
+        lock = {'registry': 'docker.io/rainbond', 'release': 'v0.0.0-release', 'snapshot': '1' * 16,
+                'buildpacks': {}, 'noble_repair': repair}
+        prefix = 'docker.io/rainbond/go:0.0.0-cnb.' + lock['snapshot'] + '.run.1-noble'
+        native = {arch: {'schema_version': 1, 'snapshot': lock['snapshot'], 'architecture': arch, 'complete': True, 'repair': repair,
+                        'build_id': 'run.1', 'evidence_sha256': 'd' * 64,
+                        'images': {'go': prefix + '-' + arch + '@sha256:' + digit * 64}}
+                  for arch, digit in [('amd64', 'b'), ('arm64', 'c')]}
+        raw_index = json.dumps({'schemaVersion': 2, 'manifests': [
+            {'platform': {'os': 'linux', 'architecture': arch}, 'digest': part['images']['go'].rsplit('@', 1)[-1]}
+            for arch, part in native.items()]})
+        manifest = {'noble_repair': {**repair, 'images': {'go': prefix + '@sha256:' + hashlib.sha256(raw_index.encode()).hexdigest()},
+                                    'native_images': native, 'index_manifests': {'go': raw_index}}}
+        with patch.object(release, 'resolve_noble_repair', return_value=repair):
+            self.assertTrue(release.verify_noble_repair(lock, manifest))
+            for invalid in ('missing', 'arch', 'run', 'recipe', 'schema', 'index-digest', 'child-digest', 'index-bytes'):
+                changed = copy.deepcopy(manifest)
+                part = changed['noble_repair']['native_images']['arm64']
+                if invalid == 'missing': changed['noble_repair']['native_images'].pop('arm64')
+                elif invalid == 'arch': part['architecture'] = 'amd64'
+                elif invalid == 'run': part['build_id'] = 'other.1'
+                elif invalid == 'schema': part['schema_version'] = True
+                elif invalid == 'index-digest': changed['noble_repair']['images']['go'] = prefix + '@sha256:' + 'f' * 64
+                elif invalid == 'child-digest': part['images']['go'] = prefix + '-arm64@sha256:' + 'f' * 64
+                elif invalid == 'index-bytes': changed['noble_repair']['index_manifests']['go'] = raw_index + ' '
+                else: part['repair']['recipe_sha256'] = 'f' * 64
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    release.verify_noble_repair(lock, changed)
+
+    def test_noble_source_repair_rejects_stale_partial_or_cross_arch_results_before_registry_writes(self):
+        repair = {'recipe_version': 'noble-test', 'recipe_sha256': 'b' * 64,
+                  'upstream_images': {'go': 'docker.io/paketobuildpacks/go:1@sha256:' + 'a' * 64}}
+        lock = {'snapshot': '1' * 16, 'registry': 'registry.example.invalid/rainbond',
+                'buildpacks': {'go': {'version': '1', 'image': repair['upstream_images']['go']}}, 'noble_repair': repair}
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            records = {arch: {'schema_version': 1, 'snapshot': lock['snapshot'], 'build_id': 'run.1',
+                'architecture': arch, 'complete': True, 'repair': copy.deepcopy(repair), 'evidence_sha256': 'e' * 64,
+                'images': {'go': lock['registry'] + '/go:tag-noble-' + arch + '@sha256:' + digit * 64}}
+                for arch, digit in [('amd64', 'c'), ('arm64', 'd')]}
+            for invalid in ('missing', 'arch', 'snapshot', 'role', 'recipe', 'target'):
+                with self.subTest(invalid=invalid):
+                    for path in directory.glob('*.json'): path.unlink()
+                    parts = copy.deepcopy(records)
+                    if invalid == 'missing': parts.pop('arm64')
+                    elif invalid == 'recipe': parts['arm64']['repair']['recipe_sha256'] = '0' * 64
+                    elif invalid == 'role': parts['arm64']['images'] = {}
+                    elif invalid == 'target': parts['arm64']['images']['go'] = records['amd64']['images']['go']
+                    else: parts['arm64']['architecture' if invalid == 'arch' else invalid] = 'wrong'
+                    for arch, part in parts.items(): (directory / (arch + '.json')).write_text(json.dumps(part))
+                    with patch.object(release, 'resolve_noble_repair', return_value=repair), patch.object(release, 'run') as run, self.assertRaises(ValueError):
+                        release.create_noble_buildpacks(lock, directory, 'tag', 'run.1')
+                    run.assert_not_called()
+
+    def test_candidate_visibility_is_checked_with_an_empty_auth_store(self):
+        image = 'registry.example.invalid/rainbond/run:candidate@sha256:' + 'a' * 64
+        def inspect(command, **kwargs):
+            self.assertEqual(command, ['crane', 'manifest', image])
+            auth = Path(kwargs['env']['DOCKER_CONFIG']) / 'config.json'
+            self.assertEqual(json.loads(auth.read_text()), {'auths': {}})
+            self.assertEqual(kwargs['env']['REGISTRY_AUTH_FILE'], str(auth))
+            return '{}'
+        with patch.object(release, 'run', inspect):
+            release.require_public_candidates({'run': image})
+        with patch.object(release, 'run', side_effect=subprocess.CalledProcessError(1, ['crane'], stderr='UNAUTHORIZED')):
+            with self.assertRaisesRegex(ValueError, 'public|anonymously'):
+                release.require_public_candidates({'run': image})
+
+    def test_exact_audited_php_builder_locks_its_explicit_source_repair(self):
+        compiler = 'docker.io/library/golang:1.27.4@sha256:' + 'b' * 64
+        with patch.object(release, 'pin_image', return_value=compiler) as pin:
+            result = release.resolve_php_repair(php_repair.BASE_IMAGE)
+        self.assertEqual(result, {'recipe_version': php_repair.RECIPE_VERSION,
+            'recipe_sha256': release.sha256(release.HERE / 'php-remediation.json'), 'go_image': compiler})
+        pin.assert_called_once_with('docker.io/library/golang:1.27.4')
+        with patch.object(release, 'pin_image') as pin:
+            self.assertIsNone(release.resolve_php_repair('docker.io/paketobuildpacks/builder-jammy-full:future@sha256:' + 'a' * 64))
+        pin.assert_not_called()
+
+    def test_known_vulnerable_php_builder_cannot_use_missing_or_partial_repair(self):
+        lock = {'snapshot': '1' * 16, 'php': {'builder': php_repair.BASE_IMAGE}}
+        with patch.object(release, 'run') as run:
+            with self.assertRaisesRegex(ValueError, 'repair'):
+                release.select_php_builder(lock, None, 'registry.example.invalid/php:candidate')
+        run.assert_not_called()
+        lock['php']['repair'] = {'recipe_version': php_repair.RECIPE_VERSION,
+            'recipe_sha256': release.sha256(release.HERE / 'php-remediation.json'),
+            'go_image': 'docker.io/library/golang:1.27.4@sha256:' + 'b' * 64}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'result.json'
+            record = {'schema_version': 1, 'snapshot': lock['snapshot'], 'upstream_builder': php_repair.BASE_IMAGE,
+                      'repair_required': True, 'repair': copy.deepcopy(lock['php']['repair']), 'complete': False,
+                      'selected_targets': [php_repair.load_recipe()['targets'][0]['image_path']],
+                      'image': 'registry.example.invalid/php:candidate@sha256:' + 'c' * 64,
+                      'evidence_sha256': 'd' * 64}
+            path.write_text(json.dumps(record))
+            with patch.object(release, 'run') as run, self.assertRaisesRegex(ValueError, 'complete|repair'):
+                release.select_php_builder(lock, path, 'registry.example.invalid/php:candidate')
+            run.assert_not_called()
+
+    def test_complete_php_repair_binds_all_targets_snapshot_and_actual_native_child(self):
+        target = 'registry.example.invalid/rainbond/builder-jammy-full:candidate'
+        lock = {'snapshot': '1' * 16, 'php': {'builder': php_repair.BASE_IMAGE,
+                'repair': {'recipe_version': php_repair.RECIPE_VERSION,
+                           'recipe_sha256': release.sha256(release.HERE / 'php-remediation.json'),
+                           'go_image': 'docker.io/library/golang:1.27.4@sha256:' + 'b' * 64}}}
+        record = {'schema_version': 1, 'snapshot': lock['snapshot'], 'upstream_builder': lock['php']['builder'],
+                  'repair_required': True, 'repair': copy.deepcopy(lock['php']['repair']), 'complete': True,
+                  'selected_targets': [item['image_path'] for item in php_repair.load_recipe()['targets']],
+                  'image': target + '@sha256:' + 'c' * 64, 'evidence_sha256': 'd' * 64}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'result.json'
+            path.write_text(json.dumps(record))
+            with patch.object(release, 'platform_image', return_value=record['image']) as inspect:
+                self.assertEqual(release.select_php_builder(lock, path, target), (record['image'], record))
+            inspect.assert_called_once_with(record['image'], 'amd64')
+            for field in ('snapshot', 'upstream_builder', 'image', 'selected_targets'):
+                changed = copy.deepcopy(record)
+                changed[field] = [*changed[field][:-1], changed[field][0]] if field == 'selected_targets' else 'wrong'
+                path.write_text(json.dumps(changed))
+                with self.subTest(field=field), patch.object(release, 'platform_image') as inspect, self.assertRaises(ValueError):
+                    release.select_php_builder(lock, path, target)
+                inspect.assert_not_called()
+
+    def test_image_copy_must_preserve_the_already_scanned_source_digest(self):
+        source = 'registry.example.invalid/source:fixed@sha256:' + 'a' * 64
+        target = 'registry.example.invalid/candidate:run'
+        for exists in (False, True):
+            for same in (False, True):
+                with self.subTest(exists=exists, same=same):
+                    def run(command):
+                        if command[:2] == ['crane', 'digest']:
+                            if not exists:
+                                raise subprocess.CalledProcessError(1, command, stderr='MANIFEST_UNKNOWN')
+                            return source.rsplit('@', 1)[-1]
+                        return ''
+                    copied = target + '@sha256:' + ('a' if same else 'b') * 64
+                    with patch.object(release, 'run', run), patch.object(release, 'pin_image', return_value=copied):
+                        if same:
+                            self.assertEqual(release.copy_image(source, target), copied)
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'digest'):
+                                release.copy_image(source, target)
+
+    def test_exact_audited_buildkit_candidate_locks_its_explicit_native_repair(self):
+        policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
+        compiler = 'docker.io/library/golang:1.27.4-alpine3.24@sha256:' + 'b' * 64
+        with patch.object(release, 'stable_release', return_value='v0.35.1'), \
+                patch.object(release, 'pin_image', side_effect=[buildkit_repair.BASE_IMAGE, compiler]):
+            actual = release.resolve_buildkit(policy)
+        self.assertEqual(actual['repair'], {'recipe_version': buildkit_repair.RECIPE_VERSION,
+            'recipe_sha256': release.sha256(release.HERE / 'buildkit-remediation.json'), 'go_image': compiler})
+
+    def test_buildkit_repair_assembly_requires_both_native_results_bound_to_the_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            lock = {'snapshot': '1' * 16, 'buildkit': {'image': buildkit_repair.BASE_IMAGE, 'version': '0.35.1',
+                    'repair': {'recipe_version': buildkit_repair.RECIPE_VERSION,
+                               'recipe_sha256': release.sha256(release.HERE / 'buildkit-remediation.json'),
+                               'go_image': 'docker.io/library/golang:1.27.4-alpine3.24@sha256:' + 'd' * 64}}}
+            target = 'registry.example.invalid/rainbond/buildkit:candidate'
+            records = {}
+            for architecture in ('amd64', 'arm64'):
+                records[architecture] = {'schema_version': 1, 'snapshot': lock['snapshot'], 'build_id': 'job.1',
+                    'architecture': architecture, 'upstream_image': buildkit_repair.BASE_IMAGE,
+                    'image': target + '-' + architecture + '@sha256:' + ('a' if architecture == 'amd64' else 'b') * 64,
+                    'repair': copy.deepcopy(lock['buildkit']['repair']), 'evidence_sha256': 'f' * 64}
+            for invalid in ('missing', 'image', 'arch', 'snapshot', 'build_id', 'recipe'):
+                with self.subTest(invalid=invalid):
+                    actual = copy.deepcopy(records)
+                    if invalid == 'missing':
+                        actual.pop('arm64')
+                    elif invalid == 'recipe':
+                        actual['arm64']['repair']['recipe_sha256'] = 'e' * 64
+                    else:
+                        field = {'arch': 'architecture'}.get(invalid, invalid)
+                        actual['arm64'][field] = 'wrong'
+                    for path in directory.glob('*.json'):
+                        path.unlink()
+                    for architecture, record in actual.items():
+                        (directory / (architecture + '.json')).write_text(json.dumps(record))
+                    with patch.object(release, 'run') as run, self.assertRaises(ValueError):
+                        release.create_buildkit_image(lock, directory, target, 'job.1')
+                    run.assert_not_called()
+
+            for architecture, record in records.items():
+                (directory / (architecture + '.json')).write_text(json.dumps(record))
+            final = target + '@sha256:' + 'e' * 64
+            rows = [{'platform': {'os': 'linux', 'architecture': arch}, 'digest': record['image'].rsplit('@', 1)[-1]}
+                    for arch, record in records.items()]
+            for corrupt in (False, True):
+                actual = copy.deepcopy(rows)
+                if corrupt:
+                    actual[1]['digest'] = 'sha256:' + '0' * 64
+                def run(command):
+                    if command[:2] == ['crane', 'manifest']:
+                        return json.dumps({'schemaVersion': 2, 'manifests': actual})
+                    return ''
+                with patch.object(release, 'platform_image', side_effect=lambda image, arch: image), \
+                        patch.object(release, 'require_new_image'), patch.object(release, 'pin_image', return_value=final), \
+                        patch.object(release, 'run', run):
+                    if corrupt:
+                        with self.assertRaisesRegex(ValueError, 'index'):
+                            release.create_buildkit_image(lock, directory, target, 'job.1')
+                    else:
+                        image, metadata = release.create_buildkit_image(lock, directory, target, 'job.1')
+                        self.assertEqual(image, final)
+                        self.assertEqual(metadata['upstream_image'], lock['buildkit']['image'])
+                        self.assertEqual(metadata['native_images'], records)
+
+    def test_buildkit_resolves_the_official_latest_stable_and_allows_new_zero_major_minors(self):
+        policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
+        with patch.object(release, 'stable_release', return_value='v0.36.2') as latest, \
+                patch.object(release, 'pin_image', return_value='verified-image') as pin:
+            result = release.resolve_buildkit(policy)
+        latest.assert_called_once_with('moby/buildkit')
+        pin.assert_called_once_with('docker.io/moby/buildkit:v0.36.2')
+        self.assertEqual(result, {'version': '0.36.2', 'image': 'verified-image', 'latest_available': 'v0.36.2'})
+
+    def test_buildkit_rejects_known_old_and_unreviewed_major_releases(self):
+        policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
+        for version in ('v0.12.0', 'v0.35.0', 'v1.0.0', 'v2.0.1'):
+            with self.subTest(version=version), patch.object(release, 'stable_release', return_value=version), \
+                    patch.object(release, 'pin_image') as pin, self.assertRaisesRegex(ValueError, 'compatibility review'):
+                release.resolve_buildkit(policy)
+            pin.assert_not_called()
+
+    def test_buildkit_never_falls_back_when_the_latest_candidate_lacks_an_architecture(self):
+        policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
+        with patch.object(release, 'stable_release', return_value='v0.35.1'), \
+                patch.object(release, 'pin_image', side_effect=ValueError('image must support linux/arm64')) as pin, \
+                self.assertRaisesRegex(ValueError, 'arm64'):
+            release.resolve_buildkit(policy)
+        pin.assert_called_once()
+
     def test_lifecycle_platform_api_uses_each_fixed_image_config_metadata(self):
         image = 'registry.example.invalid/builder:1@sha256:' + 'a' * 64
         metadata = {'lifecycle': {'version': '0.21.30', 'api': {'platform': '0.7'},

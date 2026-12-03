@@ -17,7 +17,7 @@ def fixture():
         "schema_version": 1,
         "release": "v6.11.1-release",
         "images": {key: "registry.example.invalid/goodrain/" + key + ":1@sha256:" + "a" * 64
-                   for key in ("builder", "run", "php_builder", "php_run")},
+                   for key in ("builder", "run", "php_builder", "php_run", "buildkit")},
         "languages": {"java": [{"version": "17", "default": True}],
                       "nodejs": [{"version": "22.22.0", "default": True}],
                       "python": [{"version": "3.14", "default": True}],
@@ -32,6 +32,21 @@ def fixture():
 
 # capability_id: rainbond.cnb-release.platform-generation
 class PlatformReleaseTest(unittest.TestCase):
+    def test_buildkit_default_is_generated_from_the_verified_image_inventory(self):
+        manifest = fixture()
+        image = 'docker.io/moby/buildkit:v0.35.1@sha256:' + 'b' * 64
+        manifest['images']['buildkit'] = image
+        manifest['image_architectures']['buildkit'] = ['amd64', 'arm64']
+        source = platform.generate_files(manifest)[platform.GENERATED_PATH]
+        self.assertRegex(source, r'CNBBuildKitImage\s*= "' + image + '"')
+
+    def test_completed_release_cannot_omit_the_buildkit_default(self):
+        manifest = fixture()
+        manifest['images'].pop('buildkit', None)
+        manifest['image_architectures'].pop('buildkit', None)
+        with self.assertRaisesRegex(ValueError, 'buildkit'):
+            platform.validate_manifest(manifest)
+
     def test_requires_complete_validated_capabilities(self):
         for language in fixture()["languages"]:
             for invalid in ([], [{"version": fixture()["languages"][language][0]["version"], "default": False}],

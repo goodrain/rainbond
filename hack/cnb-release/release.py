@@ -17,7 +17,17 @@ import urllib.parse
 import urllib.request
 from pathlib import Path, PurePosixPath
 
+import buildkit_proof
+import buildkit_repair
+import php_repair
+import noble_repair
+
 HERE = Path(__file__).resolve().parent
+PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json',
+                  'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
+                  'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
+                  'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
+                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json')
 RELEASE = re.compile(r'v\d+\.\d+\.\d+-release')
 DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
 SHA = re.compile(r'[a-f0-9]{40}')
@@ -31,6 +41,29 @@ def canonical(value):
 def sha256(path):
     with open(path, 'rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def preparer_hashes(directory=None):
+    directory = Path(HERE if directory is None else directory)
+    if directory.is_symlink() or directory.parent.is_symlink():
+        raise ValueError('preparation source directory must not be linked')
+    root = directory.resolve()
+    result = {}
+    for name in PREPARER_FILES:
+        path = root / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('preparation source is missing or linked: ' + name)
+        result[name] = sha256(path)
+    return result
+
+
+def verify_preparers(mapping, directory=None):
+    if (not isinstance(mapping, dict) or set(mapping) != set(PREPARER_FILES)
+            or any(not isinstance(value, str) or not re.fullmatch(r'[a-f0-9]{64}', value) for value in mapping.values())):
+        raise ValueError('preparation source hashes must cover the exact known preparer files')
+    if mapping != preparer_hashes(directory):
+        raise ValueError('preparation code changed; explicitly refresh the dependency lock')
+    return True
 
 
 def write_json(path, value):
@@ -99,6 +132,93 @@ def stable_release(repository, *, github_auth=True):
     if item.get('prerelease') or item.get('draft'):
         raise ValueError(f'{repository}: latest release is not stable')
     return latest_stable([item['tag_name']])
+
+
+def resolve_buildkit(policy):
+    bounds = policy['buildkit']
+    minimum, maximum = bounds['minimum_version'], bounds['maximum_version_exclusive']
+    if (not isinstance(minimum, str) or not isinstance(maximum, str)
+            or not re.fullmatch(r'\d+\.\d+\.\d+', minimum) or not re.fullmatch(r'\d+\.\d+\.\d+', maximum)
+            or numeric(minimum) >= numeric(maximum)):
+        raise ValueError('BuildKit compatibility bounds must be explicit stable versions')
+    selected = stable_release('moby/buildkit')
+    version = selected.removeprefix('v')
+    if not numeric(minimum) <= numeric(version) < numeric(maximum):
+        raise ValueError('BuildKit ' + selected + ' needs compatibility review; supported range is >= '
+                         + minimum + ' and < ' + maximum)
+    result = {'version': version, 'image': pin_image('docker.io/moby/buildkit:' + selected), 'latest_available': selected}
+    if version == '0.35.1' and result['image'].rsplit('@', 1)[-1] == buildkit_repair.BASE_IMAGE.rsplit('@', 1)[-1]:
+        # Only this exact independently audited image has an automatic repair.
+        # Future official stable releases still pass the strict native gates;
+        # they never inherit patches for an unrelated source/image digest.
+        result['image'] = buildkit_repair.BASE_IMAGE
+        result['repair'] = {'recipe_version': buildkit_repair.RECIPE_VERSION,
+                            'recipe_sha256': sha256(HERE / 'buildkit-remediation.json'),
+                            'go_image': pin_image('docker.io/library/golang:1.27.4-alpine3.24')}
+    return result
+
+
+def resolve_php_repair(builder):
+    if builder.rsplit('@', 1)[-1] != php_repair.BASE_IMAGE.rsplit('@', 1)[-1]:
+        return None
+    return {'recipe_version': php_repair.RECIPE_VERSION,
+            'recipe_sha256': sha256(HERE / 'php-remediation.json'),
+            'go_image': pin_image('docker.io/library/golang:1.27.4')}
+
+
+def resolve_noble_repair(buildpacks):
+    recipe = noble_repair.load_recipe()
+    upstream = {row['role'].removeprefix('buildpack-'): row['image'] for row in recipe['roles']}
+    matches = {name for name, image in upstream.items() if buildpacks.get(name, {}).get('image') == image}
+    if not matches:
+        return None
+    if matches != set(upstream):
+        raise ValueError('Noble buildpack releases changed; review the explicit source repair recipe before preparation')
+    return {'recipe_version': noble_repair.RECIPE_VERSION, 'recipe_sha256': sha256(HERE / 'noble-remediation.json'),
+            'compiler_image': recipe['compiler_image'], 'upstream_images': upstream}
+
+
+def _php_repair_record(lock, record, target):
+    expected = lock['php'].get('repair')
+    if (not isinstance(expected, dict) or expected.get('recipe_version') != php_repair.RECIPE_VERSION
+            or expected.get('recipe_sha256') != sha256(HERE / 'php-remediation.json')
+            or not isinstance(expected.get('go_image'), str) or not php_repair.COMPILER.fullmatch(expected['go_image'])
+            or lock['php']['builder'].rsplit('@', 1)[-1] != php_repair.BASE_IMAGE.rsplit('@', 1)[-1]):
+        raise ValueError('the audited PHP Builder requires its exact locked source repair')
+    targets = [item['image_path'] for item in php_repair.load_recipe()['targets']]
+    selected = record.get('selected_targets') if isinstance(record, dict) else None
+    image = record.get('image', '') if isinstance(record, dict) else ''
+    if (not isinstance(record, dict) or type(record.get('schema_version')) is not int or record['schema_version'] != 1
+            or record.get('repair_required') is not True or record.get('complete') is not True
+            or record.get('snapshot') != lock['snapshot'] or record.get('upstream_builder') != lock['php']['builder']
+            or record.get('repair') != expected or not isinstance(selected, list)
+            or len(selected) != len(targets) or any(not isinstance(value, str) for value in selected) or set(selected) != set(targets)
+            or not isinstance(image, str) or not IMAGE.fullmatch(image) or not image.startswith(target + '@')
+            or image.rsplit('@', 1)[-1] == php_repair.BASE_IMAGE.rsplit('@', 1)[-1]
+            or not isinstance(record.get('evidence_sha256'), str) or not re.fullmatch(r'[a-f0-9]{64}', record['evidence_sha256'])):
+        raise ValueError('PHP Builder requires the complete native source repair for this lock and candidate')
+    return image
+
+
+def select_php_builder(lock, result_path, target):
+    needed = lock['php'].get('repair') or lock['php']['builder'].rsplit('@', 1)[-1] == php_repair.BASE_IMAGE.rsplit('@', 1)[-1]
+    if result_path is None:
+        if needed:
+            raise ValueError('the audited PHP Builder requires its complete native repair result')
+        return None, None
+    path = Path(result_path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('PHP native repair result must be a regular file')
+    record = json.loads(path.read_text())
+    if not needed:
+        if record != {'schema_version': 1, 'snapshot': lock['snapshot'], 'upstream_builder': lock['php']['builder'], 'repair_required': False}:
+            raise ValueError('unexpected PHP repair result for an unmodified upstream candidate')
+        return None, None
+    image = _php_repair_record(lock, record, target)
+    child = platform_image(image, 'amd64')
+    if child.rsplit('@', 1)[-1] != image.rsplit('@', 1)[-1]:
+        raise ValueError('PHP repair must publish its verified single native image manifest')
+    return image, record
 
 
 def image_architectures(reference):
@@ -188,6 +308,174 @@ def create_builder_images(config, builder, target, lifecycle):
     if not isinstance(rows, list) or len(rows) != 2 or actual != expected:
         raise ValueError('builder index differs from its verified platform images')
     return fixed
+
+
+def create_buildkit_image(lock, results_dir, target, build_id):
+    """Combine only the two native outputs for this exact repair/run/lock."""
+    metadata = copy.deepcopy(lock['buildkit'])
+    audited = metadata.get('image', '').rsplit('@', 1)[-1] == buildkit_proof.UNREPAIRED_IMAGE_DIGEST
+    repair = metadata.get('repair')
+    if audited or repair:
+        if (not audited or metadata.get('version') != '0.35.1' or not isinstance(repair, dict)
+                or repair.get('recipe_version') != buildkit_repair.RECIPE_VERSION
+                or repair.get('recipe_sha256') != sha256(HERE / 'buildkit-remediation.json')
+                or not isinstance(repair.get('go_image'), str) or not buildkit_repair.COMPILER.fullmatch(repair['go_image'])):
+            raise ValueError('the audited vulnerable BuildKit image requires the exact locked native security repair')
+    if results_dir is None:
+        if metadata.get('repair'):
+            raise ValueError('the audited BuildKit repair requires both native image results')
+        return metadata['image'], metadata
+    directory = Path(results_dir)
+    if directory.is_symlink() or not directory.is_dir() or {path.name for path in directory.iterdir()} != {'amd64.json', 'arm64.json'}:
+        raise ValueError('BuildKit image results must contain exactly both native architectures')
+    records = {}
+    # Finish every local identity check before touching a registry.
+    for architecture in ('amd64', 'arm64'):
+        path = directory / (architecture + '.json')
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('BuildKit native result must be a regular file')
+        record = json.loads(path.read_text())
+        image = record.get('image', '')
+        if (type(record.get('schema_version')) is not int or record['schema_version'] != 1
+                or record.get('snapshot') != lock['snapshot'] or record.get('build_id') != build_id
+                or record.get('architecture') != architecture or record.get('upstream_image') != metadata['image']
+                or record.get('repair') != metadata.get('repair')
+                or not isinstance(image, str) or not image.startswith(target + '-' + architecture + '@')
+                or not IMAGE.fullmatch(image) or not re.fullmatch(r'[a-f0-9]{64}', record.get('evidence_sha256', ''))):
+            raise ValueError('BuildKit native image result differs from the lock, architecture or candidate run')
+        records[architecture] = record
+    children = {architecture: platform_image(record['image'], architecture) for architecture, record in records.items()}
+    require_new_image(target)
+    run(['crane', 'index', 'append', '--manifest', children['amd64'], '--manifest', children['arm64'], '--tag', target])
+    fixed = pin_image(target, required_architectures=('amd64', 'arm64'))
+    index = json.loads(run(['crane', 'manifest', fixed]))
+    rows = index.get('manifests', []) if isinstance(index, dict) else []
+    expected = {('linux', arch, image.rsplit('@', 1)[1]) for arch, image in children.items()}
+    actual = {(row.get('platform', {}).get('os'), row.get('platform', {}).get('architecture'), row.get('digest'))
+              for row in rows if isinstance(row, dict) and isinstance(row.get('platform'), dict)} if isinstance(rows, list) else set()
+    if not isinstance(rows, list) or len(rows) != 2 or actual != expected:
+        raise ValueError('BuildKit index differs from its two verified native images')
+    metadata.update(upstream_image=metadata['image'], image=fixed, children=children, native_images=records)
+    return fixed, metadata
+
+
+def verify_noble_index(image, raw, children):
+    """Recheck the exact registry index bytes against its native child proofs."""
+    if (not isinstance(raw, str) or len(raw) > 1024 * 1024
+            or 'sha256:' + hashlib.sha256(raw.encode()).hexdigest() != image.rsplit('@', 1)[-1]):
+        raise ValueError('Noble source repair index bytes differ from its immutable digest')
+    index = json.loads(raw)
+    rows = index.get('manifests') if isinstance(index, dict) else None
+    actual = {(row.get('platform', {}).get('os'), row.get('platform', {}).get('architecture'), row.get('digest'))
+              for row in rows if isinstance(row, dict) and isinstance(row.get('platform'), dict)} if isinstance(rows, list) else set()
+    wanted = {('linux', arch, child.rsplit('@', 1)[-1]) for arch, child in children.items()}
+    if not isinstance(index, dict) or index.get('schemaVersion') != 2 or not isinstance(rows, list) or len(rows) != 2 or actual != wanted:
+        raise ValueError('Noble source repair index differs from its verified native images')
+
+
+def create_noble_buildpacks(lock, results_dir, tag, build_id):
+    """Replace only audited buildpack image bytes; retain component versions."""
+    expected = resolve_noble_repair(lock['buildpacks'])
+    if expected is None:
+        if lock.get('noble_repair'):
+            raise ValueError('unexpected Noble source repair for different upstream releases')
+        if results_dir is not None:
+            directory = Path(results_dir)
+            if directory.is_symlink() or not directory.is_dir() or {path.name for path in directory.iterdir()} != {'amd64.json', 'arm64.json'}:
+                raise ValueError('Noble upstream-only results must contain both native no-op records')
+            for arch in ('amd64', 'arm64'):
+                path = directory / (arch + '.json')
+                if path.is_symlink() or not path.is_file():
+                    raise ValueError('Noble upstream-only result must be a regular file')
+                record = json.loads(path.read_text())
+                if (record.get('snapshot') != lock['snapshot'] or record.get('build_id') != build_id
+                        or record.get('architecture') != arch or record.get('complete') is not True
+                        or record.get('repair') is not None or record.get('images') != {}):
+                    raise ValueError('Noble upstream-only result differs from this lock and native run')
+        return copy.deepcopy(lock['buildpacks']), None
+    if lock.get('noble_repair') != expected or results_dir is None:
+        raise ValueError('the audited Noble buildpacks require both exact native source repair results')
+    directory = Path(results_dir)
+    if directory.is_symlink() or not directory.is_dir() or {path.name for path in directory.iterdir()} != {'amd64.json', 'arm64.json'}:
+        raise ValueError('Noble source repair results must contain exactly both native architectures')
+    records = {}
+    names = set(expected['upstream_images'])
+    for architecture in ('amd64', 'arm64'):
+        path = directory / (architecture + '.json')
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('Noble native source result must be a regular file')
+        record = json.loads(path.read_text())
+        images = record.get('images') if isinstance(record, dict) else None
+        if (not isinstance(record, dict) or type(record.get('schema_version')) is not int or record['schema_version'] != 1
+                or record.get('snapshot') != lock['snapshot'] or record.get('build_id') != build_id
+                or record.get('architecture') != architecture or record.get('complete') is not True
+                or record.get('repair') != expected or not isinstance(images, dict) or set(images) != names
+                or not isinstance(record.get('evidence_sha256'), str) or not re.fullmatch(r'[a-f0-9]{64}', record['evidence_sha256'])):
+            raise ValueError('Noble native source result differs from its complete lock, architecture or candidate run')
+        for name, image in images.items():
+            target = lock['registry'] + '/' + name + ':' + tag + '-noble-' + architecture
+            if not isinstance(image, str) or not IMAGE.fullmatch(image) or not image.startswith(target + '@'):
+                raise ValueError('Noble native image differs from its locked candidate target')
+        records[architecture] = record
+    pins, selected, indexes = copy.deepcopy(lock['buildpacks']), {}, {}
+    for name in sorted(names):
+        children = {arch: platform_image(records[arch]['images'][name], arch) for arch in ('amd64', 'arm64')}
+        if any(children[arch].rsplit('@', 1)[-1] != records[arch]['images'][name].rsplit('@', 1)[-1] for arch in children):
+            raise ValueError('Noble native repair result must identify a single verified child manifest')
+        target = lock['registry'] + '/' + name + ':' + tag + '-noble'
+        require_new_image(target)
+        run(['crane', 'index', 'append', '--manifest', children['amd64'], '--manifest', children['arm64'], '--tag', target])
+        fixed = pin_image(target, required_architectures=('amd64', 'arm64'))
+        indexes[name] = run(['crane', 'manifest', fixed])
+        verify_noble_index(fixed, indexes[name], children)
+        pins[name]['image'] = fixed
+        selected[name] = fixed
+    return pins, {**expected, 'native_images': records, 'images': selected, 'index_manifests': indexes}
+
+
+def verify_noble_repair(lock, manifest):
+    expected = resolve_noble_repair(lock.get('buildpacks', {}))
+    record = manifest.get('noble_repair')
+    if expected is None:
+        if record is not None or lock.get('noble_repair'):
+            raise ValueError('unexpected Noble repair proof for different upstream releases')
+        return True
+    if lock.get('noble_repair') != expected or not isinstance(record, dict):
+        raise ValueError('Noble source repair proof is missing or differs from its immutable lock')
+    if any(record.get(key) != value for key, value in expected.items()):
+        raise ValueError('Noble source repair inputs differ from the checked-in dependency lock')
+    names = set(expected['upstream_images'])
+    images, native, indexes = record.get('images'), record.get('native_images'), record.get('index_manifests')
+    if (not isinstance(images, dict) or set(images) != names or not isinstance(native, dict) or set(native) != {'amd64', 'arm64'}
+            or not isinstance(indexes, dict) or set(indexes) != names):
+        raise ValueError('Noble source repair requires all role images and both native results')
+    prefix = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.'
+    for name, image in images.items():
+        target = lock['registry'] + '/' + name + ':' + prefix
+        if not isinstance(image, str) or not IMAGE.fullmatch(image) or not image.startswith(target):
+            raise ValueError('Noble role image does not belong to the checked-in snapshot')
+    run_ids = set()
+    for arch, part in native.items():
+        if (not isinstance(part, dict) or type(part.get('schema_version')) is not int or part['schema_version'] != 1
+                or part.get('snapshot') != lock['snapshot'] or part.get('architecture') != arch
+                or part.get('complete') is not True or part.get('repair') != expected
+                or not isinstance(part.get('images'), dict) or set(part['images']) != names
+                or not isinstance(part.get('evidence_sha256'), str) or not re.fullmatch(r'[a-f0-9]{64}', part['evidence_sha256'])
+                or not isinstance(part.get('build_id'), str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,40}', part['build_id'])):
+            raise ValueError('Noble native repair proof differs from the locked source snapshot')
+        run_ids.add(part['build_id'])
+        for name, image in part['images'].items():
+            target = lock['registry'] + '/' + name + ':' + prefix + part['build_id'] + '-noble-' + arch
+            if not isinstance(image, str) or not IMAGE.fullmatch(image) or not image.startswith(target + '@'):
+                raise ValueError('Noble native role image differs from its accepted candidate run')
+    if len(run_ids) != 1:
+        raise ValueError('Noble native source repair parts must come from the same candidate run')
+    build_id = next(iter(run_ids))
+    for name, image in images.items():
+        if not image.startswith(lock['registry'] + '/' + name + ':' + prefix + build_id + '-noble@'):
+            raise ValueError('Noble role index differs from its native candidate run')
+        verify_noble_index(image, indexes[name], {arch: part['images'][name] for arch, part in native.items()})
+    return True
 
 
 def verify_lifecycle_architecture(archive, architecture):
@@ -304,7 +592,8 @@ def resolve(args):
         raise ValueError('--public-base must be a public HTTPS prefix')
     policy = json.loads(Path(args.policy).read_text())
     lock = {'schema_version': 1, 'release': args.release, 'registry': args.registry,
-            'public_base': args.public_base.rstrip('/'), 'policy': policy, 'sources': {}, 'buildpacks': {}, 'tools': {}}
+            'public_base': args.public_base.rstrip('/'), 'policy': policy, 'sources': {}, 'buildpacks': {}, 'tools': {},
+            'worker_sha256': buildkit_proof.source_hashes(HERE.parent.parent)}
     for name, repository in policy['sources'].items():
         commit = request_json(f'https://api.github.com/repos/{repository}/commits/main')['sha']
         if not SHA.fullmatch(commit):
@@ -313,6 +602,9 @@ def resolve(args):
     for name in sorted(set(policy['builder_buildpacks'] + policy['node_buildpacks'])):
         version = stable_release('paketo-buildpacks/' + name).removeprefix('v')
         lock['buildpacks'][name] = {'version': version, 'image': pin_image('docker.io/paketobuildpacks/' + name + ':' + version)}
+    noble_repair_inputs = resolve_noble_repair(lock['buildpacks'])
+    if noble_repair_inputs is not None:
+        lock['noble_repair'] = noble_repair_inputs
     # Base build/run must be a matching pair. Do not independently choose two latest tags.
     build_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-build']).splitlines())
     run_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-run']).splitlines())
@@ -323,6 +615,9 @@ def resolve(args):
     php_run = metadata['stack']['runImage']['image'] if 'stack' in metadata else metadata['runImages'][0]['image']
     php_run_image = pin_image(php_run, required_architectures=php['architectures'])
     lock['php'] = {'builder': php['image'], 'run': php_run_image, 'architectures': php['architectures']}
+    php_repair_inputs = resolve_php_repair(php['image'])
+    if php_repair_inputs is not None:
+        lock['php']['repair'] = php_repair_inputs
     for arch in php['architectures']:
         if arch == 'amd64':
             continue
@@ -333,9 +628,10 @@ def resolve(args):
     lock['lifecycle'] = {'version': stable_release('buildpacks/lifecycle').removeprefix('v')}
     # Pin the lifecycle image digest too; builder create receives this fixed image through its cache.
     lock['lifecycle']['image'] = pin_image('docker.io/buildpacksio/lifecycle:' + lock['lifecycle']['version'])
-    # BuildKit is also required by existing offline source builds. Check upstream
-    # updates, but keep the platform's explicitly supported protocol baseline.
-    lock['buildkit'] = {'image': pin_image(policy['buildkit_image']), 'latest_available': stable_release('moby/buildkit')}
+    # The official latest stable candidate must satisfy the explicit compatibility
+    # range, both native engine/Pod checks and the strict image vulnerability gate.
+    lock['buildkit'] = resolve_buildkit(policy)
+    lock['buildkit']['kind_image'] = pin_image(policy['buildkit']['kind_image'])
     lock['go_version'] = request_json('https://go.dev/dl/?mode=json')[0]['version'].removeprefix('go')
     if not re.fullmatch(r'\d+\.\d+\.\d+', lock['go_version']):
         raise ValueError('latest Go toolchain is not stable')
@@ -355,7 +651,7 @@ def resolve(args):
     # blocks the Actions installation token; other GitHub requests stay authenticated.
     scanner_version = stable_release('aquasecurity/trivy', github_auth=False).removeprefix('v')
     lock['scanner'] = pin_image('docker.io/aquasec/trivy:' + scanner_version)
-    lock['preparer_sha256'] = {name: sha256(HERE / name) for name in ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json')}
+    lock['preparer_sha256'] = preparer_hashes()
     lock['snapshot'] = snapshot_id(lock)
     write_json(args.output, lock)
 
@@ -473,6 +769,8 @@ def ensure_source(source, destination):
 
 
 def copy_image(source, target, required_architectures=('amd64', 'arm64')):
+    if not isinstance(source, str) or '@' not in source or not DIGEST.fullmatch(source.rsplit('@', 1)[-1]):
+        raise ValueError('image copy requires the immutable source digest')
     try:
         existing = run(['crane', 'digest', target])
     except subprocess.CalledProcessError as error:
@@ -482,7 +780,25 @@ def copy_image(source, target, required_architectures=('amd64', 'arm64')):
     else:
         if existing != source.split('@')[-1]:
             raise ValueError(f'refusing to overwrite image {target}')
-    return pin_image(target, required_architectures=required_architectures)
+    copied = pin_image(target, required_architectures=required_architectures)
+    if copied.rsplit('@', 1)[-1] != source.rsplit('@', 1)[-1]:
+        raise ValueError('copied image digest differs from the verified source digest')
+    return copied
+
+
+def require_public_candidates(images):
+    """Enforce the public transport used by isolated native acceptance jobs."""
+    with tempfile.TemporaryDirectory(prefix='cnb-public-read-') as directory:
+        auth = Path(directory) / 'config.json'
+        auth.write_text('{"auths":{}}\n')
+        environment = dict(os.environ, DOCKER_CONFIG=directory, REGISTRY_AUTH_FILE=str(auth))
+        for role, image in images.items():
+            if not isinstance(image, str) or '@' not in image or not DIGEST.fullmatch(image.rsplit('@', 1)[-1]):
+                raise ValueError('public candidate inspection requires immutable image references')
+            try:
+                run(['crane', 'manifest', image], env=environment)
+            except subprocess.CalledProcessError as error:
+                raise ValueError(role + ' candidate must be anonymously readable; this preparation supports public candidate registries') from error
 
 
 def _package_source_file(source, path):
@@ -678,9 +994,8 @@ def build(args):
     if expected != snapshot_id(lock):
         raise ValueError('lock snapshot checksum does not match')
     lock['snapshot'] = expected
-    for name, digest in lock['preparer_sha256'].items():
-        if Path(name).name != name or sha256(HERE / name) != digest:
-            raise ValueError('preparation code changed; explicitly refresh the dependency lock')
+    verify_preparers(lock.get('preparer_sha256'))
+    buildkit_proof.verify_sources(lock.get('worker_sha256'), HERE.parent.parent)
     work = Path(args.work_dir).resolve()
     if work.exists() and any(work.iterdir()):
         raise ValueError('work-dir must be empty; do not reuse rewritten source or exported metadata')
@@ -689,7 +1004,10 @@ def build(args):
     if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,40}', build_id):
         raise ValueError('build-id must be a unique safe identifier')
     registry, tag = lock['registry'], lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + expected + '.' + build_id
-    pins = copy.deepcopy(lock['buildpacks'])
+    php_image, php_record = select_php_builder(lock, getattr(args, 'php_builder_result', None), registry + '/builder-jammy-full:' + tag)
+    buildkit_image, buildkit_metadata = create_buildkit_image(lock, getattr(args, 'buildkit_results_dir', None),
+                                                           registry + '/buildkit:' + tag, build_id)
+    pins, noble_record = create_noble_buildpacks(lock, getattr(args, 'noble_results_dir', None), tag, build_id)
     for name, source in lock['sources'].items():
         ensure_source(source, work / name)
     for name in ('pnpm-install', 'pnpm-start'):
@@ -726,8 +1044,8 @@ def build(args):
                                    allowed_dependencies=[item['uri'] for item in package['dependencies']])
     images = {'run': copy_image(lock['base']['run'], registry + '/ubuntu-noble-run:' + tag),
               'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag, required_architectures=lock['php']['architectures']),
-              'php_builder': copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag, required_architectures=lock['php']['architectures'])}
-    images['buildkit'] = lock['buildkit']['image']
+              'php_builder': php_image if php_image is not None else copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag, required_architectures=lock['php']['architectures'])}
+    images['buildkit'] = buildkit_image
     builder = work / 'builder' / 'builders/builder/builder.toml'
     config = tomllib.loads(builder.read_text())
     config['build']['image'] = lock['base']['build']
@@ -743,6 +1061,7 @@ def build(args):
             entry['version'] = version if name == 'nodejs' else pins[name]['version']
     target = registry + '/ubuntu-noble-builder:' + tag
     images['builder'] = create_builder_images(config, builder, target, lock['lifecycle']['image'])
+    require_public_candidates(images)
     actual_image_architectures = {name: image_architectures(image) for name, image in images.items()}
     roots = {}
     for arch in ('amd64', 'arm64'):
@@ -778,13 +1097,18 @@ def build(args):
     pnpm = lock['pnpm']
     validate_pnpm_inventory(manifest, pnpm)
     manifest.update({'schema_version': 1, 'release': lock['release'], 'snapshot': expected, 'sources': lock['sources'],
+                     'worker_sha256': copy.deepcopy(lock['worker_sha256']),
                      'images': images, 'image_architectures': actual_image_architectures, 'lock_sha256': sha256(args.lock), 'tools': lock['tools'],
                      'package_managers': {'pnpm': pnpm},
-                     'buildkit': lock['buildkit'],
+                     'buildkit': buildkit_metadata,
                      'offline_requirements': ['Private npm registry for application dependencies and requested pnpm overrides',
                                               'Private Maven/Gradle, pip, Go and NuGet sources for application dependencies'],
                      'dependency_mirror': lock['public_base'] + '/releases/' + expected + '/dependencies'})
     manifest['languages'] = apply_defaults(manifest['languages'], lock['policy']['defaults'])
+    if php_record is not None:
+        manifest['php_repair'] = php_record
+    if noble_record is not None:
+        manifest['noble_repair'] = noble_record
     if getattr(args, 'images_only', False):
         write_json(args.output, manifest)
         return
@@ -858,7 +1182,8 @@ def summary(args):
         for row in current['buildpack_updates']:
             lines.append(f"| {row['id']} | {row['selected']} | {row['latest']} |")
     if current.get('buildkit'):
-        lines += ['', 'BuildKit baseline: `' + current['buildkit']['image'] + '`; latest stable upstream: `' + current['buildkit']['latest_available'] + '`. Protocol baseline changes require an explicit platform compatibility update.']
+        lines += ['', 'BuildKit: `' + current['buildkit']['image'] + '`; selected official stable release: `'
+                  + current['buildkit']['latest_available'] + '`. Both native engine/Pod checks and strict vulnerability scanning gate readiness.']
     Path(args.output).write_text('\n'.join(lines) + '\n')
 
 
@@ -911,6 +1236,8 @@ def publish(args):
     import inventory
     manifest = json.loads(Path(args.manifest).read_text())
     inventory.validate_manifest(manifest, require_complete=True)
+    if not getattr(args, 'resources_only', False):
+        buildkit_proof.verify_ready(manifest)
     prefix = args.prefix.rstrip('/') + '/releases/' + manifest['snapshot']
     if not re.fullmatch(r'tos://[a-z0-9-]+/[A-Za-z0-9/_-]+', prefix):
         raise ValueError('invalid immutable TOS prefix')
@@ -957,6 +1284,7 @@ def verify_prepared(manifest, repo, release, console=None):
     inventory.validate_manifest(manifest, require_complete=True)
     if manifest.get('smoke_architectures') != ['amd64', 'arm64']:
         raise ValueError('both candidate architectures must pass language and package-manager smoke builds')
+    buildkit_proof.verify_ready(manifest)
     lock_path = Path(repo) / 'hack/cnb-release/lock.json'
     lock = json.loads(lock_path.read_text())
     expected_snapshot = lock.pop('snapshot')
@@ -964,6 +1292,23 @@ def verify_prepared(manifest, repo, release, console=None):
             or expected_snapshot != manifest['snapshot'] or lock['release'] != release
             or lock['sources'] != manifest.get('sources')):
         raise ValueError('manifest does not match the checked-in dependency lock')
+    lock['snapshot'] = expected_snapshot
+    locked_buildkit = lock.get('buildkit')
+    if lock.get('worker_sha256') != manifest.get('worker_sha256'):
+        raise ValueError('BuildKit image, Kind node or worker source differs from the checked-in dependency lock')
+    buildkit_proof.verify_lock(locked_buildkit, manifest)
+    verify_noble_repair(lock, manifest)
+    php = lock.get('php', {})
+    if php.get('repair') or php.get('builder', '').rsplit('@', 1)[-1] == php_repair.BASE_IMAGE.rsplit('@', 1)[-1]:
+        image = manifest.get('images', {}).get('php_builder', '')
+        prefix = lock['registry'] + '/builder-jammy-full:' + lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.'
+        if (not image.startswith(prefix) or not IMAGE.fullmatch(image)
+                or not re.fullmatch(r'[A-Za-z0-9_.-]{1,40}', image.split('@', 1)[0].removeprefix(prefix))):
+            raise ValueError('PHP repair image does not belong to the locked candidate snapshot')
+        if _php_repair_record(lock, manifest.get('php_repair'), image.split('@', 1)[0]) != image:
+            raise ValueError('PHP Builder image differs from its complete native repair proof')
+    buildkit_proof.verify_sources(lock.get('worker_sha256'), repo)
+    verify_preparers(lock.get('preparer_sha256'), Path(repo) / 'hack/cnb-release')
     platform_sync.apply_manifest(manifest, repo, check=True)
     for key in ('builder', 'run', 'php_builder', 'php_run'):
         if not IMAGE.fullmatch(manifest.get('images', {}).get(key, '')):
@@ -1008,6 +1353,9 @@ def main():
         p.add_argument('--' + name, required=True)
     p.add_argument('--build-id', required=True, help='unique candidate identifier; Actions run_id.run_attempt')
     p.add_argument('--images-only', action='store_true', help='emit metadata without downloading or bundling runtime dependencies')
+    p.add_argument('--buildkit-results-dir', help='both native locked BuildKit candidate image results')
+    p.add_argument('--php-builder-result', help='the complete native PHP source repair result')
+    p.add_argument('--noble-results-dir', help='both exact native Noble source repair results')
     p.set_defaults(func=build)
     p = sub.add_parser('publish')
     for name in ('manifest', 'work-dir', 'prefix', 'tosutil'):

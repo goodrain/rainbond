@@ -30,6 +30,7 @@ import (
 
 	"github.com/eapache/channels"
 	"github.com/goodrain/rainbond/builder"
+	"github.com/goodrain/rainbond/builder/buildkit"
 	jobc "github.com/goodrain/rainbond/builder/job"
 	"github.com/goodrain/rainbond/builder/sources"
 	"github.com/goodrain/rainbond/db"
@@ -166,7 +167,7 @@ func (d *dockerfileBuild) runBuildJob(re *Request, buildImageName string) error 
 		Image:     re.BuildKitImage,
 		Stdin:     true,
 		StdinOnce: true,
-		Command:   []string{"buildctl-daemonless.sh"},
+		Command:   buildkit.DaemonlessCommand(),
 		Env: []corev1.EnvVar{
 			{
 				Name:  "BUILDCTL_CONNECT_RETRIES_MAX",
