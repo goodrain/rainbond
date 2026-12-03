@@ -26,6 +26,7 @@ import (
 	"github.com/goodrain/rainbond/api/util"
 	"github.com/goodrain/rainbond/builder/exector"
 	dbmodel "github.com/goodrain/rainbond/db/model"
+	"github.com/goodrain/rainbond/pkg/filemanager"
 	"github.com/goodrain/rainbond/pkg/vmrestore"
 	"github.com/goodrain/rainbond/worker/discover/model"
 	"github.com/goodrain/rainbond/worker/server/pb"
@@ -34,6 +35,8 @@ import (
 
 // ServiceHandler service handler
 type ServiceHandler interface {
+	ValidateFileTarget(serviceID, tenantID, podName, namespace, containerName string) error
+	ResolveFileVolume(ctx context.Context, serviceID, tenantID, podName, namespace, containerName, volumeName, targetPath string) (*filemanager.Scope, error)
 	ServiceBuild(tenantID, serviceID string, r *apimodel.BuildServiceStruct) error
 	AddLabel(l *apimodel.LabelsStruct, serviceID string) error
 	DeleteLabel(l *apimodel.LabelsStruct, serviceID string) error

@@ -3,6 +3,7 @@ package controller
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"mime"
@@ -12,6 +13,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/goodrain/rainbond/api/client/prometheus"
 	"github.com/goodrain/rainbond/api/proxy"
@@ -19,6 +22,7 @@ import (
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/pkg/component/storage"
+	"github.com/goodrain/rainbond/pkg/filemanager"
 	"github.com/sirupsen/logrus"
 	corev1 "k8s.io/api/core/v1"
 	clientset "k8s.io/client-go/kubernetes"
@@ -132,6 +136,7 @@ func GetMonitorMetrics(w http.ResponseWriter, r *http.Request) {
 }
 
 var fileManage *FileManage
+var fileManageOnce sync.Once
 
 // FileManage docker log
 type FileManage struct {
@@ -142,14 +147,14 @@ type FileManage struct {
 
 // GetFileManage get docker log
 func GetFileManage() *FileManage {
-	if fileManage == nil {
+	fileManageOnce.Do(func() {
 		fileManage = &FileManage{
 			socketproxy: proxy.CreateProxy("acp_node", "http", []string{"rbd-node:6100"}),
 			clientset:   k8s.Default().Clientset,
 			config:      k8s.Default().RestConfig,
 		}
 		//discover.GetEndpointDiscover().AddProject("acp_node", fileManage.socketproxy)
-	}
+	})
 	return fileManage
 }
 
@@ -172,162 +177,67 @@ func (f FileManage) UploadEvent(w http.ResponseWriter, r *http.Request) {
 
 // UploadFile uploads files to a container in the selected pod.
 func (f FileManage) UploadFile(w http.ResponseWriter, r *http.Request) {
-	// 设置 CORS 头
-	origin := r.Header.Get("Origin")
-	if origin == "" {
-		origin = "*"
-	}
-
-	w.Header().Set("Access-Control-Allow-Origin", origin)
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Custom-Header")
-	w.Header().Set("Access-Control-Allow-Credentials", "true")
-	w.Header().Set("Access-Control-Max-Age", "3600")
-
-	// 处理预检请求
-	if r.Method == "OPTIONS" {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
-	logrus.Debugf("开始处理文件上传请求，Method: %s, ContentType: %s, Origin: %s",
-		r.Method, r.Header.Get("Content-Type"), origin)
-
-	// 设置响应头
-	w.Header().Set("volume_name", r.FormValue("volume_name"))
-	w.Header().Set("user_name", r.FormValue("user_name"))
-	w.Header().Set("tenant_id", r.FormValue("tenant_id"))
-	w.Header().Set("service_id", r.FormValue("service_id"))
-	w.Header().Set("status", "failed")
-
-	// 获取上传参数
-	destPath := r.FormValue("path")
-	podName := r.FormValue("pod_name")
-	namespace := r.FormValue("namespace")
-	containerName := r.FormValue("container_name")
-
-	logrus.Debugf("上传参数: destPath=%s, podName=%s, namespace=%s, containerName=%s",
-		destPath, podName, namespace, containerName)
-
-	if destPath == "" {
-		httputil.ReturnError(r, w, 400, "目标路径不能为空")
-		return
-	}
-
-	// 解析multipart form数据
-	err := r.ParseMultipartForm(32 << 20) // 32MB
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	defer cancel()
+	manager, err := f.scopedManager(ctx, r, r.FormValue("path"))
 	if err != nil {
-		logrus.Errorf("解析multipart form失败: %v", err)
-		httputil.ReturnError(r, w, 400, fmt.Sprintf("解析上传数据失败: %v", err))
+		fileOperationError(w, r, err)
 		return
 	}
-
-	// 检查form是否为nil
+	if manager.Scope.ReadOnly {
+		fileOperationError(w, r, filemanager.ErrReadOnly)
+		return
+	}
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		fileOperationError(w, r, err)
+		return
+	}
 	if r.MultipartForm == nil {
-		logrus.Error("MultipartForm为空")
-		httputil.ReturnError(r, w, 400, "未找到上传文件")
+		httputil.ReturnError(r, w, 400, "no upload files")
 		return
 	}
-
-	// 打印所有可用的form字段
-	logrus.Debugf("Form字段: %+v", r.MultipartForm.Value)
-	logrus.Debugf("文件字段: %+v", r.MultipartForm.File)
-
-	// 尝试获取文件
-	var files []*multipart.FileHeader
-	if formFiles := r.MultipartForm.File["files"]; len(formFiles) > 0 {
-		files = formFiles
-	} else if formFiles := r.MultipartForm.File["file"]; len(formFiles) > 0 {
-		files = formFiles
-	}
-
+	defer r.MultipartForm.RemoveAll()
+	files := r.MultipartForm.File["files"]
 	if len(files) == 0 {
-		logrus.Error("未找到上传文件")
-		httputil.ReturnError(r, w, 400, "未找到上传文件")
+		files = r.MultipartForm.File["file"]
+	}
+	if len(files) == 0 || len(files) > filemanager.MaxEntries {
+		httputil.ReturnError(r, w, 400, "invalid number of upload files")
 		return
 	}
-
-	// 创建临时目录存储上传的文件
-	tempDir, err := os.MkdirTemp("", "upload-*")
-	if err != nil {
-		logrus.Errorf("创建临时目录失败: %v", err)
-		httputil.ReturnError(r, w, 500, fmt.Sprintf("创建临时目录失败: %v", err))
-		return
-	}
-	defer os.RemoveAll(tempDir)
-
-	isDirectoryUpload := len(files) > 1
-
-	// 保存文件到临时目录
-	for _, fileHeader := range files {
-		logrus.Debugf("处理文件: %s", fileHeader.Filename)
-
-		relativePath, hasDirectoryPath, err := resolveUploadRelativePath(fileHeader)
+	var total int64
+	paths := make([]string, len(files))
+	for i, header := range files {
+		relative, _, err := resolveUploadRelativePath(header)
 		if err != nil {
-			logrus.Errorf("上传文件路径非法: %v", err)
-			httputil.ReturnError(r, w, 400, fmt.Sprintf("上传文件路径非法: %v", err))
+			fileOperationError(w, r, err)
 			return
 		}
-		isDirectoryUpload = isDirectoryUpload || hasDirectoryPath
-		logrus.Debugf("上传文件相对路径: %s", relativePath)
-
-		file, err := fileHeader.Open()
+		paths[i] = relative
+		total += header.Size
+		if total > filemanager.MaxTransferBytes {
+			fileOperationError(w, r, filemanager.ErrLimit)
+			return
+		}
+	}
+	results := make([]filemanager.Result, 0, len(files))
+	for i, header := range files {
+		input, err := header.Open()
+		if err == nil {
+			err = manager.Put(ctx, paths[i], input, header.Size)
+			input.Close()
+		}
+		result := filemanager.Result{Name: paths[i], Success: err == nil}
 		if err != nil {
-			logrus.Errorf("打开上传文件失败: %v", err)
-			httputil.ReturnError(r, w, 500, fmt.Sprintf("打开上传文件失败: %v", err))
-			return
+			result.Error = err.Error()
 		}
-		defer file.Close()
-
-		// 构建临时目录中的完整路径
-		tempPath := filepath.Join(tempDir, relativePath)
-		logrus.Debugf("临时文件路径: %s", tempPath)
-
-		// 确保目标目录存在
-		if err := os.MkdirAll(filepath.Dir(tempPath), 0755); err != nil {
-			logrus.Errorf("创建目录失败: %v", err)
-			httputil.ReturnError(r, w, 500, fmt.Sprintf("创建目录失败: %v", err))
-			return
+		results = append(results, result)
+		if ctx.Err() != nil {
+			break
 		}
-
-		dst, err := os.Create(tempPath)
-		if err != nil {
-			logrus.Errorf("创建文件失败: %v", err)
-			httputil.ReturnError(r, w, 500, fmt.Sprintf("创建文件失败: %v", err))
-			return
-		}
-		defer dst.Close()
-
-		if _, err = io.Copy(dst, file); err != nil {
-			logrus.Errorf("保存文件失败: %v", err)
-			httputil.ReturnError(r, w, 500, fmt.Sprintf("保存文件失败: %v", err))
-			return
-		}
-		logrus.Debugf("成功保存文件: %s", tempPath)
 	}
-
-	// 上传文件到容器
-	logrus.Debugf("开始上传文件到容器，源目录: %s，目标路径: %s", tempDir, destPath)
-	// 获取第一个文件的目录结构信息来判断是单文件还是目录上传
-	firstFile := files[0]
-	if len(files) == 1 && !isDirectoryUpload {
-		// 如果是单文件上传
-		uploadPath := filepath.Join(tempDir, firstFile.Filename)
-		err = f.AppFileUpload(containerName, podName, uploadPath, destPath, namespace)
-	} else {
-		// 目录或多文件上传
-		err = f.AppFileUpload(containerName, podName, tempDir, destPath, namespace)
-	}
-
-	if err != nil {
-		logrus.Errorf("上传到容器失败: %v", err)
-		httputil.ReturnError(r, w, 500, fmt.Sprintf("上传失败: %v", err))
-		return
-	}
-
-	logrus.Debug("文件上传成功")
-	w.Header().Set("status", "success")
-	httputil.ReturnSuccess(r, w, nil)
+	auditFileOperation(r, "upload", logrus.Fields{"results": results})
+	httputil.ReturnSuccess(r, w, results)
 }
 
 func resolveUploadRelativePath(fileHeader *multipart.FileHeader) (string, bool, error) {
@@ -360,53 +270,7 @@ func resolveUploadRelativePath(fileHeader *multipart.FileHeader) (string, bool, 
 
 // DownloadFile serves a file downloaded from a container in the selected pod.
 func (f FileManage) DownloadFile(w http.ResponseWriter, r *http.Request) {
-	logrus.Debugf("接收到文件下载请求: Method=%s, ContentType=%s", r.Method, r.Header.Get("Content-Type"))
-
-	// 设置响应头
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("volume_name", r.FormValue("volume_name"))
-	w.Header().Set("user_name", r.FormValue("user_name"))
-	w.Header().Set("tenant_id", r.FormValue("tenant_id"))
-	w.Header().Set("service_id", r.FormValue("service_id"))
-	w.Header().Set("status", "failed")
-
-	// 获取请求参数
-	podName := r.FormValue("pod_name")
-	p := r.FormValue("path")
-	namespace := r.FormValue("namespace")
-	fileName := strings.TrimSpace(chi.URLParam(r, "fileName"))
-	containerName := r.FormValue("container_name")
-
-	logrus.Debugf("下载文件参数: podName=%s, path=%s, namespace=%s, fileName=%s, containerName=%s",
-		podName, p, namespace, fileName, containerName)
-
-	if fileName == "" {
-		logrus.Error("文件名为空")
-		httputil.ReturnError(r, w, 400, "文件名不能为空")
-		return
-	}
-
-	filePath := path.Join(p, fileName)
-	logrus.Debugf("完整文件路径: %s", filePath)
-
-	err := f.AppFileDownload(containerName, podName, filePath, namespace)
-	if err != nil {
-		logrus.Errorf("从Pod下载文件失败: %v", err)
-		httputil.ReturnError(r, w, 500, fmt.Sprintf("下载文件失败: %v", err))
-		return
-	}
-
-	defer func() {
-		if err := os.Remove(path.Join("./", fileName)); err != nil {
-			logrus.Errorf("删除临时文件失败: %v", err)
-		}
-	}()
-
-	logrus.Debugf("开始传输文件: %s", fileName)
-	if err := serveDownloadedFile(w, r, fileName); err != nil {
-		logrus.Errorf("读取下载文件失败: %v", err)
-		httputil.ReturnError(r, w, 500, fmt.Sprintf("下载文件失败: %v", err))
-	}
+	f.transferFiles(w, r, false, chi.URLParam(r, "fileName"))
 }
 
 // AppFileDownload copies a file or directory from a container to local storage.
@@ -1095,68 +959,22 @@ func getPrefix(file string) string {
 
 // CreateDirectory 在容器内创建目录
 func (f FileManage) CreateDirectory(w http.ResponseWriter, r *http.Request) {
-	logrus.Debugf("接收到创建目录请求: Method=%s, ContentType=%s", r.Method, r.Header.Get("Content-Type"))
-
-	// 获取请求参数
-	podName := r.FormValue("pod_name")
-	namespace := r.FormValue("namespace")
-	containerName := r.FormValue("container_name")
-	dirPath := r.FormValue("path")
-
-	logrus.Debugf("创建目录参数: podName=%s, namespace=%s, containerName=%s, dirPath=%s",
-		podName, namespace, containerName, dirPath)
-
-	if dirPath == "" {
-		logrus.Error("目录路径为空")
-		httputil.ReturnError(r, w, 400, "目录路径不能为空")
-		return
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	target, name := r.FormValue("path"), r.FormValue("name")
+	// Older clients submit the complete new directory path.
+	if name == "" {
+		target, name = path.Dir(target), path.Base(target)
 	}
-
-	// 构建在容器中创建目录的命令
-	req := f.clientset.CoreV1().RESTClient().Post().
-		Resource("pods").
-		Name(podName).
-		Namespace(namespace).
-		SubResource("exec").
-		VersionedParams(&corev1.PodExecOptions{
-			Container: containerName,
-			Command:   []string{"mkdir", "-p", dirPath},
-			Stdin:     false,
-			Stdout:    true,
-			Stderr:    true,
-			TTY:       false,
-		}, scheme.ParameterCodec)
-
-	exec, err := remotecommand.NewSPDYExecutor(f.config, "POST", req.URL())
+	manager, err := f.scopedManager(ctx, r, target)
 	if err != nil {
-		logrus.Errorf("创建目录执行器失败: %v", err)
-		httputil.ReturnError(r, w, 500, fmt.Sprintf("创建目录失败: %v", err))
+		fileOperationError(w, r, err)
 		return
 	}
-
-	// 创建缓冲区来捕获输出
-	var stdout, stderr bytes.Buffer
-	err = exec.Stream(remotecommand.StreamOptions{
-		Stdin:  nil,
-		Stdout: &stdout,
-		Stderr: &stderr,
-		Tty:    false,
-	})
-
-	// 记录命令输出
-	if stdout.Len() > 0 {
-		logrus.Debugf("命令输出: %s", stdout.String())
-	}
-	if stderr.Len() > 0 {
-		logrus.Debugf("错误输出: %s", stderr.String())
-	}
-
-	if err != nil {
-		logrus.Errorf("在容器中创建目录失败: %v", err)
-		httputil.ReturnError(r, w, 500, fmt.Sprintf("创建目录失败: %v", err))
+	if err := manager.Mkdir(ctx, name); err != nil {
+		fileOperationError(w, r, err)
 		return
 	}
-
-	logrus.Debugf("目录创建成功: %s", dirPath)
+	auditFileOperation(r, "mkdir", logrus.Fields{"name": name})
 	httputil.ReturnSuccess(r, w, nil)
 }
