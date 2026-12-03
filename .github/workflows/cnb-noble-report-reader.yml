@@ -1,0 +1,49 @@
+name: diagnostic-cnb-noble-report-reader
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-noble-report-reader.yml]
+permissions:
+  actions: read
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Guard the exact read-only report scope
+        run: |
+          test "$GITHUB_REPOSITORY" = goodrain/rainbond
+          test "$GITHUB_REF" = refs/heads/codex/cnb-browser-import-rainbond
+      - uses: actions/download-artifact@v4
+        with:
+          name: noble-precheck-new-public-lock-47056787394-1
+          run-id: 47056787394
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/noble-read/lock
+      - uses: actions/download-artifact@v4
+        with:
+          name: noble-upstream-strict-amd64-47056787394-1
+          run-id: 47056787394
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/noble-read/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: noble-upstream-strict-arm64-47056787394-1
+          run-id: 47056787394
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/noble-read/arm64
+      - name: Report only the fixed public lock and two scan summaries
+        shell: python3 {0}
+        run: |
+          import base64,gzip,hashlib,json,os,stat
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'noble-read'
+          for label,relative in [('NOBLE_LOCK','lock/lock.json'),('NOBLE_AMD64_SUMMARY','amd64/summary.json'),('NOBLE_ARM64_SUMMARY','arm64/summary.json')]:
+              path=root/relative
+              if any(p.is_symlink() for p in (path,*path.parents) if p==root or root in p.parents):raise SystemExit('report files cannot be linked')
+              if not stat.S_ISREG(path.lstat().st_mode) or path.stat().st_size>4*1024*1024:raise SystemExit('expected a bounded public report file')
+              data=path.read_bytes();parsed=json.loads(data)
+              digest=hashlib.sha256(data).hexdigest();encoded=base64.b64encode(gzip.compress(data,mtime=0)).decode()
+              record={'label':label,'sha256':digest,'bytes':len(data),'payload':encoded}
+              print(json.dumps(record,sort_keys=True))
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:output.write('```json\n'+json.dumps(record,sort_keys=True)+'\n```\n')
