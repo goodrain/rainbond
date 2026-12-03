@@ -1,0 +1,48 @@
+name: diagnostic-cnb-php-scan-schema
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-php-schema-check.yml]
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      - name: Capture only the real public scan identity and package schema
+        shell: python3 {0}
+        run: |
+          import hashlib,json,os,re,subprocess
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'php-schema';root.mkdir(mode=0o700)
+          auth=root/'auth';auth.mkdir(mode=0o700);(auth/'config.json').write_text('{"auths":{}}\n')
+          env=dict(os.environ,DOCKER_CONFIG=str(auth))
+          image='docker.io/paketobuildpacks/run-jammy-full@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f'
+          scanner='docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+          def run(args):return subprocess.run(args,env=env,check=True,text=True,capture_output=True,timeout=900).stdout
+          digest=run(['crane','digest','--platform','linux/amd64',image]).strip()
+          if not re.fullmatch(r'sha256:[a-f0-9]{64}',digest):raise SystemExit('missing fixed image child digest')
+          child=image.split('@')[0]+'@'+digest
+          config=json.loads(run(['crane','config',child]))
+          if config.get('architecture')!='amd64' or config.get('os')!='linux':raise SystemExit('image config is not the expected native Linux architecture')
+          raw=run(['docker','run','--rm','--network','host','-v',str(auth)+':/root/.docker:ro',scanner,'image','--platform','linux/amd64','--image-src','remote','--scanners','vuln','--format','json','--list-all-pkgs','--ignorefile','/dev/null','--exit-code','0',child])
+          report=json.loads(raw);meta=report.get('Metadata',{})
+          def purl(value):return value.get('PURL') if isinstance(value,dict) else value
+          def package(value):return {**{k:value.get(k) for k in ('Name','Version','Release','Epoch','Arch')},'Identifier':{'PURL':purl(value.get('Identifier'))},'present_keys':sorted(value)}
+          def finding(value):return {**{k:value.get(k) for k in ('VulnerabilityID','PkgName','InstalledVersion','FixedVersion','Severity','Status')},'PkgIdentifier':{'PURL':purl(value.get('PkgIdentifier'))},'present_keys':sorted(value)}
+          safe={'image':image,'child':child,'raw_sha256':hashlib.sha256(raw.encode()).hexdigest(),'SchemaVersion':report.get('SchemaVersion'),'ArtifactType':report.get('ArtifactType'),'ArtifactName':report.get('ArtifactName'),'Metadata':{'RepoDigests':meta.get('RepoDigests'),'OS':meta.get('OS'),'ImageConfig':{k:meta.get('ImageConfig',{}).get(k) for k in ('architecture','os')}},'Results':[]}
+          for result in report.get('Results',[]):
+              packages=result.get('Packages');vulns=result.get('Vulnerabilities')
+              headers=[p for p in packages or [] if p.get('Name')=='linux-libc-dev']
+              header_findings=[v for v in vulns or [] if v.get('PkgName')=='linux-libc-dev']
+              safe['Results'].append({**{k:result.get(k) for k in ('Target','Class','Type')},'PackagesType':type(packages).__name__,'PackagesCount':len(packages or []),'VulnerabilitiesType':type(vulns).__name__,'VulnerabilitiesCount':len(vulns or []),'HeaderPackages':[package(p) for p in headers],'FirstHeaderFinding':finding(header_findings[0]) if header_findings else None})
+          text=json.dumps(safe,indent=2)
+          (root/'sanitized-fixture.json').write_text(text+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
+              output.write('### Exact public Trivy 0.77 scan schema\n\nOnly the public image identity, package fields and first header finding are recorded. No Env, labels, certificates, credentials or arbitrary metadata is copied. This diagnostic does not classify findings or claim image security.\n\n```json\n'+text+'\n```\n')
