@@ -1,0 +1,36 @@
+name: diagnostic-cnb-php-build-log
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-php-build-log-check.yml]
+permissions:
+  actions: read
+jobs:
+  log:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download only the exact public pre-authentication evidence artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: goodrain/rainbond
+          run-id: '47042686537'
+          name: php-security-candidate-47042686537-1
+          merge-multiple: true
+          path: ${{ runner.temp }}/php-build-evidence
+      - name: Record only a bounded public Pack log as escaped data
+        shell: python3 {0}
+        run: |
+          import hashlib,json,os,stat
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'php-build-evidence'
+          path=root/'pack-build.log'
+          if root.is_symlink() or path.is_symlink() or not stat.S_ISREG(path.lstat().st_mode):raise SystemExit('expected regular public Pack log is unavailable')
+          if not path.resolve().is_relative_to(root.resolve()):raise SystemExit('Pack log escaped the evidence root')
+          data=path.read_bytes()
+          result={'source_run':47042686537,'artifact_id':15690556158,'file':'pack-build.log','bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'head':data[:3500].decode(errors='replace'),'tail':data[-20000:].decode(errors='replace')}
+          # JSON escapes newlines so artifact text cannot inject workflow commands.
+          print(json.dumps(result,ensure_ascii=True))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+              summary.write('### Exact public PHP Pack failure evidence\n\nArtifact 15690556158 from run 47042686537; only the fixed regular pack-build.log is read. No source is executed and no candidate is published.\n\n```json\n'+json.dumps(result,indent=2,ensure_ascii=True)+'\n```\n')
