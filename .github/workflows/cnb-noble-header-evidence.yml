@@ -1,0 +1,56 @@
+name: diagnostic-cnb-noble-header-evidence
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-noble-header-evidence.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            image: docker.io/paketobuildpacks/ubuntu-noble-build:0.0.167@sha256:1b1909091e7e654cdd7a10885cb660bae7f57322ed50e395b5567f27b095f5d1
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: docker.io/paketobuildpacks/ubuntu-noble-build:0.0.167@sha256:d5b75aec03dc5877ee5b8105d16278a12ad0ab41805a0c1ca0d70dd396f5015e
+    env:
+      HEADER_ARCH: ${{ matrix.arch }}
+      HEADER_IMAGE: ${{ matrix.image }}
+    steps:
+      - name: Guard the public immutable native scope
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = goodrain/rainbond
+          test "$GITHUB_REF" = refs/heads/codex/cnb-browser-import-rainbond
+          case "$HEADER_ARCH/$(uname -m)" in amd64/x86_64|arm64/aarch64) ;; *) exit 1 ;; esac
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      - name: Inspect actual package bytes without executing the image
+        shell: python3 {0}
+        run: |
+          import base64,gzip,hashlib,os,subprocess
+          from pathlib import Path
+          code=gzip.decompress(base64.b64decode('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'))
+          if hashlib.sha256(code).hexdigest()!='55ef88bf452eea52e2a2904d9c21167c92f40698bdc0d7d946af3b8db895b907':raise SystemExit('collector hash changed')
+          script=Path(os.environ['RUNNER_TEMP'])/'collect_noble_headers.py';script.write_bytes(code)
+          subprocess.run(['python3',str(script)],check=True)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: noble-header-evidence-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/noble-header-evidence/inventory.json
+          retention-days: 7
