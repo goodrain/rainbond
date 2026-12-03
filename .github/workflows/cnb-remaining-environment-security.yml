@@ -1,0 +1,117 @@
+name: diagnostic-cnb-remaining-environment-security
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-remaining-environment-security.yml]
+permissions:
+  contents: read
+jobs:
+  scan:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-browser-import-rainbond'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 855448ecffc73d47a2e16964a130894e784cf172
+          persist-credentials: false
+      - name: Guard exact native public scan source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 855448ecffc73d47a2e16964a130894e784cf172
+          case "$TARGET_ARCH/$(uname -m)" in amd64/x86_64|arm64/aarch64) ;; *) exit 1 ;; esac
+      - name: Free unused standard hosted SDKs
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Install the original lock's public registry inspection tool
+        shell: python3 {0}
+        run: |
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'hack/cnb-release')
+          import release
+          from argparse import Namespace
+          p=Path(os.environ['RUNNER_TEMP'])/'scan-tool-lock.json'
+          p.write_text('{"tools": {"crane": {"module": "github.com/google/go-containerregistry/cmd/crane", "module_root": "github.com/google/go-containerregistry", "package": "./cmd/crane", "repository": "google/go-containerregistry", "version": "v0.22.1"}}}')
+          release.install_tools(Namespace(lock=str(p),tools=['crane']))
+      - name: Scan all fixed environment roles independently with unchanged production classifiers
+        shell: python3 {0}
+        run: |
+          import base64,collections,gzip,hashlib,json,os,re,subprocess,sys
+          from pathlib import Path
+          sys.path.insert(0,'hack/cnb-release')
+          import noble_header_vex,php_header_vex
+          arch=os.environ['TARGET_ARCH'];root=Path(os.environ['RUNNER_TEMP'])/'cnb-environment-readonly';root.mkdir(mode=0o700)
+          auth=root/'anonymous';auth.mkdir(mode=0o700);(auth/'config.json').write_text('{"auths":{}}\n')
+          os.environ['DOCKER_CONFIG']=str(auth)
+          INPUTS='{"base_manifest_sha256":"d2598c48ec7deee85b6e314735af5c0ca5934dc95f921830235e3d07d61dc7ba","image_architectures":{"builder":["amd64","arm64"],"buildkit":["amd64","arm64"],"php_builder":["amd64"],"php_run":["amd64","arm64"],"run":["amd64","arm64"]},"images":{"builder":"docker.io/rainbond/ubuntu-noble-builder:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:170c433eea0fea2cf747e798d5b3a84555ce4a6b652038292c7b77aef39b7a61","buildkit":"docker.io/rainbond/buildkit:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:eb3ce34bbc2202a04ddd88f9bdc933957ba4a768290249e2549f1a85c78c408e","php_builder":"docker.io/rainbond/builder-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.recover.47149935558.1@sha256:8e9019fe5f8d94f244a8def0bb35c9689f1976d3949468a4b84ed2dce2f0746d","php_run":"docker.io/rainbond/run-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f","run":"docker.io/rainbond/ubuntu-noble-run:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71"},"scanner":"docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36","snapshot":"6d76cd1fd77dcac7","tools":{"crane":{"module":"github.com/google/go-containerregistry/cmd/crane","module_root":"github.com/google/go-containerregistry","package":"./cmd/crane","repository":"google/go-containerregistry","version":"v0.22.1"}}}'
+          INPUTS_SHA='02614f0db41eee37aef57e6d38f06e0711b740c5ff27110ea46f37f9fcd43d6c'
+          inputs=json.loads(INPUTS)
+          if hashlib.sha256(INPUTS.encode()).hexdigest()!=INPUTS_SHA:raise SystemExit('fixed public scan inputs changed')
+          if inputs['snapshot']!='6d76cd1fd77dcac7':raise SystemExit('wrong diagnostic snapshot')
+          reports=root/'reports';reports.mkdir();results=[];failed=False
+          for role,image in inputs['images'].items():
+           if arch not in inputs['image_architectures'][role]:
+            results.append({'role':role,'architecture':arch,'state':'unsupported','supported':inputs['image_architectures'][role]});continue
+           work=reports/role;raw_path=work/'trivy-raw.json';record={'role':role,'architecture':arch,'image':image,'source':'855448ecffc73d47a2e16964a130894e784cf172','snapshot':inputs['snapshot'],'base_manifest_sha256':inputs['base_manifest_sha256']}
+           try:
+            if role in ('builder','php_builder','php_run'):
+             classifier=noble_header_vex if role=='builder' else php_header_vex
+             classified=classifier.scan_image(inputs['scanner'],image,arch,work,allow_derived=True)
+             report=classified['raw_report'];blocked=classified['blocking'];record.update(child_digest=classified['child_digest'],assessment_sha256=classified['assessment_sha256'],disposition_counts=dict(collections.Counter(d['status'] for d in classified['dispositions'])))
+            else:
+             work.mkdir();command=['docker','run','--rm','--platform','linux/'+arch,'-v',str(auth)+':/root/.docker:ro',inputs['scanner'],'image','--platform','linux/'+arch,'--image-src','remote','--scanners','vuln','--format','json','--list-all-pkgs','--ignorefile','/dev/null','--exit-code','0',image]
+             process=subprocess.run(command,capture_output=True,text=True,timeout=1800)
+             if process.returncode:raise ValueError('official scanner execution failed with exit '+str(process.returncode))
+             raw_path.write_text(process.stdout);report=json.loads(process.stdout)
+             metadata=report.get('Metadata',{})
+             if report.get('SchemaVersion')!=2 or report.get('ArtifactType')!='container_image' or metadata.get('ImageConfig',{}).get('architecture')!=arch or metadata.get('ImageConfig',{}).get('os')!='linux' or not isinstance(report.get('Results'),list) or not any(r.get('Class')=='os-pkgs' and isinstance(r.get('Packages'),list) and r['Packages'] for r in report.get('Results',[]) if isinstance(r,dict)):raise ValueError('strict native raw scan identity or installed package inventory is incomplete')
+             blocked=[{'result_index':ri,'finding_index':fi,'finding':finding} for ri,result in enumerate(report['Results']) for fi,finding in enumerate(result.get('Vulnerabilities') or []) if finding.get('Severity') in ('HIGH','CRITICAL')]
+            rows=[]
+            for block in blocked:
+             result=report['Results'][block['result_index']];finding=result['Vulnerabilities'][block['finding_index']]
+             if finding!=block['finding']:raise ValueError('raw blocked finding index does not match')
+             row={key:result.get(key)for key in ('Target','Class','Type')}
+             row.update({key:finding.get(key)for key in ('VulnerabilityID','PkgName','InstalledVersion','FixedVersion','Severity','Status','Layer','PkgIdentifier')});rows.append(row)
+            metadata=report.get('Metadata',{});config=metadata.get('ImageConfig',{})
+            record.update(state='blocking' if rows else 'pass',blocking_count=len(rows),blocking=rows,raw_file_sha256=hashlib.sha256(raw_path.read_bytes()).hexdigest(),scan_metadata={'ArtifactName':report.get('ArtifactName'),'ArtifactType':report.get('ArtifactType'),'OS':metadata.get('OS'),'RepoDigests':metadata.get('RepoDigests'),'ImageID':metadata.get('ImageID'),'ImageConfig':{k:config.get(k)for k in ('os','architecture')}})
+            failed|=bool(rows)
+           except Exception as error:
+            failed=True;record.update(state='scan_error',error_type=type(error).__name__,error=str(error)[:1000])
+           results.append(record)
+           public=json.dumps(record,sort_keys=True,separators=(',',':')).encode();compressed=gzip.compress(public,mtime=0)
+           if len(compressed)>96*1024:raise SystemExit('bounded diagnostic record exceeded')
+           marker={'label':'CNB-ENVIRONMENT-'+role+'-'+arch,'sha256':hashlib.sha256(public).hexdigest(),'bytes':len(public),'gzip_base64':base64.b64encode(compressed).decode()}
+           with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:
+            output.write('Role `'+role+'` / `'+arch+'`: `'+record['state']+'`; remaining HIGH/CRITICAL: `'+str(record.get('blocking_count','unknown'))+'`.\n\n```json\n'+json.dumps(marker,sort_keys=True)+'\n```\n\n')
+           print(json.dumps({'role':role,'architecture':arch,'state':record['state'],'blocking_count':record.get('blocking_count')},sort_keys=True),flush=True)
+          (reports/'summary.json').write_text(json.dumps(results,sort_keys=True,indent=2)+'\n')
+          raise SystemExit(1 if failed else 0)
+
+      - name: Preserve exact original public scan reports and dispositions
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnb-environment-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/cnb-environment-readonly/reports/**/*.json
+            !${{ runner.temp }}/cnb-environment-readonly/reports/**/auth/**
+          if-no-files-found: ignore
+          retention-days: 3
