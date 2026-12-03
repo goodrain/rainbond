@@ -93,10 +93,8 @@ func inspectPendingImportReceipt(key, value string, inspect func(string)) bool {
 	if record.Status != "Success" && record.Status != "Failure" {
 		return false
 	}
-	hasTar := false
 	for _, service := range record.Services {
 		for _, image := range service.TarImages {
-			hasTar = true
 			parts := strings.Split(image.Name, "/")
 			// Match the legacy parser's one-, two- and three-segment destination
 			// mapping. Unsupported shapes must not be guessed into a safe inventory.
@@ -106,5 +104,7 @@ func inspectPendingImportReceipt(key, value string, inspect func(string)) bool {
 			inspect(strings.TrimSuffix(image.Prefix, "/") + "/" + parts[len(parts)-1])
 		}
 	}
-	return !hasTar || record.Status == "Success"
+	// A terminal failed check can still have pushed its recorded targets. Keep
+	// those references protected; failure alone does not make their identities unknown.
+	return true
 }
