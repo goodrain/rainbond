@@ -1,0 +1,96 @@
+name: diagnostic-cnb-oci-auth
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-oci-auth-check.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-browser-import-rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Free unused SDK storage for two local readonly OCI copies
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+      - name: Install only the original distribution Skopeo
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y skopeo
+      - name: Compare missing and explicit empty auth-file states using the exact public index
+        shell: python3 {0}
+        run: |
+          #!/usr/bin/env python3
+          """Compare two explicit anonymous Skopeo auth-file states, without executing image contents."""
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import tempfile
+          import uuid
+          
+          SOURCE = 'docker://docker.io/rainbond/ubuntu-noble-builder@sha256:170c433eea0fea2cf747e798d5b3a84555ce4a6b652038292c7b77aef39b7a61'
+          REFERENCE = 'docker.io/rainbond/ubuntu-noble-builder:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1'
+          LIMIT = 12000
+          
+          
+          def bounded(value):
+              if isinstance(value, bytes):
+                  value = value.decode('utf-8', errors='replace')
+              return (value or '')[-LIMIT:]
+          
+          
+          def diagnose(directory, execute=subprocess.run):
+              root = Path(directory)
+              if root.is_symlink() or (root.exists() and any(root.iterdir())):
+                  raise ValueError('diagnostic directory must be a fresh real directory')
+              root.mkdir(parents=True, mode=0o700, exist_ok=True)
+              docker = root / 'docker'; docker.mkdir(mode=0o700)
+              (docker / 'config.json').write_text('{"auths":{}}\n')
+              (docker / 'config.json').chmod(0o600)
+              environment = dict(os.environ, DOCKER_CONFIG=str(docker))
+              version = execute(['skopeo', '--version'], env=environment, capture_output=True, text=True, timeout=30)
+              if version.returncode:
+                  raise ValueError('could not read the installed distribution Skopeo version')
+              report = {'schema_version': 1, 'test_only': True, 'source': SOURCE,
+                        'skopeo_version': bounded(version.stdout).strip(), 'cases': []}
+              for name in ('missing', 'empty'):
+                  case = root / name; case.mkdir(mode=0o700)
+                  auth = case / 'auth.json'
+                  if name == 'empty':
+                      auth.write_text('{"auths":{}}\n'); auth.chmod(0o600)
+                  state = {'exists': auth.exists(), 'file_kind': 'regular' if auth.is_file() else 'missing',
+                           'mode': oct(auth.stat().st_mode & 0o777) if auth.exists() else None,
+                           'explicit_empty_auths': json.loads(auth.read_text()) == {'auths': {}} if auth.is_file() else False}
+                  command = ['skopeo', 'copy', '--all', '--preserve-digests', SOURCE, 'oci:' + str(case / 'oci') + ':' + REFERENCE]
+                  child = dict(environment, REGISTRY_AUTH_FILE=str(auth))
+                  try:
+                      result = execute(command, env=child, capture_output=True, text=True, timeout=1500)
+                      record = {'case': name, 'auth_file': state, 'exit_code': result.returncode,
+                                'stdout_tail': bounded(result.stdout), 'stderr_tail': bounded(result.stderr), 'timed_out': False}
+                  except subprocess.TimeoutExpired as error:
+                      record = {'case': name, 'auth_file': state, 'exit_code': None,
+                                'stdout_tail': bounded(error.stdout), 'stderr_tail': bounded(error.stderr), 'timed_out': True}
+                  record['oci_index_exists'] = (case / 'oci/index.json').is_file()
+                  report['cases'].append(record)
+              report['empty_auth_copy_succeeded'] = report['cases'][1]['exit_code'] == 0 and report['cases'][1]['oci_index_exists']
+              return report
+          
+          
+          def main():
+              marker = 'cnb-oci-auth-' + uuid.uuid4().hex
+              print('::stop-commands::' + marker, flush=True)
+              try:
+                  with tempfile.TemporaryDirectory(prefix='cnb-oci-auth-', dir=os.environ['RUNNER_TEMP']) as directory:
+                      report = diagnose(directory)
+                      print('CNB-OCI-AUTH-RESULT: ' + json.dumps(report, sort_keys=True, ensure_ascii=True), flush=True)
+              finally:
+                  print('::' + marker + '::', flush=True)
+              if not report['empty_auth_copy_succeeded']:
+                  raise SystemExit('the explicit empty-auth copy failed; inspect the bounded actual diagnostic output')
+          
+          
+          if __name__ == '__main__':
+              main()
