@@ -40,7 +40,7 @@ jobs:
           if set(files)!={'php_repair.py','php_repair_test.py','php-remediation.json'}:raise SystemExit('unexpected public codekit file')
           for name,source in files.items():(directory/name).write_text(source)
           subprocess.run(['python3','-m','unittest','discover','-s',str(directory),'-p','*_test.py'],check=True)
-      - name: Rebuild one audited clean buildpack and replace its real OCI layer
+      - name: Rebuild every audited clean buildpack and replace the real OCI layers
         shell: python3 {0}
         run: |
           import json,os,re,subprocess,sys,time,urllib.request
@@ -67,11 +67,12 @@ jobs:
                   address='127.0.0.1:'+str(port)
                   with urllib.request.urlopen('http://'+address+'/v2/',timeout=10) as response:
                       if response.status!=200:raise SystemExit('private registry protocol failed')
-                  result=php_repair.build(compiler,root/'work',address+'/rainbond/php-repair:partial-yarn',['paketo-buildpacks/yarn'])
-                  if result.get('complete') is not False or len(result.get('selected_targets',[]))!=1:raise SystemExit('unexpected partial diagnostic scope')
+                  selection=sorted({item['buildpack_id'] for item in php_repair.load_recipe()['targets'] if item['vcs_modified']!='true'})
+                  result=php_repair.build(compiler,root/'work',address+'/rainbond/php-repair:partial-clean',selection)
+                  if result.get('complete') is not False or len(result.get('selected_targets',[]))!=36:raise SystemExit('unexpected partial diagnostic scope')
                   (root/'result.json').write_text(json.dumps(result,indent=2)+'\n')
                   with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
-                      output.write('### Actual partial PHP layer repair\n\nCompiler: `'+compiler+'`\n\nCandidate: `'+result['image']+'`\n\nOnly the audited Yarn executable and its real buildpack layer/Pack locator were rebuilt and checked. Full source Unit/govuln, module sums, actual ELF/buildinfo, layer identity, and remote manifest digest checks passed. Other old buildpacks and the unverified dirty UPX source remain blocking. This partial diagnostic is not a complete security candidate or READY proof; no production credentials, registry writes, TOS uploads, or formal release.\n')
+                      output.write('### Actual partial PHP layer repair\n\nCompiler: `'+compiler+'`\n\nCandidate: `'+result['image']+'`\n\nAll 36 audited clean-source executable targets and their real buildpack layers/Pack locators were rebuilt and checked. Full source Unit/govuln, module sums, actual ELF/buildinfo, layer identity, and remote manifest digest checks passed. The original dirty UPX target remains blocking until its separately declared official-source security rebuild and functional tests pass. This partial diagnostic is not a complete security candidate or READY proof; no production credentials, registry writes, TOS uploads, or formal release.\n')
           finally:
               if registry is not None:
                   registry.terminate()
