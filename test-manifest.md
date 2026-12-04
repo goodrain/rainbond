@@ -206,6 +206,7 @@
 | rainbond.cnb-release.language-architecture-api | Expose actual target architectures without changing language record shape | active | regression | GET /v2/cluster/langVersion | api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence<br>api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesPreserveNilAndEmptyLists |
 | rainbond.cnb-release.platform-generation | Generate platform language and image catalog from verified release | active | regression | hack/cnb-release/platform_sync.py | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest |
 | rainbond.cnb-release.strict-version-selection | Reject unsupported explicit CNB versions without changing major | active | regression | builder/parser/code/cnb_versions.go | builder/parser/code/cnb_release_test.go |
+| rainbond.cnb-runtime.retired-selection-default | 退役构建版本自动使用可用且允许的当前默认值 | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/retired_version_fallback_test.go::TestRetiredConfiguredVersionUsesCurrentDefaultAndRecordsActualRuntime<br>builder/build/cnb/retired_version_fallback_test.go::TestCanonicalRuntimeSelectionWinsOverStaleLegacyAliases<br>builder/build/cnb/retired_version_fallback_test.go::TestSupportedVersionForbiddenByPolicyDoesNotFallBack<br>builder/build/cnb/retired_version_fallback_test.go::TestRetiredVersionRequiresAnActualAllowedDeclaredDefault<br>builder/build/cnb/retired_version_fallback_test.go::TestRetiredPHPVersionCannotBypassUnsupportedArchitecture<br>builder/build/cnb/retired_version_fallback_test.go::TestRetiredGoSelectionManagedCurrentInventory<br>builder/build/cnb/retired_version_fallback_test.go::TestRetiredNodeSelectionUsesDeclaredPolicyDefaultWithoutRelaxingProjectParser<br>builder/build/cnb/retired_version_fallback_test.go::TestBuilderBuildUsesResolvedVersionInJobRuntimeAliasesAndUserLog<br>builder/build/cnb/retired_version_fallback_test.go::TestRuntimeNormalizationIsNotLoggedAsRetirement<br>builder/build/cnb/retired_version_fallback_test.go::TestRetiredVersionCannotInventDefaultFromInventoryWithoutOne<br>builder/build/cnb/retired_version_fallback_test.go::TestCombinedNodeCNBTypeUsesTheSameInventoryAndPolicy |
 | rainbond.cnb-version.extract-major | 从 CNB 版本表达式提取主版本 | active | regression | builder/parser/code.extractMajorFromSpec | builder/parser/code/cnb_versions_test.go::TestExtractMajorFromSpec |
 | rainbond.cnb-version.golang-order-and-default | 保持 Go CNB 版本顺序并将最新版本设为默认 | active | regression | builder/parser/code.GetCNBVersions | builder/parser/code/cnb_versions_test.go::TestGetCNBVersionsGoOrderingAndDefault |
 | rainbond.cnb-version.match-golang | 归一化并匹配 Go CNB 版本表达式 | active | regression | builder/parser/code.MatchCNBVersion | builder/parser/code/cnb_versions_test.go::TestMatchCNBVersion_Golang |
@@ -2904,6 +2905,16 @@
 - 业务入口: `builder/parser/code/cnb_versions.go`
 - 代码路径: `builder/parser/code/cnb_versions.go`
 - 测试路径: `builder/parser/code/cnb_release_test.go`
+
+### 退役构建版本自动使用可用且允许的当前默认值
+
+- Capability ID: `rainbond.cnb-runtime.retired-selection-default`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/build/cnb.applyVersionPolicy`
+- 代码路径: `builder/build/cnb/version_policy.go`
+- 测试路径: `builder/build/cnb/retired_version_fallback_test.go::TestRetiredConfiguredVersionUsesCurrentDefaultAndRecordsActualRuntime`, `builder/build/cnb/retired_version_fallback_test.go::TestCanonicalRuntimeSelectionWinsOverStaleLegacyAliases`, `builder/build/cnb/retired_version_fallback_test.go::TestSupportedVersionForbiddenByPolicyDoesNotFallBack`, `builder/build/cnb/retired_version_fallback_test.go::TestRetiredVersionRequiresAnActualAllowedDeclaredDefault`, `builder/build/cnb/retired_version_fallback_test.go::TestRetiredPHPVersionCannotBypassUnsupportedArchitecture`, `builder/build/cnb/retired_version_fallback_test.go::TestRetiredGoSelectionManagedCurrentInventory`, `builder/build/cnb/retired_version_fallback_test.go::TestRetiredNodeSelectionUsesDeclaredPolicyDefaultWithoutRelaxingProjectParser`, `builder/build/cnb/retired_version_fallback_test.go::TestBuilderBuildUsesResolvedVersionInJobRuntimeAliasesAndUserLog`, `builder/build/cnb/retired_version_fallback_test.go::TestRuntimeNormalizationIsNotLoggedAsRetirement`, `builder/build/cnb/retired_version_fallback_test.go::TestRetiredVersionCannotInventDefaultFromInventoryWithoutOne`, `builder/build/cnb/retired_version_fallback_test.go::TestCombinedNodeCNBTypeUsesTheSameInventoryAndPolicy`
 
 ### 从 CNB 版本表达式提取主版本
 
