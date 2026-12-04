@@ -13951,25 +13951,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.vm-recycle.original-disk-preflight",
-      "title": "Original VM recycle recovery preflight",
-      "title_zh": "\u56de\u6536\u6062\u590d\u6838\u9a8c\u539f\u865a\u62df\u673a\u4e0e\u78c1\u76d8",
-      "interface_type": "handler_method",
-      "interface": "ServiceAction.GetVMRecycleRecovery",
-      "code_paths": [
-        "api/handler/service_vm_recycle.go",
-        "api/controller/vm_recycle.go"
-      ],
-      "tests": [
-        {
-          "path": "api/handler/service_vm_recycle_test.go",
-          "selector": "TestVMRecycleRecoveryRequiresStoppedOriginalVMAndLiveDisks"
-        }
-      ],
-      "test_type": "integration",
-      "status": "active"
-    },
-    {
       "id": "rainbond.vm-restore.accepted-ack-readback",
       "title": "Read back accepted restore and rollback ACK documents after uncertain responses",
       "title_zh": "\u4e0d\u786e\u5b9a\u54cd\u5e94\u540e\u8bfb\u56de\u5df2\u63a5\u53d7\u7684\u6062\u590d\u4e0e\u56de\u6eda ACK \u6587\u6863",
@@ -18301,6 +18282,25 @@
         {
           "path": "worker/util/pod_test.go",
           "selector": "TestDescribePodStatus"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.worker.service-gc-target-only",
+      "title": "Service garbage collection preserves unrelated shells and resources",
+      "title_zh": "\u7ec4\u4ef6\u6e05\u7406\u4ec5\u5220\u9664\u81ea\u8eab\u8d44\u6e90\u4e14\u4fdd\u7559\u65e0\u5173Shell",
+      "interface_type": "workflow",
+      "interface": "Manager.ExecServiceGCTask",
+      "code_paths": [
+        "worker/handle/manager.go",
+        "worker/gc/gc.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/handle/service_gc_test.go",
+          "selector": "TestServiceGCDeletesTargetResourcesWithoutTouchingForeignShells"
         }
       ],
       "test_type": "regression",
