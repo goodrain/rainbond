@@ -98,7 +98,13 @@ func inspectPendingImportReceipt(key, value string, inspect func(string)) bool {
 			parts := strings.Split(image.Name, "/")
 			// Match the legacy parser's one-, two- and three-segment destination
 			// mapping. Unsupported shapes must not be guessed into a safe inventory.
-			if image.Prefix == "" || len(parts) > 3 || parts[len(parts)-1] == "" {
+			if image.Prefix == "" || parts[len(parts)-1] == "" {
+				return false
+			}
+			if len(parts) > 3 && record.Status == "Failure" {
+				continue
+			}
+			if len(parts) > 3 {
 				return false
 			}
 			inspect(strings.TrimSuffix(image.Prefix, "/") + "/" + parts[len(parts)-1])

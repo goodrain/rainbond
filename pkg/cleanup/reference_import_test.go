@@ -109,3 +109,18 @@ func TestMalformedServiceCheckCannotProveEmptyReferences(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectedNestedTarImageNeverInventsRegistryDestination(t *testing.T) {
+	failed := `{"check_status":"Failure","service_info":[{"tar_images":[{"name":"registry.test/a/b/c/app:v1","prefix":"goodrain.me/team"}]}]}`
+	images := []string{}
+	if !inspectImportReceipt("/servicecheck/rejected", failed, func(image string) { images = append(images, image) }) {
+		t.Fatal("legacy parser rejection was treated as an unfinished import")
+	}
+	if len(images) != 0 {
+		t.Fatal("a destination was invented for an image the legacy parser could not tag", images)
+	}
+	succeeded := `{"check_status":"Success","service_info":[{"tar_images":[{"name":"registry.test/a/b/c/app:v1","prefix":"goodrain.me/team"}]}]}`
+	if inspectImportReceipt("/servicecheck/inconsistent", succeeded, func(string) {}) {
+		t.Fatal("unsupported successful import was assumed complete")
+	}
+}
