@@ -28,7 +28,8 @@ PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
-                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py')
+                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py',
+                  'cpython_runtime.py', 'cpython-runtime/cpython-1.19.1-hook.patch', 'cpython-runtime/cpython-1.19.2-hook.patch', 'cpython-runtime/runtime_cache_test.go.txt', 'cpython-runtime/runtime_pip.go.txt', 'cpython-runtime/runtime_pip_test.go.txt', 'cpython-runtime/runtime_sbom.go.txt', 'cpython-runtime/runtime_sbom_test.go.txt', 'python_smoke_scan.py', 'controlled_profile.py', 'controlled_applicability.py', 'setuptools_applicability.py', 'python_runtime_evidence.py', 'runtime_acceptance.py', 'check_python_runtime.py', 'python-runtime/acceptance-contract.json', 'python-runtime/assessment.json', 'python-runtime/controlled-profile-amd64.json.gz', 'python-runtime/controlled-profile-arm64.json.gz', 'python-runtime/normal-contract.json')
 RELEASE = re.compile(r'v\d+\.\d+\.\d+-release')
 DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
 SHA = re.compile(r'[a-f0-9]{40}')
@@ -52,7 +53,8 @@ def preparer_hashes(directory=None):
     result = {}
     for name in PREPARER_FILES:
         path = root / name
-        if path.is_symlink() or not path.is_file():
+        if (not path.is_file() or path.is_symlink()
+                or any(parent.is_symlink() for parent in path.parents if parent != root and root in parent.parents)):
             raise ValueError('preparation source is missing or linked: ' + name)
         result[name] = sha256(path)
     return result

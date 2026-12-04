@@ -18,11 +18,7 @@ import release
 
 
 FORK_GO_SOURCE = 'package pnpminstall\n// Pinned fork implementation reads the declared metadata contract.\n'
-PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json',
-                  'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
-                  'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
-                  'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
-                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py')
+PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json', 'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py', 'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py', 'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py', 'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py', 'cpython_runtime.py', 'cpython-runtime/cpython-1.19.1-hook.patch', 'cpython-runtime/cpython-1.19.2-hook.patch', 'cpython-runtime/runtime_cache_test.go.txt', 'cpython-runtime/runtime_pip.go.txt', 'cpython-runtime/runtime_pip_test.go.txt', 'cpython-runtime/runtime_sbom.go.txt', 'cpython-runtime/runtime_sbom_test.go.txt', 'python_smoke_scan.py', 'controlled_profile.py', 'controlled_applicability.py', 'setuptools_applicability.py', 'python_runtime_evidence.py', 'runtime_acceptance.py', 'check_python_runtime.py', 'python-runtime/acceptance-contract.json', 'python-runtime/assessment.json', 'python-runtime/controlled-profile-amd64.json.gz', 'python-runtime/controlled-profile-arm64.json.gz', 'python-runtime/normal-contract.json')
 KIND_IMAGE = 'docker.io/kindest/node:v1.30.4@sha256:' + 'a' * 64
 
 
@@ -47,7 +43,9 @@ def source_fixture(repo):
     directory = repo / 'hack/cnb-release'
     directory.mkdir(parents=True, exist_ok=True)
     for name in PREPARER_FILES:
-        (directory / name).write_text('fixed preparer ' + name)
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('fixed preparer ' + name)
     return directory
 
 
@@ -488,6 +486,16 @@ class OrchestrationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'changed|stale'):
                     release.verify_prepared(manifest, repo, manifest['release'])
                 network.assert_not_called()
+
+    def test_preparer_capsule_directory_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            directory = source_fixture(root / 'repo')
+            moved = root / 'outside-capsule'
+            (directory / 'cpython-runtime').rename(moved)
+            (directory / 'cpython-runtime').symlink_to(moved, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'linked'):
+                release.preparer_hashes(directory)
 
     def test_prepared_gate_rejects_current_worker_and_preparer_drift_before_http(self):
         for relative in (buildkit_proof.WORKER_FILES[0], 'hack/cnb-release/buildkit_proof.py'):
