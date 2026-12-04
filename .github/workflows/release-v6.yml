@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: goodrain/rainbond-console
-          ref: f097e2929ebc09d9b4b1d29f336104485b8da3aa
+          ref: 68eb3b3420d0ad3e7d23af4e614719b64f780b13
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
