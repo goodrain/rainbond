@@ -1,0 +1,79 @@
+name: read-fixed-native-python-original-sboms
+on:
+  push:
+    branches: [codex/cnb-browser-import-rainbond]
+    paths: [.github/workflows/cnb-runtime-sbom-reader.yml]
+permissions:
+  actions: read
+jobs:
+  read:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-browser-import-rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify exact public artifact identity and source run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 {0}
+        run: |
+          import json,subprocess
+          for identity,name in [(15814216284,'cnb-python-repaired-amd64-1'),(15812434716,'cnb-python-repaired-arm64-1')]:
+              result=subprocess.run(['gh','api','repos/goodrain/rainbond/actions/artifacts/'+str(identity)],check=True,capture_output=True,text=True)
+              value=json.loads(result.stdout);run=value.get('workflow_run',{})
+              if value.get('id')!=identity or value.get('name')!=name or value.get('expired')is not False or run.get('id')!=47275236301 or run.get('head_sha')!='1b86c405a615ab1cf4cef80325893262635458aa' or not 0<value.get('size_in_bytes',0)<32*1024*1024:raise SystemExit('fixed artifact/source identity differs')
+              print(json.dumps({'artifact_id':identity,'source_run':run['id'],'name':name,'bytes':value['size_in_bytes'],'archive_digest':value.get('digest')}))
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-python-repaired-amd64-1
+          repository: goodrain/rainbond
+          run-id: 47275236301
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cnb-runtime-sbom-reader/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-python-repaired-arm64-1
+          repository: goodrain/rainbond
+          run-id: 47275236301
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cnb-runtime-sbom-reader/arm64
+      - name: Read exact eleven original SBOMs and raw Trivy JSON per architecture
+        env:
+          EXPECTED_FILES: '{"amd64":{"artifact_id":15814216284,"name":"cnb-python-repaired-amd64-1","files":{"cold/physical/original-bytes/6125a999a6eb96f10885636b1632c659673c569330a7e172cfa5fc7e8a4fb991":{"sha256":"6125a999a6eb96f10885636b1632c659673c569330a7e172cfa5fc7e8a4fb991","bytes":10125},"cold/physical/original-bytes/983661be1ed4e0216bc9faceceb5ef3fef27cc7052736502f78dc66faa279436":{"sha256":"983661be1ed4e0216bc9faceceb5ef3fef27cc7052736502f78dc66faa279436","bytes":15883},"cold/physical/original-bytes/fa11537002f6d682caf9da43f9846628ab0f55c3df438b5cb74145bb6a8c3b68":{"sha256":"fa11537002f6d682caf9da43f9846628ab0f55c3df438b5cb74145bb6a8c3b68","bytes":16683},"cold/physical/original-bytes/aa971c966c2ecf41beef43831280777e40acbf397e82b922504e69432da5795d":{"sha256":"aa971c966c2ecf41beef43831280777e40acbf397e82b922504e69432da5795d","bytes":625},"cold/physical/original-bytes/eb6fc8a5ffb727669a510bfbcb0351569e0b072c8ce1972f13e80599b7621d9a":{"sha256":"eb6fc8a5ffb727669a510bfbcb0351569e0b072c8ce1972f13e80599b7621d9a","bytes":125613},"cold/physical/original-bytes/036cd5d35c3f8a77f4bdccfa1d9573b7f2db174fb510ce9c6b3e410825f9edff":{"sha256":"036cd5d35c3f8a77f4bdccfa1d9573b7f2db174fb510ce9c6b3e410825f9edff","bytes":187050},"cold/physical/original-bytes/9246b1bf86d4798de2e902cd5a900d5dcc795cecbfb657a07e90bbbb7999ec6c":{"sha256":"9246b1bf86d4798de2e902cd5a900d5dcc795cecbfb657a07e90bbbb7999ec6c","bytes":299405},"cold/physical/original-bytes/26fab3657b0c06ed81df43c456ef4b42fdcc73b76af01fcbbd277b9a50d6fc2b":{"sha256":"26fab3657b0c06ed81df43c456ef4b42fdcc73b76af01fcbbd277b9a50d6fc2b","bytes":412},"cold/physical/original-bytes/1180c47c46b84908537d22fcc15598a3965210ba008c6a7a8bac6d5a6fba19f0":{"sha256":"1180c47c46b84908537d22fcc15598a3965210ba008c6a7a8bac6d5a6fba19f0","bytes":1543},"cold/physical/original-bytes/af4184899441f54b91516f5658c1ba8bc703f917d77913a7349c047466a6999c":{"sha256":"af4184899441f54b91516f5658c1ba8bc703f917d77913a7349c047466a6999c","bytes":5583},"cold/physical/original-bytes/6bd7c8f7086bc6b5934abdffe9259a587e4d43c45d66307170f1df26a43897d5":{"sha256":"6bd7c8f7086bc6b5934abdffe9259a587e4d43c45d66307170f1df26a43897d5","bytes":1027},"cold/trivy-raw.json":{"sha256":"f6717ceaf82e82f89cfa33697e7a739f8361deb496ee3d7c4483ed4124ef59eb","bytes":681280}}},"arm64":{"artifact_id":15812434716,"name":"cnb-python-repaired-arm64-1","files":{"cold/physical/original-bytes/e9bdb02e305d2d62d4673093cc13e3a3fb079fa346ab7a033c7f0d314780afc8":{"sha256":"e9bdb02e305d2d62d4673093cc13e3a3fb079fa346ab7a033c7f0d314780afc8","bytes":10125},"cold/physical/original-bytes/b5e8fbb5f616d7d6ebc0bcd55a09a8211933116823eeb2b33d5d4c84e64ef594":{"sha256":"b5e8fbb5f616d7d6ebc0bcd55a09a8211933116823eeb2b33d5d4c84e64ef594","bytes":15883},"cold/physical/original-bytes/981a6965197580df8ad686d59ffe9ebfb64c76805918dc5e0fed7018012a636f":{"sha256":"981a6965197580df8ad686d59ffe9ebfb64c76805918dc5e0fed7018012a636f","bytes":16685},"cold/physical/original-bytes/aa971c966c2ecf41beef43831280777e40acbf397e82b922504e69432da5795d":{"sha256":"aa971c966c2ecf41beef43831280777e40acbf397e82b922504e69432da5795d","bytes":625},"cold/physical/original-bytes/57c26dbe0b2bd4c94c8cdbdbaab46a9ba8a16ae5a60a969bc647a941f924a8b9":{"sha256":"57c26dbe0b2bd4c94c8cdbdbaab46a9ba8a16ae5a60a969bc647a941f924a8b9","bytes":125613},"cold/physical/original-bytes/8d0f53369df174bc7fd6bccc6c61cdb7619c2c18c4383caa1b1a3495fa4e1586":{"sha256":"8d0f53369df174bc7fd6bccc6c61cdb7619c2c18c4383caa1b1a3495fa4e1586","bytes":187050},"cold/physical/original-bytes/22593893d4dd24b0396d3d14874dade9fdfe571e84b77947fdee7b603e90564c":{"sha256":"22593893d4dd24b0396d3d14874dade9fdfe571e84b77947fdee7b603e90564c","bytes":299406},"cold/physical/original-bytes/26fab3657b0c06ed81df43c456ef4b42fdcc73b76af01fcbbd277b9a50d6fc2b":{"sha256":"26fab3657b0c06ed81df43c456ef4b42fdcc73b76af01fcbbd277b9a50d6fc2b","bytes":412},"cold/physical/original-bytes/1180c47c46b84908537d22fcc15598a3965210ba008c6a7a8bac6d5a6fba19f0":{"sha256":"1180c47c46b84908537d22fcc15598a3965210ba008c6a7a8bac6d5a6fba19f0","bytes":1543},"cold/physical/original-bytes/af4184899441f54b91516f5658c1ba8bc703f917d77913a7349c047466a6999c":{"sha256":"af4184899441f54b91516f5658c1ba8bc703f917d77913a7349c047466a6999c","bytes":5583},"cold/physical/original-bytes/671e231388bb2eccdfa1286680d43e36a517c05cdc953910bc9e375a43aa7b84":{"sha256":"671e231388bb2eccdfa1286680d43e36a517c05cdc953910bc9e375a43aa7b84","bytes":1027},"cold/trivy-raw.json":{"sha256":"581c18314f482fd682bc348a4411f1c9672e2f649a65e57b13e0b1eb4afabc28","bytes":682296}}}}'
+        shell: python3 {0}
+        run: |
+          """Read only exact original SBOM/raw bytes from the two fixed public artifacts."""
+          import base64,gzip,hashlib,json,os,stat
+          from pathlib import Path
+
+          EXPECTED=json.loads(os.environ['EXPECTED_FILES'])
+          ROOT=Path(os.environ['RUNNER_TEMP'])/'cnb-runtime-sbom-reader'
+
+          def read(path,expected):
+              if ROOT not in path.parents:raise ValueError('file escaped the fixed artifact directory')
+              for item in (path,*path.parents):
+                  if item==ROOT.parent:break
+                  if item.is_symlink():raise ValueError('linked artifact evidence rejected')
+              mode=path.stat()
+              if not stat.S_ISREG(mode.st_mode)or mode.st_size!=expected['bytes']or mode.st_size>8*1024*1024:raise ValueError('exact bounded original evidence required')
+              body=path.read_bytes()
+              if hashlib.sha256(body).hexdigest()!=expected['sha256']:raise ValueError('original native evidence bytes changed')
+              json.loads(body)
+              return body
+
+          packets=[]
+          for architecture,entry in EXPECTED.items():
+              files=[]
+              for name,expected in entry['files'].items():
+                  path=Path(name)
+                  if path.is_absolute()or '..'in path.parts or 'auth'in path.parts:raise ValueError('only fixed public original JSON evidence allowed')
+                  body=read(ROOT/architecture/path,expected)
+                  files.append({'path':name,**expected,'base64':base64.b64encode(body).decode()})
+              result={'schema_version':1,'source_run':47275236301,'source_commit':'1b86c405a615ab1cf4cef80325893262635458aa','artifact_id':entry['artifact_id'],'architecture':architecture,'files':files}
+              raw=json.dumps(result,sort_keys=True,separators=(',',':')).encode();encoded=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+              if len(encoded)>480000:raise ValueError('bounded original evidence payload exceeded')
+              parts=[encoded[i:i+60000]for i in range(0,len(encoded),60000)]
+              for index,part in enumerate(parts):packets.append({'label':'PYTHON-ORIGINAL-SBOM-'+architecture,'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw),'part_index':index,'part_count':len(parts),'gzip_base64_part':part})
+          text=''.join('```json\n'+json.dumps(p,sort_keys=True)+'\n```\n\n'for p in packets)
+          if len(text.encode())>1000000:raise ValueError('step summary evidence total exceeds its bound')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write(text)
+          print(json.dumps({'original_native_source':47275236301,'artifact_ids':[e['artifact_id']for e in EXPECTED.values()],'exact_files_per_arch':{a:len(e['files'])for a,e in EXPECTED.items()},'summary_packets':len(packets),'source_or_container_execution':False}))
