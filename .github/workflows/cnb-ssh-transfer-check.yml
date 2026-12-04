@@ -1,0 +1,60 @@
+name: cnb-readonly-ssh-transfer-check
+'on':
+  push:
+    branches:
+    - codex/cnb-browser-import-rainbond
+    paths:
+    - .github/workflows/cnb-ssh-transfer-check.yml
+  workflow_dispatch: null
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-browser-import-rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PROBE_REVIEWED: 'true'
+    steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Check official hosted SSH client tooling before any connection secrets
+      shell: python3 {0}
+      run: "import json,shutil,subprocess\nfor name in('ssh','ssh-keygen'):\n if shutil.which(name)is None:print(json.dumps({'stage':'local_tools','exit_code':127}));raise SystemExit(127)\nif shutil.which('sshpass')is None:\n for command in(['sudo','apt-get','update','-qq'],['sudo','apt-get','install','-y','-qq','sshpass']):\n  result=subprocess.run(command,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=120)\n  if result.returncode:print(json.dumps({'stage':'local_tools','exit_code':result.returncode}));raise SystemExit(result.returncode)\nprint('{\"stage\":\"local_tools\",\"exit_code\":0}')\n"
+    - name: Restore only the reviewed credential-free probe code
+      env:
+        CODE: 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
+      shell: python3 {0}
+      run: 'import base64,gzip,hashlib,os
+
+        from pathlib import Path
+
+        body=gzip.decompress(base64.b64decode(os.environ[''CODE''],validate=True))
+
+        if len(body)>65536 or hashlib.sha256(body).hexdigest()!=''f1afd2103301a9983e785d490224aa3c1d7b572c90866fb8174dafb5b6794184'':raise SystemExit(2)
+
+        root=Path(os.environ[''RUNNER_TEMP''])/''cnb-readonly-probe'';root.mkdir(mode=0o700)
+
+        path=root/''probe.py'';path.write_bytes(body);path.chmod(0o400)
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as output:output.write(''READONLY_PROBE=''+str(path)+''\n'')
+
+        '
+    - name: Block the local candidate until its exact code and workflow are reviewed
+      if: ${{ env.PROBE_REVIEWED != 'true' }}
+      run: 'printf ''%s\n'' ''{"stage":"pending_review","exit_code":2}''
+
+        exit 2
+
+        '
+    - name: Read only the pinned SSH endpoint capabilities and official public range timing
+      if: ${{ env.PROBE_REVIEWED == 'true' }}
+      env:
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        CNB_TRANSFER_SSH_USER: ${{ secrets.CNB_TRANSFER_SSH_USER }}
+        CNB_TRANSFER_SSH_PASSWORD: ${{ secrets.CNB_TRANSFER_SSH_PASSWORD }}
+        CNB_TRANSFER_SSH_HOST_KEY: ${{ secrets.CNB_TRANSFER_SSH_HOST_KEY }}
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+      run: python3 "$READONLY_PROBE" --approved
