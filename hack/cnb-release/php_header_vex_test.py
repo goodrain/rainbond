@@ -77,8 +77,8 @@ class HeaderVexTests(unittest.TestCase):
 
     def test_all_exact_subjects_classify_without_modifying_raw_evidence(self):
         data = vex.load_assessment()
-        self.assertEqual(len(data['cves']), 668)
-        self.assertEqual(len(set(data['cves'])), 668)
+        self.assertEqual(len(data['cves']), 705)
+        self.assertEqual(len(set(data['cves'])), 705)
         for subject in data['subjects']:
             subject, report = fixture(subject); original = copy.deepcopy(report)
             result = vex.classify(subject['image'], subject['architecture'], report,
@@ -159,13 +159,13 @@ class HeaderVexTests(unittest.TestCase):
             with self.assertRaises(ValueError):vex.attest_derived(derived,'amd64',Path(folder)/'evidence')
 
 
-    def test_all_668_findings_keep_raw_severity_and_any_additional_high_stays_blocking(self):
+    def test_all_705_findings_keep_raw_severity_and_any_additional_high_stays_blocking(self):
         subject, report = fixture()
         base = report['Results'][0]['Vulnerabilities'][0]
         report['Results'][0]['Vulnerabilities'] = [{**base, 'VulnerabilityID': cve} for cve in vex.load_assessment()['cves']]
         report['Results'][0]['Vulnerabilities'].append({**base, 'PkgName': 'github.com/blakesmith/ar', 'VulnerabilityID': 'GHSA-8r27-mm5g-38ww'})
         result = vex.classify(subject['image'], 'amd64', report, resolved_child_digest=subject['child_digest'])
-        self.assertEqual(len(result['vex']['statements']), 668)
+        self.assertEqual(len(result['vex']['statements']), 705)
         self.assertEqual(len(result['blocking']), 1)
         self.assertEqual(result['raw_report'], report)
         self.assertTrue(all(d['original_severity'] == 'CRITICAL' for d in result['dispositions']))
@@ -218,6 +218,65 @@ class HeaderVexTests(unittest.TestCase):
             vex.classify(tagged.replace(subject['image_digest'],'sha256:'+'a'*64),'amd64',report,resolved_child_digest=subject['child_digest'])
         self.assertEqual(vex.canonical_reference('127.0.0.1:12345/cnb/php:app@sha256:'+'a'*64),
                          '127.0.0.1:12345/cnb/php@sha256:'+'a'*64)
+
+
+
+
+class SupplementalHeaderReviewTests(unittest.TestCase):
+    def test_only_reviewed_added_records_keep_their_own_primary_commit_and_original_sha(self):
+        data = vex.load_assessment()
+        self.assertEqual(set(data['cna_records']), set(data['cves']))
+        self.assertEqual(data['original_cna_source_commit'], '406c73b0727cf411e07868184b3f9cf70430cca6')
+        self.assertEqual(set(data['cna_source_commits']), {'406c73b0727cf411e07868184b3f9cf70430cca6', '4ee8bb7f4b522eace3d7dccd55ccef0e84bcb2e6'})
+        groups = {commit: 0 for commit in data['cna_source_commits']}
+        added = {}
+        for cve, record in data['cna_records'].items():
+            self.assertIn(record['source_commit'], groups)
+            self.assertEqual(record['state'], 'PUBLISHED')
+            self.assertRegex(record['record_sha256'], r'^[a-f0-9]{64}$')
+            self.assertIn('/' + record['source_commit'] + '/', record['source_url'])
+            self.assertTrue(record['source_url'].endswith('/' + cve + '.json'))
+            groups[record['source_commit']] += 1
+            if record['source_commit'] == '4ee8bb7f4b522eace3d7dccd55ccef0e84bcb2e6':
+                added[cve] = {key: record[key] for key in ('record_sha256', 'program_files')}
+        self.assertEqual(groups, {'406c73b0727cf411e07868184b3f9cf70430cca6': 668, '4ee8bb7f4b522eace3d7dccd55ccef0e84bcb2e6': 37})
+        self.assertEqual(hashlib.sha256(vex._canonical(added)).hexdigest(), '2a3715f293a7a42ddbf5458150053c279e03748c6277c9e2239ec30eb2ffd34d')
+        self.assertEqual(data['reviewed_supplement']['assessment_sha256'], '472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef')
+        self.assertEqual(data['evidence_files']['supplementary/assessment.json'], '472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef')
+        self.assertEqual(data['evidence_manifest_sha256'], hashlib.sha256(vex._canonical(data['evidence_files'])).hexdigest())
+
+    def test_new_review_keeps_original_subjects_and_every_package_fingerprint(self):
+        self.assertEqual(hashlib.sha256(vex._canonical(vex.load_assessment()['subjects'])).hexdigest(), '6a48af4d1fb83ec81ed4735aaee0fbd3a9f65b7ac3869e4c55321345da00538c')
+
+    def test_newly_reviewed_exact_cve_is_classified_without_changing_any_raw_finding(self):
+        for subject in vex.load_assessment()['subjects']:
+            subject, report = fixture(subject)
+            report['Results'][0]['Vulnerabilities'][0]['VulnerabilityID'] = 'CVE-2026-139801'
+            original = copy.deepcopy(report)
+            result = vex.classify(subject['image'], subject['architecture'], report, resolved_child_digest=subject['child_digest'])
+            self.assertEqual(result['blocking'], [])
+            self.assertEqual(result['dispositions'][0]['original_severity'], 'CRITICAL')
+            self.assertEqual(result['dispositions'][0]['status'], 'not_affected')
+            self.assertEqual(result['raw_report'], original)
+            self.assertEqual(report, original)
+
+    def test_reviewed_cve_other_package_or_future_high_still_blocks(self):
+        subject, report = fixture()
+        finding = report['Results'][0]['Vulnerabilities'][0]
+        finding['VulnerabilityID'] = 'CVE-2026-139801'
+        for key, value in (('VulnerabilityID', 'CVE-2099-123456'), ('PkgName', 'linux-image-generic'),
+                           ('InstalledVersion', 'unreviewed'), ('PkgIdentifier', {'PURL': subject['package_purl'].replace('amd64', 'arm64')})):
+            with self.subTest(key=key):
+                wrong = copy.deepcopy(report); wrong['Results'][0]['Vulnerabilities'][0][key] = value
+                result = vex.classify(subject['image'], subject['architecture'], wrong, resolved_child_digest=subject['child_digest'])
+                self.assertEqual(len(result['blocking']), 1)
+                self.assertEqual(result['vex']['statements'], [])
+        report['Results'][0]['Vulnerabilities'] = []
+        report['Results'].append({'Target': 'unit-go-binary', 'Class': 'lang-pkgs', 'Type': 'gobinary',
+                                  'Vulnerabilities': [{**finding, 'PkgName': 'stdlib'}]})
+        result = vex.classify(subject['image'], subject['architecture'], report, resolved_child_digest=subject['child_digest'])
+        self.assertEqual(len(result['blocking']), 1)
+        self.assertEqual(result['vex']['statements'], [])
 
 
 if __name__ == '__main__':unittest.main()
