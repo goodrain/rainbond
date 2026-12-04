@@ -14,6 +14,7 @@ from pathlib import Path
 import php_header_vex
 import php_smoke_scan
 import noble_header_vex
+import python_smoke_scan
 
 PHP_COMPOSER_JSON = '{"name":"rainbond/php-security-smoke","require":{}}\n'
 # Composer 2.11.3 Locker::getContentHash parses empty objects as arrays, sorts
@@ -149,6 +150,7 @@ def select_fixtures(manifest, architecture):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', required=True)
+    parser.add_argument('--lock', help='immutable source lock required for controlled Python runtime acceptance')
     parser.add_argument('--architecture', choices=['amd64', 'arm64'], required=True)
     parser.add_argument('--scanner', required=True, help='digest-pinned scanner from the dependency lock')
     args = parser.parse_args()
@@ -174,9 +176,18 @@ def main():
                 result = php_smoke_scan.scan_application(args.scanner, image, args.architecture,
                                                         evidence / ('application-php-' + args.architecture))
                 _header_scan_result(result)
+            elif name == 'python':
+                evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
+                python_smoke_scan.scan_application(args.scanner, image, args.architecture, manifest,
+                    args.lock or Path(args.manifest).resolve().parent / 'lock.json',
+                    evidence / ('application-python-' + args.architecture))
             else:
                 scan_image(args.scanner, image, args.architecture)
-            if name in ('nginx', 'php'):
+            if name == 'python':
+                # The controlled verifier has already run the exact scanned config
+                # with seven checks, including the unchanged default application.
+                pass
+            elif name in ('nginx', 'php'):
                 verify_http(image, args.architecture)
             else:
                 result = subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/' + args.architecture, image], text=True, capture_output=True, check=True)

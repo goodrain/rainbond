@@ -213,6 +213,7 @@ jobs:
         run: python3 hack/cnb-release/registry_auth.py --lock hack/cnb-release/lock.json --clients docker skopeo --authfile "$REGISTRY_AUTH_FILE"
       - name: Build immutable images and inventory only
         env:
+          GH_TOKEN: ${{ github.token }}
           BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
         run: |
           set -euo pipefail

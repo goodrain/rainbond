@@ -20,6 +20,7 @@ import ssl
 import tarfile
 import tempfile
 import tomllib
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, unquote, urlsplit, urlunsplit
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -540,6 +541,31 @@ class _HashingReader:
         return chunk
 
 
+def _apache_archive(artifact):
+    """Select only the same declared Tomcat/TomEE file in the official archive."""
+    parsed = _uri(artifact["uri"])
+    path = _path(artifact["path"])
+    _checksums(artifact)
+    if (parsed.hostname not in ("downloads.apache.org", "dlcdn.apache.org")
+            or parsed.netloc != parsed.hostname or parsed.path != "/" + path):
+        return None
+    version = artifact.get("version", "")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version):
+        return None
+    if artifact.get("id") == "tomcat":
+        expected = "tomcat/tomcat-" + version.split(".")[0] + "/v" + version + "/bin/apache-tomcat-" + version + ".tar.gz"
+    elif artifact.get("id") in ("tomee-microprofile", "tomee-plume", "tomee-plus", "tomee-webprofile"):
+        flavor = artifact["id"].removeprefix("tomee-")
+        expected = "tomee/tomee-" + version + "/apache-tomee-" + version + "-" + flavor + ".tar.gz"
+    else:
+        return None
+    if path != expected:
+        return None
+    url = "https://archive.apache.org/dist/" + path
+    _uri(url)
+    return url
+
+
 def download_artifacts(manifest, destination, mirror_base=None, *, opener=None, timeout=60):
     """Download to original URI paths and atomically expose only verified files.
 
@@ -576,7 +602,15 @@ def download_artifacts(manifest, destination, mirror_base=None, *, opener=None, 
             with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".cnb-download-", delete=False) as output:
                 temporary = Path(output.name)
                 digests = {algorithm: hashlib.new(algorithm) for algorithm in set(expected) | {"sha256"}}
-                with open_resource(Request(url, headers={"User-Agent": "rainbond-cnb-release/1"}), timeout=timeout) as response:
+                try:
+                    response = open_resource(Request(url, headers={"User-Agent": "rainbond-cnb-release/1"}), timeout=timeout)
+                except HTTPError as error:
+                    archive = _apache_archive(artifact) if mirror_base is None and error.code == 404 and url == artifact["uri"] else None
+                    if archive is None:
+                        raise
+                    error.close()
+                    response = open_resource(Request(archive, headers={"User-Agent": "rainbond-cnb-release/1"}), timeout=timeout)
+                with response:
                     for chunk in iter(lambda: response.read(1024 * 1024), b""):
                         output.write(chunk)
                         for digest in digests.values():

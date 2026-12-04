@@ -55,6 +55,14 @@ storage quotas. Only public PHP scan JSON and its exact applicability evidence
 use a small Actions artifact retained for three days. No self-hosted machine or
 paid larger runner is required.
 
+The locked crane client writes the complete OCI layout without converting
+Docker manifest lists into OCI indexes. Every original manifest digest, native
+image config, attestation and reachable blob remains intact. Archive generation
+checks every blob's SHA256 and size, retains the original import names, and
+streams deterministic gzip/tar output while deleting consumed temporary blobs.
+The archive client uses a dedicated Docker configuration; credential values are
+removed from its child environment.
+
 BuildKit resolution selects the latest official stable release within the
 explicit range `>=0.35.1, <1.0.0`. A new 0.x minor still has to pass both native
 engine and strict scan gates; an unknown 1.x requires compatibility review. The

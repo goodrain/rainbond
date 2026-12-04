@@ -21,13 +21,15 @@ import buildkit_proof
 import buildkit_repair
 import php_repair
 import noble_repair
+import oci_archive
 
 HERE = Path(__file__).resolve().parent
 PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json',
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
-                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json')
+                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py',
+                  'cpython_runtime.py', 'cpython-runtime/cpython-1.19.1-hook.patch', 'cpython-runtime/cpython-1.19.2-hook.patch', 'cpython-runtime/runtime_cache_test.go.txt', 'cpython-runtime/runtime_pip.go.txt', 'cpython-runtime/runtime_pip_test.go.txt', 'cpython-runtime/runtime_sbom.go.txt', 'cpython-runtime/runtime_sbom_test.go.txt', 'python_smoke_scan.py', 'controlled_profile.py', 'controlled_applicability.py', 'setuptools_applicability.py', 'python_runtime_evidence.py', 'runtime_acceptance.py', 'check_python_runtime.py', 'python-runtime/acceptance-contract.json', 'python-runtime/assessment.json', 'python-runtime/controlled-profile-amd64.json.gz', 'python-runtime/controlled-profile-arm64.json.gz', 'python-runtime/normal-contract.json')
 RELEASE = re.compile(r'v\d+\.\d+\.\d+-release')
 DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
 SHA = re.compile(r'[a-f0-9]{40}')
@@ -51,7 +53,8 @@ def preparer_hashes(directory=None):
     result = {}
     for name in PREPARER_FILES:
         path = root / name
-        if path.is_symlink() or not path.is_file():
+        if (not path.is_file() or path.is_symlink()
+                or any(parent.is_symlink() for parent in path.parents if parent != root and root in parent.parents)):
             raise ValueError('preparation source is missing or linked: ' + name)
         result[name] = sha256(path)
     return result
@@ -887,50 +890,22 @@ def require_new_image(target):
 
 
 def archive_images(images, output):
-    # Skopeo's docker transport rejects tag+digest references. Its source is
-    # canonical repo@digest; the OCI consumer name retains the original tag.
+    # Preserve Docker manifest lists as well as OCI indexes verbatim. Skopeo's
+    # OCI destination converts Docker lists and conflicts with preserve-digests.
     if not isinstance(images, dict) or not images:
         raise ValueError('image archive requires nonempty digest-pinned inputs')
-    references = []
-    for _, image in sorted(images.items()):
-        if not isinstance(image, str) or image.count('@') != 1:
+    for image in images.values():
+        if not isinstance(image, str) or image.count('@') != 1 or not DIGEST.fullmatch(image.rsplit('@', 1)[1]):
             raise ValueError('image archive input must be pinned by SHA256 digest')
-        reference, checksum = image.rsplit('@', 1)
-        if not reference or not DIGEST.fullmatch(checksum):
-            raise ValueError('image archive input must be pinned by SHA256 digest')
-        repository = reference
-        if reference.rfind(':') > reference.rfind('/'):
-            repository = reference.rsplit(':', 1)[0]
-        if not repository:
-            raise ValueError('image archive input has no repository')
-        references.append((reference, repository + '@' + checksum))
-    # The OCI layout preserves all blobs and fixed digests for containerd.
-    with tempfile.TemporaryDirectory() as tmp:
-        layout = Path(tmp) / 'oci'
-        for reference, source in references:
-            run(['skopeo', 'copy', '--all', '--preserve-digests',
-                 'docker://' + source, f'oci:{layout}:{reference}'])
-        # containerd reads io.containerd.image.name; keep the original names and
-        # index digests so mixed-architecture registries cannot overwrite a tag
-        # with the other architecture's child manifest.
-        index = json.loads((layout / 'index.json').read_text())
-        for descriptor in index['manifests']:
-            annotations = descriptor.setdefault('annotations', {})
-            annotations['io.containerd.image.name'] = annotations['org.opencontainers.image.ref.name']
-        write_json(layout / 'index.json', index)
-        with open(output, 'wb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0) as compressed:
-            with tarfile.open(fileobj=compressed, mode='w') as out:
-                for path in sorted(layout.rglob('*')):
-                    if path.is_file():
-                        entry = out.gettarinfo(path, arcname=str(path.relative_to(layout)))
-                        entry.uid = entry.gid = entry.mtime = 0
-                        entry.uname = entry.gname = ''
-                        with open(path, 'rb') as stream:
-                            out.addfile(entry, stream)
-                        # This is a private temporary layout. Release each blob
-                        # as soon as it is archived, avoiding a full second copy
-                        # on standard hosted runners.
-                        path.unlink()
+    output = Path(output)
+    if output.exists() or output.is_symlink():
+        raise ValueError('image archive output must be fresh')
+    # Normalize the host's standard temporary-directory alias, while refusing
+    # an existing output or a link at the destination itself.
+    destination = output.parent.resolve() / output.name
+    architectures = {name: image_architectures(image) for name, image in images.items()}
+    registry_environment = {'DOCKER_CONFIG': os.environ['DOCKER_CONFIG']} if os.environ.get('DOCKER_CONFIG') else None
+    oci_archive.archive(images, architectures, destination, registry_environment=registry_environment)
 
 
 def _locked_pnpm_dependency(pnpm):

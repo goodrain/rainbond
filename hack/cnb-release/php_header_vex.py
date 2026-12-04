@@ -13,7 +13,7 @@ import tarfile
 from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
-ASSESSMENT_SHA256 = '1155b85d02d6c0bda6a50d14e17fb0c3829d10c9b0e72847f61140143903c126'
+ASSESSMENT_SHA256 = '551b999009225a0d9871313f56142e053dcc5e809e8807f6657b0cd1074a93b8'
 PINNED = re.compile(r'[a-z0-9][a-z0-9./_:-]*@sha256:[0-9a-f]{64}')
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 _SEAL = object()

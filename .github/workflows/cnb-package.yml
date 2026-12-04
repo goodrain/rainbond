@@ -27,7 +27,7 @@ jobs:
   package:
     runs-on: ubuntu-24.04
     environment: cnb-release
-    timeout-minutes: 180
+    timeout-minutes: 360
     outputs:
       payload: ${{ steps.payload.outputs.payload }}
     steps:
@@ -40,6 +40,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Restore fixed lock and image inventory
+        id: restore
         env:
           LOCK: ${{ inputs.lock }}
           MANIFEST: ${{ inputs.manifest }}
@@ -50,11 +51,26 @@ jobs:
           case "$KIND/$ARCHITECTURE" in dependencies/amd64|dependencies/arm64|images/all) ;; *) exit 1 ;; esac
           CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/lock.json"
           CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/base-manifest.json"
-          echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/cnb-registry.json" >> "$GITHUB_ENV"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-package-docker" >> "$GITHUB_ENV"
           echo "TOSUTIL_CONFIG=$RUNNER_TEMP/cnb-package-tos.config" >> "$GITHUB_ENV"
+          install -d -m700 "$RUNNER_TEMP/cnb-package-docker"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/cnb-package-docker/config.json"
+          chmod 600 "$RUNNER_TEMP/cnb-package-docker/config.json"
+          python3 - <<'PY'
+          import json, os, re
+          lock = json.load(open(os.environ['RUNNER_TEMP'] + '/lock.json'))
+          if not re.fullmatch(r'\d+\.\d+\.\d+', lock['go_version']):
+              raise SystemExit('archive tools require the original stable locked Go version')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('go=' + lock['go_version'] + '\n')
+          PY
+      - uses: actions/setup-go@v5
+        if: inputs.kind == 'images'
+        with:
+          go-version: ${{ steps.restore.outputs.go }}
       - name: Install OCI archive tooling
         if: inputs.kind == 'images'
-        run: sudo apt-get update -qq && sudo apt-get install -y skopeo
+        run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane
       - name: Authenticate OCI archive reads
         if: inputs.kind == 'images'
         env:
@@ -62,7 +78,7 @@ jobs:
           CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --clients skopeo --authfile "$REGISTRY_AUTH_FILE" --optional
+        run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --clients docker --optional
       - name: Install checksum-pinned TOS client
         env:
           TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
@@ -100,4 +116,4 @@ jobs:
         run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/part.json"
       - name: Remove temporary credentials
         if: always()
-        run: rm -f "$RUNNER_TEMP/cnb-package-tos.config" "$RUNNER_TEMP/cnb-registry.json"
+        run: rm -f "$RUNNER_TEMP/cnb-package-tos.config" "$RUNNER_TEMP/cnb-package-docker/config.json"
