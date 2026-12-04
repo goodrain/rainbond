@@ -3981,6 +3981,64 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-runtime.retired-selection-default",
+      "title": "Resolve retired CNB selections to an available allowed default",
+      "title_zh": "\u9000\u5f79\u6784\u5efa\u7248\u672c\u81ea\u52a8\u4f7f\u7528\u53ef\u7528\u4e14\u5141\u8bb8\u7684\u5f53\u524d\u9ed8\u8ba4\u503c",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb.applyVersionPolicy",
+      "code_paths": [
+        "builder/build/cnb/version_policy.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestRetiredConfiguredVersionUsesCurrentDefaultAndRecordsActualRuntime"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestCanonicalRuntimeSelectionWinsOverStaleLegacyAliases"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestSupportedVersionForbiddenByPolicyDoesNotFallBack"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestRetiredVersionRequiresAnActualAllowedDeclaredDefault"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestRetiredPHPVersionCannotBypassUnsupportedArchitecture"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestRetiredGoSelectionManagedCurrentInventory"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestRetiredNodeSelectionUsesDeclaredPolicyDefaultWithoutRelaxingProjectParser"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestBuilderBuildUsesResolvedVersionInJobRuntimeAliasesAndUserLog"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestRuntimeNormalizationIsNotLoggedAsRetirement"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestRetiredVersionCannotInventDefaultFromInventoryWithoutOne"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go",
+          "selector": "TestCombinedNodeCNBTypeUsesTheSameInventoryAndPolicy"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-version.extract-major",
       "title": "Extract major version from CNB spec",
       "title_zh": "\u4ece CNB \u7248\u672c\u8868\u8fbe\u5f0f\u63d0\u53d6\u4e3b\u7248\u672c",
