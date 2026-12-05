@@ -51,3 +51,18 @@ jobs:
                   raw=json.dumps(record,sort_keys=True)
                   print('NATIVE-HEADER-INHERITANCE: '+raw)
                   with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\n'+raw+'\n```\n')
+      - name: Export only original raw scan and classification bytes in bounded public evidence frames
+        shell: python3 {0}
+        run: |
+          import base64,gzip,hashlib,json,os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'native-evidence'
+          for path in sorted(root.rglob('*.json')):
+              if path.name not in ('classification.json','trivy-raw.json'):continue
+              if path.is_symlink() or any(p.is_symlink()for p in path.parents) or path.stat().st_size>64*1024*1024:raise SystemExit('unsafe original scan evidence')
+              raw=path.read_bytes();encoded=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+              chunks=[encoded[i:i+20000]for i in range(0,len(encoded),20000)]
+              for i,chunk in enumerate(chunks):
+                  frame={'schema_version':1,'path':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw),'codec':'gzip-base64','part':i,'parts':len(chunks),'body':chunk,'source_run':47501084326,'source_sha':'61f7ab334383137574d38b6628b4bde252328fed'}
+                  transport=json.dumps(frame,sort_keys=True,separators=(',',':')).encode().hex().translate(str.maketrans('0123456789abcdef','ABCDEFGHIJKLMNOP'))
+                  print('CNB-EVIDENCE-AP: '+transport,flush=True)
