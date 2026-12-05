@@ -1,0 +1,77 @@
+{
+  "records": [
+    {
+      "implementation": "upstream",
+      "interface": "API",
+      "matches": true,
+      "exit_code": 0,
+      "stdout": "{\"resolved\":true,\"integrity\":\"sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA==\",\"marker\":\"ordinary-A\\n\"}\n",
+      "stderr": "",
+      "marker": "ordinary-A\n"
+    },
+    {
+      "implementation": "upstream",
+      "interface": "API",
+      "matches": false,
+      "exit_code": 1,
+      "stdout": "{\"resolved\":false,\"code\":\"EINTEGRITY\",\"message\":\"sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA== integrity checksum failed when using sha512: wanted sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA== but go\"}\n",
+      "stderr": "",
+      "marker": "ordinary-B\n"
+    },
+    {
+      "implementation": "upstream",
+      "interface": "CLI-ci",
+      "matches": true,
+      "exit_code": 0,
+      "stdout": "\nadded 1 package in 283ms\n",
+      "stderr": "",
+      "marker": "ordinary-A\n"
+    },
+    {
+      "implementation": "upstream",
+      "interface": "CLI-ci",
+      "matches": false,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "ems to be corrupted. Trying again.\nnpm warn tarball tarball data for cnb-ordinary-local-fixture@file:/home/runner/work/_temp/vendor-port3/checks/local/upstream-CLI-ci-different/fixture.tgz (sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA==) seems to be corrupted. Trying again.\nnpm error code EINTEGRITY\nnpm error sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA== integrity checksum failed when using sha512: wanted sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA== but got sha512-MhwsYPq6T6BKU0EY8akceQWYcIcybqAO3ZgG6fh2q0lT7JEbFuRqD7XfTPR5UrNHaK6tg0XavV/6xPOSHYfBCQ==. (195 bytes)\nnpm error A complete log of this run can be found in: /home/runner/work/_temp/vendor-port3/checks/local/upstream-CLI-ci-different/cache/_logs/2026-12-05T23_11_22_161Z-debug-0.log\n",
+      "marker": null
+    },
+    {
+      "implementation": "vendor",
+      "interface": "API",
+      "matches": true,
+      "exit_code": 0,
+      "stdout": "{\"resolved\":true,\"integrity\":\"sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA==\",\"marker\":\"ordinary-A\\n\"}\n",
+      "stderr": "",
+      "marker": "ordinary-A\n"
+    },
+    {
+      "implementation": "vendor",
+      "interface": "API",
+      "matches": false,
+      "exit_code": 1,
+      "stdout": "{\"resolved\":false,\"code\":\"EINTEGRITY\",\"message\":\"sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA== integrity checksum failed when using sha512: wanted sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA== but go\"}\n",
+      "stderr": "",
+      "marker": null
+    },
+    {
+      "implementation": "vendor",
+      "interface": "CLI-ci",
+      "matches": true,
+      "exit_code": 0,
+      "stdout": "\nadded 1 package in 304ms\n",
+      "stderr": "npm warn tar ENOENT: no such file or directory, stat '/home/runner/work/_temp/vendor-port3/checks/local/vendor-CLI-ci-matching/cache/_cacache/content-v2/sha512/c1/05/68ca27cb5257fc634137cf7ccfad172c42edb53e42c83aff82538a126d59b3a180cd46a353426cb81d09e0c46c65c72bf60a5a766af893c71c3e79ed3138'\n",
+      "marker": "ordinary-A\n"
+    },
+    {
+      "implementation": "vendor",
+      "interface": "CLI-ci",
+      "matches": false,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "HaK6tg0XavV/6xPOSHYfBCQ==. (195 bytes)\nnpm warn tarball tarball data for cnb-ordinary-local-fixture@file:/home/runner/work/_temp/vendor-port3/checks/local/vendor-CLI-ci-different/fixture.tgz (sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA==) seems to be corrupted. Trying again.\nnpm error code EINTEGRITY\nnpm error sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA== integrity checksum failed when using sha512: wanted sha512-wQVoyifLUlf8Y0E3z3zPrRcsQu21PkLIOv+CU4oSbVmzoYDNRqNTQmy4HQngxGxlxyv2Clp2aviTxxw+ee0xOA== but got sha512-MhwsYPq6T6BKU0EY8akceQWYcIcybqAO3ZgG6fh2q0lT7JEbFuRqD7XfTPR5UrNHaK6tg0XavV/6xPOSHYfBCQ==. (195 bytes)\nnpm error A complete log of this run can be found in: /home/runner/work/_temp/vendor-port3/checks/local/vendor-CLI-ci-different/cache/_logs/2026-12-05T23_11_23_300Z-debug-0.log\n",
+      "marker": null
+    }
+  ],
+  "scope": "Only two tiny well-formed harmless local npm packages; distinct empty config/private cache; lifecycle scripts and network disabled"
+}

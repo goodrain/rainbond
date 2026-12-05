@@ -1,0 +1,165 @@
+{
+  "attempt": "1",
+  "files": {
+    "amd64/RESULT.json": {
+      "bytes": 461,
+      "sha256": "c66036e0d94a1a94c78c7d8b3e99ccc3a1973f43b50f706bfdfd4223e1fd915d"
+    },
+    "amd64/checks-stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "amd64/checks-stdout.log": {
+      "bytes": 433,
+      "sha256": "457cb5dcb8a3a3c3a140eca2e00bec38da10a3c02a5275c95eac3d9538235748"
+    },
+    "amd64/evidence/integration.json": {
+      "bytes": 11955,
+      "sha256": "7c08161146032a948167b96a5406c01258683c35025a8868b38ee466572dcf5f"
+    },
+    "amd64/http.json": {
+      "bytes": 7617,
+      "sha256": "5c05d1da2cbf4dea4bc1842b2f3af02ae82ca3713a64f0df9cd99c83889f6679"
+    },
+    "amd64/local.json": {
+      "bytes": 4786,
+      "sha256": "fbdd05a53f1a741b70cbd43fc76aa7f32da39f6308ca82808aa2a646c926324a"
+    },
+    "amd64/receipt.json": {
+      "bytes": 872,
+      "sha256": "c81a9c70e8b3d0d16f062a46d521e3da4350642e6ec1d6688047524f0107a0bc"
+    },
+    "amd64/stock-classification.json": {
+      "bytes": 45362,
+      "sha256": "70cccec0fc2155d94a0fd5983a0f0b5ff5f810ebb42a6f3f192531f86d85892f"
+    },
+    "amd64/stock-scanner.log": {
+      "bytes": 3793,
+      "sha256": "ff47eb620ae6b91d8eea014db84946e4f9f0f999d253a0f17cbfbee3da41d6bb"
+    },
+    "amd64/stock-trivy-raw.json": {
+      "bytes": 122409,
+      "sha256": "1121f1131063056abe0ab1e1e155298f665d050b0a83a74a8f97d0517fb9b5af"
+    },
+    "amd64/vendor-classification.json": {
+      "bytes": 153,
+      "sha256": "d97e2ac38dbb97c0321ebdb2a95ce21c1b60b0e9a8a2aaccd70a01d9b9c372f9"
+    },
+    "amd64/vendor-scanner.log": {
+      "bytes": 199,
+      "sha256": "44d909145f62bf33769dd45d8ffd3aea69e53fd663827b2a18a6e7fb86ded19f"
+    },
+    "amd64/vendor-trivy-raw.json": {
+      "bytes": 73690,
+      "sha256": "7ef7a1d291c83fad0519a5caa6d098e673fd130f36a986abff00ea65c87f29ad"
+    },
+    "arm64/RESULT.json": {
+      "bytes": 463,
+      "sha256": "c2820c01b53ccde6381f69a676b94c6e707086386384d53e1f6fec6af9374d21"
+    },
+    "arm64/checks-stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "arm64/checks-stdout.log": {
+      "bytes": 435,
+      "sha256": "1a0b4e6951be5582b3a522fe75b3ec3aa06d26dad1efeb3ba62df6061e1c13c4"
+    },
+    "arm64/evidence/integration.json": {
+      "bytes": 11969,
+      "sha256": "32e931250b4b86faf166cc7620e44fd7e13e2760a3614b934d8bbbc53c578f53"
+    },
+    "arm64/http.json": {
+      "bytes": 7617,
+      "sha256": "a4c79c23596694035fa42662bfe03c6b146efddf588a9a7511abed4e7ee91f9c"
+    },
+    "arm64/local.json": {
+      "bytes": 4786,
+      "sha256": "f898dae2a937e5ee5cd6d9732d697f7b8b6eeb90e6069057a0715f682d8e0ec3"
+    },
+    "arm64/receipt.json": {
+      "bytes": 872,
+      "sha256": "e4e9cfd6cff690ef36507311460b0da9332daabab91f2bf32b42338cb36f50ad"
+    },
+    "arm64/stock-classification.json": {
+      "bytes": 45362,
+      "sha256": "0f0eda46d1c9ec8c22c84d2f867fdaa30dde8e5ae949c648e0c55d6001cbf369"
+    },
+    "arm64/stock-scanner.log": {
+      "bytes": 3860,
+      "sha256": "3a7fc0ed90920dd42e0522cf8e3d3f04ccc1652a56e0dd16335224f9f3a0aee4"
+    },
+    "arm64/stock-trivy-raw.json": {
+      "bytes": 122409,
+      "sha256": "3e4f096cf60fa7f9869b9b41044b2995cfe8a478f7955695fac7986080cd7b84"
+    },
+    "arm64/vendor-classification.json": {
+      "bytes": 153,
+      "sha256": "b88bc0a1ef917af43be42dee0c708e8edea3f1f462ad9449acafb87f86cf9554"
+    },
+    "arm64/vendor-scanner.log": {
+      "bytes": 199,
+      "sha256": "10db2faa6341bb386aa3341e95d6dfc5beb7208b00ed771880e2f8a77064186a"
+    },
+    "arm64/vendor-trivy-raw.json": {
+      "bytes": 73690,
+      "sha256": "f90c3fb39084da9ac61ec963df2efdb76925bef1c67b4d5493697001d03dfddc"
+    }
+  },
+  "kind": "controlled-native-port3-benign-and-component-scan-evidence",
+  "native_ready": false,
+  "run_id": "47581032168",
+  "schema_version": 1,
+  "source_sha": "157bcef436165e1f6eae24ebf5fcf414e673c335",
+  "summaries": {
+    "amd64": {
+      "actual_node_sha256": "20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7",
+      "architecture": "amd64",
+      "attempt": "1",
+      "component_scan_counts": {
+        "stock": 19,
+        "vendor": 0
+      },
+      "component_validation_passed": true,
+      "full_native_ready": false,
+      "inventory_files": 2221,
+      "kind": "controlled-native-port3-validation",
+      "kit_sha256": "eaa1e3f6eeec301a665270f4607b74e6e10ce8853723a0ceab70b1dc038102fe",
+      "ordinary_checksum_cases": 16,
+      "ordinary_cli_cases": 20,
+      "ordinary_cli_exit_code": 0,
+      "run_id": "47581032168",
+      "sdk_bytes": 32290768,
+      "sdk_sha256": "2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369",
+      "security_approved": false,
+      "source_sha": "157bcef436165e1f6eae24ebf5fcf414e673c335",
+      "stage": "completed",
+      "vendor_archive_sha256": "36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972"
+    },
+    "arm64": {
+      "actual_node_sha256": "ebaf02f4cae1bc12b64920702fb2eb6691d96345438f4732505d6c0105c52580",
+      "architecture": "arm64",
+      "attempt": "1",
+      "component_scan_counts": {
+        "stock": 19,
+        "vendor": 0
+      },
+      "component_validation_passed": true,
+      "full_native_ready": false,
+      "inventory_files": 2221,
+      "kind": "controlled-native-port3-validation",
+      "kit_sha256": "eaa1e3f6eeec301a665270f4607b74e6e10ce8853723a0ceab70b1dc038102fe",
+      "ordinary_checksum_cases": 16,
+      "ordinary_cli_cases": 20,
+      "ordinary_cli_exit_code": 0,
+      "run_id": "47581032168",
+      "sdk_bytes": 31143308,
+      "sdk_sha256": "2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b",
+      "security_approved": false,
+      "source_sha": "157bcef436165e1f6eae24ebf5fcf414e673c335",
+      "stage": "completed",
+      "vendor_archive_sha256": "36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972"
+    }
+  },
+  "test_only": true
+}

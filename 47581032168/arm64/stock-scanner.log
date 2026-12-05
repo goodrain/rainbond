@@ -1,0 +1,27 @@
+Unable to find image 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36' locally
+docker.io/aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36: Pulling from aquasec/trivy
+d3531b7a4f21: Pulling fs layer
+a8ab725f95b4: Pulling fs layer
+faff23e638de: Pulling fs layer
+f621caeee3fa: Pulling fs layer
+f621caeee3fa: Waiting
+d3531b7a4f21: Verifying Checksum
+d3531b7a4f21: Download complete
+d3531b7a4f21: Pull complete
+a8ab725f95b4: Verifying Checksum
+a8ab725f95b4: Download complete
+f621caeee3fa: Download complete
+faff23e638de: Verifying Checksum
+faff23e638de: Download complete
+a8ab725f95b4: Pull complete
+faff23e638de: Pull complete
+f621caeee3fa: Pull complete
+Digest: sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+Status: Downloaded newer image for aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+2026-12-05T23:11:43Z	INFO	[vulndb] Need to update DB
+2026-12-05T23:11:43Z	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-05T23:11:43Z	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+4.96 MiB / 143.51 MiB [-->___________________________________________________________] 3.45% ? p/s ?33.98 MiB / 143.51 MiB [-------------->_____________________________________________] 23.68% ? p/s ?60.88 MiB / 143.51 MiB [------------------------->__________________________________] 42.42% ? p/s ?88.91 MiB / 143.51 MiB [---------------------------->_________________] 61.95% 139.96 MiB p/s ETA 0s118.24 MiB / 143.51 MiB [------------------------------------->_______] 82.39% 139.96 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 139.96 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 136.80 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 136.80 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 136.80 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 127.97 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 127.97 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 127.97 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 119.72 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 119.72 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 119.72 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 111.99 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 111.99 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 111.99 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 104.77 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 104.77 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 104.77 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [-------------------------------------------->] 100.00% 98.01 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [-------------------------------------------->] 100.00% 98.01 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [-----------------------------------------------] 100.00% 31.72 MiB p/s 4.7s2026-12-05T23:11:50Z	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-05T23:11:50Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-05T23:11:50Z	INFO	Number of language-specific files	num=1
+2026-12-05T23:11:50Z	INFO	[node-pkg] Detecting vulnerabilities...

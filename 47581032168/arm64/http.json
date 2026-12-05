@@ -1,0 +1,85 @@
+{
+  "records": [
+    {
+      "implementation": "upstream",
+      "case": "valid_gzip",
+      "exit_code": 0,
+      "served_matches_expected_integrity": true,
+      "installed_marker": "ordinary-A\n",
+      "integrity_error_reported": false,
+      "requests": 2,
+      "stderr_tail": ""
+    },
+    {
+      "implementation": "upstream",
+      "case": "different_valid_gzip",
+      "exit_code": 1,
+      "served_matches_expected_integrity": false,
+      "installed_marker": null,
+      "integrity_error_reported": true,
+      "requests": 3,
+      "stderr_tail": "npm warn tarball tarball data for cnb-ordinary-integrity-fixture@http://127.0.0.1:33401/cnb-ordinary-integrity-fixture/fixture.tgz (sha512-+jrZchPgfjdvVRpQYvyLpQy2vMCBGIeEBEGgJsPbZ8j5HyORf/ft5HRFfznp9nk0NWBoNVfP/znAd245i6KeBg==) seems to be corrupted. Trying again.\nnpm warn tarball tarball data for cnb-ordinary-integrity-fixture@http://127.0.0.1:33401/cnb-ordinary-integrity-fixture/fixture.tgz (sha512-+jrZchPgfjdvVRpQYvyLpQy2vMCBGIeEBEGgJsPbZ8j5HyORf/ft5HRFfznp9nk0NWBoNVfP/znAd245i6KeBg==) seems to be corrupted. Trying again.\nnpm error code EINTEGRITY\nnpm error sha512-+jrZchPgfjdvVRpQYvyLpQy2vMCBGIeEBEGgJsPbZ8j5HyORf/ft5HRFfznp9nk0NWBoNVfP/znAd245i6KeBg== integrity checksum failed when using sha512: wanted sha512-+jrZchPgfjdvVRpQYvyLpQy2vMCBGIeEBEGgJsPbZ8j5HyORf/ft5HRFfznp9nk0NWBoNVfP/znAd245i6KeBg== but got sha512-dBlSBm0M1IlOzL6nFPfjEa9gSqOrJVWFfkL9MTcqiTbUzoIhF3EDZ+m6+kLd51Js85zXGd9o1uW9pXgACyPYaA==. (196 bytes)\nnpm error A complete log of this run can be found in: /home/runner/work/_temp/vendor-port3/checks/http/upstream-different_valid_gzip/cache/_logs/2026-12-05T23_11_25_788Z-debug-0.log\n"
+    },
+    {
+      "implementation": "upstream",
+      "case": "valid_plain_tar",
+      "exit_code": 0,
+      "served_matches_expected_integrity": true,
+      "installed_marker": "ordinary-A\n",
+      "integrity_error_reported": false,
+      "requests": 2,
+      "stderr_tail": ""
+    },
+    {
+      "implementation": "upstream",
+      "case": "additional_valid_zero_padding",
+      "exit_code": 1,
+      "served_matches_expected_integrity": false,
+      "installed_marker": null,
+      "integrity_error_reported": true,
+      "requests": 3,
+      "stderr_tail": "npm warn tarball tarball data for cnb-ordinary-integrity-fixture@http://127.0.0.1:41811/cnb-ordinary-integrity-fixture/fixture.tgz (sha512-xkW7TH3+50ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg==) seems to be corrupted. Trying again.\nnpm warn tarball tarball data for cnb-ordinary-integrity-fixture@http://127.0.0.1:41811/cnb-ordinary-integrity-fixture/fixture.tgz (sha512-xkW7TH3+50ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg==) seems to be corrupted. Trying again.\nnpm error code EINTEGRITY\nnpm error sha512-xkW7TH3+50ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg== integrity checksum failed when using sha512: wanted sha512-xkW7TH3+50ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg== but got sha512-94ofLZsW1+gH/pjjD0wCcHSih4fvu5gjGWgBjxBwWvXYjXzpGnqm2xOAHomBjmyqwqFmWJijtatx526syHEDqA==. (10752 bytes)\nnpm error A complete log of this run can be found in: /home/runner/work/_temp/vendor-port3/checks/http/upstream-additional_valid_zero_padding/cache/_logs/2026-12-05T23_11_27_377Z-debug-0.log\n"
+    },
+    {
+      "implementation": "vendor",
+      "case": "valid_gzip",
+      "exit_code": 0,
+      "served_matches_expected_integrity": true,
+      "installed_marker": "ordinary-A\n",
+      "integrity_error_reported": false,
+      "requests": 2,
+      "stderr_tail": "npm warn tar ENOENT: no such file or directory, stat '/home/runner/work/_temp/vendor-port3/checks/http/vendor-valid_gzip/cache/_cacache/content-v2/sha512/24/4e/9b80b070a45b109e7487e939dbf648c3f46dc209501384df9d4d54e57c3f94642a54e130f92d5b4a93e040584f690e804cb683baa5aeffc845ce73db2563'\n"
+    },
+    {
+      "implementation": "vendor",
+      "case": "different_valid_gzip",
+      "exit_code": 1,
+      "served_matches_expected_integrity": false,
+      "installed_marker": null,
+      "integrity_error_reported": true,
+      "requests": 3,
+      "stderr_tail": "12-kHZ8u6gX/+aIAItbJJ1vsilhMnS6499wRJ26EDvOLyA88SHLzFSgGYLw3TbU8gdk72upc+l7+Z41IzSA9MpJcw== integrity checksum failed when using sha512: wanted sha512-kHZ8u6gX/+aIAItbJJ1vsilhMnS6499wRJ26EDvOLyA88SHLzFSgGYLw3TbU8gdk72upc+l7+Z41IzSA9MpJcw== but got sha512-VFh470kpDQeksL/+JlhxCgbZYPLNbkXunQwqqijLRA6Dvoc0t7pOEBkMF0UgW5AZsHBo3y0hFV/fyx0R9jji5g==. (196 bytes)\nnpm warn tarball tarball data for cnb-ordinary-integrity-fixture@http://127.0.0.1:35501/cnb-ordinary-integrity-fixture/fixture.tgz (sha512-kHZ8u6gX/+aIAItbJJ1vsilhMnS6499wRJ26EDvOLyA88SHLzFSgGYLw3TbU8gdk72upc+l7+Z41IzSA9MpJcw==) seems to be corrupted. Trying again.\nnpm error code EINTEGRITY\nnpm error sha512-kHZ8u6gX/+aIAItbJJ1vsilhMnS6499wRJ26EDvOLyA88SHLzFSgGYLw3TbU8gdk72upc+l7+Z41IzSA9MpJcw== integrity checksum failed when using sha512: wanted sha512-kHZ8u6gX/+aIAItbJJ1vsilhMnS6499wRJ26EDvOLyA88SHLzFSgGYLw3TbU8gdk72upc+l7+Z41IzSA9MpJcw== but got sha512-VFh470kpDQeksL/+JlhxCgbZYPLNbkXunQwqqijLRA6Dvoc0t7pOEBkMF0UgW5AZsHBo3y0hFV/fyx0R9jji5g==. (196 bytes)\nnpm error A complete log of this run can be found in: /home/runner/work/_temp/vendor-port3/checks/http/vendor-different_valid_gzip/cache/_logs/2026-12-05T23_11_29_217Z-debug-0.log\n"
+    },
+    {
+      "implementation": "vendor",
+      "case": "valid_plain_tar",
+      "exit_code": 0,
+      "served_matches_expected_integrity": true,
+      "installed_marker": "ordinary-A\n",
+      "integrity_error_reported": false,
+      "requests": 2,
+      "stderr_tail": "npm warn tar ENOENT: no such file or directory, stat '/home/runner/work/_temp/vendor-port3/checks/http/vendor-valid_plain_tar/cache/_cacache/content-v2/sha512/c6/45/bb4c7dfee74a2074597ab288cbb50ebc825738366cf5cae7cd769d9e002606aceb051de1a9554a8327cb33d429535a71fe52fbdb4439ed5d29c5f2f126c2'\n"
+    },
+    {
+      "implementation": "vendor",
+      "case": "additional_valid_zero_padding",
+      "exit_code": 1,
+      "served_matches_expected_integrity": false,
+      "installed_marker": null,
+      "integrity_error_reported": true,
+      "requests": 3,
+      "stderr_tail": "ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg== integrity checksum failed when using sha512: wanted sha512-xkW7TH3+50ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg== but got sha512-94ofLZsW1+gH/pjjD0wCcHSih4fvu5gjGWgBjxBwWvXYjXzpGnqm2xOAHomBjmyqwqFmWJijtatx526syHEDqA==. (10752 bytes)\nnpm warn tarball tarball data for cnb-ordinary-integrity-fixture@http://127.0.0.1:43393/cnb-ordinary-integrity-fixture/fixture.tgz (sha512-xkW7TH3+50ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg==) seems to be corrupted. Trying again.\nnpm error code EINTEGRITY\nnpm error sha512-xkW7TH3+50ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg== integrity checksum failed when using sha512: wanted sha512-xkW7TH3+50ogdFl6sojLtQ68glc4Nmz1yufNdp2eACYGrOsFHeGpVUqDJ8sz1ClTWnH+UvvbRDntXSnF8vEmwg== but got sha512-94ofLZsW1+gH/pjjD0wCcHSih4fvu5gjGWgBjxBwWvXYjXzpGnqm2xOAHomBjmyqwqFmWJijtatx526syHEDqA==. (10752 bytes)\nnpm error A complete log of this run can be found in: /home/runner/work/_temp/vendor-port3/checks/http/vendor-additional_valid_zero_padding/cache/_logs/2026-12-05T23_11_30_814Z-debug-0.log\n"
+    }
+  ],
+  "scope": "harmless valid packages/optional legitimate zero padding; localhost only; no private authentication or lifecycle scripts"
+}

@@ -1,0 +1,24 @@
+{
+  "kind": "controlled-native-port3-validation",
+  "architecture": "arm64",
+  "source_sha": "157bcef436165e1f6eae24ebf5fcf414e673c335",
+  "run_id": "47581032168",
+  "attempt": "1",
+  "sdk_sha256": "2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b",
+  "sdk_bytes": 31143308,
+  "actual_node_sha256": "ebaf02f4cae1bc12b64920702fb2eb6691d96345438f4732505d6c0105c52580",
+  "kit_sha256": "eaa1e3f6eeec301a665270f4607b74e6e10ce8853723a0ceab70b1dc038102fe",
+  "vendor_archive_sha256": "36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972",
+  "full_native_ready": false,
+  "security_approved": false,
+  "stage": "completed",
+  "ordinary_cli_exit_code": 0,
+  "ordinary_cli_cases": 20,
+  "ordinary_checksum_cases": 16,
+  "inventory_files": 2221,
+  "component_scan_counts": {
+    "stock": 19,
+    "vendor": 0
+  },
+  "component_validation_passed": true
+}

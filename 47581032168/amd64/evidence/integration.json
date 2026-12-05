@@ -1,0 +1,228 @@
+{
+  "node": "v24.23.0",
+  "platform": "linux",
+  "arch": "x64",
+  "results": [
+    {
+      "label": "original/pack",
+      "code": 0,
+      "signal": null,
+      "stdout": "[\n  {\n    \"id\": \"vendor-local-fixture@1.0.0\",\n    \"name\": \"vendor-local-fixture\",\n    \"version\": \"1.0.0\",\n    \"size\": 331,\n    \"unpackedSize\": 271,\n    \"shasum\": \"74d8cfe92886466a37ad44fa26114a8b1c32e5b5\",\n    \"integrity\": \"sha512-kt7rRb17CaqcoZIJVU35QXyDs++C+2dJeHG3+cAZVCpIyg1ddwpaVHEgqU+knAQtUrWSMexXDvJLc0q3fq+xQA==\",\n    \"filename\": \"vendor-local-fixture-1.0.0.tgz\",\n    \"files\": [\n      {\n        \"path\": \"cli.js\",\n        \"size\": 49,\n        \"mode\": 493\n      },\n      {\n        \"path\": \"marker.txt\",\n        \"size\": 13,\n        \"mode\": 420\n      },\n      {\n        \"path\": \"package.json\",\n        \"size\": 209,\n        \"mode\": 420\n      }\n    ],\n    \"entryCount\": 3,\n    \"bundled\": []\n  }\n]\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "original/install-local",
+      "code": 0,
+      "signal": null,
+      "stdout": "\nadded 1 package in 252ms\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "original/ci-local",
+      "code": 0,
+      "signal": null,
+      "stdout": "\nadded 1 package in 213ms\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "original/install-http",
+      "code": 0,
+      "signal": null,
+      "stdout": "\nchanged 1 package in 247ms\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "original/diff",
+      "code": 0,
+      "signal": null,
+      "stdout": "diff --git a/marker.txt b/marker.txt\nindex v2.0.0..v1.0.0 100644\n--- a/marker.txt\n+++ b/marker.txt\n@@ -1,1 +1,1 @@\n-marker-2.0.0\n+marker-1.0.0\ndiff --git a/package.json b/package.json\nindex v2.0.0..v1.0.0 100644\n--- a/package.json\n+++ b/package.json\n@@ -1,1 +1,1 @@\n-{\"name\":\"vendor-local-fixture\",\"version\":\"2.0.0\",\"bin\":{\"vendor-fixture\":\"cli.js\"},\"files\":[\"cli.js\",\"marker.txt\"],\"scripts\":{\"install\":\"node -e \\\"process.exit(97)\\\"\",\"prepare\":\"node -e \\\"process.exit(98)\\\"\"}}\n\\ No newline at end of file\n+{\"name\":\"vendor-local-fixture\",\"version\":\"1.0.0\",\"bin\":{\"vendor-fixture\":\"cli.js\"},\"files\":[\"cli.js\",\"marker.txt\"],\"scripts\":{\"install\":\"node -e \\\"process.exit(97)\\\"\",\"prepare\":\"node -e \\\"process.exit(98)\\\"\"}}\n\\ No newline at end of file\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "original/npx",
+      "code": 0,
+      "signal": null,
+      "stdout": "vendor-npx-ok\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "original/stage-download",
+      "code": 0,
+      "signal": null,
+      "stdout": "{\n  \"vendor-local-fixture\": {\n    \"id\": \"vendor-local-fixture@1.0.0\",\n    \"name\": \"vendor-local-fixture\",\n    \"version\": \"1.0.0\",\n    \"size\": 333,\n    \"unpackedSize\": 271,\n    \"shasum\": \"e51d15a3e66ff50e51d849c264b80cc3215b0cd9\",\n    \"integrity\": \"sha512-gVaCDvnyNhfM6cotfHPqSPpbXXy9+D/rkYTDVT6wwr0fyqewlENgGsPBKWMvqyt9ZpK8qdwa4py3KPEmQGrb/A==\",\n    \"filename\": \"vendor-local-fixture-1.0.0.tgz\",\n    \"files\": [\n      {\n        \"path\": \"cli.js\",\n        \"size\": 49,\n        \"mode\": 420\n      },\n      {\n        \"path\": \"marker.txt\",\n        \"size\": 13,\n        \"mode\": 420\n      },\n      {\n        \"path\": \"package.json\",\n        \"size\": 209,\n        \"mode\": 420\n      }\n    ],\n    \"entryCount\": 3,\n    \"bundled\": []\n  }\n}\n",
+      "stderr": "npm notice Downloading staged package 123e4567-e89b-42d3-a456-426614174000\n",
+      "limit": false
+    },
+    {
+      "label": "original/node-gyp-file",
+      "code": 0,
+      "signal": null,
+      "stdout": "\n",
+      "stderr": "gyp info it worked if it ends with ok\ngyp info using node-gyp@12.4.0\ngyp info using node@24.23.0 | linux | x64\ngyp info ok \n",
+      "limit": false
+    },
+    {
+      "label": "original/node-gyp-http",
+      "code": 0,
+      "signal": null,
+      "stdout": "\n",
+      "stderr": "gyp info it worked if it ends with ok\ngyp info using node-gyp@12.4.0\ngyp info using node@24.23.0 | linux | x64\ngyp http GET http://127.0.0.1:37045/v24.23.0/node-v24.23.0-headers.tar.gz\ngyp http 200 http://127.0.0.1:37045/v24.23.0/node-v24.23.0-headers.tar.gz\ngyp http GET http://127.0.0.1:37045/v24.23.0/SHASUMS256.txt\ngyp http 200 http://127.0.0.1:37045/v24.23.0/SHASUMS256.txt\ngyp info ok \n",
+      "limit": false
+    },
+    {
+      "label": "original/node-gyp-delayed-http-eof",
+      "code": 0,
+      "signal": null,
+      "stdout": "\n",
+      "stderr": "gyp info it worked if it ends with ok\ngyp info using node-gyp@12.4.0\ngyp info using node@24.23.0 | linux | x64\ngyp http GET http://127.0.0.1:37045/v24.23.0/node-v24.23.0-headers.tar.gz\ngyp http 200 http://127.0.0.1:37045/v24.23.0/node-v24.23.0-headers.tar.gz\ngyp http GET http://127.0.0.1:37045/v24.23.0/SHASUMS256.txt\ngyp http 200 http://127.0.0.1:37045/v24.23.0/SHASUMS256.txt\ngyp info ok \n",
+      "limit": false
+    },
+    {
+      "label": "candidate/pack",
+      "code": 0,
+      "signal": null,
+      "stdout": "[\n  {\n    \"id\": \"vendor-local-fixture@1.0.0\",\n    \"name\": \"vendor-local-fixture\",\n    \"version\": \"1.0.0\",\n    \"size\": 331,\n    \"unpackedSize\": 271,\n    \"shasum\": \"74d8cfe92886466a37ad44fa26114a8b1c32e5b5\",\n    \"integrity\": \"sha512-kt7rRb17CaqcoZIJVU35QXyDs++C+2dJeHG3+cAZVCpIyg1ddwpaVHEgqU+knAQtUrWSMexXDvJLc0q3fq+xQA==\",\n    \"filename\": \"vendor-local-fixture-1.0.0.tgz\",\n    \"files\": [\n      {\n        \"path\": \"cli.js\",\n        \"size\": 49,\n        \"mode\": 493\n      },\n      {\n        \"path\": \"marker.txt\",\n        \"size\": 13,\n        \"mode\": 420\n      },\n      {\n        \"path\": \"package.json\",\n        \"size\": 209,\n        \"mode\": 420\n      }\n    ],\n    \"entryCount\": 3,\n    \"bundled\": []\n  }\n]\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "candidate/install-local",
+      "code": 0,
+      "signal": null,
+      "stdout": "\nadded 1 package in 255ms\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "candidate/ci-local",
+      "code": 0,
+      "signal": null,
+      "stdout": "\nadded 1 package in 217ms\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "candidate/install-http",
+      "code": 0,
+      "signal": null,
+      "stdout": "\nchanged 1 package in 250ms\n",
+      "stderr": "npm warn tar ENOENT: no such file or directory, stat '/home/runner/work/_temp/vendor-port3/checks/scratch/integration-VrKPgi/candidate/cache/_cacache/content-v2/sha512/4e/5a/c6e6b2eb35845b32cb35044b57f9e63023eb6191c9c45afe237f057bbe37a051cb531bb625826c543074cd9eaedfbff90ff6a199acab481cce8532f580f9'\n",
+      "limit": false
+    },
+    {
+      "label": "candidate/diff",
+      "code": 0,
+      "signal": null,
+      "stdout": "diff --git a/marker.txt b/marker.txt\nindex v2.0.0..v1.0.0 100644\n--- a/marker.txt\n+++ b/marker.txt\n@@ -1,1 +1,1 @@\n-marker-2.0.0\n+marker-1.0.0\ndiff --git a/package.json b/package.json\nindex v2.0.0..v1.0.0 100644\n--- a/package.json\n+++ b/package.json\n@@ -1,1 +1,1 @@\n-{\"name\":\"vendor-local-fixture\",\"version\":\"2.0.0\",\"bin\":{\"vendor-fixture\":\"cli.js\"},\"files\":[\"cli.js\",\"marker.txt\"],\"scripts\":{\"install\":\"node -e \\\"process.exit(97)\\\"\",\"prepare\":\"node -e \\\"process.exit(98)\\\"\"}}\n\\ No newline at end of file\n+{\"name\":\"vendor-local-fixture\",\"version\":\"1.0.0\",\"bin\":{\"vendor-fixture\":\"cli.js\"},\"files\":[\"cli.js\",\"marker.txt\"],\"scripts\":{\"install\":\"node -e \\\"process.exit(97)\\\"\",\"prepare\":\"node -e \\\"process.exit(98)\\\"\"}}\n\\ No newline at end of file\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "candidate/npx",
+      "code": 0,
+      "signal": null,
+      "stdout": "vendor-npx-ok\n",
+      "stderr": "",
+      "limit": false
+    },
+    {
+      "label": "candidate/stage-download",
+      "code": 0,
+      "signal": null,
+      "stdout": "{\n  \"vendor-local-fixture\": {\n    \"id\": \"vendor-local-fixture@1.0.0\",\n    \"name\": \"vendor-local-fixture\",\n    \"version\": \"1.0.0\",\n    \"size\": 333,\n    \"unpackedSize\": 271,\n    \"shasum\": \"e51d15a3e66ff50e51d849c264b80cc3215b0cd9\",\n    \"integrity\": \"sha512-gVaCDvnyNhfM6cotfHPqSPpbXXy9+D/rkYTDVT6wwr0fyqewlENgGsPBKWMvqyt9ZpK8qdwa4py3KPEmQGrb/A==\",\n    \"filename\": \"vendor-local-fixture-1.0.0.tgz\",\n    \"files\": [\n      {\n        \"path\": \"cli.js\",\n        \"size\": 49,\n        \"mode\": 420\n      },\n      {\n        \"path\": \"marker.txt\",\n        \"size\": 13,\n        \"mode\": 420\n      },\n      {\n        \"path\": \"package.json\",\n        \"size\": 209,\n        \"mode\": 420\n      }\n    ],\n    \"entryCount\": 3,\n    \"bundled\": []\n  }\n}\n",
+      "stderr": "npm notice Downloading staged package 123e4567-e89b-42d3-a456-426614174000\n",
+      "limit": false
+    },
+    {
+      "label": "candidate/node-gyp-file",
+      "code": 0,
+      "signal": null,
+      "stdout": "\n",
+      "stderr": "gyp info it worked if it ends with ok\ngyp info using node-gyp@12.4.0\ngyp info using node@24.23.0 | linux | x64\ngyp info ok \n",
+      "limit": false
+    },
+    {
+      "label": "candidate/node-gyp-http",
+      "code": 0,
+      "signal": null,
+      "stdout": "\n",
+      "stderr": "gyp info it worked if it ends with ok\ngyp info using node-gyp@12.4.0\ngyp info using node@24.23.0 | linux | x64\ngyp http GET http://127.0.0.1:37045/v24.23.0/node-v24.23.0-headers.tar.gz\ngyp http 200 http://127.0.0.1:37045/v24.23.0/node-v24.23.0-headers.tar.gz\ngyp http GET http://127.0.0.1:37045/v24.23.0/SHASUMS256.txt\ngyp http 200 http://127.0.0.1:37045/v24.23.0/SHASUMS256.txt\ngyp info ok \n",
+      "limit": false
+    },
+    {
+      "label": "candidate/node-gyp-delayed-http-eof",
+      "code": 0,
+      "signal": null,
+      "stdout": "\n",
+      "stderr": "gyp info it worked if it ends with ok\ngyp info using node-gyp@12.4.0\ngyp info using node@24.23.0 | linux | x64\ngyp http GET http://127.0.0.1:37045/v24.23.0/node-v24.23.0-headers.tar.gz\ngyp http 200 http://127.0.0.1:37045/v24.23.0/node-v24.23.0-headers.tar.gz\ngyp http GET http://127.0.0.1:37045/v24.23.0/SHASUMS256.txt\ngyp http 200 http://127.0.0.1:37045/v24.23.0/SHASUMS256.txt\ngyp info ok \n",
+      "limit": false
+    }
+  ],
+  "requests": [
+    {
+      "url": "/vendor-local-fixture",
+      "authorization": false
+    },
+    {
+      "url": "/vendor-local-fixture/-/vendor-local-fixture-2.0.0.tgz",
+      "authorization": false
+    },
+    {
+      "url": "/-/stage/123e4567-e89b-42d3-a456-426614174000/tarball",
+      "authorization": false
+    },
+    {
+      "url": "/v24.23.0/node-v24.23.0-headers.tar.gz",
+      "authorization": false
+    },
+    {
+      "url": "/v24.23.0/SHASUMS256.txt",
+      "authorization": false
+    },
+    {
+      "url": "/v24.23.0/node-v24.23.0-headers.tar.gz",
+      "authorization": false
+    },
+    {
+      "url": "/v24.23.0/SHASUMS256.txt",
+      "authorization": false
+    },
+    {
+      "url": "/vendor-local-fixture",
+      "authorization": false
+    },
+    {
+      "url": "/vendor-local-fixture/-/vendor-local-fixture-2.0.0.tgz",
+      "authorization": false
+    },
+    {
+      "url": "/-/stage/123e4567-e89b-42d3-a456-426614174000/tarball",
+      "authorization": false
+    },
+    {
+      "url": "/v24.23.0/node-v24.23.0-headers.tar.gz",
+      "authorization": false
+    },
+    {
+      "url": "/v24.23.0/SHASUMS256.txt",
+      "authorization": false
+    },
+    {
+      "url": "/v24.23.0/node-v24.23.0-headers.tar.gz",
+      "authorization": false
+    },
+    {
+      "url": "/v24.23.0/SHASUMS256.txt",
+      "authorization": false
+    }
+  ],
+  "allPassed": true,
+  "privateNpmrc": true,
+  "lifecycleDisabled": true
+}
