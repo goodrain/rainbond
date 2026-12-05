@@ -1,0 +1,1312 @@
+{
+  "blockers": {
+    "47527726612/amd64/environment-php_builder/delta-classification.json": [
+      {
+        "cve": "CVE-2026-142790",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142808",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142844",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142870",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142907",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142924",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      }
+    ],
+    "47527726612/amd64/environment-php_builder/original/classification.json": [
+      {
+        "cve": "CVE-2026-139801",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99852",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99890",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99896",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139770",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139775",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139782",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139788",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139792",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139795",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142790",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142808",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142844",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142870",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142907",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142924",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99813",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99814",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99816",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99819",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99822",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99835",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99854",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99857",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99858",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99860",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99861",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99862",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99863",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99889",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99891",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99894",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99895",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99901",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99902",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99915",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99943",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99950",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99957",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99979",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99990",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      }
+    ],
+    "47527726612/amd64/environment-php_run/delta-classification.json": [
+      {
+        "cve": "CVE-2026-142790",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142808",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142844",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142870",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142907",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142924",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      }
+    ],
+    "47527726612/amd64/environment-php_run/original/classification.json": [
+      {
+        "cve": "CVE-2026-139801",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99852",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99890",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99896",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139770",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139775",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139782",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139788",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139792",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139795",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142790",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142808",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142844",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142870",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142907",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142924",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99813",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99814",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99816",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99819",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99822",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99835",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99854",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99857",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99858",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99860",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99861",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99862",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99863",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99889",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99891",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99894",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99895",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99901",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99902",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99915",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99943",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99950",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99957",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99979",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99990",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      }
+    ],
+    "47527726612/arm64/environment-php_run/delta-classification.json": [
+      {
+        "cve": "CVE-2026-142790",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142808",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142844",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142870",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142907",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142924",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      }
+    ],
+    "47527726612/arm64/environment-php_run/original/classification.json": [
+      {
+        "cve": "CVE-2026-139801",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99852",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99890",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99896",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "CRITICAL",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139770",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139775",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139782",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139788",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139792",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-139795",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142790",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142808",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142844",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142870",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142907",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-142924",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99813",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99814",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99815",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99816",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99819",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99820",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99822",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99835",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99854",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99857",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99858",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99860",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99861",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99862",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99863",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99889",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99891",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99894",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99895",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99901",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99902",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99915",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99943",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99950",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99957",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99979",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      },
+      {
+        "cve": "CVE-2026-99990",
+        "package": "linux-libc-dev",
+        "purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=arm64&distro=ubuntu-22.04",
+        "severity": "HIGH",
+        "version": "5.15.0-204.214"
+      }
+    ]
+  },
+  "export_run": "47529525311",
+  "export_source_sha": "2337bd06fa98f8016e4a48e17a142cb6d03a0a05",
+  "files": {
+    "47527726612/amd64/environment-builder/derived/header-inheritance.json": {
+      "bytes": 1062,
+      "sha256": "a370a8e551e52f475611d1864e3b9fdc78cf35fbf32ac74538b6d4c6036031d9"
+    },
+    "47527726612/amd64/environment-php_builder/delta-classification.json": {
+      "bytes": 59330,
+      "sha256": "a39e9254008671fd6ced8733773fd01bedd8999ac17d39aa75ae7550b29128a4"
+    },
+    "47527726612/amd64/environment-php_builder/original/classification.json": {
+      "bytes": 45821100,
+      "sha256": "f0163ed026e06a2130fbd1aed784020099dfbe99ea5f08808b227cfd70e124e9"
+    },
+    "47527726612/amd64/environment-php_builder/original/derived/header-inheritance.json": {
+      "bytes": 1045,
+      "sha256": "ec6ddb858e7a0b55759bf078890679f3de7aa58a660063ec40b33cd51911b5db"
+    },
+    "47527726612/amd64/environment-php_builder/original/trivy-raw.json": {
+      "bytes": 41882615,
+      "sha256": "fcaebd07b4f46ac9896fecf6d59f959cba5d4837baff7346bf8245766b68ef7a"
+    },
+    "47527726612/amd64/environment-php_run/delta-classification.json": {
+      "bytes": 59314,
+      "sha256": "03065afc1c1c6c45d164bd3192779c88f17929d351636bb916a98371d5c695fb"
+    },
+    "47527726612/amd64/environment-php_run/original/classification.json": {
+      "bytes": 27513840,
+      "sha256": "9b9d0590ca8fa59b0b4d5a060190f7d3b6809b64d81153529f93b8a58a11db1e"
+    },
+    "47527726612/amd64/environment-php_run/original/derived/header-inheritance.json": {
+      "bytes": 1029,
+      "sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f"
+    },
+    "47527726612/amd64/environment-php_run/original/trivy-raw.json": {
+      "bytes": 24693664,
+      "sha256": "b4a540e5c8273a7a3840adb3577feadacfd98930443086b03c07d0f5b45e1fa7"
+    },
+    "47527726612/amd64/environment-scan-summary.json": {
+      "bytes": 783254,
+      "sha256": "4298776fa8055a5d327e743c0d6ecf90bd008e682ab3a871b91e903ce2a574bd"
+    },
+    "47527726612/arm64/environment-builder/derived/header-inheritance.json": {
+      "bytes": 1062,
+      "sha256": "d2ac7ac91f959aa410a5e56858239bafe6c1444af0dc43bed1716933a5f8d556"
+    },
+    "47527726612/arm64/environment-php_run/delta-classification.json": {
+      "bytes": 59314,
+      "sha256": "4a49dbaf9af9489253bdad9b6848e4a2379c888de5358e58e90a8338f0d0f2fb"
+    },
+    "47527726612/arm64/environment-php_run/original/classification.json": {
+      "bytes": 27493428,
+      "sha256": "97dfe1a6a4c2fe810c42dfad2354d19111e87f85743906f5fb8915cdc30430ca"
+    },
+    "47527726612/arm64/environment-php_run/original/derived/header-inheritance.json": {
+      "bytes": 1029,
+      "sha256": "5c6698bf0817b14e55c9dcbebb40de2eda2d82896ca74e43a4488282620f5a34"
+    },
+    "47527726612/arm64/environment-php_run/original/trivy-raw.json": {
+      "bytes": 24675328,
+      "sha256": "f516be89c310e364d0068bcb4ca1523f161cf5dea8dfb98bbaf7ae06fc3357ba"
+    },
+    "47527726612/arm64/environment-scan-summary.json": {
+      "bytes": 780729,
+      "sha256": "bab8014014b5eab94c875cfe8baa834f08ccf477fc42ac5e2d6e84656b809905"
+    }
+  },
+  "native_ready": false,
+  "schema_version": 1,
+  "source_conclusion": "failure",
+  "source_run": 47527726612,
+  "source_sha": "c4c0587fd9834ef6b861968302a944131f2bb68e",
+  "summaries": {
+    "amd64": {
+      "failed_roles": [
+        "php_builder",
+        "php_run"
+      ],
+      "roles": {
+        "builder": {
+          "state": "pass"
+        },
+        "buildkit": {
+          "state": "pass",
+          "unfiltered_evidence": {
+            "architecture": "amd64",
+            "child_digest": "sha256:765c61f178cf84ebf5b8b7401bda04d8ec389a5f1f2c0a2daa53f3876c4a5179",
+            "config_digest": "sha256:a6f47a33dd3303fd33961e640d2b70694b46566539b96e609bc96abf8c052204",
+            "image": "docker.io/rainbond/buildkit:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:eb3ce34bbc2202a04ddd88f9bdc933957ba4a768290249e2549f1a85c78c408e",
+            "kind": "unfiltered-evidence-only",
+            "native_ready": false,
+            "raw_file_sha256": "b05f8d00a75b93ec37976ca42563edd0cbc4fb7242e31802f4411e15713463f7",
+            "schema_version": 1,
+            "strict_gate_replaced": false,
+            "test_only": true
+          }
+        },
+        "php_builder": {
+          "error_type": "ValueError",
+          "failure_reason": "independent header result did not complete strictly on its bound native input",
+          "state": "fail",
+          "strict_gate_passed": false
+        },
+        "php_run": {
+          "error_type": "ValueError",
+          "failure_reason": "independent header result did not complete strictly on its bound native input",
+          "state": "fail",
+          "strict_gate_passed": false
+        },
+        "run": {
+          "state": "pass",
+          "unfiltered_evidence": {
+            "architecture": "amd64",
+            "child_digest": "sha256:5ec0bf5a8ffebb56733fb841b5643fb8b9ee2d7acccb4351205ca806336dfd71",
+            "config_digest": "sha256:3d2139f13b6b42db15f31d33a18695e387a6d70aabf60451a2ee790fef17f380",
+            "image": "docker.io/rainbond/ubuntu-noble-run:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71",
+            "kind": "unfiltered-evidence-only",
+            "native_ready": false,
+            "raw_file_sha256": "def251ad97c1828b52fc7b50011b913fad59ab8e280664e753aa714e09bdbe7f",
+            "schema_version": 1,
+            "strict_gate_replaced": false,
+            "test_only": true
+          }
+        }
+      },
+      "wrapper_sha256": "7e49465fe210398504a98b7181c2f33072dceb03c27313d0eea9f1db87f3a341"
+    },
+    "arm64": {
+      "failed_roles": [
+        "php_run"
+      ],
+      "roles": {
+        "builder": {
+          "state": "pass"
+        },
+        "buildkit": {
+          "state": "pass",
+          "unfiltered_evidence": {
+            "architecture": "arm64",
+            "child_digest": "sha256:02880de49c02686838bdcb33fbab14bb675792183f8e1b5ab59a265c530a4b71",
+            "config_digest": "sha256:440435f2c06699865f5cd5ede36c02fc6d0c4454e54a48354b11b5ec25b2f4ee",
+            "image": "docker.io/rainbond/buildkit:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:eb3ce34bbc2202a04ddd88f9bdc933957ba4a768290249e2549f1a85c78c408e",
+            "kind": "unfiltered-evidence-only",
+            "native_ready": false,
+            "raw_file_sha256": "98b78c3c3841b4a2c4ade51f65e49cd3a23e60a043fea6290cd87757b4b05cc7",
+            "schema_version": 1,
+            "strict_gate_replaced": false,
+            "test_only": true
+          }
+        },
+        "php_builder": {
+          "state": "unsupported",
+          "supported": [
+            "amd64"
+          ]
+        },
+        "php_run": {
+          "error_type": "ValueError",
+          "failure_reason": "independent header result did not complete strictly on its bound native input",
+          "state": "fail",
+          "strict_gate_passed": false
+        },
+        "run": {
+          "state": "pass",
+          "unfiltered_evidence": {
+            "architecture": "arm64",
+            "child_digest": "sha256:c4868f75b335c536a985e3371267dfa436a6aec63ad67cf0a522eea52398e2bf",
+            "config_digest": "sha256:410a8ba7eeadaf425c3a8fd9bb12c74bd69060bd51f8cc19f36818f5c1253776",
+            "image": "docker.io/rainbond/ubuntu-noble-run:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71",
+            "kind": "unfiltered-evidence-only",
+            "native_ready": false,
+            "raw_file_sha256": "204b61e782cd8b8d548c52e77f560b08cb1bab533c88f3fd11b2aa745c6ee378",
+            "schema_version": 1,
+            "strict_gate_replaced": false,
+            "test_only": true
+          }
+        }
+      },
+      "wrapper_sha256": "7e49465fe210398504a98b7181c2f33072dceb03c27313d0eea9f1db87f3a341"
+    }
+  },
+  "test_only": true
+}

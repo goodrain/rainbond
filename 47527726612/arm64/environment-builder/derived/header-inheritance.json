@@ -1,0 +1,19 @@
+{
+  "image": "docker.io/rainbond/ubuntu-noble-builder:cnb-python-security-candidate-4dcfc4c221f7-47288867645.1@sha256:094a773d640f345c30ecbbbf088245840c5eb857d809c6ac194b0c8b50898dad",
+  "child_digest": "sha256:0de401c48a5901794a80633109df1f510c0bc0d043fa968e3f57a1dc2b777843",
+  "architecture": "arm64",
+  "inventory": {
+    "package_section": {
+      "Package": "linux-libc-dev",
+      "Version": "6.8.0-151.151",
+      "Architecture": "arm64",
+      "Source": "linux",
+      "Status": "install ok installed"
+    },
+    "package_list_sha256": "1fdbce48d659992133aa5e4a87a6ecd0e276942489c67df3ba019de698c71b21",
+    "package_md5sums_sha256": "5ac5ea4c74b535bd1f688da924d23e9e9e7cb24f13f16122bbd4132a6ed7f499",
+    "package_file_inventory_sha256": "3721b6778b23c986b175e0da7f132f7162c3d6d4a429b32d51096110025de739"
+  },
+  "audited_subject": "docker.io/paketobuildpacks/ubuntu-noble-build:0.0.167@sha256:fe6e77d4b50d7306a60d41e0200a499cf519da397a7f244a68432e49d8b9f88e",
+  "assessment_sha256": "10227c0e5e8dae92fada316745f0b0b8d9e932e11ca5ea90a18226233cdb561d"
+}

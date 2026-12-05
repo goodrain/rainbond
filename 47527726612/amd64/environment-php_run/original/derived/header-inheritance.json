@@ -1,0 +1,19 @@
+{
+  "image": "docker.io/rainbond/run-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f",
+  "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+  "architecture": "amd64",
+  "inventory": {
+    "package_section": {
+      "Package": "linux-libc-dev",
+      "Version": "5.15.0-204.214",
+      "Architecture": "amd64",
+      "Source": "linux",
+      "Status": "install ok installed"
+    },
+    "package_list_sha256": "21fcb3cc559a045cd8a7635a9d23b882985db3aaed2ea39696a5ed53d2f7e37c",
+    "package_md5sums_sha256": "7299e0cd2b683a4ac73693ecbc7ed7f8662e537a7b62d55f4d569205469de9aa",
+    "package_file_inventory_sha256": "820dbfab080d0e7a60047b703c4ada666ea7ca1b196ea54bb03051473961255e"
+  },
+  "audited_subject": "docker.io/paketobuildpacks/run-jammy-full@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f",
+  "assessment_sha256": "1155b85d02d6c0bda6a50d14e17fb0c3829d10c9b0e72847f61140143903c126"
+}
