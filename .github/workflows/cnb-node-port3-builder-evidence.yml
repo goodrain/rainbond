@@ -1,0 +1,31 @@
+name: cnb-node-port3-builder-evidence
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-node-port3-builder-evidence.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+    - name: Require exact actual Builder success
+      shell: python3 {0}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: "import json,os,time,urllib.request\nfor _ in range(120):\n request=urllib.request.Request('https://api.github.com/repos/goodrain/rainbond/actions/runs/47582973243',headers={'Authorization':'Bearer '+os.environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json'})\n with urllib.request.urlopen(request,timeout=30)as response:r=json.load(response)\n assert r['head_sha']=='a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4'and r['path']=='.github/workflows/cnb-node-port3-builder.yml'and r['run_attempt']==1\n if r['status']=='completed':\n  assert r['conclusion']=='success','actual parent Builder did not pass; no cache verification allowed';break\n time.sleep(5)\nelse:raise ValueError('bounded actual Builder completion wait expired')\n"
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47582973243
+        pattern: node-port3-builder-evidence-*
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/builder-evidence
+    - name: Export exact successful native Builder physical evidence
+      shell: python3 {0}
+      run: "import gzip,hashlib,json,os,re,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);out=root/'node-port3-immutable-evidence';out.mkdir(mode=0o700);run=os.environ['GITHUB_RUN_ID'];files={};summaries={}\nfor arch in ('amd64','arm64'):\n summaries[arch]={}\n for kind,folder in [('builder',root/'builder-evidence'/('node-port3-builder-evidence-'+arch))]:\n  if not folder.is_dir():summaries[arch][kind]={'artifact_missing':True};continue\n  for p in sorted(folder.iterdir()):\n   name=p.name\n   allowed=(name in ['RESULT.json','base-config.json','base-manifest.json','base-filesystem.json.gz','candidate-config.json','candidate-manifest.json','candidate-filesystem.json.gz','physical-inheritance.json'])if kind=='builder'else(name in ['RESULT.json','progress.json','docker-load.log','builder-trivy-raw.json','builder-raw-scan-classification.json','builder-scanner.log'])\n   allowed=allowed or bool(re.fullmatch(r'8\\.1(?:2\\.[34]|3\\.0)-(?:mod-verify\\.log|modules\\.json|unit\\.log|build\\.log|vet\\.log|govuln\\.log|buildinfo\\.txt|metadata\\.json)',name))if kind=='builder'else allowed or bool(re.fullmatch(r'8\\.1(?:2\\.[34]|3\\.0)-[0-9]+\\.[0-9]+\\.[0-9]+-(?:cold\\.log|warm\\.log|checksum\\.json|checksum\\.log|pack\\.log)',name))\n   if not allowed:continue\n   assert p.is_file()and not p.is_symlink()and p.stat().st_size<=64*1024*1024\n   raw=p.read_bytes();key=arch+'/'+kind+'/'+name;target=out/run/key;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(raw);files[key]={'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}\n  p=folder/'RESULT.json';summaries[arch][kind]=json.loads(p.read_bytes())if p.is_file()else{'result_missing':True}\n  assert summaries[arch][kind].get('run_id')=='47582973243'and summaries[arch][kind].get('source_sha')=='a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4'and summaries[arch][kind].get('physical_inheritance_verified')is True\nrecord={'schema_version':1,'kind':'actual-node-port3-builder-only-evidence','run_id':run,'source_sha':os.environ['GITHUB_SHA'],'builder_run_id':47582973243,'builder_source_sha':'a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4','test_only':True,'native_ready':False,'files':files,'summaries':summaries};(out/run/'index.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\\n')\ndef git(*args):return subprocess.run(['git','-c','core.hooksPath=/dev/null',*args],cwd=out,capture_output=True,text=True,check=True).stdout.strip()\ngit('init');git('config','user.name','github-actions[bot]');git('config','user.email','41898282+github-actions[bot]@users.noreply.github.com');git('remote','add','origin','https://github.com/goodrain/rainbond.git');git('add','--',run);git('commit','-m','test: retain actual port3 Builder and cache evidence');branch='codex/cnb-node-port3-evidence-'+run\nif git('ls-remote','--heads','origin','refs/heads/'+branch):raise ValueError('immutable evidence branch exists')\nask=root/'node-port3-askpass';ask.write_text('#!/usr/bin/env python3\\nimport os,sys\\nprint(\"x-access-token\" if \"Username\" in sys.argv[1] else os.environ[\"GITHUB_TOKEN\"])\\n');ask.chmod(0o700)\ntry:subprocess.run(['git','-c','core.hooksPath=/dev/null','push','origin','HEAD:refs/heads/'+branch],cwd=out,env=dict(os.environ,GIT_ASKPASS=str(ask),GIT_TERMINAL_PROMPT='0'),capture_output=True,text=True,check=True,timeout=180)\nfinally:ask.unlink(missing_ok=True)\nwith open(os.environ['GITHUB_STEP_SUMMARY'],'a')as f:f.write('Evidence branch: '+branch+'\\n\\nEvidence commit: '+git('rev-parse','HEAD')+'\\n\\n'+json.dumps({a:{k:{x:v.get(x)for x in ['candidate_digest','candidate_config_digest','all_retained_native_sdk_versions_tested','ready']}for k,v in s.items()}for a,s in summaries.items()},indent=2)+'\\n')\n"
