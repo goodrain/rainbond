@@ -1,0 +1,48 @@
+name: cnb-online-native-evidence-reader
+on:
+  push:
+    branches: [codex/cnb-online-test-6d76]
+    paths: [.github/workflows/cnb-online-evidence-reader.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify actual producer identities without upgrading failed run status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 {0}
+        run: |
+          import json,os,urllib.request
+          base='https://api.github.com/repos/goodrain/rainbond/'
+          def api(path):
+              request=urllib.request.Request(base+path,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+              with urllib.request.urlopen(request,timeout=60)as response:return json.load(response)
+          run=api('actions/runs/47501084326');job=api('actions/jobs/145615065988');artifact=api('actions/artifacts/15925621985')
+          assert run['head_sha']=='61f7ab334383137574d38b6628b4bde252328fed' and run['path']=='.github/workflows/cnb-online-native.yml'
+          assert job['run_id']==run['id'] and job['head_sha']==run['head_sha'] and job['conclusion']=='success'
+          assert artifact['workflow_run']['id']==run['id'] and artifact['workflow_run']['head_sha']==run['head_sha'] and artifact['digest']=='sha256:b66f7ccb76db68de83e71e0c68cf26bfccf0dc5a3c9a7ee835c0a3d10182a553'
+          print(json.dumps({'run':run['id'],'overall_conclusion':run['conclusion'],'online_assembly':'success','artifact':artifact['id'],'native_readiness':False}))
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47501084326
+          name: cnb-reviewed-native-arm64-1
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/native-evidence
+      - name: Report exact findings without changing scanner output
+        shell: python3 {0}
+        run: |
+          import json,hashlib,os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'native-evidence'
+          for path in sorted(root.rglob('*.json')):
+              assert not path.is_symlink() and path.stat().st_size<64*1024*1024
+              value=json.loads(path.read_bytes())
+              if path.name=='classification.json':
+                  report={'file':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'fields':{k:v for k,v in value.items()if k not in ('raw_report','vex','dispositions')},'dispositions':[{k:r.get(k)for k in ('original_severity','status','justification','assessment_sha256')}for r in value.get('dispositions',[])],'raw_config_digest':value.get('raw_report',{}).get('Metadata',{}).get('ImageID')}
+                  raw=json.dumps(report,sort_keys=True)
+                  print('NATIVE-FAILURE-DETAIL: '+raw)
+                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\n'+raw+'\n```\n')
