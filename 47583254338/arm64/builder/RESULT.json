@@ -1,0 +1,42 @@
+{
+  "architecture": "arm64",
+  "base_child_digest": "sha256:0de401c48a5901794a80633109df1f510c0bc0d043fa968e3f57a1dc2b777843",
+  "base_index": "docker.io/rainbond/ubuntu-noble-builder:cnb-python-security-candidate-4dcfc4c221f7-47288867645.1@sha256:094a773d640f345c30ecbbbf088245840c5eb857d809c6ac194b0c8b50898dad",
+  "candidate_config_digest": "sha256:5ccf6b47ce4b1c77e680b3b3332363107abdf70b172941b58201b3ae9aa79cd9",
+  "candidate_digest": "sha256:6d4f244757d99f875a2866cc5a141b1dd268e201c4285e7263480608e6267d15",
+  "identity": "rainbond-npm-11.21.3-tar8.1.3-port.3",
+  "next": "cold/warm native Builder cache and every retained SDK version; fresh full17 native gates",
+  "payload_sha256": "36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972",
+  "physical_inheritance_verified": true,
+  "profile_sha256": "4464d1f470cfc4870145898e87396b1f323605ec5d2a58c12fa2272a73b28422",
+  "published": false,
+  "ready": false,
+  "run_id": "47582973243",
+  "schema_version": 1,
+  "security_approved": false,
+  "source_sha": "a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4",
+  "sources": [
+    {
+      "binary_sha256": "ac9069c1aaa327eca35eedff77f72d8418e392c7641253e3991f0222cf3efe2f",
+      "go_mod_sha256": "4fd1caff657be99d64a4d67735ba59707a04fcd2e7ccbe4a83afca7887455a80",
+      "go_sum_sha256": "b1945706224adbe618842071834884df4411f2e741f94d3f2b0fd036a830b65d",
+      "source_commit": "0a655174853654fddc52156c25152e72b8c4e166",
+      "version": "8.12.3"
+    },
+    {
+      "binary_sha256": "0c5ca253d22098c54b526d8d20bdb46b99258135a602b4d4e82a841b84ffef15",
+      "go_mod_sha256": "4fd1caff657be99d64a4d67735ba59707a04fcd2e7ccbe4a83afca7887455a80",
+      "go_sum_sha256": "b1945706224adbe618842071834884df4411f2e741f94d3f2b0fd036a830b65d",
+      "source_commit": "fe57278b83d65b77f40f2941999f08a62f8494fc",
+      "version": "8.12.4"
+    },
+    {
+      "binary_sha256": "91df6f780aa8b70edc310343feb6e5a49f92c94f39c03c0c3e5e690be2bce9ab",
+      "go_mod_sha256": "4fd1caff657be99d64a4d67735ba59707a04fcd2e7ccbe4a83afca7887455a80",
+      "go_sum_sha256": "b1945706224adbe618842071834884df4411f2e741f94d3f2b0fd036a830b65d",
+      "source_commit": "5309264d8b1ac920e54bb69562d59781835608b5",
+      "version": "8.13.0"
+    }
+  ],
+  "test_only": true
+}

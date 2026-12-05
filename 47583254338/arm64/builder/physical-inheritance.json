@@ -1,0 +1,32 @@
+{
+  "base_child": "sha256:0de401c48a5901794a80633109df1f510c0bc0d043fa968e3f57a1dc2b777843",
+  "base_prefix_preserved": true,
+  "candidate_config_digest": "sha256:5ccf6b47ce4b1c77e680b3b3332363107abdf70b172941b58201b3ae9aa79cd9",
+  "candidate_digest": "sha256:6d4f244757d99f875a2866cc5a141b1dd268e201c4285e7263480608e6267d15",
+  "changed_paths": [
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/bin/run",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/buildpack.toml",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/payload.tgz",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/runtime-profile.json",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/bin/run",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/buildpack.toml",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/payload.tgz",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/runtime-profile.json",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/bin/run",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/buildpack.toml",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security/payload.tgz",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security/runtime-profile.json"
+  ],
+  "container_generated_files_excluded": [
+    "etc/hosts",
+    "etc/hostname",
+    "etc/resolv.conf"
+  ],
+  "header_python_assessment_unchanged_pending_new_binding": true,
+  "inventory_method": "docker create/export; containers never started",
+  "original_sdk_profiles_unchanged": true,
+  "outside_node_identical": true
+}
