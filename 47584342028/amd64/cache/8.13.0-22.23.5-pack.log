@@ -1,0 +1,26 @@
+[
+  {
+    "id": "native-node-port3-pack@1.0.0",
+    "name": "native-node-port3-pack",
+    "version": "1.0.0",
+    "size": 188,
+    "unpackedSize": 68,
+    "shasum": "348ccefed8bee540ce9e8662766ee19b8f91d051",
+    "integrity": "sha512-FzPdJosF1XWt3qPTgHYlaw0vYo6OF9i+0dGeTGqxGEIZp4aZH6mcee8SPWNbRqTaspIH/BnDf/fom1p+BOt0TQ==",
+    "filename": "native-node-port3-pack-1.0.0.tgz",
+    "files": [
+      {
+        "path": "index.js",
+        "size": 17,
+        "mode": 420
+      },
+      {
+        "path": "package.json",
+        "size": 51,
+        "mode": 420
+      }
+    ],
+    "entryCount": 2,
+    "bundled": []
+  }
+]

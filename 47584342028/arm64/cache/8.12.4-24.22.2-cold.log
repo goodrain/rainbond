@@ -1,0 +1,31 @@
+Paketo Buildpack for Node Engine 8.12.4
+  Resolving Node Engine version
+    Candidate version sources (in priority order):
+      <unknown> -> "24.22.2"
+
+    Selected Node Engine version (using <unknown>): 24.22.2
+
+  Executing build process
+    Installing Node Engine 24.22.2
+      Completed in 3.431s
+
+  Generating SBOM for /work/layers/node
+      Completed in 0s
+
+  Configuring build environment
+    NODE_ENV     -> "production"
+    NODE_HOME    -> "/work/layers/node"
+    NODE_OPTIONS -> "--use-openssl-ca"
+    NODE_VERBOSE -> "false"
+
+  Configuring launch environment
+    NODE_ENV     -> "production"
+    NODE_HOME    -> "/work/layers/node"
+    NODE_OPTIONS -> "--use-openssl-ca"
+    NODE_VERBOSE -> "false"
+
+    Writing exec.d/0-optimize-memory
+      Calculates available memory based on container limits at launch time.
+      Made available in the MEMORY_AVAILABLE environment variable.
+    Writing exec.d/1-inspector
+
