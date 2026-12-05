@@ -1,68 +1,34 @@
 name: cnb-online-native-evidence-reader
-on:
-  push:
-    branches: [codex/cnb-online-test-6d76]
-    paths: [.github/workflows/cnb-online-evidence-reader.yml]
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   inspect:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Verify actual producer identities without upgrading failed run status
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: python3 {0}
-        run: |
-          import json,os,urllib.request
-          base='https://api.github.com/repos/goodrain/rainbond/'
-          def api(path):
-              request=urllib.request.Request(base+path,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
-              with urllib.request.urlopen(request,timeout=60)as response:return json.load(response)
-          run=api('actions/runs/47501084326');job=api('actions/jobs/145615065988');artifact=api('actions/artifacts/15925621985')
-          assert run['head_sha']=='61f7ab334383137574d38b6628b4bde252328fed' and run['path']=='.github/workflows/cnb-online-native.yml'
-          assert job['run_id']==run['id'] and job['head_sha']==run['head_sha'] and job['conclusion']=='success'
-          assert artifact['workflow_run']['id']==run['id'] and artifact['workflow_run']['head_sha']==run['head_sha'] and artifact['digest']=='sha256:b66f7ccb76db68de83e71e0c68cf26bfccf0dc5a3c9a7ee835c0a3d10182a553'
-          print(json.dumps({'run':run['id'],'overall_conclusion':run['conclusion'],'online_assembly':'success','artifact':artifact['id'],'native_readiness':False}))
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: 47501084326
-          pattern: cnb-reviewed-native-*
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/native-evidence
-      - name: Report exact findings without changing scanner output
-        shell: python3 {0}
-        run: |
-          import json,hashlib,os
-          from pathlib import Path
-          root=Path(os.environ['RUNNER_TEMP'])/'native-evidence'
-          for path in sorted(root.rglob('*.json')):
-              assert not path.is_symlink() and path.stat().st_size<64*1024*1024
-              value=json.loads(path.read_bytes())
-              if path.name=='classification.json':
-                  report={'file':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'fields':{k:v for k,v in value.items()if k not in ('raw_report','vex','dispositions')},'dispositions_count':len(value.get('dispositions',[])),'raw_config_digest':value.get('raw_report',{}).get('Metadata',{}).get('ImageID')}
-                  raw=json.dumps(report,sort_keys=True)
-                  print('NATIVE-FAILURE-DETAIL: '+raw)
-                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\n'+raw+'\n```\n')
-              elif path.name=='header-inheritance.json':
-                  record={'file':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'original':value}
-                  raw=json.dumps(record,sort_keys=True)
-                  print('NATIVE-HEADER-INHERITANCE: '+raw)
-                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\n'+raw+'\n```\n')
-      - name: Export only original raw scan and classification bytes in bounded public evidence frames
-        shell: python3 {0}
-        run: |
-          import base64,gzip,hashlib,json,os
-          from pathlib import Path
-          root=Path(os.environ['RUNNER_TEMP'])/'native-evidence'
-          for path in sorted(root.rglob('*.json')):
-              if path.name not in ('classification.json','trivy-raw.json'):continue
-              if path.is_symlink() or any(p.is_symlink()for p in path.parents) or path.stat().st_size>64*1024*1024:raise SystemExit('unsafe original scan evidence')
-              raw=path.read_bytes();encoded=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
-              chunks=[encoded[i:i+20000]for i in range(0,len(encoded),20000)]
-              for i,chunk in enumerate(chunks):
-                  frame={'schema_version':1,'path':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw),'codec':'gzip-base64','part':i,'parts':len(chunks),'body':chunk,'source_run':47501084326,'source_sha':'61f7ab334383137574d38b6628b4bde252328fed'}
-                  transport=json.dumps(frame,sort_keys=True,separators=(',',':')).encode().hex().translate(str.maketrans('0123456789abcdef','ABCDEFGHIJKLMNOP'))
-                  print('CNB-EVIDENCE-AP: '+transport,flush=True)
+    - name: Verify actual producer identities without upgrading failed run status
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: python3 {0}
+      run: "import json,os,urllib.request\nbase='https://api.github.com/repos/goodrain/rainbond/'\ndef api(path):\n    request=urllib.request.Request(base+path,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})\n    with urllib.request.urlopen(request,timeout=60)as response:return json.load(response)\nrun=api('actions/runs/47501084326');job=api('actions/jobs/145615065988');artifact=api('actions/artifacts/15925621985')\nassert run['head_sha']=='61f7ab334383137574d38b6628b4bde252328fed' and run['path']=='.github/workflows/cnb-online-native.yml'\nassert job['run_id']==run['id'] and job['head_sha']==run['head_sha'] and job['conclusion']=='success'\nassert artifact['workflow_run']['id']==run['id'] and artifact['workflow_run']['head_sha']==run['head_sha'] and artifact['digest']=='sha256:b66f7ccb76db68de83e71e0c68cf26bfccf0dc5a3c9a7ee835c0a3d10182a553'\nprint(json.dumps({'run':run['id'],'overall_conclusion':run['conclusion'],'online_assembly':'success','artifact':artifact['id'],'native_readiness':False}))\n"
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47501084326
+        pattern: cnb-reviewed-native-*
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/native-evidence
+    - name: Report exact findings without changing scanner output
+      shell: python3 {0}
+      run: "import json,hashlib,os\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'native-evidence'\nfor path in sorted(root.rglob('*.json')):\n    assert not path.is_symlink() and path.stat().st_size<64*1024*1024\n    value=json.loads(path.read_bytes())\n    if path.name=='classification.json':\n        report={'file':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'fields':{k:v for k,v in value.items()if k not in ('raw_report','vex','dispositions')},'dispositions_count':len(value.get('dispositions',[])),'raw_config_digest':value.get('raw_report',{}).get('Metadata',{}).get('ImageID')}\n        raw=json.dumps(report,sort_keys=True)\n        print('NATIVE-FAILURE-DETAIL: '+raw)\n        with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\\n'+raw+'\\n```\\n')\n    elif path.name=='header-inheritance.json':\n        record={'file':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'original':value}\n        raw=json.dumps(record,sort_keys=True)\n        print('NATIVE-HEADER-INHERITANCE: '+raw)\n        with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\\n'+raw+'\\n```\\n')\n"
+    - name: Retain only six original public scan evidence files on an isolated immutable test branch
+      shell: python3 {0}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: "import hashlib,json,os,shutil,subprocess\nfrom pathlib import Path\nEXPECTED={'amd64': {'trivy-raw.json': 'c9be4e3c5812d12ee8dae6ff3f3a4fdab07d930c1ca9f925b35f18f05cdd04e2', 'classification.json': '5f43d7399e9764f41b83963fc9afd4b7df9d108cb0a01871452bec17d115b9f5', 'header-inheritance.json': 'a370a8e551e52f475611d1864e3b9fdc78cf35fbf32ac74538b6d4c6036031d9'}, 'arm64': {'trivy-raw.json': '9f20745fe33ec536f88b9187749b1d170f9e0b3e264bb001d45c5cd705d024c4', 'classification.json': '7ffedacd6ee3455e6d93bafca74347fe14c993c10a202d49d91d0275eeada90c', 'header-inheritance.json': 'd2ac7ac91f959aa410a5e56858239bafe6c1444af0dc43bed1716933a5f8d556'}}\nif os.environ['GITHUB_REPOSITORY']!='goodrain/rainbond' or os.environ['GITHUB_REF']!='refs/heads/codex/cnb-online-test-6d76':raise SystemExit('isolated evidence scope required')\nroot=Path(os.environ['RUNNER_TEMP'])/'native-evidence';out=Path(os.environ['RUNNER_TEMP'])/'public-native-evidence';out.mkdir(mode=0o700)\ndef git(*args):\n return subprocess.run(['git','-c','core.hooksPath=/dev/null',*args],cwd=out,check=True,capture_output=True,text=True).stdout.strip()\nrecords={}\nfor arch,files in EXPECTED.items():\n base=root/('cnb-reviewed-native-'+arch+'-1')/'cnb-header-delta-evidence/environment-builder'\n for name,checksum in files.items():\n  source=base/('derived/'+name if name=='header-inheritance.json' else name)\n  if any(p.is_symlink()for p in(source,*source.parents))or not source.is_file()or source.stat().st_size>64*1024*1024:raise SystemExit('unsafe original report input')\n  raw=source.read_bytes()\n  if hashlib.sha256(raw).hexdigest()!=checksum:raise SystemExit('original report checksum differs')\n  name='47501084326/'+arch+'/'+name;dest=out/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)\n  records[name]={'sha256':checksum,'bytes':len(raw)}\nreceipt={'schema_version':1,'test_only':True,'native_ready':False,'source_run_id':47501084326,'source_run_conclusion':'failure','source_sha':'61f7ab334383137574d38b6628b4bde252328fed','export_run_id':os.environ['GITHUB_RUN_ID'],'export_source_sha':os.environ['GITHUB_SHA'],'files':records}\n(out/'47501084326/receipt.json').write_text(json.dumps(receipt,sort_keys=True,indent=2)+'\\n')\ngit('init');git('config','user.name','github-actions[bot]');git('config','user.email','41898282+github-actions[bot]@users.noreply.github.com');git('remote','add','origin','https://github.com/goodrain/rainbond.git')\ngit('add','--','47501084326');git('commit','-m','test: retain immutable original native security reports')\nbranch='codex/cnb-security-evidence-47501084326'\nexisting=git('ls-remote','--heads','origin','refs/heads/'+branch)\nif existing:raise SystemExit('immutable evidence branch already exists; never overwrite')\naskpass=Path(os.environ['RUNNER_TEMP'])/'evidence-git-askpass'\naskpass.write_text('#!/usr/bin/env python3\\nimport os,sys\\nprint(\"x-access-token\" if \"Username\" in sys.argv[1] else os.environ[\"GITHUB_TOKEN\"])\\n');askpass.chmod(0o700)\nenv=dict(os.environ,GIT_ASKPASS=str(askpass),GIT_TERMINAL_PROMPT='0')\ntry:\n subprocess.run(['git','-c','core.hooksPath=/dev/null','push','origin','HEAD:refs/heads/'+branch],cwd=out,env=env,capture_output=True,check=True,text=True,timeout=180)\nfinally:askpass.unlink(missing_ok=True)\nreceipt['evidence_source_sha']=git('rev-parse','HEAD');receipt['evidence_branch']=branch\nraw=json.dumps(receipt,sort_keys=True,separators=(',',':')).encode();encoded=raw.hex().translate(str.maketrans('0123456789abcdef','ABCDEFGHIJKLMNOP'))\nprint('CNB-RAW-EVIDENCE-RECEIPT-AP: '+encoded)\nwith open(os.environ['GITHUB_STEP_SUMMARY'],'a')as stream:stream.write('CNB-RAW-EVIDENCE-RECEIPT-AP: '+encoded+'\\n')\n"
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-online-evidence-reader.yml
