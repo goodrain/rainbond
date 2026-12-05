@@ -1,0 +1,14 @@
+{
+  "architecture": "arm64",
+  "blocking": [],
+  "blocking_count": 0,
+  "native_ready": false,
+  "node_version": "v24.23.0",
+  "npm_version": "11.21.3",
+  "raw_file_sha256": "423fbb5f04b167ef01b0abfa0369d072c2935b5b04ca36246f717b493698bc0f",
+  "reclassification_performed": false,
+  "schema_version": 1,
+  "source_sdk_sha256": "2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b",
+  "tar_version": "7.5.22-stock",
+  "test_only": true
+}
