@@ -1,0 +1,547 @@
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────────────────┬──────────┬─────────────────┬─────────┐
+│                                      Target                                      │   Type   │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ cnb-smoke-pnpm:amd64 (ubuntu 24.04)                                              │  ubuntu  │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ Node.js                                                                          │ node-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/corepack/package.json │ node-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@ga- │ node-pkg │        0        │    -    │
+│ r/promise-retry/package.json                                                     │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@is- │ node-pkg │        0        │    -    │
+│ aacs/fs-minipass/package.json                                                    │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@is- │ node-pkg │        0        │    -    │
+│ aacs/string-locale-compare/package.json                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/agent/package.json                                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/arborist/package.json                                                       │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/config/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/fs/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/git/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/installed-package-contents/package.json                                     │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/map-workspaces/package.json                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/metavuln-calculator/package.json                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/name-from-folder/package.json                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/node-gyp/package.json                                                       │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/package-json/package.json                                                   │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/promise-spawn/package.json                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/query/package.json                                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/redact/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@np- │ node-pkg │        0        │    -    │
+│ mcli/run-script/package.json                                                     │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@si- │ node-pkg │        0        │    -    │
+│ gstore/bundle/package.json                                                       │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@si- │ node-pkg │        0        │    -    │
+│ gstore/core/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@si- │ node-pkg │        0        │    -    │
+│ gstore/protobuf-specs/package.json                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@si- │ node-pkg │        0        │    -    │
+│ gstore/sign/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@si- │ node-pkg │        0        │    -    │
+│ gstore/tuf/package.json                                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@si- │ node-pkg │        0        │    -    │
+│ gstore/verify/package.json                                                       │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@tu- │ node-pkg │        0        │    -    │
+│ fjs/canonical-json/package.json                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/@tu- │ node-pkg │        0        │    -    │
+│ fjs/models/package.json                                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/abb- │ node-pkg │        0        │    -    │
+│ rev/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/age- │ node-pkg │        0        │    -    │
+│ nt-base/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/apr- │ node-pkg │        0        │    -    │
+│ oba/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/arc- │ node-pkg │        0        │    -    │
+│ hy/package.json                                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/bal- │ node-pkg │        0        │    -    │
+│ anced-match/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/bin- │ node-pkg │        0        │    -    │
+│ -links/package.json                                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/bin- │ node-pkg │        0        │    -    │
+│ ary-extensions/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/bra- │ node-pkg │        0        │    -    │
+│ ce-expansion/package.json                                                        │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/cac- │ node-pkg │        0        │    -    │
+│ ache/package.json                                                                │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/cha- │ node-pkg │        0        │    -    │
+│ lk/package.json                                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/cho- │ node-pkg │        0        │    -    │
+│ wnr/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ci-- │ node-pkg │        0        │    -    │
+│ info/package.json                                                                │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/cid- │ node-pkg │        0        │    -    │
+│ r-regex/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/cmd- │ node-pkg │        0        │    -    │
+│ -shim/package.json                                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/com- │ node-pkg │        0        │    -    │
+│ mon-ancestor-path/package.json                                                   │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/css- │ node-pkg │        0        │    -    │
+│ esc/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/deb- │ node-pkg │        0        │    -    │
+│ ug/package.json                                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/dif- │ node-pkg │        0        │    -    │
+│ f/package.json                                                                   │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/env- │ node-pkg │        0        │    -    │
+│ -paths/package.json                                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/exp- │ node-pkg │        0        │    -    │
+│ onential-backoff/package.json                                                    │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/fas- │ node-pkg │        0        │    -    │
+│ test-levenshtein/package.json                                                    │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/fs-- │ node-pkg │        0        │    -    │
+│ minipass/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/glo- │ node-pkg │        0        │    -    │
+│ b/package.json                                                                   │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/gra- │ node-pkg │        0        │    -    │
+│ ceful-fs/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/hos- │ node-pkg │        0        │    -    │
+│ ted-git-info/package.json                                                        │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/htt- │ node-pkg │        0        │    -    │
+│ p-cache-semantics/package.json                                                   │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/htt- │ node-pkg │        0        │    -    │
+│ p-proxy-agent/package.json                                                       │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/htt- │ node-pkg │        0        │    -    │
+│ ps-proxy-agent/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ico- │ node-pkg │        0        │    -    │
+│ nv-lite/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ign- │ node-pkg │        0        │    -    │
+│ ore-walk/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ini- │ node-pkg │        0        │    -    │
+│ /package.json                                                                    │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ini- │ node-pkg │        0        │    -    │
+│ t-package-json/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ip-- │ node-pkg │        0        │    -    │
+│ address/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/is-- │ node-pkg │        0        │    -    │
+│ cidr/package.json                                                                │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ise- │ node-pkg │        0        │    -    │
+│ xe/package.json                                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/jso- │ node-pkg │        0        │    -    │
+│ n-parse-even-better-errors/package.json                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/jso- │ node-pkg │        0        │    -    │
+│ n-stringify-nice/package.json                                                    │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/jso- │ node-pkg │        0        │    -    │
+│ nparse/package.json                                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/jus- │ node-pkg │        0        │    -    │
+│ t-diff-apply/package.json                                                        │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/jus- │ node-pkg │        0        │    -    │
+│ t-diff/package.json                                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmaccess/package.json                                                           │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmdiff/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmexec/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmfund/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmorg/package.json                                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmpack/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmpublish/package.json                                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmsearch/package.json                                                           │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmteam/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lib- │ node-pkg │        0        │    -    │
+│ npmversion/package.json                                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/lru- │ node-pkg │        0        │    -    │
+│ -cache/package.json                                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/mak- │ node-pkg │        0        │    -    │
+│ e-fetch-happen/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ imatch/package.json                                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ ipass-collect/package.json                                                       │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ ipass-fetch/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ ipass-flush/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ ipass-pipeline/node_modules/minipass/package.json                                │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ ipass-pipeline/node_modules/yallist/package.json                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ ipass-pipeline/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ ipass-sized/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ ipass/package.json                                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/min- │ node-pkg │        0        │    -    │
+│ izlib/package.json                                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ms/- │ node-pkg │        0        │    -    │
+│ package.json                                                                     │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/mut- │ node-pkg │        0        │    -    │
+│ e-stream/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/neg- │ node-pkg │        0        │    -    │
+│ otiator/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/nod- │ node-pkg │        0        │    -    │
+│ e-gyp/package.json                                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/nop- │ node-pkg │        0        │    -    │
+│ t/package.json                                                                   │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -audit-report/package.json                                                       │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -bundled/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -install-checks/package.json                                                     │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -normalize-package-bin/package.json                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -package-arg/package.json                                                        │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -packlist/package.json                                                           │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -pick-manifest/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -profile/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -registry-fetch/package.json                                                     │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/npm- │ node-pkg │        0        │    -    │
+│ -user-validate/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/p-m- │ node-pkg │        0        │    -    │
+│ ap/package.json                                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/pac- │ node-pkg │        0        │    -    │
+│ ote/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/par- │ node-pkg │        0        │    -    │
+│ se-conflict-json/package.json                                                    │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/pat- │ node-pkg │        0        │    -    │
+│ h-scurry/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/pos- │ node-pkg │        0        │    -    │
+│ tcss-selector-parser/package.json                                                │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/pro- │ node-pkg │        0        │    -    │
+│ c-log/package.json                                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/pro- │ node-pkg │        0        │    -    │
+│ ggy/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/pro- │ node-pkg │        0        │    -    │
+│ mise-all-reject-late/package.json                                                │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/pro- │ node-pkg │        0        │    -    │
+│ mise-call-limit/package.json                                                     │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/pro- │ node-pkg │        0        │    -    │
+│ mzard/package.json                                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/qrc- │ node-pkg │        0        │    -    │
+│ ode-terminal/package.json                                                        │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/rea- │ node-pkg │        0        │    -    │
+│ d-cmd-shim/package.json                                                          │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/rea- │ node-pkg │        0        │    -    │
+│ d/package.json                                                                   │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/saf- │ node-pkg │        0        │    -    │
+│ er-buffer/package.json                                                           │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/sem- │ node-pkg │        0        │    -    │
+│ ver/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/sig- │ node-pkg │        0        │    -    │
+│ nal-exit/package.json                                                            │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/sig- │ node-pkg │        0        │    -    │
+│ store/package.json                                                               │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/sma- │ node-pkg │        0        │    -    │
+│ rt-buffer/package.json                                                           │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/soc- │ node-pkg │        0        │    -    │
+│ ks-proxy-agent/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/soc- │ node-pkg │        0        │    -    │
+│ ks/package.json                                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/spd- │ node-pkg │        0        │    -    │
+│ x-exceptions/package.json                                                        │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/spd- │ node-pkg │        0        │    -    │
+│ x-expression-parse/package.json                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/spd- │ node-pkg │        0        │    -    │
+│ x-license-ids/package.json                                                       │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/ssr- │ node-pkg │        0        │    -    │
+│ i/package.json                                                                   │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/sup- │ node-pkg │        0        │    -    │
+│ ports-color/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/tar- │ node-pkg │       19        │    -    │
+│ /package.json                                                                    │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/tex- │ node-pkg │        0        │    -    │
+│ t-table/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/tin- │ node-pkg │        0        │    -    │
+│ y-relative-date/package.json                                                     │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/tin- │ node-pkg │        0        │    -    │
+│ yglobby/node_modules/fdir/package.json                                           │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/tin- │ node-pkg │        0        │    -    │
+│ yglobby/node_modules/picomatch/package.json                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/tin- │ node-pkg │        0        │    -    │
+│ yglobby/package.json                                                             │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/tre- │ node-pkg │        0        │    -    │
+│ everse/package.json                                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/tuf- │ node-pkg │        0        │    -    │
+│ -js/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/und- │ node-pkg │        0        │    -    │
+│ ici/package.json                                                                 │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/uti- │ node-pkg │        0        │    -    │
+│ l-deprecate/package.json                                                         │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/val- │ node-pkg │        0        │    -    │
+│ idate-npm-package-name/package.json                                              │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/wal- │ node-pkg │        0        │    -    │
+│ k-up-path/package.json                                                           │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/whi- │ node-pkg │        0        │    -    │
+│ ch/package.json                                                                  │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/wri- │ node-pkg │        0        │    -    │
+│ te-file-atomic/package.json                                                      │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/node_modules/yal- │ node-pkg │        0        │    -    │
+│ list/package.json                                                                │          │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/lib/node_modules/npm/package.json      │ node-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ workspace/package.json                                                           │ node-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ cnb/lifecycle/launcher                                                           │ gobinary │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_ca-certificates/helper/helper                           │ gobinary │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/exec.d/0-optimize-memory               │ gobinary │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_node-engine/node/exec.d/1-inspector                     │ gobinary │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_npm-install/launch-modules/exec.d/0-setup-symlinks      │ gobinary │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/sbom/launch/buildpacksio_lifecycle/launcher/sbom.cdx.json                 │ gobinary │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ layers/sbom/launch/buildpacksio_lifecycle/launcher/sbom.spdx.json                │ gobinary │        0        │    -    │
+└──────────────────────────────────────────────────────────────────────────────────┴──────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+Node.js (node-pkg)
+==================
+Total: 19 (HIGH: 19, CRITICAL: 0)
+
+┌────────────────────┬─────────────────┬──────────┬────────┬───────────────────┬───────────────┬─────────────────────────────────────────────────────────────┐
+│      Library       │  Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                            Title                            │
+├────────────────────┼─────────────────┼──────────┼────────┼───────────────────┼───────────────┼─────────────────────────────────────────────────────────────┤
+│ tar (package.json) │ CVE-2026-140230 │ HIGH     │ fixed  │ 7.5.22            │ 8.0.0         │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140230                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140231 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140231                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140234 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140234                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140235 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.5.0 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140235                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140236 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140236                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140238 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140238                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140239 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140239                 │
+│                    ├─────────────────┤          │        │                   ├───────────────┼─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140240 │          │        │                   │ 8.0.2         │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140240                 │
+│                    ├─────────────────┤          │        │                   ├───────────────┼─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140241 │          │        │                   │ 8.0.0         │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.5.2 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140241                 │
+│                    ├─────────────────┤          │        │                   ├───────────────┼─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140242 │          │        │                   │ 7.5.24        │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.0.0 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140242                 │
+│                    ├─────────────────┤          │        │                   ├───────────────┼─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140244 │          │        │                   │ 8.0.0         │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140244                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140245 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.5.5 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140245                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140246 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140246                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140247 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ Prior to 8...                                               │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140247                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140248 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.5.2 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140248                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140249 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.5.5 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140249                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140250 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.5.5 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140250                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140251 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.5.2 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140251                 │
+│                    ├─────────────────┤          │        │                   │               ├─────────────────────────────────────────────────────────────┤
+│                    │ CVE-2026-140252 │          │        │                   │               │ node-tar is a tar archive manipulation library for Node.js. │
+│                    │                 │          │        │                   │               │ From 7.5.2 ......                                           │
+│                    │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140252                 │
+└────────────────────┴─────────────────┴──────────┴────────┴───────────────────┴───────────────┴─────────────────────────────────────────────────────────────┘

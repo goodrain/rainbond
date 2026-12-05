@@ -1,0 +1,22 @@
+2026-12-05T18:25:25Z	INFO	[vulndb] Need to update DB
+2026-12-05T18:25:25Z	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-05T18:25:25Z	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+36.14 MiB / 143.48 MiB [--------------->____________________________________________] 25.19% ? p/s ?95.58 MiB / 143.48 MiB [--------------------------------------->____________________] 66.61% ? p/s ?143.48 MiB / 143.48 MiB [--------------------------------------------------------->] 100.00% ? p/s ?143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 178.87 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 178.87 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 178.87 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 167.33 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 167.33 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 167.33 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 156.53 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 156.53 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 156.53 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 146.43 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 146.43 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 146.43 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 136.99 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 136.99 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 136.99 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 128.15 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 128.15 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 128.15 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 119.88 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 119.88 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [-----------------------------------------------] 100.00% 32.55 MiB p/s 4.6s2026-12-05T18:25:31Z	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-05T18:25:31Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-05T18:25:31Z	INFO	[secret] Secret scanning is enabled
+2026-12-05T18:25:31Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-05T18:25:31Z	INFO	[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection
+2026-12-05T18:25:36Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:25:36Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:25:36Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:25:36Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:25:36Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:25:36Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:25:36Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:25:36Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:25:37Z	INFO	Detected OS	family="ubuntu" version="24.04"
+2026-12-05T18:25:37Z	INFO	[ubuntu] Detecting vulnerabilities...	os_version="24.04" pkg_num=107
+2026-12-05T18:25:37Z	INFO	Number of language-specific files	num=10
+2026-12-05T18:25:37Z	INFO	[dotnet-core] Detecting vulnerabilities...
+2026-12-05T18:25:37Z	INFO	[gobinary] Detecting vulnerabilities...
+2026-12-05T18:25:37Z	INFO	[nuget] Detecting vulnerabilities...

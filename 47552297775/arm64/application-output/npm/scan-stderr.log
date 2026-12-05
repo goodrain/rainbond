@@ -1,0 +1,20 @@
+2026-12-05T18:21:07Z	INFO	[vulndb] Need to update DB
+2026-12-05T18:21:07Z	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-05T18:21:07Z	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+26.88 MiB / 143.48 MiB [----------->________________________________________________] 18.73% ? p/s ?72.99 MiB / 143.48 MiB [------------------------------>_____________________________] 50.87% ? p/s ?133.99 MiB / 143.48 MiB [------------------------------------------------------->___] 93.38% ? p/s ?143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 194.20 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 194.20 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 194.20 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 181.67 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 181.67 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 181.67 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 169.95 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 169.95 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 169.95 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 158.98 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 158.98 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 158.98 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 148.73 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 148.73 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 148.73 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 139.13 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [-----------------------------------------------] 100.00% 39.47 MiB p/s 3.8s2026-12-05T18:21:11Z	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-05T18:21:12Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-05T18:21:12Z	INFO	[secret] Secret scanning is enabled
+2026-12-05T18:21:12Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-05T18:21:12Z	INFO	[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection
+2026-12-05T18:21:19Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:21:19Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:21:19Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:21:19Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:21:19Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:21:19Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:21:20Z	INFO	Detected OS	family="ubuntu" version="24.04"
+2026-12-05T18:21:20Z	INFO	[ubuntu] Detecting vulnerabilities...	os_version="24.04" pkg_num=107
+2026-12-05T18:21:20Z	INFO	Number of language-specific files	num=8
+2026-12-05T18:21:20Z	INFO	[gobinary] Detecting vulnerabilities...
+2026-12-05T18:21:20Z	INFO	[node-pkg] Detecting vulnerabilities...
+2026-12-05T18:21:20Z	INFO	Table result includes only package filenames. Use '--format json' option to get the full path to the package file.

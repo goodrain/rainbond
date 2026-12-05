@@ -1,0 +1,20 @@
+2026-12-05T18:28:20Z	INFO	[vulndb] Need to update DB
+2026-12-05T18:28:20Z	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-05T18:28:20Z	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+38.63 MiB / 143.48 MiB [---------------->___________________________________________] 26.92% ? p/s ?95.18 MiB / 143.48 MiB [--------------------------------------->____________________] 66.34% ? p/s ?143.48 MiB / 143.48 MiB [--------------------------------------------------------->] 100.00% ? p/s ?143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 174.49 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 174.49 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 174.49 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 163.23 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 163.23 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 163.23 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 152.70 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 152.70 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 152.70 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 142.85 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 142.85 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 142.85 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 133.63 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 133.63 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 133.63 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 125.01 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 125.01 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 125.01 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 116.95 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [------------------------------------------->] 100.00% 116.95 MiB p/s ETA 0s143.48 MiB / 143.48 MiB [-----------------------------------------------] 100.00% 32.52 MiB p/s 4.6s2026-12-05T18:28:25Z	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-05T18:28:25Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-05T18:28:25Z	INFO	[secret] Secret scanning is enabled
+2026-12-05T18:28:25Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-05T18:28:25Z	INFO	[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection
+2026-12-05T18:28:31Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:28:31Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:28:31Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:28:31Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:28:31Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T18:28:31Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T18:28:34Z	INFO	Detected OS	family="ubuntu" version="24.04"
+2026-12-05T18:28:34Z	INFO	[ubuntu] Detecting vulnerabilities...	os_version="24.04" pkg_num=107
+2026-12-05T18:28:34Z	INFO	Number of language-specific files	num=8
+2026-12-05T18:28:34Z	INFO	[gobinary] Detecting vulnerabilities...
+2026-12-05T18:28:34Z	INFO	[node-pkg] Detecting vulnerabilities...
+2026-12-05T18:28:34Z	INFO	Table result includes only package filenames. Use '--format json' option to get the full path to the package file.

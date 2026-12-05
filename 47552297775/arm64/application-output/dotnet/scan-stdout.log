@@ -1,0 +1,34 @@
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────────────────┬─────────────┬─────────────────┬─────────┐
+│                                      Target                                      │    Type     │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ cnb-smoke-dotnet:arm64 (ubuntu 24.04)                                            │   ubuntu    │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ cnb/lifecycle/launcher                                                           │  gobinary   │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_ca-certificates/helper/helper                           │  gobinary   │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_dotnet-core-aspnet-runtime/dotnet-core-aspnet-runtime/- │ dotnet-core │        0        │    -    │
+│ shared/Microsoft.AspNetCore.App/10.0.15/Microsoft.AspNetCore.App.deps.json       │             │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_dotnet-core-aspnet-runtime/dotnet-core-aspnet-runtime/- │ dotnet-core │        0        │    -    │
+│ shared/Microsoft.NETCore.App/10.0.15/Microsoft.NETCore.App.deps.json             │             │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ layers/paketo-buildpacks_dotnet-execute/port-chooser/exec.d/0-port-chooser       │  gobinary   │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ layers/sbom/launch/buildpacksio_lifecycle/launcher/sbom.cdx.json                 │  gobinary   │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ layers/sbom/launch/buildpacksio_lifecycle/launcher/sbom.spdx.json                │  gobinary   │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ layers/sbom/launch/paketo-buildpacks_dotnet-execute/sbom.cdx.json                │    nuget    │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ layers/sbom/launch/paketo-buildpacks_dotnet-execute/sbom.spdx.json               │    nuget    │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼─────────────┼─────────────────┼─────────┤
+│ workspace/smoke.deps.json                                                        │ dotnet-core │        0        │    -    │
+└──────────────────────────────────────────────────────────────────────────────────┴─────────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+

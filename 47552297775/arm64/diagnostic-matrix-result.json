@@ -1,0 +1,17 @@
+{
+  "all_original_fixtures_passed": false,
+  "architecture": "arm64",
+  "caller_sha256": "b038ff7a2548c111e883593765a4317a3a45f4b9172a9048fd99c84eecf17111",
+  "contract_sha256": "bf3f2a22d6987eedaea93c7255e0a4e71330c0adabf656bdbe3e7eb501625893",
+  "diagnostic_only": true,
+  "error_type": "ValueError",
+  "failure_reason": "strict native application checks failed: npm,pnpm,yarn; all original fixtures were attempted",
+  "native_ready": false,
+  "run_attempt": "1",
+  "run_id": "47552297775",
+  "schema_version": 1,
+  "source_manifest_sha256_before": "ffab5b1cd5a19ea856b749e283f1c04b5b54749135d5a9371d7f8d0bb01917b2",
+  "source_publication_disabled": true,
+  "source_sha": "185f0c2075151e906454352e9915e8c91c1e21fe",
+  "test_only": true
+}
