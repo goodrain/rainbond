@@ -1,0 +1,123 @@
+{
+  "architecture": "arm64",
+  "attempt": 1,
+  "environment_roles": {
+    "builder": {
+      "state": "pass"
+    },
+    "buildkit": {
+      "state": "pass"
+    },
+    "php_builder": {
+      "state": "unsupported",
+      "supported": [
+        "amd64"
+      ]
+    },
+    "php_run": {
+      "state": "pass"
+    },
+    "run": {
+      "state": "pass"
+    }
+  },
+  "errors": [
+    "Traceback (most recent call last):",
+    "ValueError: dotnet: actual Pack application build failed"
+  ],
+  "failed_environment_roles": [],
+  "job_id": 145715154990,
+  "native_ready": false,
+  "pack_failures": [
+    {
+      "application": "dotnet",
+      "exit_code": 1,
+      "stage": "pack",
+      "stderr_tail": "ERROR: failed to build: executing lifecycle: failed with status code: 21\n",
+      "stdout_tail": "environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/pip@0.30.3\n[detector] pass: paketo-buildpacks/pipenv@1.33.1\n[detector] fail: paketo-buildpacks/pipenv-install@0.7.53\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/pip-install@0.7.54 ========\n[detector] requirements file not found at: 'requirements.txt'\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/pip@0.30.3\n[detector] fail: paketo-buildpacks/pip-install@0.7.54\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/conda-env-update@0.8.51 ========\n[detector] no 'environment.yml' and 'package-list.txt' found\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/miniconda@0.11.51\n[detector] fail: paketo-buildpacks/conda-env-update@0.8.51\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/poetry@0.17.31 ========\n[detector] pyproject.toml is not present\n[detector] ======== Output: paketo-buildpacks/poetry-install@0.6.59 ========\n[detector] no 'pyproject.toml' found\n[detector] ======== Output: paketo-buildpacks/poetry-run@0.5.53 ========\n[detector] Expects one and exactly one script defined in pyproject.toml\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/pip@0.30.3\n[detector] fail: paketo-buildpacks/poetry@0.17.31\n[detector] fail: paketo-buildpacks/poetry-install@0.6.59\n[detector] fail: paketo-buildpacks/poetry-run@0.5.53\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/poetry@0.17.31 ========\n[detector] pyproject.toml is not present\n[detector] ======== Output: paketo-buildpacks/poetry-install@0.6.59 ========\n[detector] no 'pyproject.toml' found\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/pip@0.30.3\n[detector] fail: paketo-buildpacks/poetry@0.17.31\n[detector] fail: paketo-buildpacks/poetry-install@0.6.59\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/python-package-managers-install@0.31.2 ========\n[detector]         pyproject.toml is not present\n[detector]         uv.lock is not present\n[detector]         neither pixi.lock nor pixi.toml are present\n[detector] ======== Output: paketo-buildpacks/python-package-managers-run@0.6.15 ========\n[detector] Checking for pyproject.toml\n[detector] Checking for pip\n[detector]         requirements file not found at: 'requirements.txt'\n[detector] Checking for pipenv\n[detector]         no 'Pipfile' found\n[detector] Checking for pixi\n[detector]         no 'pixi.toml' and 'pixi.lock' found\n[detector] Checking for conda\n[detector]         no 'environment.yml' and 'package-list.txt' found\n[detector] No python packager manager related files found\n[detector] ======== Output: paketo-buildpacks/poetry-run@0.5.53 ========\n[detector] Expects one and exactly one script defined in pyproject.toml\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/python-package-managers-install@0.31.2\n[detector] fail: paketo-buildpacks/python-package-managers-run@0.6.15\n[detector] fail: paketo-buildpacks/poetry-run@0.5.53\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/python-package-managers-install@0.31.2 ========\n[detector]         pyproject.toml is not present\n[detector]         uv.lock is not present\n[detector]         neither pixi.lock nor pixi.toml are present\n[detector] ======== Output: paketo-buildpacks/python-package-managers-run@0.6.15 ========\n[detector] Checking for pyproject.toml\n[detector] Checking for pip\n[detector]         requirements file not found at: 'requirements.txt'\n[detector] Checking for pipenv\n[detector]         no 'Pipfile' found\n[detector] Checking for pixi\n[detector]         no 'pixi.toml' and 'pixi.lock' found\n[detector] Checking for conda\n[detector]         no 'environment.yml' and 'package-list.txt' found\n[detector] No python packager manager related files found\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/python-package-managers-install@0.31.2\n[detector] fail: paketo-buildpacks/python-package-managers-run@0.6.15\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/dotnet-core-sdk@1.6.54 ========\n[detector]     WARNING: BP_DOTNET_FRAMEWORK_VERSION is deprecated and will be removed in a future version. Please use global.json or BP_DOTNET_SDK_VERSION to select SDK version instead.\n[detector] Invalid Semantic Version\n[detector] ======== Output: paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53 ========\n[detector]     WARNING: BP_DOTNET_FRAMEWORK_VERSION is deprecated and will be removed in a future version. Please use BP_DOTNET_RUNTIME_VERSION instead.\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.9 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.8 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.7\n[detector] pass: paketo-buildpacks/watchexec@3.11.8\n[detector] pass: paketo-buildpacks/vsdbg@0.6.52\n[detector] err:  paketo-buildpacks/dotnet-core-sdk@1.6.54 (1)\n[detector] pass: paketo-buildpacks/icu@0.11.3\n[detector] pass: paketo-buildpacks/node-engine@8.12.3\n[detector] pass: paketo-buildpacks/dotnet-publish@1.3.20\n[detector] pass: paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53\n[detector] pass: paketo-buildpacks/dotnet-execute@1.2.51\n[detector] skip: paketo-buildpacks/procfile@5.15.9\n[detector] skip: paketo-buildpacks/environment-variables@4.12.4\n[detector] skip: paketo-buildpacks/image-labels@4.14.8\n[detector] Resolving plan... (try #1)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/ca-certificates@3.14.7 provides unused ca-certificates\n[detector] Resolving plan... (try #2)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #3)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #4)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/ca-certificates@3.14.7 provides unused ca-certificates\n[detector] Resolving plan... (try #5)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #6)\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #7)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] skip: paketo-buildpacks/watchexec@3.11.8 provides unused watchexec\n[detector] skip: paketo-buildpacks/vsdbg@0.6.52 provides unused vsdbg\n[detector] fail: paketo-buildpacks/node-engine@8.12.3 provides unused node\n[detector] Resolving plan... (try #8)\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #9)\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #10)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] skip: paketo-buildpacks/watchexec@3.11.8 provides unused watchexec\n[detector] skip: paketo-buildpacks/vsdbg@0.6.52 provides unused vsdbg\n[detector] skip: paketo-buildpacks/node-engine@8.12.3 provides unused node\n[detector] skip: paketo-buildpacks/node-engine@8.12.3 provides unused npm\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-application\n[detector] Resolving plan... (try #11)\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #12)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] fail: paketo-buildpacks/procfile@5.15.10\n[detector] ERROR: No buildpack groups passed detection.\n[detector] ERROR: failed to detect: buildpack(s) failed with err\n"
+    }
+  ],
+  "raw_job_log_bytes": 1489949,
+  "raw_job_log_sha256": "5eccaac9b7d0292deadcce756e666e197ffd9eb0a9a1626d172295957cec1061",
+  "retained_application_files": [
+    {
+      "bytes": 557185,
+      "original_retained": true,
+      "path": "application-python/classification.json",
+      "sha256": "536e7a5027679a94ef0adcc0c25ce93d0ca453df45da3c4ae0ec250af41e7c81"
+    },
+    {
+      "bytes": 748461,
+      "original_retained": true,
+      "path": "application-python/trivy-raw.json",
+      "sha256": "6028faeef597ae4c9623dc87e0139c9eb9e82da99568f59fc26613d5d39cf17b"
+    },
+    {
+      "bytes": 600364,
+      "original_retained": true,
+      "path": "application-python/physical/python-runtime-evidence.json",
+      "sha256": "00188fcaa76404ff205cb290b1c0f5500040f9cd17c0b1b7d1866a09a671de90"
+    }
+  ],
+  "schema_version": 1,
+  "source_run": 47533284857,
+  "source_sha": "844d910aee89a0aa96122fc03fa0eb865dcd18fe",
+  "stages": [
+    {
+      "architecture": "arm64",
+      "role": "builder",
+      "stage": "native_role_scan"
+    },
+    {
+      "architecture": "arm64",
+      "role": "buildkit",
+      "stage": "native_role_scan"
+    },
+    {
+      "architecture": "arm64",
+      "role": "php_run",
+      "stage": "native_role_scan"
+    },
+    {
+      "architecture": "arm64",
+      "role": "run",
+      "stage": "native_role_scan"
+    },
+    {
+      "application": "java",
+      "architecture": "arm64",
+      "stage": "pack"
+    },
+    {
+      "application": "java",
+      "architecture": "arm64",
+      "build_scan_runtime": "pass"
+    },
+    {
+      "application": "go",
+      "architecture": "arm64",
+      "stage": "pack"
+    },
+    {
+      "application": "go",
+      "architecture": "arm64",
+      "build_scan_runtime": "pass"
+    },
+    {
+      "application": "python",
+      "architecture": "arm64",
+      "stage": "pack"
+    },
+    {
+      "application": "python",
+      "architecture": "arm64",
+      "build_scan_runtime": "pass"
+    },
+    {
+      "application": "dotnet",
+      "architecture": "arm64",
+      "stage": "pack"
+    }
+  ],
+  "test_only": true
+}

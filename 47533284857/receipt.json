@@ -1,0 +1,242 @@
+{
+  "attempt": 1,
+  "export_run": "47534965151",
+  "export_source_sha": "3802bd2c73747a2d0e268cf2598af1b206ce51a5",
+  "files": {
+    "amd64/environment-scan-summary.json": {
+      "bytes": 930754,
+      "sha256": "be4a5eb3d52f2ed251bb2dac786de0f6acf217e57277ef80607e86e807a9b6d8"
+    },
+    "amd64/native-failure.json": {
+      "bytes": 17910,
+      "sha256": "e06fbf207e447fe9025bf596f35e14a38586a13edc0dc00f31a9d05a6b625344"
+    },
+    "arm64/application-python/classification.json": {
+      "bytes": 557185,
+      "sha256": "536e7a5027679a94ef0adcc0c25ce93d0ca453df45da3c4ae0ec250af41e7c81"
+    },
+    "arm64/application-python/physical/python-runtime-evidence.json": {
+      "bytes": 600364,
+      "sha256": "00188fcaa76404ff205cb290b1c0f5500040f9cd17c0b1b7d1866a09a671de90"
+    },
+    "arm64/application-python/trivy-raw.json": {
+      "bytes": 748461,
+      "sha256": "6028faeef597ae4c9623dc87e0139c9eb9e82da99568f59fc26613d5d39cf17b"
+    },
+    "arm64/environment-scan-summary.json": {
+      "bytes": 854462,
+      "sha256": "8751a7e6e68e8788992695cb5046c7a5b52798687c54591fbba3636b7a6080b3"
+    },
+    "arm64/native-failure.json": {
+      "bytes": 19135,
+      "sha256": "8007f7ffc2a87bf461d8fb8b549eebb9a0aa4627f4086a0a6ddad93d9f7c0eb7"
+    }
+  },
+  "native_ready": false,
+  "schema_version": 1,
+  "source_conclusion": "failure",
+  "source_run": 47533284857,
+  "source_sha": "844d910aee89a0aa96122fc03fa0eb865dcd18fe",
+  "summaries": {
+    "amd64": {
+      "architecture": "amd64",
+      "attempt": 1,
+      "environment_roles": {
+        "builder": {
+          "state": "pass"
+        },
+        "buildkit": {
+          "state": "pass"
+        },
+        "php_builder": {
+          "state": "pass"
+        },
+        "php_run": {
+          "state": "pass"
+        },
+        "run": {
+          "state": "pass"
+        }
+      },
+      "errors": [
+        "Traceback (most recent call last):",
+        "ValueError: java: actual Pack application build failed"
+      ],
+      "failed_environment_roles": [],
+      "job_id": 145715155108,
+      "native_ready": false,
+      "pack_failures": [
+        {
+          "application": "java",
+          "exit_code": 1,
+          "stage": "pack",
+          "stderr_tail": "ERROR: failed to build: executing lifecycle: failed with status code: 51\n",
+          "stdout_tail": "ubuntu-noble-builder@sha256:608a2559f85e24d8fbd3ea0e12d58ae04aa01893fcef362bc08b93e47ee2a3e3\ndocker.io/rainbond/ubuntu-noble-run@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71: Pulling from rainbond/ubuntu-noble-run\nc2f616a6d882: Already exists\n0280cec5e267: Pulling fs layer\nd4b06edafd7b: Pulling fs layer\n3a5653402b7b: Pulling fs layer\n3a5653402b7b: Verifying Checksum\n3a5653402b7b: Download complete\nd4b06edafd7b: Verifying Checksum\nd4b06edafd7b: Download complete\n0280cec5e267: Verifying Checksum\n0280cec5e267: Download complete\n0280cec5e267: Pull complete\nd4b06edafd7b: Pull complete\n3a5653402b7b: Pull complete\nDigest: sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71\nStatus: Downloaded newer image for rainbond/ubuntu-noble-run@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71\ndocker.io/buildpacksio/lifecycle@sha256:eb586cf0aaca2b93880890a7177ac624884e53e3ba62882ee53eab4e7f8b158c: Pulling from buildpacksio/lifecycle\n47022ed985f7: Pulling fs layer\nc172f21841df: Pulling fs layer\nfc4330146a1c: Pulling fs layer\n777e9d0975e4: Pulling fs layer\nd6b1b89eccac: Pulling fs layer\n2780920e5dbf: Pulling fs layer\n7c12895b777b: Pulling fs layer\n3214acf345c0: Pulling fs layer\n52630fc75a18: Pulling fs layer\ndd64bf2dd177: Pulling fs layer\nb839dfae01f6: Pulling fs layer\nc3c9c2f21e6c: Pulling fs layer\nec1b04bf2eb2: Pulling fs layer\n45bc9ece23ac: Pulling fs layer\n777e9d0975e4: Waiting\nd6b1b89eccac: Waiting\n2780920e5dbf: Waiting\n7c12895b777b: Waiting\n3214acf345c0: Waiting\n52630fc75a18: Waiting\ndd64bf2dd177: Waiting\nb839dfae01f6: Waiting\nc3c9c2f21e6c: Waiting\nec1b04bf2eb2: Waiting\n45bc9ece23ac: Waiting\nc172f21841df: Verifying Checksum\nc172f21841df: Download complete\nfc4330146a1c: Verifying Checksum\nfc4330146a1c: Download complete\n47022ed985f7: Download complete\n47022ed985f7: Pull complete\nc172f21841df: Pull complete\nfc4330146a1c: Pull complete\nd6b1b89eccac: Verifying Checksum\nd6b1b89eccac: Download complete\n2780920e5dbf: Download complete\n777e9d0975e4: Download complete\n777e9d0975e4: Pull complete\nd6b1b89eccac: Pull complete\n2780920e5dbf: Pull complete\n52630fc75a18: Verifying Checksum\n52630fc75a18: Download complete\n7c12895b777b: Verifying Checksum\n7c12895b777b: Pull complete\n3214acf345c0: Download complete\n3214acf345c0: Pull complete\n52630fc75a18: Pull complete\ndd64bf2dd177: Download complete\ndd64bf2dd177: Pull complete\nb839dfae01f6: Download complete\nb839dfae01f6: Pull complete\nc3c9c2f21e6c: Verifying Checksum\nc3c9c2f21e6c: Download complete\nc3c9c2f21e6c: Pull complete\nec1b04bf2eb2: Verifying Checksum\nec1b04bf2eb2: Download complete\nec1b04bf2eb2: Pull complete\n45bc9ece23ac: Verifying Checksum\n45bc9ece23ac: Download complete\n45bc9ece23ac: Pull complete\nDigest: sha256:eb586cf0aaca2b93880890a7177ac624884e53e3ba62882ee53eab4e7f8b158c\nStatus: Downloaded newer image for buildpacksio/lifecycle@sha256:eb586cf0aaca2b93880890a7177ac624884e53e3ba62882ee53eab4e7f8b158c\n===> ANALYZING\n[analyzer] Image with name \"cnb-smoke-java:amd64\" not found\n===> DETECTING\n[detector] target distro name/version labels not found, reading /etc/os-release file\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] 10 of 27 buildpacks participating\n[detector] paketo-buildpacks/ca-certificates   3.14.8\n[detector] paketo-buildpacks/bellsoft-liberica 11.10.6\n[detector] paketo-buildpacks/syft              2.44.2\n[detector] paketo-buildpacks/maven             6.26.0\n[detector] paketo-buildpacks/executable-jar    6.17.9\n[detector] paketo-buildpacks/apache-tomcat     8.12.9\n[detector] paketo-buildpacks/apache-tomee      1.22.1\n[detector] paketo-buildpacks/liberty           7.2.8\n[detector] paketo-buildpacks/dist-zip          5.14.8\n[detector] paketo-buildpacks/spring-boot       5.41.1\n===> RESTORING\n[restorer] No run metadata found at path \"/cnb/run.toml\"\n===> BUILDING\n[builder] target distro name/version labels not found, reading /etc/os-release file\n[builder] \n[builder] Paketo Buildpack for CA Certificates 3.14.8\n[builder]   https://github.com/paketo-buildpacks/ca-certificates\n[builder]   Build Configuration:\n[builder]     $BP_EMBED_CERTS                    false  Embed certificates into the image\n[builder]     $BP_ENABLE_RUNTIME_CERT_BINDING    true   Deprecated: Enable/disable certificate helper layer to add certs at runtime\n[builder]     $BP_RUNTIME_CERT_BINDING_DISABLED  false  Disable certificate helper layer to add certs at runtime\n[builder]   Launch Helper: Contributing to layer\n[builder]     Creating /layers/paketo-buildpacks_ca-certificates/helper/exec.d/ca-certificates-helper\n[builder] \n[builder] Paketo Buildpack for BellSoft Liberica 11.10.6\n[builder]   https://github.com/paketo-buildpacks/bellsoft-liberica\n[builder]   Build Configuration:\n[builder]     $BP_JVM_JLINK_ARGS           --no-man-pages --no-header-files --strip-debug --compress=1  configure custom link arguments (--output must be omitted)\n[builder]     $BP_JVM_JLINK_ENABLED        false                                                        enables running jlink tool to generate custom JRE\n[builder]     $BP_JVM_TYPE                 JRE                                                          the JVM type - JDK or JRE\n[builder]     $BP_JVM_VERSION              17                                                           the Java version\n[builder]   Launch Configuration:\n[builder]     $BPL_DEBUG_ENABLED           false                                                        enables Java remote debugging support\n[builder]     $BPL_DEBUG_PORT              8000                                                         configure the remote debugging port\n[builder]     $BPL_DEBUG_SUSPEND           false                                                        configure whether to suspend execution until a debugger has attached\n[builder]     $BPL_HEAP_DUMP_PATH                                                                       write heap dumps on error to this path\n[builder]     $BPL_JAVA_NMT_ENABLED        true                                                         enables Java Native Memory Tracking (NMT)\n[builder]     $BPL_JAVA_NMT_LEVEL          summary                                                      configure level of NMT, summary or detail\n[builder]     $BPL_JFR_ARGS                                                                             configure custom Java Flight Recording (JFR) arguments\n[builder]     $BPL_JFR_ENABLED             false                                                        enables Java Flight Recording (JFR)\n[builder]     $BPL_JMX_ENABLED             false                                                        enables Java Management Extensions (JMX)\n[builder]     $BPL_JMX_PORT                5000                                                         configure the JMX port\n[builder]     $BPL_JVM_HEAD_ROOM           0                                                            the headroom in memory calculation\n[builder]     $BPL_JVM_LOADED_CLASS_COUNT  35% of classes                                               the number of loaded classes in memory calculation\n[builder]     $BPL_JVM_THREAD_COUNT        250                                                          the number of threads in memory calculation\n[builder]     $JAVA_TOOL_OPTIONS                                                                        the JVM launch flags\n[builder]     Using Java version 17 from BP_JVM_VERSION\n[builder]   BellSoft Liberica JDK 17.0.21: Contributing to layer\n[builder]     Dependency mirror found. Download URIs will be overridden.\n[builder]     Downloading from https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jdk17.0.21.1+5-linux-amd64.tar.gz\n[builder]     Verifying checksum\n[builder]     Expanding to /layers/paketo-buildpacks_bellsoft-liberica/jdk\n[builder]     Adding 120 container CA certificates to JVM truststore\n[builder]     Writing env.build/JAVA_HOME.override\n[builder]     Writing env.build/JDK_HOME.override\n[builder]   BellSoft Liberica JRE 17.0.21: Contributing to layer\n[builder]     Dependency mirror found. Download URIs will be overridden.\n[builder]     Downloading from https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jre17.0.21.1+5-linux-amd64.tar.gz\n[builder]     Verifying checksum\n[builder]     Expanding to /layers/paketo-buildpacks_bellsoft-liberica/jre\n[builder]     Adding 120 container CA certificates to JVM truststore\n[builder]     Writing env.launch/BPI_APPLICATION_PATH.default\n[builder]     Writing env.launch/BPI_JVM_CACERTS.default\n[builder]     Writing env.launch/BPI_JVM_CLASS_COUNT.default\n[builder]     Writing env.launch/BPI_JVM_SECURITY_PROVIDERS.default\n[builder]     Writing env.launch/JAVA_HOME.default\n[builder]     Writing env.launch/JAVA_TOOL_OPTIONS.append\n[builder]     Writing env.launch/JAVA_TOOL_OPTIONS.delim\n[builder]     Writing env.launch/MALLOC_ARENA_MAX.default\n[builder]   Launch Helper: Contributing to layer\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/java-opts\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/jvm-heap\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/link-local-dns\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/memory-calculator\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/security-providers-configurer\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/jmx\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/jfr\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/openssl-certificate-loader\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/security-providers-classpath-9\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/debug-9\n[builder]     Creating /layers/paketo-buildpacks_bellsoft-liberica/helper/exec.d/nmt\n[builder]   Java Security Properties: Contributing to layer\n[builder]     Writing env.launch/JAVA_SECURITY_PROPERTIES.default\n[builder]     Writing env.launch/JAVA_TOOL_OPTIONS.append\n[builder]     Writing env.launch/JAVA_TOOL_OPTIONS.delim\n[builder] \n[builder] Paketo Buildpack for Syft 2.44.2\n[builder]   https://github.com/paketo-buildpacks/syft\n[builder]     Dependency mirror found. Download URIs will be overridden.\n[builder]     Downloading from https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/anchore/syft/releases/download/v1.57.1/syft_1.57.1_linux_amd64.tar.gz\n[builder]     Verifying checksum\n[builder]     Writing env.build/SYFT_CHECK_FOR_APP_UPDATE.default\n[builder] \n[builder] Paketo Buildpack for Maven 6.26.0\n[builder]   https://github.com/paketo-buildpacks/maven\n[builder]   Build Configuration:\n[builder]     $BP_EXCLUDE_FILES                                                                            colon separated list of glob patterns, matched source files are removed\n[builder]     $BP_INCLUDE_FILES                                                                            colon separated list of glob patterns, matched source files are included\n[builder]     $BP_JAVA_INSTALL_NODE                 false                                                  whether to install Yarn/Node binaries based on the presence of a package.json or yarn.lock file\n[builder]     $BP_MAVEN_ACTIVE_PROFILES                                                                    the active profiles (comma separated: such as: p1,!p2,?p3) to pass to Maven\n[builder]     $BP_MAVEN_ADDITIONAL_BUILD_ARGUMENTS                                                         the additionnal arguments (appended to BP_MAVEN_BUILD_ARGUMENTS) to pass to Maven\n[builder]     $BP_MAVEN_BUILD_ARGUMENTS             -Dmaven.test.skip=true --no-transfer-progress package  the arguments to pass to Maven\n[builder]     $BP_MAVEN_BUILT_ARTIFACT              target/*.[ejw]ar                                       the built application artifact explicitly.  Supersedes $BP_MAVEN_BUILT_MODULE\n[builder]     $BP_MAVEN_BUILT_MODULE                                                                       the module to find application artifact in\n[builder]     $BP_MAVEN_DAEMON_ENABLED              false                                                  use maven daemon\n[builder]     $BP_MAVEN_POM_FILE                    pom.xml                                                the location of the main pom.xml file, relative to the application root\n[builder]     $BP_MAVEN_SETTINGS_PATH                                                                      the path to a Maven settings file\n[builder]     $BP_MAVEN_VERSION                     3                                                      the Maven version\n[builder]     $BP_NODE_PROJECT_PATH                                                                        configure a project subdirectory to look for `package.json` and `yarn.lock` files\n[builder]   Apache Maven 3.10.0: Contributing to layer\n[builder]     Dependency mirror found. Download URIs will be overridden.\n[builder]     Downloading from https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/org/apache/maven/apache-maven/3.10.0/apache-maven-3.10.0-bin.tar.gz\n[builder]     Verifying checksum\n[builder]     Expanding to /layers/paketo-buildpacks_maven/maven\n[builder]     Creating cache directory /home/cnb/.m2\n[builder]   Compiled Application: Contributing to layer\n[builder]     Executing mvn --batch-mode -Dmaven.test.skip=true --no-transfer-progress package\n[builder]       [INFO] Scanning for projects...\n[builder]       [INFO] \n[builder]       [INFO] -------------------------< com.rainbond:smoke >-------------------------\n[builder]       [INFO] Building smoke 1.0\n[builder]       [INFO]   from pom.xml\n[builder]       [INFO] --------------------------------[ jar ]---------------------------------\n[builder]       [WARNING] Could not transfer metadata /.meta/prefixes.txt from/to central (https://repo.maven.apache.org/maven2): HTTP Status: 429\n[builder]       [INFO] ------------------------------------------------------------------------\n[builder]       [ERROR] BUILD FAILURE\n[builder]       [INFO] ------------------------------------------------------------------------\n[builder]       [INFO] Total time:  01:00 min\n[builder]       [INFO] Finished at: 2026-12-05T15:05:30Z\n[builder]       [INFO] ------------------------------------------------------------------------\n[builder]       [ERROR] Plugin org.apache.maven.plugins:maven-resources-plugin:3.5.0 or one of its dependencies could not be resolved:\n[builder]       [ERROR] \tThe following artifacts could not be resolved: org.apache.maven.plugins:maven-resources-plugin:pom:3.5.0 (absent): Could not transfer artifact org.apache.maven.plugins:maven-resources-plugin:pom:3.5.0 from/to central (https://repo.maven.apache.org/maven2): HTTP Status: 429\n[builder]       [ERROR] -> [Help 1]\n[builder]       [ERROR] \n[builder]       [ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.\n[builder]       [ERROR] Re-run Maven using the -X switch to enable full debug logging.\n[builder]       [ERROR] \n[builder]       [ERROR] For more information about the errors and possible solutions, please read the following articles:\n[builder]       [ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/PluginResolutionException\n[builder] unable to invoke layer creator\n[builder] unable to contribute application layer\n[builder] error running build\n[builder] exit status 1\n[builder] ERROR: failed to build: exit status 1\n"
+        }
+      ],
+      "raw_job_log_bytes": 1459424,
+      "raw_job_log_sha256": "a88e2688d680fc275a50f94871d9263ce525a37015f6f81327b9a33dbe1f1e74",
+      "retained_application_files": [],
+      "schema_version": 1,
+      "source_run": 47533284857,
+      "source_sha": "844d910aee89a0aa96122fc03fa0eb865dcd18fe",
+      "stages": [
+        {
+          "architecture": "amd64",
+          "role": "builder",
+          "stage": "native_role_scan"
+        },
+        {
+          "architecture": "amd64",
+          "role": "buildkit",
+          "stage": "native_role_scan"
+        },
+        {
+          "architecture": "amd64",
+          "role": "php_builder",
+          "stage": "native_role_scan"
+        },
+        {
+          "architecture": "amd64",
+          "role": "php_run",
+          "stage": "native_role_scan"
+        },
+        {
+          "architecture": "amd64",
+          "role": "run",
+          "stage": "native_role_scan"
+        },
+        {
+          "application": "java",
+          "architecture": "amd64",
+          "stage": "pack"
+        }
+      ],
+      "test_only": true
+    },
+    "arm64": {
+      "architecture": "arm64",
+      "attempt": 1,
+      "environment_roles": {
+        "builder": {
+          "state": "pass"
+        },
+        "buildkit": {
+          "state": "pass"
+        },
+        "php_builder": {
+          "state": "unsupported",
+          "supported": [
+            "amd64"
+          ]
+        },
+        "php_run": {
+          "state": "pass"
+        },
+        "run": {
+          "state": "pass"
+        }
+      },
+      "errors": [
+        "Traceback (most recent call last):",
+        "ValueError: dotnet: actual Pack application build failed"
+      ],
+      "failed_environment_roles": [],
+      "job_id": 145715154990,
+      "native_ready": false,
+      "pack_failures": [
+        {
+          "application": "dotnet",
+          "exit_code": 1,
+          "stage": "pack",
+          "stderr_tail": "ERROR: failed to build: executing lifecycle: failed with status code: 21\n",
+          "stdout_tail": "environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/pip@0.30.3\n[detector] pass: paketo-buildpacks/pipenv@1.33.1\n[detector] fail: paketo-buildpacks/pipenv-install@0.7.53\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/pip-install@0.7.54 ========\n[detector] requirements file not found at: 'requirements.txt'\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/pip@0.30.3\n[detector] fail: paketo-buildpacks/pip-install@0.7.54\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/conda-env-update@0.8.51 ========\n[detector] no 'environment.yml' and 'package-list.txt' found\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/miniconda@0.11.51\n[detector] fail: paketo-buildpacks/conda-env-update@0.8.51\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/poetry@0.17.31 ========\n[detector] pyproject.toml is not present\n[detector] ======== Output: paketo-buildpacks/poetry-install@0.6.59 ========\n[detector] no 'pyproject.toml' found\n[detector] ======== Output: paketo-buildpacks/poetry-run@0.5.53 ========\n[detector] Expects one and exactly one script defined in pyproject.toml\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/pip@0.30.3\n[detector] fail: paketo-buildpacks/poetry@0.17.31\n[detector] fail: paketo-buildpacks/poetry-install@0.6.59\n[detector] fail: paketo-buildpacks/poetry-run@0.5.53\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/poetry@0.17.31 ========\n[detector] pyproject.toml is not present\n[detector] ======== Output: paketo-buildpacks/poetry-install@0.6.59 ========\n[detector] no 'pyproject.toml' found\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/pip@0.30.3\n[detector] fail: paketo-buildpacks/poetry@0.17.31\n[detector] fail: paketo-buildpacks/poetry-install@0.6.59\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/python-package-managers-install@0.31.2 ========\n[detector]         pyproject.toml is not present\n[detector]         uv.lock is not present\n[detector]         neither pixi.lock nor pixi.toml are present\n[detector] ======== Output: paketo-buildpacks/python-package-managers-run@0.6.15 ========\n[detector] Checking for pyproject.toml\n[detector] Checking for pip\n[detector]         requirements file not found at: 'requirements.txt'\n[detector] Checking for pipenv\n[detector]         no 'Pipfile' found\n[detector] Checking for pixi\n[detector]         no 'pixi.toml' and 'pixi.lock' found\n[detector] Checking for conda\n[detector]         no 'environment.yml' and 'package-list.txt' found\n[detector] No python packager manager related files found\n[detector] ======== Output: paketo-buildpacks/poetry-run@0.5.53 ========\n[detector] Expects one and exactly one script defined in pyproject.toml\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/python-package-managers-install@0.31.2\n[detector] fail: paketo-buildpacks/python-package-managers-run@0.6.15\n[detector] fail: paketo-buildpacks/poetry-run@0.5.53\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/python-package-managers-install@0.31.2 ========\n[detector]         pyproject.toml is not present\n[detector]         uv.lock is not present\n[detector]         neither pixi.lock nor pixi.toml are present\n[detector] ======== Output: paketo-buildpacks/python-package-managers-run@0.6.15 ========\n[detector] Checking for pyproject.toml\n[detector] Checking for pip\n[detector]         requirements file not found at: 'requirements.txt'\n[detector] Checking for pipenv\n[detector]         no 'Pipfile' found\n[detector] Checking for pixi\n[detector]         no 'pixi.toml' and 'pixi.lock' found\n[detector] Checking for conda\n[detector]         no 'environment.yml' and 'package-list.txt' found\n[detector] No python packager manager related files found\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/python-package-managers-install@0.31.2\n[detector] fail: paketo-buildpacks/python-package-managers-run@0.6.15\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/python-start@0.18.9 ========\n[detector] No *.py, environment.yml, pixi.lock, requirements.txt, uv.lock, Pipfile.lock, pyproject.toml, or package-list.txt found\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.9 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.8\n[detector] pass: paketo-buildpacks/watchexec@3.11.9\n[detector] pass: paketo-buildpacks/cpython@1.19.1\n[detector] pass: paketo-buildpacks/tini@0.5.1\n[detector] fail: paketo-buildpacks/python-start@0.18.9\n[detector] skip: paketo-buildpacks/procfile@5.15.10\n[detector] skip: paketo-buildpacks/environment-variables@4.12.5\n[detector] skip: paketo-buildpacks/image-labels@4.14.9\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/dotnet-core-sdk@1.6.54 ========\n[detector]     WARNING: BP_DOTNET_FRAMEWORK_VERSION is deprecated and will be removed in a future version. Please use global.json or BP_DOTNET_SDK_VERSION to select SDK version instead.\n[detector] Invalid Semantic Version\n[detector] ======== Output: paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53 ========\n[detector]     WARNING: BP_DOTNET_FRAMEWORK_VERSION is deprecated and will be removed in a future version. Please use BP_DOTNET_RUNTIME_VERSION instead.\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.9 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Output: paketo-buildpacks/image-labels@4.14.8 ========\n[detector]     SKIPPED: No supported environment variables were set\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] pass: paketo-buildpacks/ca-certificates@3.14.7\n[detector] pass: paketo-buildpacks/watchexec@3.11.8\n[detector] pass: paketo-buildpacks/vsdbg@0.6.52\n[detector] err:  paketo-buildpacks/dotnet-core-sdk@1.6.54 (1)\n[detector] pass: paketo-buildpacks/icu@0.11.3\n[detector] pass: paketo-buildpacks/node-engine@8.12.3\n[detector] pass: paketo-buildpacks/dotnet-publish@1.3.20\n[detector] pass: paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53\n[detector] pass: paketo-buildpacks/dotnet-execute@1.2.51\n[detector] skip: paketo-buildpacks/procfile@5.15.9\n[detector] skip: paketo-buildpacks/environment-variables@4.12.4\n[detector] skip: paketo-buildpacks/image-labels@4.14.8\n[detector] Resolving plan... (try #1)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/ca-certificates@3.14.7 provides unused ca-certificates\n[detector] Resolving plan... (try #2)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #3)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #4)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/ca-certificates@3.14.7 provides unused ca-certificates\n[detector] Resolving plan... (try #5)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #6)\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #7)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] skip: paketo-buildpacks/watchexec@3.11.8 provides unused watchexec\n[detector] skip: paketo-buildpacks/vsdbg@0.6.52 provides unused vsdbg\n[detector] fail: paketo-buildpacks/node-engine@8.12.3 provides unused node\n[detector] Resolving plan... (try #8)\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #9)\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #10)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] skip: paketo-buildpacks/watchexec@3.11.8 provides unused watchexec\n[detector] skip: paketo-buildpacks/vsdbg@0.6.52 provides unused vsdbg\n[detector] skip: paketo-buildpacks/node-engine@8.12.3 provides unused node\n[detector] skip: paketo-buildpacks/node-engine@8.12.3 provides unused npm\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-application\n[detector] Resolving plan... (try #11)\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] Resolving plan... (try #12)\n[detector] skip: paketo-buildpacks/dotnet-publish@1.3.20 requires dotnet-sdk\n[detector] fail: paketo-buildpacks/dotnet-execute@1.2.51 requires dotnet-core-aspnet-runtime\n[detector] ======== Output: paketo-buildpacks/apt@0.3.0 ========\n[detector] no\n[detector] ======== Output: paketo-buildpacks/procfile@5.15.10 ========\n[detector] SKIPPED: No procfile found from environment, source path, or binding.\n[detector] ======== Results ========\n[detector] err:  paketo-buildpacks/apt@0.3.0 (1)\n[detector] fail: paketo-buildpacks/procfile@5.15.10\n[detector] ERROR: No buildpack groups passed detection.\n[detector] ERROR: failed to detect: buildpack(s) failed with err\n"
+        }
+      ],
+      "raw_job_log_bytes": 1489949,
+      "raw_job_log_sha256": "5eccaac9b7d0292deadcce756e666e197ffd9eb0a9a1626d172295957cec1061",
+      "retained_application_files": [
+        {
+          "bytes": 557185,
+          "original_retained": true,
+          "path": "application-python/classification.json",
+          "sha256": "536e7a5027679a94ef0adcc0c25ce93d0ca453df45da3c4ae0ec250af41e7c81"
+        },
+        {
+          "bytes": 748461,
+          "original_retained": true,
+          "path": "application-python/trivy-raw.json",
+          "sha256": "6028faeef597ae4c9623dc87e0139c9eb9e82da99568f59fc26613d5d39cf17b"
+        },
+        {
+          "bytes": 600364,
+          "original_retained": true,
+          "path": "application-python/physical/python-runtime-evidence.json",
+          "sha256": "00188fcaa76404ff205cb290b1c0f5500040f9cd17c0b1b7d1866a09a671de90"
+        }
+      ],
+      "schema_version": 1,
+      "source_run": 47533284857,
+      "source_sha": "844d910aee89a0aa96122fc03fa0eb865dcd18fe",
+      "stages": [
+        {
+          "architecture": "arm64",
+          "role": "builder",
+          "stage": "native_role_scan"
+        },
+        {
+          "architecture": "arm64",
+          "role": "buildkit",
+          "stage": "native_role_scan"
+        },
+        {
+          "architecture": "arm64",
+          "role": "php_run",
+          "stage": "native_role_scan"
+        },
+        {
+          "architecture": "arm64",
+          "role": "run",
+          "stage": "native_role_scan"
+        },
+        {
+          "application": "java",
+          "architecture": "arm64",
+          "stage": "pack"
+        },
+        {
+          "application": "java",
+          "architecture": "arm64",
+          "build_scan_runtime": "pass"
+        },
+        {
+          "application": "go",
+          "architecture": "arm64",
+          "stage": "pack"
+        },
+        {
+          "application": "go",
+          "architecture": "arm64",
+          "build_scan_runtime": "pass"
+        },
+        {
+          "application": "python",
+          "architecture": "arm64",
+          "stage": "pack"
+        },
+        {
+          "application": "python",
+          "architecture": "arm64",
+          "build_scan_runtime": "pass"
+        },
+        {
+          "application": "dotnet",
+          "architecture": "arm64",
+          "stage": "pack"
+        }
+      ],
+      "test_only": true
+    }
+  },
+  "test_only": true
+}
