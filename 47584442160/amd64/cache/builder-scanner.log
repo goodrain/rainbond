@@ -1,0 +1,36 @@
+Unable to find image 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36' locally
+docker.io/aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36: Pulling from aquasec/trivy
+7b229517ed22: Pulling fs layer
+82ef52dae778: Pulling fs layer
+7bf7b88f0919: Pulling fs layer
+80797454ceb7: Pulling fs layer
+80797454ceb7: Waiting
+82ef52dae778: Verifying Checksum
+82ef52dae778: Download complete
+7b229517ed22: Verifying Checksum
+7b229517ed22: Download complete
+7bf7b88f0919: Verifying Checksum
+7bf7b88f0919: Download complete
+7b229517ed22: Pull complete
+80797454ceb7: Verifying Checksum
+80797454ceb7: Download complete
+82ef52dae778: Pull complete
+7bf7b88f0919: Pull complete
+80797454ceb7: Pull complete
+Digest: sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+Status: Downloaded newer image for aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+2026-12-05T23:54:41Z	INFO	[vulndb] Need to update DB
+2026-12-05T23:54:41Z	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-05T23:54:41Z	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+24.00 MiB / 143.51 MiB [---------->_________________________________________________] 16.72% ? p/s ?65.65 MiB / 143.51 MiB [--------------------------->________________________________] 45.75% ? p/s ?116.36 MiB / 143.51 MiB [----------------------------------------------->___________] 81.08% ? p/s ?143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 199.18 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 199.18 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 199.18 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 186.33 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 186.33 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 186.33 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 174.31 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 174.31 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 174.31 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 163.07 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 163.07 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 163.07 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 152.55 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [------------------------------------------->] 100.00% 152.55 MiB p/s ETA 0s143.51 MiB / 143.51 MiB [-----------------------------------------------] 100.00% 42.33 MiB p/s 3.6s2026-12-05T23:54:46Z	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-05T23:54:46Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-05T23:55:26Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T23:55:26Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T23:55:26Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+2026-12-05T23:55:26Z	WARN	Recommend using Trivy to generate SBOMs
+2026-12-05T23:55:27Z	INFO	[python] Licenses acquired from one or more METADATA files may be subject to additional terms. Use `--debug` flag to see all affected packages.
+2026-12-05T23:55:28Z	INFO	Detected OS	family="ubuntu" version="22.04"
+2026-12-05T23:55:28Z	INFO	[ubuntu] Detecting vulnerabilities...	os_version="22.04" pkg_num=707
+2026-12-05T23:55:28Z	INFO	Number of language-specific files	num=115
+2026-12-05T23:55:28Z	INFO	[gobinary] Detecting vulnerabilities...
+2026-12-05T23:55:30Z	WARN	Using severities from other vendors for some vulnerabilities. Read https://trivy.dev/docs/v0.77/guide/scanner/vulnerability#severity-selection for details.

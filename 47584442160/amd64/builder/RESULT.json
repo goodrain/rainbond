@@ -1,0 +1,35 @@
+{
+  "architecture": "amd64",
+  "base_child_digest": "sha256:8e9019fe5f8d94f244a8def0bb35c9689f1976d3949468a4b84ed2dce2f0746d",
+  "base_index": "docker.io/rainbond/builder-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.recover.47149935558.1@sha256:8e9019fe5f8d94f244a8def0bb35c9689f1976d3949468a4b84ed2dce2f0746d",
+  "candidate_config_digest": "sha256:6ef59bffae86715de205d740b37ad83117e59395ef60d8bd553a59217912572d",
+  "candidate_digest": "sha256:afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7",
+  "identity": "rainbond-npm-11.21.3-tar8.1.3-port.3",
+  "next": "cold/warm native Builder cache and every retained SDK version; fresh full17 native gates",
+  "payload_sha256": "36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972",
+  "physical_inheritance_verified": true,
+  "profile_sha256": "4464d1f470cfc4870145898e87396b1f323605ec5d2a58c12fa2272a73b28422",
+  "published": false,
+  "ready": false,
+  "run_id": "47583548021",
+  "schema_version": 1,
+  "security_approved": false,
+  "source_sha": "ea6a6f7128fd8b75eeffa120f4bbbf4bfccca636",
+  "sources": [
+    {
+      "binary_sha256": "54101d43adcd2c69c947a887755d26152e16bafd0920a7efe84165532d8bab47",
+      "go_mod_sha256": "4fd1caff657be99d64a4d67735ba59707a04fcd2e7ccbe4a83afca7887455a80",
+      "go_sum_sha256": "b1945706224adbe618842071834884df4411f2e741f94d3f2b0fd036a830b65d",
+      "source_commit": "0a655174853654fddc52156c25152e72b8c4e166",
+      "version": "8.12.3"
+    },
+    {
+      "binary_sha256": "de036e097aede9f2c99cb104e110a9d7863746f9f26d61af2264653920723e90",
+      "go_mod_sha256": "4fd1caff657be99d64a4d67735ba59707a04fcd2e7ccbe4a83afca7887455a80",
+      "go_sum_sha256": "b1945706224adbe618842071834884df4411f2e741f94d3f2b0fd036a830b65d",
+      "source_commit": "fe57278b83d65b77f40f2941999f08a62f8494fc",
+      "version": "8.12.4"
+    }
+  ],
+  "test_only": true
+}

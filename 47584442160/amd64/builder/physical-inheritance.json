@@ -1,0 +1,27 @@
+{
+  "base_child": "sha256:8e9019fe5f8d94f244a8def0bb35c9689f1976d3949468a4b84ed2dce2f0746d",
+  "base_prefix_preserved": true,
+  "candidate_config_digest": "sha256:6ef59bffae86715de205d740b37ad83117e59395ef60d8bd553a59217912572d",
+  "candidate_digest": "sha256:afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7",
+  "changed_paths": [
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/bin/run",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/buildpack.toml",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/payload.tgz",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/runtime-profile.json",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/bin/run",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/buildpack.toml",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/payload.tgz",
+    "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/runtime-profile.json"
+  ],
+  "container_generated_files_excluded": [
+    "etc/hosts",
+    "etc/hostname",
+    "etc/resolv.conf"
+  ],
+  "header_python_assessment_unchanged_pending_new_binding": true,
+  "inventory_method": "docker create/export; containers never started",
+  "original_sdk_profiles_unchanged": true,
+  "outside_node_identical": true
+}

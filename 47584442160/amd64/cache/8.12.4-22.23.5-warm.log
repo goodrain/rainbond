@@ -1,0 +1,9 @@
+Paketo Buildpack for Node Engine 8.12.4
+  Resolving Node Engine version
+    Candidate version sources (in priority order):
+      <unknown> -> "22.23.5"
+
+    Selected Node Engine version (using <unknown>): 22.23.5
+
+  Reusing cached layer /work/layers/node
+
