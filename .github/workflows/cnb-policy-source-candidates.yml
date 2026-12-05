@@ -62,7 +62,7 @@ jobs:
     - name: Install native Go build dependencies
       run: 'sudo apt-get update -qq
 
-        sudo apt-get install -y -qq libgpgme-dev libbtrfs-dev libdevmapper-dev'
+        sudo apt-get install -y -qq pkg-config libzmq3-dev libgpgme-dev libbtrfs-dev libdevmapper-dev'
     - name: Verify all Go policy sources before publishing candidate commits
       working-directory: rainbond
       env:
