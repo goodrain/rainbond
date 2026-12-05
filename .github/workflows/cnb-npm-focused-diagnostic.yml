@@ -23,13 +23,22 @@ jobs:
         go-version: 1.27.4
         cache: false
     - name: Install exact original public Pack tool and verify native host
-      run: 'set -euo pipefail
+      shell: python3 {0}
+      run: 'import json,os,platform,subprocess,shutil
 
-        [ "$(uname -m)" = x86_64 ]
+        from pathlib import Path
 
-        go install github.com/buildpacks/pack/cmd/pack@v0.40.11
+        assert platform.machine()==''x86_64''
 
-        go version -m "$(command -v pack)"'
+        spec=json.loads(Path(''hack/cnb-release/policy.json'').read_bytes())[''tools''][''pack''];spec[''version'']=''v0.40.11''
+
+        path=Path(os.environ[''RUNNER_TEMP''])/''focused-pack-lock.json'';path.write_text(json.dumps({''tools'':{''pack'':spec}}))
+
+        subprocess.run([''python3'',''hack/cnb-release/release.py'',''install-tools'',''--lock'',str(path),''--tools'',''pack''],check=True)
+
+        subprocess.run([''go'',''version'',''-m'',shutil.which(''pack'')],check=True)
+
+        '
     - name: Reproduce exact stock npm fixture and retain complete raw scan plus physical package bytes
       shell: python3 {0}
       env:
@@ -57,13 +66,22 @@ jobs:
         go-version: 1.27.4
         cache: false
     - name: Install exact original public Pack tool and verify native host
-      run: 'set -euo pipefail
+      shell: python3 {0}
+      run: 'import json,os,platform,subprocess,shutil
 
-        [ "$(uname -m)" = aarch64 ]
+        from pathlib import Path
 
-        go install github.com/buildpacks/pack/cmd/pack@v0.40.11
+        assert platform.machine()==''aarch64''
 
-        go version -m "$(command -v pack)"'
+        spec=json.loads(Path(''hack/cnb-release/policy.json'').read_bytes())[''tools''][''pack''];spec[''version'']=''v0.40.11''
+
+        path=Path(os.environ[''RUNNER_TEMP''])/''focused-pack-lock.json'';path.write_text(json.dumps({''tools'':{''pack'':spec}}))
+
+        subprocess.run([''python3'',''hack/cnb-release/release.py'',''install-tools'',''--lock'',str(path),''--tools'',''pack''],check=True)
+
+        subprocess.run([''go'',''version'',''-m'',shutil.which(''pack'')],check=True)
+
+        '
     - name: Reproduce exact stock npm fixture and retain complete raw scan plus physical package bytes
       shell: python3 {0}
       env:
