@@ -1,0 +1,21 @@
+{
+  "architecture": "arm64",
+  "basis_failed_native_run": 47539467296,
+  "basis_failed_source_sha": "329b4f2e764d02a388045e2a1d7758d83e6018fd",
+  "blocking_count": 19,
+  "fixture_source_commit": "855448ecffc73d47a2e16964a130894e784cf172",
+  "image": "cnb-smoke-npm:arm64",
+  "image_config_digest": "sha256:44ba8708b93df5b3c0b0376b812ae132b38559a8a21d25f9f797624d6c2cb331",
+  "kind": "fresh_focused_npm_reproduction_diagnostic_not_original_v5_raw_scan",
+  "native_ready": false,
+  "original_source_manifest_sha256": "02acbe68e6253369410b146db2561da24a6b8df0e40621447f1c8e4ad3446422",
+  "original_strict_scanner_exit_code": 1,
+  "raw_file_sha256": "cc396a7bd5abcf25e18cd65dc741aec97e57b1778a53f8ce7048c4237d7c7567",
+  "run_attempt": "1",
+  "run_id": "47544901943",
+  "runtime_started": false,
+  "scanner": "docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+  "schema_version": 1,
+  "source_sha": "2d9bb65ea96e5a6c78944099f1d3f015420b12ff",
+  "test_only": true
+}
