@@ -1,0 +1,186 @@
+{
+  "architecture": "arm64",
+  "attempt": 1,
+  "environment_roles": {
+    "builder": {
+      "state": "pass"
+    },
+    "buildkit": {
+      "state": "pass"
+    },
+    "php_builder": {
+      "state": "unsupported",
+      "supported": [
+        "amd64"
+      ]
+    },
+    "php_run": {
+      "state": "pass"
+    },
+    "run": {
+      "state": "pass"
+    }
+  },
+  "errors": [
+    "Traceback (most recent call last):",
+    "subprocess.CalledProcessError: Command '['docker', 'run', '--rm', '-v', '/var/run/docker.sock:/var/run/docker.sock', '-v', '/home/runner/work/_temp/cnb-native-anonymous:/root/.docker:ro', 'docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36', 'image', '--platform', 'linux/arm64', '--exit-code', '1', '--severity', 'HIGH,CRITICAL', '--ignorefile', '/dev/null', 'cnb-smoke-npm:arm64']' returned non-zero exit status 1."
+  ],
+  "failed_environment_roles": [],
+  "job_id": 145734411084,
+  "native_ready": false,
+  "pack_failures": [],
+  "raw_job_log_bytes": 1627844,
+  "raw_job_log_sha256": "85adee8f30f15f42bed0c714b9b4c8aa16bac60f98520bc809f2f7bc8edea7c9",
+  "retained_application_files": [
+    {
+      "bytes": 557184,
+      "original_retained": true,
+      "path": "application-python/classification.json",
+      "sha256": "fad3b7a3cf0d0c244bbe74a7fa773e14e15fed943a89bad8c08911985190d99b"
+    },
+    {
+      "bytes": 748460,
+      "original_retained": true,
+      "path": "application-python/trivy-raw.json",
+      "sha256": "4e1bdc5497fb86b60287d2183d9a97e4e83fdaee718c0b38577d7521d181c045"
+    },
+    {
+      "bytes": 600364,
+      "original_retained": true,
+      "path": "application-python/physical/python-runtime-evidence.json",
+      "sha256": "a3da578290974c06707d6c4337470c650f4647665ed0d6e2f826e50a45d6b737"
+    }
+  ],
+  "scan_observations": [
+    "\u2502 tar (package.json) \u2502 CVE-2026-140230 \u2502 HIGH     \u2502 fixed  \u2502 7.5.22            \u2502 8.0.0         \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140231 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140234 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140235 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140236 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140238 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140239 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140240 \u2502          \u2502        \u2502                   \u2502 8.0.2         \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140241 \u2502          \u2502        \u2502                   \u2502 8.0.0         \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140242 \u2502          \u2502        \u2502                   \u2502 7.5.24        \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140244 \u2502          \u2502        \u2502                   \u2502 8.0.0         \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140245 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140246 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140247 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140248 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140249 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140250 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140251 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502",
+    "\u2502                    \u2502 CVE-2026-140252 \u2502          \u2502        \u2502                   \u2502               \u2502 node-tar is a tar archive manipulation library for Node.js. \u2502"
+  ],
+  "schema_version": 1,
+  "source_run": 47539467296,
+  "source_sha": "329b4f2e764d02a388045e2a1d7758d83e6018fd",
+  "stages": [
+    {
+      "architecture": "arm64",
+      "role": "builder",
+      "stage": "native_role_scan"
+    },
+    {
+      "architecture": "arm64",
+      "role": "buildkit",
+      "stage": "native_role_scan"
+    },
+    {
+      "architecture": "arm64",
+      "role": "php_run",
+      "stage": "native_role_scan"
+    },
+    {
+      "architecture": "arm64",
+      "role": "run",
+      "stage": "native_role_scan"
+    },
+    {
+      "application": "java",
+      "architecture": "arm64",
+      "stage": "pack"
+    },
+    {
+      "application": "java",
+      "architecture": "arm64",
+      "attempt": 1,
+      "evidence_sha256": "9a2d56977cd26eb7fe5cc4912052716a5c71966afe03580f694e08d09c7ec0e3",
+      "exit_code": 0,
+      "stage": "pack_attempt_result"
+    },
+    {
+      "application": "java",
+      "architecture": "arm64",
+      "build_scan_runtime": "pass"
+    },
+    {
+      "application": "go",
+      "architecture": "arm64",
+      "stage": "pack"
+    },
+    {
+      "application": "go",
+      "architecture": "arm64",
+      "attempt": 1,
+      "evidence_sha256": "0c61f67edb7b6dd54599540482c1edd37888eee873c9ed954df40aa95d05b077",
+      "exit_code": 0,
+      "stage": "pack_attempt_result"
+    },
+    {
+      "application": "go",
+      "architecture": "arm64",
+      "build_scan_runtime": "pass"
+    },
+    {
+      "application": "python",
+      "architecture": "arm64",
+      "stage": "pack"
+    },
+    {
+      "application": "python",
+      "architecture": "arm64",
+      "attempt": 1,
+      "evidence_sha256": "b711bd64ffe1d1829f074ed165120e7a34d4cc09c08916c75f54253dfd5f5781",
+      "exit_code": 0,
+      "stage": "pack_attempt_result"
+    },
+    {
+      "application": "python",
+      "architecture": "arm64",
+      "build_scan_runtime": "pass"
+    },
+    {
+      "application": "dotnet",
+      "architecture": "arm64",
+      "stage": "pack"
+    },
+    {
+      "application": "dotnet",
+      "architecture": "arm64",
+      "attempt": 1,
+      "evidence_sha256": "0ec0c57f5f6988e6c5860dac41f124f877f2da9c84fb4c866cefb04ae875aa9d",
+      "exit_code": 0,
+      "stage": "pack_attempt_result"
+    },
+    {
+      "application": "dotnet",
+      "architecture": "arm64",
+      "build_scan_runtime": "pass"
+    },
+    {
+      "application": "npm",
+      "architecture": "arm64",
+      "stage": "pack"
+    },
+    {
+      "application": "npm",
+      "architecture": "arm64",
+      "attempt": 1,
+      "evidence_sha256": "9442503edac5600b2ee4d38bd440995a2d45d7d9e02b38ff215fd92830f0d53f",
+      "exit_code": 0,
+      "stage": "pack_attempt_result"
+    }
+  ],
+  "test_only": true
+}

@@ -1,0 +1,6 @@
+{
+  "local_image": "cnb-smoke-php:amd64",
+  "local_config_digest": "sha256:9a03f4f715825f0a717f00ac77895789818c2d996f53c1e38f63138dc6008962",
+  "registry_image": "127.0.0.1:38909/cnb/php@sha256:d603a5e2dee2404dce40253911f7612fd7f79b4540deef7c05bc8c41ee51e1af",
+  "architecture": "amd64"
+}
