@@ -29,7 +29,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           run-id: 47501084326
-          name: cnb-reviewed-native-arm64-1
+          pattern: cnb-reviewed-native-*
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/native-evidence
       - name: Report exact findings without changing scanner output
@@ -42,7 +42,12 @@ jobs:
               assert not path.is_symlink() and path.stat().st_size<64*1024*1024
               value=json.loads(path.read_bytes())
               if path.name=='classification.json':
-                  report={'file':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'fields':{k:v for k,v in value.items()if k not in ('raw_report','vex','dispositions')},'dispositions':[{k:r.get(k)for k in ('original_severity','status','justification','assessment_sha256')}for r in value.get('dispositions',[])],'raw_config_digest':value.get('raw_report',{}).get('Metadata',{}).get('ImageID')}
+                  report={'file':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'fields':{k:v for k,v in value.items()if k not in ('raw_report','vex','dispositions')},'dispositions_count':len(value.get('dispositions',[])),'raw_config_digest':value.get('raw_report',{}).get('Metadata',{}).get('ImageID')}
                   raw=json.dumps(report,sort_keys=True)
                   print('NATIVE-FAILURE-DETAIL: '+raw)
+                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\n'+raw+'\n```\n')
+              elif path.name=='header-inheritance.json':
+                  record={'file':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'original':value}
+                  raw=json.dumps(record,sort_keys=True)
+                  print('NATIVE-HEADER-INHERITANCE: '+raw)
                   with open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('```json\n'+raw+'\n```\n')
