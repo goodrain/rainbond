@@ -1,0 +1,8 @@
+ok  	github.com/paketo-buildpacks/node-engine/v5	0.076s
+?   	github.com/paketo-buildpacks/node-engine/v5/cmd/inspector	[no test files]
+ok  	github.com/paketo-buildpacks/node-engine/v5/cmd/inspector/internal	0.004s
+?   	github.com/paketo-buildpacks/node-engine/v5/cmd/optimize-memory	[no test files]
+ok  	github.com/paketo-buildpacks/node-engine/v5/cmd/optimize-memory/internal	0.011s
+ok  	github.com/paketo-buildpacks/node-engine/v5/cmd/util	0.003s
+?   	github.com/paketo-buildpacks/node-engine/v5/run	[no test files]
+?   	github.com/paketo-buildpacks/node-engine/v5/fakes	[no test files]
