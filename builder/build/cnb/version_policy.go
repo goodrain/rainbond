@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Masterminds/semver/v3"
+
 	"github.com/goodrain/rainbond/builder/build"
 	"github.com/goodrain/rainbond/builder/parser/code"
 	"github.com/goodrain/rainbond/util/constants"
@@ -14,19 +16,18 @@ type versionPolicyRule struct {
 	explicitKeys []string
 	bpKey        string
 	setKeys      []string
-	ossDefault   string
 }
 
 var versionPolicyRules = map[code.Lang]versionPolicyRule{
-	code.JavaMaven: {policyKey: "java", explicitKeys: []string{"BUILD_RUNTIMES", "RUNTIMES", "BP_JVM_VERSION"}, bpKey: "BP_JVM_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_JVM_VERSION"}, ossDefault: code.GetDefaultCNBVersion("java")},
-	code.JaveWar:   {policyKey: "java", explicitKeys: []string{"BUILD_RUNTIMES", "RUNTIMES", "BP_JVM_VERSION"}, bpKey: "BP_JVM_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_JVM_VERSION"}, ossDefault: code.GetDefaultCNBVersion("java")},
-	code.JavaJar:   {policyKey: "java", explicitKeys: []string{"BUILD_RUNTIMES", "RUNTIMES", "BP_JVM_VERSION"}, bpKey: "BP_JVM_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_JVM_VERSION"}, ossDefault: code.GetDefaultCNBVersion("java")},
-	code.Gradle:    {policyKey: "java", explicitKeys: []string{"BUILD_RUNTIMES", "RUNTIMES", "BP_JVM_VERSION"}, bpKey: "BP_JVM_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_JVM_VERSION"}, ossDefault: code.GetDefaultCNBVersion("java")},
-	code.Python:    {policyKey: "python", explicitKeys: []string{"BUILD_RUNTIMES", "RUNTIMES", "BP_CPYTHON_VERSION"}, bpKey: "BP_CPYTHON_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_CPYTHON_VERSION"}, ossDefault: code.GetDefaultCNBVersion("python")},
-	code.Golang:    {policyKey: "golang", explicitKeys: []string{"BP_GO_VERSION", "BUILD_GOVERSION", "GOVERSION"}, bpKey: "BP_GO_VERSION", setKeys: []string{"BUILD_GOVERSION", "BP_GO_VERSION"}, ossDefault: code.GetDefaultCNBVersion("golang")},
-	code.NetCore:   {policyKey: "dotnet", explicitKeys: []string{"BP_DOTNET_FRAMEWORK_VERSION"}, bpKey: "BP_DOTNET_FRAMEWORK_VERSION", setKeys: []string{"BP_DOTNET_FRAMEWORK_VERSION"}, ossDefault: code.GetDefaultCNBVersion("dotnet")},
-	code.PHP:       {policyKey: "php", explicitKeys: []string{"BP_PHP_VERSION", "BUILD_RUNTIMES", "RUNTIMES"}, bpKey: "BP_PHP_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_PHP_VERSION"}, ossDefault: code.GetDefaultCNBVersion("php")},
-	code.Nodejs:    {policyKey: "nodejs", explicitKeys: []string{"CNB_NODE_VERSION", "BUILD_RUNTIMES", "RUNTIMES", "BP_NODE_VERSION"}, bpKey: "BP_NODE_VERSION", setKeys: []string{"CNB_NODE_VERSION", "BP_NODE_VERSION"}, ossDefault: code.GetDefaultCNBVersion("nodejs")},
+	code.JavaMaven: {policyKey: "java", explicitKeys: []string{"BP_JVM_VERSION", "BUILD_RUNTIMES", "RUNTIMES"}, bpKey: "BP_JVM_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_JVM_VERSION"}},
+	code.JaveWar:   {policyKey: "java", explicitKeys: []string{"BP_JVM_VERSION", "BUILD_RUNTIMES", "RUNTIMES"}, bpKey: "BP_JVM_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_JVM_VERSION"}},
+	code.JavaJar:   {policyKey: "java", explicitKeys: []string{"BP_JVM_VERSION", "BUILD_RUNTIMES", "RUNTIMES"}, bpKey: "BP_JVM_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_JVM_VERSION"}},
+	code.Gradle:    {policyKey: "java", explicitKeys: []string{"BP_JVM_VERSION", "BUILD_RUNTIMES", "RUNTIMES"}, bpKey: "BP_JVM_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_JVM_VERSION"}},
+	code.Python:    {policyKey: "python", explicitKeys: []string{"BP_CPYTHON_VERSION", "BUILD_RUNTIMES", "RUNTIMES"}, bpKey: "BP_CPYTHON_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_CPYTHON_VERSION"}},
+	code.Golang:    {policyKey: "golang", explicitKeys: []string{"BP_GO_VERSION", "BUILD_GOVERSION", "GOVERSION"}, bpKey: "BP_GO_VERSION", setKeys: []string{"BUILD_GOVERSION", "BP_GO_VERSION"}},
+	code.NetCore:   {policyKey: "dotnet", explicitKeys: []string{"BP_DOTNET_FRAMEWORK_VERSION"}, bpKey: "BP_DOTNET_FRAMEWORK_VERSION", setKeys: []string{"BP_DOTNET_FRAMEWORK_VERSION"}},
+	code.PHP:       {policyKey: "php", explicitKeys: []string{"BP_PHP_VERSION", "BUILD_RUNTIMES", "RUNTIMES"}, bpKey: "BP_PHP_VERSION", setKeys: []string{"BUILD_RUNTIMES", "BP_PHP_VERSION"}},
+	code.Nodejs:    {policyKey: "nodejs", explicitKeys: []string{"CNB_NODE_VERSION", "BP_NODE_VERSION", "BUILD_RUNTIMES", "RUNTIMES"}, bpKey: "BP_NODE_VERSION", setKeys: []string{"CNB_NODE_VERSION", "BP_NODE_VERSION"}},
 }
 
 func applyVersionPolicy(re *build.Request) error {
@@ -34,7 +35,7 @@ func applyVersionPolicy(re *build.Request) error {
 		return nil
 	}
 
-	rule, ok := versionPolicyRules[re.Lang]
+	rule, ok := versionPolicyRules[effectiveVersionPolicyLanguage(re.Lang)]
 	architectureLanguage := rule.policyKey
 	if re.Lang == code.Static {
 		architectureLanguage = "nodejs"
@@ -46,7 +47,8 @@ func applyVersionPolicy(re *build.Request) error {
 		return nil
 	}
 
-	resolved, err := resolveVersionWithPolicy(re, rule)
+	resolution, err := resolveVersionWithInventory(re, rule, code.GetCNBVersions(rule.policyKey))
+	resolved := resolution.actual
 	if err != nil {
 		return err
 	}
@@ -57,54 +59,126 @@ func applyVersionPolicy(re *build.Request) error {
 	if re.BuildEnvs == nil {
 		re.BuildEnvs = map[string]string{}
 	}
-	re.BuildEnvs[rule.bpKey] = resolved
-	for _, key := range rule.setKeys {
+	re.Runtime = resolved
+	for _, key := range append(append([]string{rule.bpKey}, rule.setKeys...), rule.explicitKeys...) {
 		re.BuildEnvs[key] = resolved
+	}
+	re.BuildEnvs["CNB_RUNTIME_REQUESTED"] = resolution.requested
+	re.BuildEnvs["CNB_RUNTIME_RESOLVED"] = resolved
+	if re.Logger != nil {
+		requested := resolution.requested
+		if requested == "" {
+			requested = "<default>"
+		}
+		message := fmt.Sprintf("CNB %s runtime: requested=%s, actual=%s", rule.policyKey, requested, resolved)
+		if resolution.fallback {
+			message = fmt.Sprintf("原版本 %s 不在当前构建环境，已自动使用默认版本 %s。%s", requested, resolved, message)
+		}
+		re.Logger.Info(message, map[string]string{
+			"step": "build-code", "language": rule.policyKey, "requested_version": resolution.requested, "actual_version": resolved,
+		})
 	}
 	return nil
 }
 
-func resolveVersionWithPolicy(re *build.Request, rule versionPolicyRule) (string, error) {
+// The CNB dispatcher already treats combined Node.js/static types as Node.js.
+func effectiveVersionPolicyLanguage(lang code.Lang) code.Lang {
+	if strings.Contains(string(lang), string(code.Nodejs)) {
+		return code.Nodejs
+	}
+	return lang
+}
+
+type runtimeVersionResolution struct {
+	requested string
+	actual    string
+	fallback  bool
+}
+
+func resolveVersionWithInventory(re *build.Request, rule versionPolicyRule, inventory []code.CNBVersion) (runtimeVersionResolution, error) {
 	policy := getLanguagePolicy(re.CNBVersionPolicy, rule.policyKey)
-
-	if explicit := firstNonEmptyEnv(re.BuildEnvs, rule.explicitKeys...); explicit != "" {
-		resolved, err := normalizeVersionByLanguage(re.Lang, explicit)
+	if re.CNBVersionPolicy != nil && (policy == nil || policy.AllowedVersions == nil) {
+		return runtimeVersionResolution{}, fmt.Errorf("CNB %s policy must include its allowed_versions", rule.policyKey)
+	}
+	requested := firstNonEmptyEnv(re.BuildEnvs, rule.explicitKeys...)
+	if requested == "" {
+		detected, err := detectVersionFromSource(re)
 		if err != nil {
-			return "", err
+			return runtimeVersionResolution{}, err
 		}
-		if err := ensureAllowedByPolicy(rule.policyKey, resolved, policy); err != nil {
-			return "", err
+		requested = detected
+	}
+	if requested != "" {
+		normalized, err := normalizeVersionByLanguage(effectiveVersionPolicyLanguage(re.Lang), requested)
+		if err != nil {
+			return runtimeVersionResolution{}, err
 		}
-		return resolved, nil
-	}
-
-	detected, err := detectVersionFromSource(re)
-	if err != nil {
-		return "", err
-	}
-	if detected != "" {
-		if err := ensureAllowedByPolicy(rule.policyKey, detected, policy); err != nil {
-			return "", err
+		if normalized != "" {
+			if _, err := semver.NewVersion(normalized); err != nil {
+				return runtimeVersionResolution{}, fmt.Errorf("invalid %s CNB version %q", rule.policyKey, requested)
+			}
+			for _, version := range inventory {
+				if version.Version == normalized {
+					if err := ensureAllowedByPolicy(rule.policyKey, normalized, policy); err != nil {
+						return runtimeVersionResolution{}, err
+					}
+					return runtimeVersionResolution{requested: requested, actual: normalized}, nil
+				}
+			}
 		}
-		return detected, nil
 	}
-
-	if policy != nil && policy.DefaultVersion != "" {
-		if err := ensureAllowedByPolicy(rule.policyKey, policy.DefaultVersion, policy); err != nil {
-			return "", err
+	// Only a request missing from the actual Builder inventory reaches default
+	// selection. An available but forbidden request returned its policy error above.
+	candidate := ""
+	if policy != nil {
+		candidate = strings.TrimSpace(policy.DefaultVersion)
+	} else {
+		for _, version := range inventory {
+			if version.Default {
+				if candidate != "" {
+					return runtimeVersionResolution{}, fmt.Errorf("CNB %s environment has no unambiguous current default", rule.policyKey)
+				}
+				candidate = version.Version
+			}
 		}
-		return policy.DefaultVersion, nil
 	}
-
-	return rule.ossDefault, nil
+	available := false
+	for _, version := range inventory {
+		if version.Version == candidate {
+			available = true
+			break
+		}
+	}
+	if candidate == "" || !available {
+		return runtimeVersionResolution{}, fmt.Errorf("CNB %s environment has no supported current default for requested version %q", rule.policyKey, requested)
+	}
+	if policy != nil && policy.VisibleVersions != nil {
+		visible := false
+		for _, version := range policy.VisibleVersions {
+			if version == candidate {
+				visible = true
+				break
+			}
+		}
+		if !visible {
+			return runtimeVersionResolution{}, fmt.Errorf("CNB %s environment default %s is not visible in the current policy", rule.policyKey, candidate)
+		}
+	}
+	if err := ensureAllowedByPolicy(rule.policyKey, candidate, policy); err != nil {
+		return runtimeVersionResolution{}, fmt.Errorf("CNB %s environment has no allowed current default: %w", rule.policyKey, err)
+	}
+	return runtimeVersionResolution{requested: requested, actual: candidate, fallback: requested != ""}, nil
 }
 
 func detectVersionFromSource(re *build.Request) (string, error) {
-	runtimeInfo, err := code.CheckRuntimeByStrategy(re.SourceDir, re.Lang, "cnb")
+	runtimeInfo, err := code.CheckRuntimeByStrategy(re.SourceDir, effectiveVersionPolicyLanguage(re.Lang), "cnb")
 	if err != nil {
 		return "", err
 	}
-	switch re.Lang {
+	if runtimeInfo["NODE_VERSION_SOURCE"] == "default" {
+		return "", nil
+	}
+	switch effectiveVersionPolicyLanguage(re.Lang) {
 	case code.Golang:
 		return strings.TrimSpace(runtimeInfo["GOVERSION"]), nil
 	case code.NetCore:
@@ -135,7 +209,7 @@ func firstNonEmptyEnv(envs map[string]string, keys ...string) string {
 }
 
 func ensureAllowedByPolicy(policyKey, version string, policy *build.CNBLanguagePolicy) error {
-	if policy == nil || len(policy.AllowedVersions) == 0 || version == "" {
+	if policy == nil || policy.AllowedVersions == nil || version == "" {
 		return nil
 	}
 	for _, item := range policy.AllowedVersions {
@@ -207,9 +281,8 @@ func normalizeNodeVersion(version string) (string, error) {
 	if !strings.ContainsAny(version, "0123456789") {
 		return "", fmt.Errorf("invalid nodejs cnb version %q", version)
 	}
-	resolved := code.MatchCNBVersion("nodejs", version)
-	if resolved == "" {
+	if _, err := semver.NewConstraint(version); err != nil {
 		return "", fmt.Errorf("invalid nodejs cnb version %q", version)
 	}
-	return resolved, nil
+	return code.MatchCNBVersion("nodejs", version), nil
 }
