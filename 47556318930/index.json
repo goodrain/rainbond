@@ -1,0 +1,197 @@
+{
+  "files": {
+    "amd64/7.5.22-stock-classification.json": {
+      "bytes": 46641,
+      "sha256": "05ddb7b4fd9136a0a836dad38e56428d17189671429d87570b8937efade74423"
+    },
+    "amd64/7.5.22-stock-tar-files.json": {
+      "bytes": 6732,
+      "sha256": "0b5dfe75732536805b0d18709dac0356fdbdebb455a90d4ecc9632e4b69e2f03"
+    },
+    "amd64/7.5.22-stock-trivy-raw.json": {
+      "bytes": 122409,
+      "sha256": "bdd8453204c0e541ea44eaaebe7056c4b99859f5edd8c2413b0ccdafd4e1f40e"
+    },
+    "amd64/7.5.22-stock.json": {
+      "bytes": 3117,
+      "sha256": "a86c9fb7085ab37462ae0a3324d8585820e5930c735e9b67a0cf16d969bbc53e"
+    },
+    "amd64/7.5.24-classification.json": {
+      "bytes": 44417,
+      "sha256": "66362ee5623ab470fee3f304b0504932ecf86ca73b7c1efe668e1d0a317bc487"
+    },
+    "amd64/7.5.24-tar-files.json": {
+      "bytes": 26076,
+      "sha256": "589302cdbb3dfc1668c0225fd1d5e318649c1f5d7638022623d813add374e574"
+    },
+    "amd64/7.5.24-trivy-raw.json": {
+      "bytes": 120197,
+      "sha256": "6514ee8762cb64dcfce5486be5bc3f3d2ff36b7b9dd3da3a456b625c61e376e3"
+    },
+    "amd64/7.5.24.json": {
+      "bytes": 3383,
+      "sha256": "aa77df8693b945c5ea1975ef5dfe8b3461aa3f662c551823b8623714ebd68a00"
+    },
+    "amd64/index.json": {
+      "bytes": 7264,
+      "sha256": "d30c77cd3c711e1de76aec4e38de54d34cd23b8e0baac4ce357f7152c91ecdcb"
+    },
+    "arm64/7.5.22-stock-classification.json": {
+      "bytes": 46641,
+      "sha256": "7cb7f60b4e8c1b9b3daa417867f4908cf6f87311f08f6368e7e27347020fce72"
+    },
+    "arm64/7.5.22-stock-tar-files.json": {
+      "bytes": 6732,
+      "sha256": "0b5dfe75732536805b0d18709dac0356fdbdebb455a90d4ecc9632e4b69e2f03"
+    },
+    "arm64/7.5.22-stock-trivy-raw.json": {
+      "bytes": 122409,
+      "sha256": "cae1ef4f9601ee7215ee3014c9199e2a28417a9d61a5587bc17e00e3f8b14551"
+    },
+    "arm64/7.5.22-stock.json": {
+      "bytes": 3117,
+      "sha256": "7c076f8631a6a2129a3beb6fe9788e74df024a9bd4e6850503371e962fb9a1e3"
+    },
+    "arm64/7.5.24-classification.json": {
+      "bytes": 44417,
+      "sha256": "f685400229101f16a52dad321c68bc5236405494b9e9438749cc9355fcadb87a"
+    },
+    "arm64/7.5.24-tar-files.json": {
+      "bytes": 26076,
+      "sha256": "589302cdbb3dfc1668c0225fd1d5e318649c1f5d7638022623d813add374e574"
+    },
+    "arm64/7.5.24-trivy-raw.json": {
+      "bytes": 120197,
+      "sha256": "1afef80a263894d2af1f74b6519ef9e008dcc14583f1969f44d65751db2e5110"
+    },
+    "arm64/7.5.24.json": {
+      "bytes": 3383,
+      "sha256": "0c703b7669e9fc4e2fe34bf189f8332d01d4f5c7fbd5231cfc1eee160e4a4039"
+    },
+    "arm64/index.json": {
+      "bytes": 7264,
+      "sha256": "4b2e278cc7ef7afff3191abc03528386711b2ca01d4d0343cdea392b672999b4"
+    }
+  },
+  "kind": "native_node24_official_tar_compatibility_and_component_scans",
+  "native_ready": false,
+  "run_attempt": "1",
+  "run_id": "47556318930",
+  "schema_version": 1,
+  "source_sha": "afef2067d6eb72aae7165e6aee52503a9a3a5418",
+  "summaries": {
+    "amd64": [
+      {
+        "blocking_count": 19,
+        "cases": [
+          {
+            "case": "npm-version",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-pack",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-install-local-tgz",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-ci-offline",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-start",
+            "exit_code": 0
+          }
+        ],
+        "node": "v24.23.0",
+        "tar_version": "7.5.22-stock"
+      },
+      {
+        "blocking_count": 18,
+        "cases": [
+          {
+            "case": "npm-version",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-pack",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-install-local-tgz",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-ci-offline",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-start",
+            "exit_code": 0
+          }
+        ],
+        "node": "v24.23.0",
+        "tar_version": "7.5.24"
+      }
+    ],
+    "arm64": [
+      {
+        "blocking_count": 19,
+        "cases": [
+          {
+            "case": "npm-version",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-pack",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-install-local-tgz",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-ci-offline",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-start",
+            "exit_code": 0
+          }
+        ],
+        "node": "v24.23.0",
+        "tar_version": "7.5.22-stock"
+      },
+      {
+        "blocking_count": 18,
+        "cases": [
+          {
+            "case": "npm-version",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-pack",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-install-local-tgz",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-ci-offline",
+            "exit_code": 0
+          },
+          {
+            "case": "npm-start",
+            "exit_code": 0
+          }
+        ],
+        "node": "v24.23.0",
+        "tar_version": "7.5.24"
+      }
+    ]
+  },
+  "test_only": true
+}

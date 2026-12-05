@@ -1,0 +1,984 @@
+{
+  "architecture": "arm64",
+  "blocking": [
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.1,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-400"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, extraction of a crafted archive with a shallow entry path and deeply nested entry.linkpath bypasses the maxDepth guard and drives quadratic PathReservations.getDirs() allocation. A small crafted archive can exhaust the available Node.js heap and terminate the process. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:645dde5d46cf7ba884ded7106081d626ea6d6ded4b67f311a23a39568126ef8a",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-03T20:17:42.243Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140230",
+        "PublishedDate": "2026-12-01T17:17:35.583Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/73b352e0010d6c99794ea7374800816a46d3bdb2",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-xm6h-2993-3ch9",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140230"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-xm6h-2993-3ch9"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140230"
+      },
+      "finding_index": 4,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.1,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-409",
+          "CWE-770"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound. A service that extracts or lists untrusted compressed archives can be made to use much more memory than the archive size suggests, without hitting the ratio limit. The affected security path includes maxDecompressionRatio, ReadEntry, src/parse.ts:576-577, 551-555, 343. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:39c474aa734218cc0f119e391b7913e83b628108e66d8b0234b9077506cb5604",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T18:17:26.737Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140231",
+        "PublishedDate": "2026-12-01T17:17:35.743Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/da66090c7a44b2140bd4a6343c478a8e411e1aa7",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-9hmx-4f52-v64x",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140231"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-9hmx-4f52-v64x"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140231"
+      },
+      "finding_index": 5,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.1,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:L/VA:H/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-158"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, /\\0.*/ truncation stops at \\n, \\r, U+2028 and U+2029, so NUL bytes survive in ustar, GNU and PAX names: a name differential and an async crash. In async extraction, a name that still contains a NUL reaches fs and throws, which crashes a process that doesn't catch it. With strip, the surviving characters make node-tar's view of the name differ from other tools'. The affected security path includes /\\0.*/, \\n, \\r. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:d0d746506483a35574dfba6f26a2b65af07e7068682ccb2e83df6cf8b7dfb016",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T23:17:40.19Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140234",
+        "PublishedDate": "2026-12-01T18:17:26.853Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-wpwg-r92p-fjjh",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140234"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-wpwg-r92p-fjjh"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140234"
+      },
+      "finding_index": 6,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-20",
+          "CWE-436"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. From 7.5.0 until 8.0.0, parseKV splits length-delimited PAX records on newline characters, so a newline inside a record value can drop the original field and turn a trailing fragment into a forged path, size, linkpath, or other entry attribute. Default extraction confines a forged path to the extraction root. When preservePaths is enabled, the forged path may instead be absolute or contain a parent-directory component. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:3f2bac4075e091a2ca2dc9700aaf4c7eb3b983f382924bf83f03ca27aa3989bb",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-05T03:19:46.49Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140235",
+        "PublishedDate": "2026-12-01T18:17:27.007Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-rgjp-p5j7-w36x",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140235"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. From 7.5.0 ...",
+        "VendorIDs": [
+          "GHSA-rgjp-p5j7-w36x"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140235"
+      },
+      "finding_index": 7,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-436"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, ReadEntry still applies PAX size values to GNU and PAX metadata entries, causing node-tar to frame archive bodies differently from other tar implementations. Related inconsistencies can bypass maxMetaEntrySize and reverse local-versus-global PAX precedence. The output-archive variant requires the archive-file input repacking feature or Pack.add(ReadEntry); a mismatch between the declared header size and copied body bytes can create additional members in the output archive. Ordinary creation from filesystem inputs is not that repacking surface. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:d02eed17aa1b98720826ac5c7091196ae5266ad888d6efee761d24940244ab63",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-02T20:20:37.44Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140236",
+        "PublishedDate": "2026-12-01T18:17:27.19Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-qv2w-fc3h-pm27",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140236"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-qv2w-fc3h-pm27"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140236"
+      },
+      "finding_index": 8,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-22",
+          "CWE-93"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, newline splitting of PAX extended header records permits attacker-controlled entry attributes to be forged. Direct node-tar extraction without strip can overwrite a path within the extraction target. The npm execution chain additionally requires Windows strip:1 normalization, an overwrite of package.json, and later execution of the injected postinstall script; POSIX npm processing with strip:1 is not affected by that chain. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:6de036aa843309dcd791473bb11b34b971b29e5b0ad216d2f5a091c427bde58e",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T23:17:40.307Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140238",
+        "PublishedDate": "2026-12-01T18:17:27.547Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-mpg7-vg3p-wc3m",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140238"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-mpg7-vg3p-wc3m"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140238"
+      },
+      "finding_index": 9,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-20",
+          "CWE-345"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, a PAX Global Extended Header containing linkpath can populate entry.linkpath on every entry returned by tar.Parser without a strict-mode warning. Direct tar.Parser or tar.list consumers that trust this value can create paths or symlinks outside their intended directory, resulting in arbitrary file read or write. Node-tar's own tar.x and tar.extract operations are not affected because Unpack separately rejects an escaping linkpath. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:d684dc04113f390ecb28a262bd04c6540b4e4556a3461484b3c89b81c722b3bd",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-05T03:19:46.613Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140239",
+        "PublishedDate": "2026-12-01T18:17:27.827Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-ffhw-4r4q-5cwv",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140239"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-ffhw-4r4q-5cwv"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140239"
+      },
+      "finding_index": 10,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.1,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-401",
+          "CWE-407",
+          "CWE-770"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.2, a small crafted archive can exhaust memory or CPU through several path bookkeeping paths. Asynchronous PathReservations performs excessive work for unbounded linkpath depth and long path components, retains completed reservation state, and stores long names in the normalizeUnicode cache whose entry-count limit does not bound bytes. Separately, filesFilter memoizes path prefixes when the caller supplies a file list. This issue is fixed in version 8.0.2.",
+        "Fingerprint": "sha256:a864df547563a729f406f66a5eac1d8f51524aa42db7a92f5f00df2927a99285",
+        "FixedVersion": "8.0.2",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T19:17:14.517Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140240",
+        "PublishedDate": "2026-12-01T18:17:27.983Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/73b352e0010d6c99794ea7374800816a46d3bdb2",
+          "https://github.com/isaacs/node-tar/commit/de87900752566867b422de0ebfe6592b30fa9786",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.2",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-7c32-79xj-j3jp",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140240"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-7c32-79xj-j3jp"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140240"
+      },
+      "finding_index": 11,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.1,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-248",
+          "CWE-755"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. From 7.5.22 until 8.0.0, node-tar fails to handle an exception when automatically detecting Zstandard (zstd) compression on Node.js runtimes without native zstd support. An attacker who can supply a specially crafted input file to the asynchronous file listing or extraction API can cause an uncaught exception that terminates the process, resulting in denial of service. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:ef2cdc530b000aff95190d583a812162c0f7a953fc2407218e0d17d07986510e",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-02T20:20:37.563Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140241",
+        "PublishedDate": "2026-12-01T18:17:28.147Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/73b352e0010d6c99794ea7374800816a46d3bdb2",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-72fp-85cc-g945",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140241"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. From 7.5.2 ...",
+        "VendorIDs": [
+          "GHSA-72fp-85cc-g945"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140241"
+      },
+      "finding_index": 12,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-22",
+          "CWE-59"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, the STRIPABSOLUTEPATH linkpath containment check uses path.resolve and collapses parent components without following an earlier archive-created symlink. A second symlink can therefore be planted inside the extraction root while pointing outside it. A later consumer that reads, serves, copies, or archives the extracted tree can follow the link and read an arbitrary file. Hardlinks and subsequent node-tar writes through the planted link remain blocked. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:8d7cb6a3e7e73f994d37a6797ccf598c4acd8c03a2e97ae45ec0be3585da392a",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-05T03:19:46.733Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140244",
+        "PublishedDate": "2026-12-01T18:17:28.623Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/23b368128b6cf7d4c26f2e302c0e4a82f70a6e3d",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-mhqm-9wj8-w7r4",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140244"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-mhqm-9wj8-w7r4"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140244"
+      },
+      "finding_index": 13,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-22"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. From 7.5.5 until 8.0.0, symlink linkpath containment bypass via entry paths ending in '/.'. A crafted archive can create a symlink pointing outside the extraction directory using default options and without any warning. The affected security path includes [STRIPABSOLUTEPATH], linkpath, path.posix.dirname(entry.path). This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:c53249ddaed07199502b95af537627fd77b0571e7daaa47b731336133b0a8c99",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-02T20:20:37.683Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140245",
+        "PublishedDate": "2026-12-01T18:17:28.777Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/23b368128b6cf7d4c26f2e302c0e4a82f70a6e3d",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-jmj2-9c5q-vw73",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140245"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. From 7.5.5 ...",
+        "VendorIDs": [
+          "GHSA-jmj2-9c5q-vw73"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140245"
+      },
+      "finding_index": 14,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-22",
+          "CWE-59"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, on non-Windows hosts, SymbolicLink extraction applies Windows-style backslash separator semantics during the linkpath containment check but passes the raw linkpath to the filesystem, where a backslash is an ordinary filename character. A crafted archive can therefore plant a link inside the extraction directory that resolves to a host path outside it. A later consumer can read through the link, but node-tar does not itself establish an arbitrary-write impact. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:016575e04e179f75b4c00911dabee608ad83ec371fa1fe56feb15b9edc6e5f52",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T20:19:01.277Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140246",
+        "PublishedDate": "2026-12-01T18:17:28.937Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/23b368128b6cf7d4c26f2e302c0e4a82f70a6e3d",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-hqgx-p3r3-2cfg",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140246"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-hqgx-p3r3-2cfg"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140246"
+      },
+      "finding_index": 15,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-22",
+          "CWE-59"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. Prior to 8.0.0, a crafted archive can create a SymbolicLink inside the extraction directory whose linkpath contains a previously created symlink component followed by a parent traversal. STRIPABSOLUTEPATH evaluates the target lexically, but the filesystem follows the earlier symlink first, so the planted link target resolves outside the extraction root. A later consumer that follows the link can read or write outside that root. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:7d87a748a110fc38fc4a27da620cd34f0bb7b242df08962df6f838ab2a9a4672",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T23:17:40.537Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140247",
+        "PublishedDate": "2026-12-01T18:17:29.093Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/23b368128b6cf7d4c26f2e302c0e4a82f70a6e3d",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-gvrf-jx37-rjv5",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140247"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. Prior to 8 ...",
+        "VendorIDs": [
+          "GHSA-gvrf-jx37-rjv5"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140247"
+      },
+      "finding_index": 16,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-59"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. From 7.5.22 until 8.0.0, with preservePaths disabled, a crafted archive can first create an in-root symlink and then create a second SymbolicLink whose linkpath traverses that symlink followed by a parent component. STRIPABSOLUTEPATH evaluates the target lexically, while the filesystem follows the first symlink before applying the parent traversal. The resulting link remains inside the extraction tree but points outside it; access outside the root occurs when a later consumer follows the planted link. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:75055ccdddc24a664b2a12e88115b4ca4f471b2cf582c31c920b91f724183bfa",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-05T03:19:46.86Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140248",
+        "PublishedDate": "2026-12-01T18:17:29.267Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/23b368128b6cf7d4c26f2e302c0e4a82f70a6e3d",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-6wwr-g865-f46r",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140248"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. From 7.5.2 ...",
+        "VendorIDs": [
+          "GHSA-6wwr-g865-f46r"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140248"
+      },
+      "finding_index": 17,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-22",
+          "CWE-59"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. From 7.5.5 until 8.0.0, symlink target escapes the extraction directory through an in-archive symlink chain. An attacker who supplies a tarball can make tar.x() with default options leave symlinks inside the extraction directory that point to any path on the system. tar itself does not write through them, but any later read or write of the extracted files by the application follows them: the demonstration overwrites a file outside the extraction directory and resolves a link to /etc/hostname. This gives arbitrary file read and write as the extracting user. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:9ea26301b3a9c3e3fc54928e5a27efa0abf30dcd1a165713ca0a917a1ea3b55b",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T19:17:14.637Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140249",
+        "PublishedDate": "2026-12-01T18:17:29.427Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/23b368128b6cf7d4c26f2e302c0e4a82f70a6e3d",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-4pf9-5fpx-xmr6",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140249"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. From 7.5.5 ...",
+        "VendorIDs": [
+          "GHSA-4pf9-5fpx-xmr6"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140249"
+      },
+      "finding_index": 18,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.2,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:H/VA:L/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-22",
+          "CWE-59"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. From 7.5.5 until 8.0.0, tar.x incorrectly validates symbolic link targets when an archive contains chained symbolic links. An attacker who can supply a crafted archive can cause extraction to create a symbolic link that resolves outside the extraction directory. If the application subsequently follows the link, it may disclose or modify files outside that directory with the application's privileges. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:10f1e146ec87441a06fbf7625977d4effed6addcb8607e27950d07c18f23c46f",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-02T20:20:37.797Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140250",
+        "PublishedDate": "2026-12-01T19:17:14.76Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/23b368128b6cf7d4c26f2e302c0e4a82f70a6e3d",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-3wwj-8j6r-q339",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140250"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. From 7.5.5 ...",
+        "VendorIDs": [
+          "GHSA-3wwj-8j6r-q339"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140250"
+      },
+      "finding_index": 19,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.1,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-667",
+          "CWE-833"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. From 7.5.22 until 8.0.0, node-tar contains a path-reservation deadlock affecting asynchronous archive extraction on POSIX systems. An attacker who can supply a crafted archive containing an entry whose link target is an ancestor or descendant of its own path can cause extraction to stall indefinitely, resulting in denial of service. Synchronous extraction and extraction on Windows are unaffected. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:f455ff2cb0eccb56f856d4a6e00db4edd2292da545b3a221ec3823c56786bf74",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T20:19:01.397Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140251",
+        "PublishedDate": "2026-12-01T19:17:14.92Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/73b352e0010d6c99794ea7374800816a46d3bdb2",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-98v3-7xjr-fg83",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-140251"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. From 7.5.2 ...",
+        "VendorIDs": [
+          "GHSA-98v3-7xjr-fg83"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140251"
+      },
+      "finding_index": 20,
+      "result_index": 0,
+      "target": "Node.js"
+    },
+    {
+      "finding": {
+        "CVSS": {
+          "ghsa": {
+            "V40Score": 7.1,
+            "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+          }
+        },
+        "CweIDs": [
+          "CWE-667",
+          "CWE-696",
+          "CWE-911"
+        ],
+        "DataSource": {
+          "ID": "ghsa",
+          "Name": "GitHub Security Advisory npm",
+          "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+        },
+        "Description": "node-tar is a tar archive manipulation library for Node.js. From 7.5.22 until 8.0.0, during synchronous stream extraction, UnpackSync performs entry work without calling PEND, but inherited nonfatal error handling calls UNPEND after an entry fails. The pending counter becomes negative, so the exactly-zero completion condition is never reached and the stream does not emit end, finish, or close. The default asynchronous API and file-based synchronous API are not affected. This issue is fixed in version 8.0.0.",
+        "Fingerprint": "sha256:104aaaf0ce64338c674f0aca57d42c2e89f8db51e36cdbbddf6781d5b497a6c9",
+        "FixedVersion": "8.0.0",
+        "InstalledVersion": "7.5.24",
+        "LastModifiedDate": "2026-12-01T23:17:40.65Z",
+        "PkgID": "tar@7.5.24",
+        "PkgIdentifier": {
+          "PURL": "pkg:npm/tar@7.5.24",
+          "UID": "236125079a2370a7"
+        },
+        "PkgName": "tar",
+        "PkgPath": "node_modules/tar/package.json",
+        "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140252",
+        "PublishedDate": "2026-12-01T19:17:15.08Z",
+        "References": [
+          "https://github.com/isaacs/node-tar",
+          "https://github.com/isaacs/node-tar/commit/73b352e0010d6c99794ea7374800816a46d3bdb2",
+          "https://github.com/isaacs/node-tar/releases/tag/v8.0.0",
+          "https://github.com/isaacs/node-tar/security/advisories/GHSA-25mm-r35j-6hgm"
+        ],
+        "Severity": "HIGH",
+        "SeveritySource": "ghsa",
+        "Status": "fixed",
+        "Title": "node-tar is a tar archive manipulation library for Node.js. From 7.5.2 ...",
+        "VendorIDs": [
+          "GHSA-25mm-r35j-6hgm"
+        ],
+        "VendorSeverity": {
+          "ghsa": 3
+        },
+        "VulnerabilityID": "CVE-2026-140252"
+      },
+      "finding_index": 21,
+      "result_index": 0,
+      "target": "Node.js"
+    }
+  ],
+  "blocking_count": 18,
+  "native_ready": false,
+  "node_version": "v24.23.0",
+  "npm_version": "11.21.3",
+  "raw_file_sha256": "1afef80a263894d2af1f74b6519ef9e008dcc14583f1969f44d65751db2e5110",
+  "reclassification_performed": false,
+  "schema_version": 1,
+  "source_sdk_sha256": "2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b",
+  "tar_version": "7.5.24",
+  "test_only": true
+}

@@ -1,0 +1,66 @@
+{
+  "scope": "native original Linux Node24.23 SDK npm11 compatibility diagnostic; no full application/native Ready claim",
+  "node_executable": "/home/runner/work/_temp/npm-sdk-compat/native-bin/node",
+  "node_version": "v24.23.0",
+  "source_sdk_sha256": "2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b",
+  "architecture": "arm64",
+  "stock_npm_version": "11.21.3",
+  "replacement_tar_version": "7.5.24",
+  "upstream_source": {
+    "upstream_tgz_sha256": "c6720e7bb10839d1bc01261741b12ec0e5f46d16f15f5e5691ce6bae561d85f6",
+    "upstream_gitHead": "ab9186a7a65cd473832e7876a6518ae24b1440b5",
+    "upstream_registry_metadata_sha256": "753723a63e47a50162252608ae222f75eeabcd0d19e4fdb503c41865f039e6bd"
+  },
+  "parent_manifest_original_sha256": "7a9fb7144e75e759b715ed56a7bfb102382bb3282b96ecc2c6a3436336881c94",
+  "parent_manifest_derived_sha256": "13394c9f8b01fe955909127f196d378117bbd9ea31150eb06a785d71c071f875",
+  "parent_manifest_change": "only dependencies.tar -> exact real replacement version; stock case unchanged",
+  "no_install_scripts": true,
+  "no_user_or_global_npm_config": true,
+  "registry_network_allowed": false,
+  "source_sha": "afef2067d6eb72aae7165e6aee52503a9a3a5418",
+  "run_id": "47556318930",
+  "run_attempt": "1",
+  "component_scan_blocking_count": 18,
+  "component_raw_sha256": "1afef80a263894d2af1f74b6519ef9e008dcc14583f1969f44d65751db2e5110",
+  "tar_physical_tree_sha256": "01a0e15893faf1d1f5dff00e06c1af74940ba8eb28c792a1846c549fb1d9cd7e",
+  "cases": [
+    {
+      "case": "npm-version",
+      "exit_code": 0,
+      "stdout": "11.21.3\n",
+      "stderr": "",
+      "command_sha256": "989ddd554f88ebb3438b442f219ab3301d1f9ef8a6b0bdfcd67861fd309cece1"
+    },
+    {
+      "case": "npm-pack",
+      "exit_code": 0,
+      "stdout": "[\n  {\n    \"id\": \"cnb-local-dep@1.0.0\",\n    \"name\": \"cnb-local-dep\",\n    \"version\": \"1.0.0\",\n    \"size\": 217,\n    \"unpackedSize\": 119,\n    \"shasum\": \"ef84c3c2e77b1e409ea786a7bd1354d8189cd255\",\n    \"integrity\": \"sha512-6gW/ENJFhzYrdKqkCQlslRm19SnfJefNisT9PY24LMR5rmeeUMNU0Cb/2djepAQldCsp5fLHnilobBHuSjKsbA==\",\n    \"filename\": \"cnb-local-dep-1.0.0.tgz\",\n    \"files\": [\n      {\n        \"path\": \"index.js\",\n        \"size\": 35,\n        \"mode\": 420\n      },\n      {\n        \"path\": \"package.json\",\n        \"size\": 84,\n        \"mode\": 420\n      }\n    ],\n    \"entryCount\": 2,\n    \"bundled\": []\n  }\n]\n",
+      "stderr": "",
+      "command_sha256": "bd46d5c64403c4c1ccc203055c37cbe0ac5fd553daf5453cd554f10982034a2c"
+    },
+    {
+      "case": "npm-install-local-tgz",
+      "exit_code": 0,
+      "stdout": "\nadded 1 package in 123ms\n",
+      "stderr": "",
+      "command_sha256": "8699cce50947dfbd82c3666cbcb3643182b9d6b49b6a54e2500bb4ab9741a2b1"
+    },
+    {
+      "case": "npm-ci-offline",
+      "exit_code": 0,
+      "stdout": "\nadded 1 package in 108ms\n",
+      "stderr": "",
+      "command_sha256": "5c4e2e4962f7b09443f087706fd1a6cd65414d1a369aebb5de23a954caca113f"
+    },
+    {
+      "case": "npm-start",
+      "exit_code": 0,
+      "stdout": "\n> cnb-app-fixture@1.0.0 start\n> node index.js\n\ncnb-smoke cnb-local-dep-ok\n",
+      "stderr": "",
+      "command_sha256": "a6cdf37ae1f97806cd94596e6cf2ba8d7f3cae0ad96a21ce690833a0bbbcde46"
+    }
+  ],
+  "candidate_only": true,
+  "source_sdk_modified": false,
+  "native_ready": false
+}
