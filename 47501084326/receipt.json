@@ -1,0 +1,36 @@
+{
+  "export_run_id": "47508542021",
+  "export_source_sha": "23377069ab8a8cb7dc076f2170bac9446038d57a",
+  "files": {
+    "47501084326/amd64/classification.json": {
+      "bytes": 19981196,
+      "sha256": "5f43d7399e9764f41b83963fc9afd4b7df9d108cb0a01871452bec17d115b9f5"
+    },
+    "47501084326/amd64/header-inheritance.json": {
+      "bytes": 1062,
+      "sha256": "a370a8e551e52f475611d1864e3b9fdc78cf35fbf32ac74538b6d4c6036031d9"
+    },
+    "47501084326/amd64/trivy-raw.json": {
+      "bytes": 18232098,
+      "sha256": "c9be4e3c5812d12ee8dae6ff3f3a4fdab07d930c1ca9f925b35f18f05cdd04e2"
+    },
+    "47501084326/arm64/classification.json": {
+      "bytes": 19960035,
+      "sha256": "7ffedacd6ee3455e6d93bafca74347fe14c993c10a202d49d91d0275eeada90c"
+    },
+    "47501084326/arm64/header-inheritance.json": {
+      "bytes": 1062,
+      "sha256": "d2ac7ac91f959aa410a5e56858239bafe6c1444af0dc43bed1716933a5f8d556"
+    },
+    "47501084326/arm64/trivy-raw.json": {
+      "bytes": 18212802,
+      "sha256": "9f20745fe33ec536f88b9187749b1d170f9e0b3e264bb001d45c5cd705d024c4"
+    }
+  },
+  "native_ready": false,
+  "schema_version": 1,
+  "source_run_conclusion": "failure",
+  "source_run_id": 47501084326,
+  "source_sha": "61f7ab334383137574d38b6628b4bde252328fed",
+  "test_only": true
+}
