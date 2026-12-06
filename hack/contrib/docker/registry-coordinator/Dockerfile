@@ -1,4 +1,10 @@
+FROM golang:1.27.4-alpine3.23 AS go-toolchain
+
 FROM golang:1.25-alpine AS compile
+# Preserve the existing Alpine/C libraries while selecting the release Go toolchain.
+RUN rm -rf /usr/local/go
+COPY --from=go-toolchain /usr/local/go /usr/local/go
+RUN test "$(go version | cut -d ' ' -f 3)" = go1.27.4
 ARG TARGETARCH
 ENV CGO_ENABLED=0
 ENV GOOS=linux

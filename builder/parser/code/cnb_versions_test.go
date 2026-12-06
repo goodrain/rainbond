@@ -129,7 +129,7 @@ func TestMatchCNBVersion_CompositeLanguage(t *testing.T) {
 		// Single language still works
 		{"nodejs with major 20", "nodejs", "20", "20.20.0"},
 		{"Node.js with fuzzy 20.x", "Node.js", "20.x", "20.20.0"},
-		{"Node.js with >=22", "Node.js", ">=22", "22.22.0"},
+		{"Node.js with >=22", "Node.js", ">=22", "24.13.0"},
 		{"java with exact major 17", "java", "17", "17"},
 		{"java-maven empty spec returns default", "java-maven", "", "17"},
 		{"python with exact version", "python", "3.11", "3.11"},

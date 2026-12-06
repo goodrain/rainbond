@@ -2864,6 +2864,43 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cleanup.registry-runtime-compatibility",
+      "title": "Preserve registry inspection clients and verified image references",
+      "title_zh": "Preserve registry inspection clients and verified image references",
+      "interface_type": "workflow",
+      "interface": "controller.systemRegistryInspectionTarget and cleanup.inspectSavedWorkload",
+      "code_paths": [
+        "api/controller/cleanup_coordination.go",
+        "api/controller/cleanup_reference_client.go",
+        "api/controller/cleanup_registry_readiness.go",
+        "pkg/cleanup/reference_workloads.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cleanup_runtime_compat_test.go",
+          "selector": "TestRegistryInspectionDoesNotShareBusyPlatformLimiter"
+        },
+        {
+          "path": "api/controller/cleanup_runtime_compat_test.go",
+          "selector": "TestRegistryInventoryReturnsTheReferencesUsedForCertification"
+        },
+        {
+          "path": "pkg/cleanup/reference_runtime_compat_test.go",
+          "selector": "TestRegistryReferenceInventoryIncludesNestedPlatformImages"
+        },
+        {
+          "path": "pkg/cleanup/reference_runtime_compat_test.go",
+          "selector": "TestRegistryNestedReferencesRejectUnknownInvalidAndUnboundedObjects"
+        },
+        {
+          "path": "pkg/cleanup/reference_runtime_compat_test.go",
+          "selector": "TestRegistryReferencesRejectUnverifiedKindsAndUnresolvedImages"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cleanup.registry-service-coverage",
       "title": "Check every registry service instance without accepting partial coverage",
       "title_zh": "Check every registry service instance without accepting partial coverage",
@@ -3975,6 +4012,93 @@
       "tests": [
         {
           "path": "builder/parser/code/cnb_release_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-runtime.catalog-policy-preservation",
+      "title": "Preserve administrator policy across CNB catalog retirement cycles",
+      "title_zh": "CNB\u76ee\u5f55\u9000\u5f79\u53ca\u6062\u590d\u4fdd\u7559\u7ba1\u7406\u5458\u7b56\u7565",
+      "interface_type": "workflow",
+      "interface": "syncCNBLanguageVersions; retireMissingSystemCNBVersions",
+      "code_paths": [
+        "db/mysql/mysql.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/cnb_catalog_retirement_cycle_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-runtime.default-consistency",
+      "title": "Automatic defaults and actual chaos release identity",
+      "title_zh": "\u81ea\u52a8\u9ed8\u8ba4\u7248\u672c\u4e0e\u5b9e\u9645 chaos \u53d1\u5e03\u8eab\u4efd\u4e00\u81f4\u6027",
+      "interface_type": "workflow",
+      "interface": "/v2/builder/cnb-runtime; /v2/cluster/langVersion; CNB build",
+      "code_paths": [
+        "util/cnbruntime/capabilities.go",
+        "builder/build/build.go",
+        "builder/build/cnb/runtime_capabilities.go",
+        "builder/build/cnb/version_policy.go",
+        "builder/build/cnb/job.go",
+        "builder/parser/source_code.go",
+        "api/controller/cnb_runtime.go",
+        "api/controller/cluster.go",
+        "builder/api/controller/cnb_runtime.go",
+        "builder/api/router.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbruntime/capabilities_test.go"
+        },
+        {
+          "path": "builder/build/cnb/automatic_default_test.go"
+        },
+        {
+          "path": "api/controller/cnb_runtime_test.go"
+        },
+        {
+          "path": "builder/api/controller/cnb_runtime_test.go"
+        },
+        {
+          "path": "builder/build/cnb/architecture_policy_test.go"
+        },
+        {
+          "path": "builder/build/cnb/package_workspace_test.go"
+        },
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go"
+        },
+        {
+          "path": "builder/build/cnb/version_policy_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-runtime.retired-selection-default",
+      "title": "Resolve retired runtime selections using an allowed current default",
+      "title_zh": "Resolve retired runtime selections using an allowed current default",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb.applyVersionPolicy",
+      "code_paths": [
+        "builder/build/cnb/version_policy.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go"
+        },
+        {
+          "path": "builder/build/cnb/node_inventory_resolution_test.go"
+        },
+        {
+          "path": "builder/build/cnb/console_policy_contract_test.go"
         }
       ],
       "test_type": "regression",
@@ -9168,6 +9292,41 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.calico-original-checksum-repair",
+      "title": "Verify same-version Calico fallback against original checksum",
+      "title_zh": "Verify same-version Calico fallback against original checksum",
+      "interface_type": "workflow",
+      "interface": "sdk_sources.resolve and server_offline_continuation.Transaction.complete",
+      "code_paths": [
+        "hack/cnb-release/calico_repair.py",
+        "hack/cnb-release/sdk_sources.py",
+        "hack/cnb-release/offline_sdk.py",
+        "hack/cnb-release/offline_set.py",
+        "hack/cnb-release/server_offline_continuation.py",
+        "hack/cnb-release/offline_transport.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/calico_repair_test.py",
+          "selector": "RepairTests.test_bad_known_cloud_is_not_success_and_official_candidate_is_derived"
+        },
+        {
+          "path": "hack/cnb-release/calico_repair_test.py",
+          "selector": "RepairTests.test_existing_missing_worker_uses_only_validated_official_candidate"
+        },
+        {
+          "path": "hack/cnb-release/calico_repair_test.py",
+          "selector": "RepairTests.test_normal_complete_publishes_actual_bytes_and_preserves_original_plan"
+        },
+        {
+          "path": "hack/cnb-release/calico_repair_test.py",
+          "selector": "RepairTests.test_bootstrap_accepts_explicit_v2_repair_and_rejects_forged_witness"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-architectures",
       "title": "Discover actual PHP image architectures without weakening Noble architecture requirements",
       "title_zh": "Discover actual PHP image architectures without weakening Noble architecture requirements",
@@ -9306,6 +9465,101 @@
         {
           "path": "hack/cnb-release/release_test.py",
           "selector": "SnapshotTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.private-source-log-boundary",
+      "title": "Keep private compiler and loader diagnostics out of public logs",
+      "title_zh": "\u79c1\u6709\u7f16\u8bd1\u4e0e\u52a0\u8f7d\u8bca\u65ad\u4e0d\u8fdb\u5165\u516c\u5f00\u65e5\u5fd7",
+      "interface_type": "workflow",
+      "interface": "offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver",
+      "code_paths": [
+        "hack/release/private_source_command.py",
+        "hack/cnb-release/offline_inputs.py",
+        ".github/workflows/offline-main-acceptance.yml",
+        ".github/workflows/cnb-upgrade-612-613.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/private_source_command_test.py"
+        },
+        {
+          "path": "hack/cnb-release/offline_inputs_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.public-scanner-origin",
+      "title": "Resolve stable scanner versions from the official public release origin",
+      "title_zh": "\u4ece\u5b98\u65b9\u516c\u5f00\u53d1\u5e03\u5165\u53e3\u89e3\u6790\u7a33\u5b9a\u626b\u63cf\u5668\u7248\u672c",
+      "interface_type": "workflow",
+      "interface": "release.public_scanner_release",
+      "code_paths": [
+        "hack/cnb-release/release.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/public_scanner_release_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.real-upgrade-gate",
+      "title": "Bind real 6.12 upgrade to the exact 6.13 release producer",
+      "title_zh": "\u771f\u5b9e6.12\u5347\u7ea7\u4e0e6.13\u53d1\u5e03\u5019\u9009\u7ed1\u5b9a",
+      "interface_type": "workflow",
+      "interface": "release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference",
+      "code_paths": [
+        "hack/release/upgrade_release_gate.py",
+        "hack/release/release_build_proof.py",
+        ".github/workflows/release.yml",
+        ".github/workflows/cnb-upgrade-612-613.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/upgrade_release_gate_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.reviewed-parent-source",
+      "title": "Bind reviewed parent source updates to exact native children and content",
+      "title_zh": "\u5c06\u5df2\u5ba1\u6784\u5efa\u7236\u955c\u50cf\u53d8\u66f4\u7ed1\u5b9a\u539f\u751f\u6458\u8981\u548c\u6587\u4ef6\u5185\u5bb9",
+      "interface_type": "workflow",
+      "interface": "runtime_roles.reviewed_java_parent",
+      "code_paths": [
+        "hack/cnb-release/runtime_roles.py",
+        "hack/cnb-release/runtime_vendor.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/runtime_parent_admission_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.source-asset-mode-scope",
+      "title": "Keep fresh helper mode factual and reused asset provenance unchanged",
+      "title_zh": "\u65b0\u7f16\u8bd1helper\u6a21\u5f0f\u5982\u5b9e\u6807\u8bb0\u4e14\u590d\u7528\u8d44\u4ea7\u6765\u6e90\u4e0d\u53d8",
+      "interface_type": "workflow",
+      "interface": "offline_asset_prepare.metadata; ROI binary source preparation",
+      "code_paths": [
+        "hack/cnb-release/offline_asset_prepare.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/offline_asset_prepare_test.py"
         }
       ],
       "test_type": "regression",

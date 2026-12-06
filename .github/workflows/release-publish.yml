@@ -20,6 +20,23 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
+      release_intent_id:
+        description: Original intent identity supplied by the producer handoff
+        type: string
+        default: ''
+      handoff_id:
+        description: Exact dispatch correlation supplied by the producer
+        type: string
+        default: ''
+      mode:
+        description: Explicit test mode never publishes Release, tags, latest or notifications
+        type: choice
+        options: [production, test]
+        default: production
+      producer_ref_ap:
+        description: Original release producer reference supplied automatically by release entry
+        type: string
+        default: ''
       tag:
         description: Release tag, for example v6.9.12-release
         required: true
@@ -32,6 +49,8 @@ on:
 
 permissions:
   contents: read
+
+run-name: release-publish ${{ github.event.release.tag_name || inputs.tag }} ${{ inputs.handoff_id }}
 
 concurrency:
   group: release-publish-${{ github.event.release.tag_name || inputs.tag }}
@@ -49,6 +68,7 @@ env:
   DOCS_REPO: ${{ vars.RELEASE_DOCS_REPO || 'goodrain/rainbond-docs' }}
   # roi 发版工作流配置好之前保持关闭（RELEASE_ROI=true 才触发）。
   ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
+  E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
   ROI_WORKFLOW: release-from-rainbond.yml
   ROI_PUBLIC_URL: ${{ vars.RELEASE_ROI_PUBLIC_URL || 'https://get.rainbond.com/roi/roi-amd64' }}
   CHART_REPO_URL: ${{ vars.RELEASE_CHART_REPO_URL || 'https://chart.rainbond.com' }}
@@ -58,7 +78,8 @@ env:
 
 jobs:
   prepare:
-    if: endsWith(github.event.release.tag_name || inputs.tag, '-release')
+    needs: release-after-offline
+    if: always() && inputs.mode != 'test' && endsWith(github.event.release.tag_name || inputs.tag, '-release') && (inputs.producer_ref_ap == '' || needs.release-after-offline.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -77,6 +98,21 @@ jobs:
       - name: Validate tag
         id: tag
         run: python3 hack/release/release.py check-tag "$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v5
+        if: inputs.producer_ref_ap != ''
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Install pinned public image identity reader
+        if: inputs.producer_ref_ap != ''
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Preserve original producer proof and independently verify final parent run
+        if: inputs.producer_ref_ap != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+        run: python3 hack/release/release_build_proof.py fetch --ref-ap "$PRODUCER_REF_AP" --version "$TAG" --output dist/original-producer
 
       - name: Verify release images are multi-arch
         run: python3 hack/release/release.py verify-images "$TAG"
@@ -201,7 +237,7 @@ jobs:
           retention-days: 30
 
       - name: Notify approval 2
-        if: github.event_name == 'release' || inputs.dry_run == false
+        if: inputs.mode != 'test' && (github.event_name == 'release' || inputs.dry_run == false)
         env:
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
@@ -214,7 +250,7 @@ jobs:
 
   publish:
     needs: prepare
-    if: github.event_name == 'release' || inputs.dry_run == false
+    if: inputs.mode != 'test' && (github.event_name == 'release' || inputs.dry_run == false)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release-publish
@@ -421,14 +457,240 @@ jobs:
         run: |
           python3 hack/release/release.py notify --title "【发布完成】${TAG}" \
             --line "安装脚本和 upgrade feed 已从线上回读校验通过。" \
-            --line "${{ vars.RELEASE_ROI == 'true' && 'roi 二进制由本运行的 roi 任务发布；离线包如需更新，请按发版手册单独处理。' || '离线包和 roi 二进制如需更新，请按发版手册单独处理。' }}" \
+            --line "${{ inputs.producer_ref_ap != '' && '离线交付由本次运行的独立任务验证，请查看其结果。' || vars.RELEASE_ROI == 'true' && 'roi 二进制由本运行的 roi 任务发布；离线包如需更新，请按发版手册单独处理。' || '离线包和 roi 二进制如需更新，请按发版手册单独处理。' }}" \
             --link "$RUN_URL" --link-text "查看运行"
+
+  offline-preflight:
+    if: inputs.producer_ref_ap != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      chart_version: ${{ steps.tag.outputs.chart_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Verify the completed original producer without requiring a published tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+          RELEASE_MODE: ${{ inputs.mode }}
+        run: |
+          extra=()
+          if [ "$RELEASE_MODE" = test ]; then extra=(--allow-test); fi
+          python3 hack/release/release_build_proof.py fetch --ref-ap "$PRODUCER_REF_AP" --version "$TAG" \
+            --producer-only "${extra[@]}" --output dist/original-producer
+      - name: Validate the original release identity
+        id: tag
+        run: python3 hack/release/release.py check-tag "$TAG" >> "$GITHUB_OUTPUT"
+      - name: Restore the exact original chart source
+        run: |
+          python3 hack/release/offline_source_request.py chart \
+            --proof dist/original-producer/release-provenance.json \
+            --bindings dist/original-producer/offline-source-bindings.json --root chart
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Package the original chart without publishing it
+        run: |
+          python3 hack/release/release.py chart-bump "$TAG" --chart-dir chart
+          helm lint chart
+          helm package chart -d dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-offline-preflight-${{ github.run_id }}.${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  offline-inputs:
+    needs: offline-preflight
+    if: inputs.producer_ref_ap != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      request_json: ${{ steps.prepared.outputs.request_json }}
+      request_sha256: ${{ steps.prepared.outputs.request_sha256 }}
+      execute: ${{ steps.prepared.outputs.execute }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-offline-preflight-${{ github.run_id }}.${{ github.run_attempt }}
+          path: dist
+      - name: Generate current chart, selection and candidate source metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          CHART_VERSION: ${{ needs.offline-preflight.outputs.chart_version }}
+        run: |
+          python3 hack/release/offline_source_request.py materials \
+            --producer dist/original-producer/offline-producer-inputs.json \
+            --bindings dist/original-producer/offline-source-bindings.json \
+            --chart "dist/rainbond-${CHART_VERSION}.tgz" --root "$RUNNER_TEMP/offline-source-inputs"
+      - uses: actions/upload-artifact@v4
+        id: source
+        with:
+          name: release-offline-source-inputs-${{ github.run_id }}.${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/offline-source-inputs/*.json
+            ${{ runner.temp }}/offline-source-inputs/chart.tgz
+          if-no-files-found: error
+          retention-days: 7
+      - name: Bind actual current metadata refs and invoke C preparation automatically
+        id: prepared
+        env:
+          GH_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          SOURCE_ARTIFACT_ID: ${{ steps.source.outputs.artifact-id }}
+          SOURCE_ARTIFACT_NAME: release-offline-source-inputs-${{ github.run_id }}.${{ github.run_attempt }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          python3 hack/release/offline_source_request.py bind --root "$RUNNER_TEMP/offline-source-inputs" \
+            --artifact-id "$SOURCE_ARTIFACT_ID" --artifact-name "$SOURCE_ARTIFACT_NAME"
+          extra=()
+          if [ "$DRY_RUN" = false ]; then extra=(--execute-test); fi
+          python3 hack/release/offline_auto.py \
+            --producer dist/original-producer/offline-producer-inputs.json \
+            --sources "$RUNNER_TEMP/offline-source-inputs/source.json" --code-root hack/cnb-release \
+            --output "$RUNNER_TEMP/offline-automatic-inputs" "${extra[@]}"
+      - name: Preserve original preparation and request records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-offline-request-${{ github.run_id }}.${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/offline-automatic-inputs/source.json
+            ${{ runner.temp }}/offline-automatic-inputs/dispatch.json
+            ${{ runner.temp }}/offline-automatic-inputs/prepared.json
+            ${{ runner.temp }}/offline-automatic-inputs/preparation-ref.json
+            ${{ runner.temp }}/offline-automatic-inputs/request.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  offline-continuation:
+    needs: offline-inputs
+    if: inputs.producer_ref_ap != ''
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/cnb-offline-continuation.yml
+    with:
+      request_json: ${{ needs.offline-inputs.outputs.request_json }}
+      request_sha256: ${{ needs.offline-inputs.outputs.request_sha256 }}
+      execute: ${{ needs.offline-inputs.outputs.execute == 'true' }}
+    secrets: inherit
+
+  offline-trace:
+    needs: [offline-inputs, offline-continuation]
+    if: always() && inputs.producer_ref_ap != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        if: needs.offline-inputs.result == 'success'
+        with:
+          name: release-offline-request-${{ github.run_id }}.${{ github.run_attempt }}
+          path: offline-request
+      - name: Record actual reusable outputs without changing publication state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_MODE: ${{ inputs.mode }}
+          RELEASE_INTENT_ID: ${{ inputs.release_intent_id }}
+          HANDOFF_ID: ${{ inputs.handoff_id }}
+          CONTINUATION_JOB_RESULT: ${{ needs.offline-continuation.result }}
+          OFFLINE_READY: ${{ needs.offline-continuation.outputs.ready }}
+          PLAN_REF: ${{ needs.offline-continuation.outputs.plan_ref }}
+          RESULT_REF: ${{ needs.offline-continuation.outputs.result_ref }}
+        run: python3 hack/release/release_trace.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-offline-trace-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-trace/trace.json
+          if-no-files-found: error
+          retention-days: 30
+
+  release-after-offline:
+    needs: [offline-preflight, offline-continuation]
+    if: inputs.producer_ref_ap != '' && inputs.mode == 'production' && inputs.dry_run == false && needs.offline-continuation.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release-go
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-offline-preflight-${{ github.run_id }}.${{ github.run_attempt }}
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-offline-request-${{ github.run_id }}.${{ github.run_attempt }}
+          path: offline-request
+      - name: Revalidate complete offline acceptance and publish after approval 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          RELEASE_MODE: ${{ inputs.mode }}
+          OFFLINE_READY: ${{ needs.offline-continuation.outputs.ready }}
+          OFFLINE_RESULT_REF: ${{ needs.offline-continuation.outputs.result_ref }}
+        run: |
+          python3 hack/release/release_offline_publish.py --mode "$RELEASE_MODE" --tag "$TAG" \
+            --proof dist/original-producer/release-provenance.json \
+            --producer dist/original-producer/offline-producer-inputs.json \
+            --bindings dist/original-producer/offline-source-bindings.json --request offline-request/request.json \
+            --code-root hack/cnb-release --work "$RUNNER_TEMP/accepted-offline-publication"
 
   # 文档 PR 和 roi 不放进 publish：它们失败时不应挡住线上校验，也可以单独重跑这一个 job。
   # 只用仓库级的 CROSS_REPO_RELEASE_TOKEN，不进 release-publish environment，避免再审批一次。
   docs:
     needs: [prepare, publish]
-    if: needs.prepare.outputs.docs_changed == 'true'
+    if: inputs.mode != 'test' && needs.prepare.outputs.docs_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -466,7 +728,7 @@ jobs:
   roi:
     needs: [prepare, publish]
     # 回滚旧版本时（chart 不是最新）不动 roi。
-    if: vars.RELEASE_ROI == 'true' && needs.prepare.outputs.chart_main_version == needs.prepare.outputs.chart_version
+    if: inputs.mode != 'test' && inputs.producer_ref_ap == '' && vars.RELEASE_ROI == 'true' && needs.prepare.outputs.chart_main_version == needs.prepare.outputs.chart_version
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -514,8 +776,8 @@ jobs:
             --link "$ROI_RUN_URL" --link-text "查看 roi 运行"
 
   notify-failure:
-    needs: [prepare, publish, verify, docs, roi]
-    if: failure()
+    needs: [prepare, publish, verify, docs, roi, offline-preflight, offline-inputs, offline-continuation, offline-trace, release-after-offline]
+    if: failure() && inputs.mode != 'test'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout default branch

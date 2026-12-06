@@ -51,6 +51,12 @@ func MatchCNBVersion(lang, versionSpec string) string {
 	return matchCNBVersions(lang, versionSpec, GetCNBVersions(lang))
 }
 
+// MatchCNBVersionFromInventory uses the supplied catalog for the same matching
+// rules, without consulting a different global release inventory.
+func MatchCNBVersionFromInventory(lang, versionSpec string, versions []CNBVersion) string {
+	return matchCNBVersions(lang, versionSpec, versions)
+}
+
 // matchCNBVersions resolves a request against one explicit immutable catalog.
 // Keeping selection separate lets parser tests use fixtures without pinning a
 // production release's changing dependency inventory.
@@ -85,6 +91,11 @@ func matchCNBVersions(lang, versionSpec string, versions []CNBVersion) string {
 		return ""
 	}
 	requestedMajor := extractMajorFromSpec(versionSpec)
+	// Only bare numeric/family selections pin a major. Comparators and compound
+	// ranges retain semver semantics (>=18 can legitimately select Node 24/26).
+	if strings.ContainsAny(versionSpec, "<>=^~|, ") {
+		requestedMajor = 0
+	}
 	var selected *semver.Version
 	matched := ""
 	for _, version := range versions {

@@ -1,0 +1,54 @@
+{
+  "chart": {
+    "baseline_embedded_chart_sha256": "measured during actual installation; not fabricated from a branch name",
+    "observed_V6_k3s_Chart_yaml_version": "6.0.0",
+    "observed_V6_k3s_commit": "67f331a597fa1fe15d781b0ed8ce60e8b88438f9",
+    "release_tag": "v6.12.0-release",
+    "release_tag_commit": "1e14eedd7796688d2f158292ee6c8c9c63629335",
+    "repository": "https://github.com/goodrain/rainbond-chart",
+    "standalone_recipe_branch": "V6-k3s"
+  },
+  "hosted_runner_reference": "https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job",
+  "public_runner_reference_specs": {
+    "cpu": 4,
+    "documented_storage_GB": 14,
+    "memory_GB": 16
+  },
+  "public_sources_read_without_credentials": true,
+  "release": {
+    "published_at": "2026-11-25T04:16:11Z",
+    "same_tag_console_republish": true,
+    "source_commit": "b75eabebf676b0a7bd5ed3956ba122e199ea2f3c",
+    "tag": "v6.12.0-release",
+    "url": "https://github.com/goodrain/rainbond/releases/tag/v6.12.0-release"
+  },
+  "resource_guard": {
+    "cpu_min": 4,
+    "free_disk_min_GiB_after_existing_cleanup": 35,
+    "free_disk_min_GiB_before_each_build": 8,
+    "memory_min_GiB": 12
+  },
+  "schema_version": 1,
+  "standalone": {
+    "image": "docker.io/rainbond/rainbond:v6.12.0-release-k3s",
+    "index_digest": "sha256:9fabaab5f3d8dbf11df049d96b346c12530dbaf3e39ce219d809b520a6c6f433",
+    "last_updated": "2026-11-25T04:05:50.176687Z",
+    "native_images": [
+      {
+        "architecture": "amd64",
+        "digest": "sha256:7330be5fc78eab0e247453ffae7c5d023aaa86b497778239378e7f7930571a9d",
+        "last_pushed": "2026-11-25T04:03:56.887619404Z",
+        "os": "linux",
+        "size": 241972694
+      },
+      {
+        "architecture": "arm64",
+        "digest": "sha256:f719a94ea8db4019eab59466f811a4f196348dc0f4b7edc9b6d2581d9eb58f35",
+        "last_pushed": "2026-11-25T04:04:18.971669453Z",
+        "os": "linux",
+        "size": 195382085
+      }
+    ],
+    "url": "https://hub.docker.com/v2/repositories/rainbond/rainbond/tags/v6.12.0-release-k3s"
+  }
+}

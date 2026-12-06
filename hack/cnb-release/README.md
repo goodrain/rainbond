@@ -55,6 +55,14 @@ storage quotas. Only public PHP scan JSON and its exact applicability evidence
 use a small Actions artifact retained for three days. No self-hosted machine or
 paid larger runner is required.
 
+The locked crane client writes the complete OCI layout without converting
+Docker manifest lists into OCI indexes. Every original manifest digest, native
+image config, attestation and reachable blob remains intact. Archive generation
+checks every blob's SHA256 and size, retains the original import names, and
+streams deterministic gzip/tar output while deleting consumed temporary blobs.
+The archive client uses a dedicated Docker configuration; credential values are
+removed from its child environment.
+
 BuildKit resolution selects the latest official stable release within the
 explicit range `>=0.35.1, <1.0.0`. A new 0.x minor still has to pass both native
 engine and strict scan gates; an unknown 1.x requires compatibility review. The
@@ -230,3 +238,39 @@ first complete prepared release. Its BuildKit and PHP pins identify candidates
 that passed their actual native source, strict scan and runtime checks; the Noble
 Builder and the complete package/readiness record still come from preparation.
 No fictional digest or offline upload receipt is checked into the bootstrap.
+
+### Server transport and incremental resources
+
+Normal preparation uses the dedicated server for TOS writes and offline archive
+construction. Configure `CNB_TRANSFER_SSH_HOST`, `CNB_TRANSFER_SSH_PORT`,
+`CNB_TRANSFER_SSH_USER`, `CNB_TRANSFER_SSH_PASSWORD` and
+`CNB_TRANSFER_SSH_HOST_KEY` as Actions Secrets; the host key is the two-field
+`ssh-ed25519` public key. Connection values are never committed to workflows.
+The existing dedicated CNB TOS pair remains in `cnb-release`.
+
+The relay verifies the previous committed Ready manifest and its original lock,
+then checks current and previous snapshot resources by complete upstream hashes.
+GitHub downloads only missing external SDKs and OCI blobs. Original public images
+under the explicitly allowed `registry.cn-hangzhou.aliyuncs.com/goodrain/`
+namespace may supply their exact original blobs directly to the server through a
+checksum-verified native crane tool. Foreign sources stay on GitHub.
+
+One SSH stdio session holds `~/cnb-transfer/.cnb-pack.lock` across the whole
+transaction. Up to four independent digest transfers require its exact global
+disk reservation, per-digest locks and durable SHA-checked acknowledgements.
+Artifacts are packed only from the current explicit inventory. Raw files received
+by this transaction are released only after authenticated and public whole-object
+verification and their last active reference; shared caches and cloud objects are
+preserved. AMD64 and ARM64 archive transactions use the same lease.
+
+The official TOS client creates its encrypted configuration in a fresh private
+file on the disposable Actions runner. The relay removes that file before SSH;
+the server uses a sealed Linux memfd and never writes a credential configuration
+to persistent disk. A readonly compatibility gate runs before large incoming
+transfers. A fresh environment needs an explicitly verifiable existing object or
+previous Ready publication for this gate.
+
+Phase summaries record UTC start/end epoch milliseconds, monotonic durations,
+byte counts and fixed runner/architecture labels. Concurrent workers and nested
+TOS phases overlap, so use outer wall time rather than summing every row. A final
+read-only timing job also lists all numbered Actions steps, including failures.

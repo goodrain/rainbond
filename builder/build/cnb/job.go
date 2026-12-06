@@ -26,6 +26,11 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 
 	cnbBuilderImage := GetCNBBuilderImageForLanguage(re.Lang)
 	cnbRunImage := GetCNBRunImageForLanguage(re.Lang)
+	if rule, ok := versionPolicyRules[effectiveVersionPolicyLanguage(re.Lang)]; ok {
+		if err := guardRuntimeCapability(re, rule.policyKey, runtimeCapabilityForImages(rule.policyKey, cnbBuilderImage, cnbRunImage), re.CNBDefaultUsed); err != nil {
+			return err
+		}
+	}
 
 	bindings, err := b.resolvePlatformBindings(re)
 	if err != nil {

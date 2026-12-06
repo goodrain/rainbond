@@ -1,9 +1,15 @@
 # Supply the platform-specific native Registry digest observed on this cluster.
 # No default tag: a different native version must be an explicit build choice.
 ARG REGISTRY_IMAGE
+FROM golang:1.27.4-alpine3.23 AS go-toolchain
+
 FROM ${REGISTRY_IMAGE} AS native
 
 FROM golang:1.25-alpine AS compile
+# Preserve the existing Alpine/C libraries while selecting the release Go toolchain.
+RUN rm -rf /usr/local/go
+COPY --from=go-toolchain /usr/local/go /usr/local/go
+RUN test "$(go version | cut -d ' ' -f 3)" = go1.27.4
 ARG TARGETARCH
 ARG GOPROXY=https://proxy.golang.org,direct
 ARG REGISTRY_IMAGE

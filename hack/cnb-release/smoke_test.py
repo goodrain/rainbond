@@ -18,6 +18,12 @@ PHP_SCAN = {'blocking': [], 'dispositions': [], 'child_digest': 'sha256:' + 'b' 
 
 # capability_id: rainbond.release.cnb-smoke
 class SmokeTests(unittest.TestCase):
+    def setUp(self):
+        # Individual Python profile/source/runtime gates have dedicated tests.
+        gate = patch('smoke.upstream_acceptance.scan_python', return_value={'blocking_count': 0})
+        self.python_gate = gate.start()
+        self.addCleanup(gate.stop)
+
     def test_loopback_leaf_scan_reads_the_real_registry_from_the_host_network(self):
         image = '127.0.0.1:45001/rainbond/noble/go:fixed@sha256:' + 'b' * 64
         with patch('smoke.subprocess.run') as execute:
@@ -44,13 +50,13 @@ class SmokeTests(unittest.TestCase):
             execute.assert_not_called()
 
     def test_noble_builder_uses_its_independent_profile_and_remaining_findings_still_block(self):
-        with patch('smoke.noble_header_vex.scan_image', return_value=PHP_SCAN) as noble, \
+        with patch('smoke.upstream_acceptance.scan_noble', return_value=PHP_SCAN) as noble, \
                 patch('smoke.php_header_vex.scan_image') as php:
             smoke.scan_image(SCANNER, 'registry.example.invalid/builder@sha256:' + 'c' * 64, 'amd64',
                              header_evidence_dir='/evidence', header_profile='noble')
-            self.assertTrue(noble.call_args.kwargs['allow_derived'])
+            self.assertEqual(noble.call_args.args, (SCANNER, 'registry.example.invalid/builder@sha256:' + 'c' * 64, 'amd64', '/evidence'))
             php.assert_not_called()
-        with patch('smoke.noble_header_vex.scan_image', return_value={**PHP_SCAN, 'blocking': [{'finding': 'unclassified'}]}):
+        with patch('smoke.upstream_acceptance.scan_noble', return_value={**PHP_SCAN, 'blocking': [{'finding': 'unclassified'}]}):
             with self.assertRaisesRegex(ValueError, 'Noble.*HIGH/CRITICAL'):
                 smoke.scan_image(SCANNER, 'registry.example.invalid/builder@sha256:' + 'c' * 64, 'amd64',
                                  header_evidence_dir='/evidence', header_profile='noble')
@@ -99,11 +105,20 @@ class SmokeTests(unittest.TestCase):
             self.assertEqual(updated['smoke_architectures'], ['arm64'])
             self.assertEqual(len([c for c in calls if c[:2] == ['pack', 'build']]), 8)
             scans = [c for c in calls if SCANNER in c]
-            self.assertEqual(len(scans), 8)
+            self.assertEqual(len(scans), 7)
+            self.assertEqual(self.python_gate.call_count, 1)
             self.assertTrue(all('--ignore-unfixed' not in c and c[c.index('--exit-code') + 1] == '1'
                                 and c[c.index('--severity') + 1] == 'HIGH,CRITICAL' for c in scans))
             self.assertFalse(any(c[:2] == ['pack', 'build'] and 'php:' in c[2] for c in calls))
             self.assertEqual({key: value for key, value in updated.items() if key != 'smoke_architectures'}, self.manifest())
+
+    def test_python_profile_or_runtime_failure_cannot_record_smoke_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'release.json'; original = json.dumps(self.manifest()); path.write_text(original)
+            self.python_gate.side_effect = ValueError('actual Python source/profile/scan/runtime gate failed')
+            with patch('sys.argv', ['smoke.py', '--manifest', str(path), '--architecture', 'amd64', '--scanner', SCANNER]), patch('smoke.subprocess.run', return_value=SimpleNamespace(stdout='cnb-smoke')):
+                with self.assertRaises(ValueError): smoke.main()
+            self.assertEqual(path.read_text(), original)
 
     def test_amd64_actually_builds_scans_and_runs_php(self):
         with tempfile.TemporaryDirectory() as tmp:

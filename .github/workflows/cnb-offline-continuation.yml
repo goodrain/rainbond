@@ -1,0 +1,380 @@
+name: cnb-offline-continuation
+'on':
+  workflow_call:
+    inputs:
+      request_json:
+        type: string
+        required: true
+      request_sha256:
+        type: string
+        required: true
+      execute:
+        type: boolean
+        default: false
+    outputs:
+      plan_ref:
+        value: ${{ jobs.prepare.outputs.plan_ref }}
+      offline_cnb_ref:
+        value: ${{ jobs.archive.outputs.offline_cnb_ref }}
+      offline_descriptor_ref:
+        value: ${{ jobs.archive.outputs.offline_descriptor_ref }}
+      native_receipts_ref:
+        value: ${{ jobs.finalize.outputs.native_receipts_ref }}
+      result_ref:
+        value: ${{ jobs.finalize.outputs.result_ref }}
+      state:
+        value: ${{ jobs.finalize.outputs.state || jobs.archive.outputs.state || 'planned' }}
+      ready:
+        value: ${{ jobs.finalize.outputs.ready || 'false' }}
+  workflow_dispatch:
+    inputs:
+      request_json:
+        type: string
+        required: true
+      request_sha256:
+        type: string
+        required: true
+      execute:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cnb-offline-current-server
+  cancel-in-progress: false
+env:
+  ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
+  E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      execute: ${{ steps.validate.outputs.execute }}
+      plan_ref: ${{ steps.ref.outputs.plan_ref }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Validate exact original inputs without server IO
+      id: validate
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        OFFLINE_REQUEST_JSON: ${{ inputs.request_json }}
+        OFFLINE_REQUEST_SHA256: ${{ inputs.request_sha256 }}
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        OFFLINE_EXECUTE_REQUESTED: ${{ inputs.execute }}
+        OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+      run: python3 hack/cnb-release/offline_workflow.py validate --root "$OFFLINE_ROOT"
+    - name: Save exact public phase files
+      id: saved
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-offline-inputs-${{ github.run_id }}.${{ github.run_attempt }}
+        path: '${{ runner.temp }}/cnb-offline-bundle/files
+
+          ${{ runner.temp }}/cnb-offline-bundle/bundle.json
+
+          ${{ runner.temp }}/cnb-offline-bundle/plan.json'
+        retention-days: 7
+        if-no-files-found: error
+        compression-level: 0
+    - name: Emit an immutable typed plan reference
+      id: ref
+      env:
+        ARTIFACT_ID: ${{ steps.saved.outputs.artifact-id }}
+        ARTIFACT_NAME: cnb-offline-inputs-${{ github.run_id }}.${{ github.run_attempt }}
+        OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+      run: python3 hack/cnb-release/offline_workflow.py artifact-ref --file "$OFFLINE_ROOT/plan.json" --name "$ARTIFACT_NAME"
+        --artifact-id "$ARTIFACT_ID" --field plan_ref
+  produce:
+    name: offline-produce
+    needs: prepare
+    if: needs.prepare.outputs.execute == 'true'
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 360
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/download-artifact@v4
+      with:
+        name: cnb-offline-inputs-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-offline-bundle
+    - name: Read the original fixed Go version
+      id: go
+      env:
+        OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+      run: python3 hack/cnb-release/offline_workflow.py field --root "$OFFLINE_ROOT" --field go_version
+    - uses: actions/setup-go@v5
+      with:
+        go-version: ${{ steps.go.outputs.go_version }}
+    - name: Install the existing SSH transport on the hosted runner
+      run: "set -euo pipefail\ntest \"$RUNNER_ENVIRONMENT\" = github-hosted\nif ! command -v sshpass >/dev/null; then\n  sudo\
+        \ apt-get -q -y --no-install-recommends install sshpass\nfi\n"
+    - name: Checkout the exact reviewed public uploader
+      uses: actions/checkout@v4
+      with:
+        repository: actions/upload-artifact
+        ref: ea165f8d65b6e75b540449e92b4886f43607fa02
+        path: .cnb-upload-artifact
+        persist-credentials: false
+    - name: Free only unused hosted SDK files
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
+
+        bash hack/cnb-release/free-space.sh'
+    - name: Build original ROI authorities and capture actual fixed chart images
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+      run: python3 hack/cnb-release/offline_workflow.py prepare-assets --root "$OFFLINE_ROOT"
+    - name: Execute only the fixed package-missing phase
+      id: phase
+      uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+        TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        CNB_TRANSFER_SSH_USER: ${{ secrets.CNB_TRANSFER_SSH_USER }}
+        CNB_TRANSFER_SSH_PASSWORD: ${{ secrets.CNB_TRANSFER_SSH_PASSWORD }}
+        CNB_TRANSFER_SSH_HOST_KEY: ${{ secrets.CNB_TRANSFER_SSH_HOST_KEY }}
+        TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+        TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+      with:
+        script: 'const cp = require(''node:child_process'');
+
+          const path = require(''node:path'');
+
+          process.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;
+
+          cp.execFileSync(''python3'', [''hack/cnb-release/offline_workflow.py'', ''package-missing'', ''--root'', process.env.OFFLINE_ROOT,
+          ''--action-upload'', path.resolve(''.cnb-upload-artifact/dist/upload/index.js'')], {stdio:''inherit'', env:process.env});
+
+          '
+    - name: Save exact public phase files
+      id: saved
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-offline-produced-${{ github.run_id }}.${{ github.run_attempt }}
+        path: '${{ runner.temp }}/cnb-offline-bundle/files
+
+          ${{ runner.temp }}/cnb-offline-bundle/bundle.json
+
+          ${{ runner.temp }}/cnb-offline-bundle/plan.json'
+        retention-days: 7
+        if-no-files-found: error
+        compression-level: 0
+  archive:
+    name: offline-archive
+    needs:
+    - prepare
+    - produce
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 360
+    outputs:
+      offline_cnb_ref: ${{ steps.phase.outputs.offline_cnb_ref }}
+      offline_descriptor_ref: ${{ steps.phase.outputs.offline_descriptor_ref }}
+      state: ${{ steps.state.outputs.state }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/download-artifact@v4
+      with:
+        name: cnb-offline-produced-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-offline-bundle
+    - name: Install the existing SSH transport on the hosted runner
+      run: "set -euo pipefail\ntest \"$RUNNER_ENVIRONMENT\" = github-hosted\nif ! command -v sshpass >/dev/null; then\n  sudo\
+        \ apt-get -q -y --no-install-recommends install sshpass\nfi\n"
+    - name: Checkout the exact reviewed public uploader
+      uses: actions/checkout@v4
+      with:
+        repository: actions/upload-artifact
+        ref: ea165f8d65b6e75b540449e92b4886f43607fa02
+        path: .cnb-upload-artifact
+        persist-credentials: false
+    - name: Execute only the fixed pack phase
+      id: phase
+      uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+        TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        CNB_TRANSFER_SSH_USER: ${{ secrets.CNB_TRANSFER_SSH_USER }}
+        CNB_TRANSFER_SSH_PASSWORD: ${{ secrets.CNB_TRANSFER_SSH_PASSWORD }}
+        CNB_TRANSFER_SSH_HOST_KEY: ${{ secrets.CNB_TRANSFER_SSH_HOST_KEY }}
+        TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+        TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+      with:
+        script: 'const cp = require(''node:child_process'');
+
+          const path = require(''node:path'');
+
+          process.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;
+
+          cp.execFileSync(''python3'', [''hack/cnb-release/offline_workflow.py'', ''pack'', ''--root'', process.env.OFFLINE_ROOT,
+          ''--action-upload'', path.resolve(''.cnb-upload-artifact/dist/upload/index.js''), ''--output'', path.join(process.env.OFFLINE_ROOT,''pack-result.json'')],
+          {stdio:''inherit'', env:process.env});
+
+          '
+    - name: Save exact public phase files
+      id: saved
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-offline-packed-${{ github.run_id }}.${{ github.run_attempt }}
+        path: '${{ runner.temp }}/cnb-offline-bundle/files
+
+          ${{ runner.temp }}/cnb-offline-bundle/bundle.json
+
+          ${{ runner.temp }}/cnb-offline-bundle/plan.json'
+        retention-days: 7
+        if-no-files-found: error
+        compression-level: 0
+    - name: Report actual pending native state
+      id: state
+      env:
+        OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+      run: python3 hack/cnb-release/offline_workflow.py emit --root "$OFFLINE_ROOT"
+  consume:
+    name: offline-consume (${{ matrix.arch }})
+    needs: archive
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - arch: amd64
+          runner: ubuntu-24.04
+        - arch: arm64
+          runner: ubuntu-24.04-arm
+    outputs:
+      amd64_ref: ${{ steps.ref.outputs.amd64_ref }}
+      arm64_ref: ${{ steps.ref.outputs.arm64_ref }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Free only unused hosted SDK files
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
+
+        bash hack/cnb-release/free-space.sh'
+    - name: Require the native decompression utility
+      run: command -v zstd >/dev/null || sudo apt-get -q -y --no-install-recommends install zstd
+    - name: Consume every real native asset and execute original ROI/OCI/Helm checks
+      env:
+        DESCRIPTOR_REF: ${{ needs.archive.outputs.offline_descriptor_ref }}
+        NATIVE_ARCH: ${{ matrix.arch }}
+      run: python3 hack/cnb-release/offline_consumer.py --descriptor-ref "$DESCRIPTOR_REF" --architecture "$NATIVE_ARCH" --work-dir
+        "$RUNNER_TEMP/offline-native" --output "$RUNNER_TEMP/native-consumer.json"
+    - uses: actions/upload-artifact@v4
+      id: receipt
+      with:
+        name: cnb-offline-native-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/native-consumer.json
+        retention-days: 7
+        if-no-files-found: error
+    - name: Emit the original consumer artifact reference
+      id: ref
+      env:
+        ARTIFACT_ID: ${{ steps.receipt.outputs.artifact-id }}
+        NATIVE_ARCH: ${{ matrix.arch }}
+        ARTIFACT_NAME: cnb-offline-native-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+      run: python3 hack/cnb-release/offline_workflow.py artifact-ref --file "$RUNNER_TEMP/native-consumer.json" --name "$ARTIFACT_NAME"
+        --artifact-id "$ARTIFACT_ID" --field "${NATIVE_ARCH}_ref"
+  finalize:
+    name: offline-finalize
+    needs:
+    - archive
+    - consume
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 60
+    outputs:
+      native_receipts_ref: ${{ steps.phase.outputs.native_receipts_ref }}
+      result_ref: ${{ steps.phase.outputs.result_ref }}
+      state: ${{ steps.phase.outputs.state }}
+      ready: ${{ steps.phase.outputs.ready }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/download-artifact@v4
+      with:
+        name: cnb-offline-packed-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-offline-bundle
+    - name: Install the existing SSH transport on the hosted runner
+      run: "set -euo pipefail\ntest \"$RUNNER_ENVIRONMENT\" = github-hosted\nif ! command -v sshpass >/dev/null; then\n  sudo\
+        \ apt-get -q -y --no-install-recommends install sshpass\nfi\n"
+    - name: Checkout the exact reviewed public uploader
+      uses: actions/checkout@v4
+      with:
+        repository: actions/upload-artifact
+        ref: ea165f8d65b6e75b540449e92b4886f43607fa02
+        path: .cnb-upload-artifact
+        persist-credentials: false
+    - name: Execute only the fixed finalize phase
+      id: phase
+      uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+        TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        CNB_TRANSFER_SSH_USER: ${{ secrets.CNB_TRANSFER_SSH_USER }}
+        CNB_TRANSFER_SSH_PASSWORD: ${{ secrets.CNB_TRANSFER_SSH_PASSWORD }}
+        CNB_TRANSFER_SSH_HOST_KEY: ${{ secrets.CNB_TRANSFER_SSH_HOST_KEY }}
+        TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+        TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+        AMD64_REF: ${{ needs.consume.outputs.amd64_ref }}
+        ARM64_REF: ${{ needs.consume.outputs.arm64_ref }}
+      with:
+        script: 'const cp = require(''node:child_process'');
+
+          const path = require(''node:path'');
+
+          process.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;
+
+          cp.execFileSync(''python3'', [''hack/cnb-release/offline_workflow.py'', ''finalize'', ''--root'', process.env.OFFLINE_ROOT,
+          ''--action-upload'', path.resolve(''.cnb-upload-artifact/dist/upload/index.js''), ''--amd64-ref'', process.env.AMD64_REF,
+          ''--arm64-ref'', process.env.ARM64_REF], {stdio:''inherit'', env:process.env});
+
+          '

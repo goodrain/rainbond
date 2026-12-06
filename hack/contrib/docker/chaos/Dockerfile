@@ -1,4 +1,10 @@
+FROM golang:1.27.4-alpine3.23 AS go-toolchain
+
 FROM golang:1.25-alpine AS compile
+# Preserve the existing Alpine/C libraries while selecting the release Go toolchain.
+RUN rm -rf /usr/local/go
+COPY --from=go-toolchain /usr/local/go /usr/local/go
+RUN test "$(go version | cut -d ' ' -f 3)" = go1.27.4
 ARG ALPINE_MIRROR=default
 # Keep the image's Alpine release and package signature checks intact.
 RUN case "$ALPINE_MIRROR" in \
@@ -29,6 +35,8 @@ COPY --from=compile /run/rainbond-chaos /run/rainbond-chaos
 RUN upx --best --lzma /run/rainbond-chaos
 
 FROM rainbond/alpine:3
+# Refresh installed runtime packages, including OpenSSL, within the base release.
+RUN apk --no-cache upgrade
 ARG RELEASE_DESC
 ARG RAINBOND_ERROR_REPORTING_DSN=
 ARG RAINBOND_ERROR_REPORTING_REGION_DSN=

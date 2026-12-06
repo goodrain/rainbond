@@ -1,4 +1,4 @@
-"""Guard the real Skopeo source-reference contract without a registry write."""
+"""Guard fixed-digest OCI archives without rewriting Docker manifest lists."""
 import hashlib
 import io
 import json
@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import release
+import oci_archive
 
 
 def digest(data):
@@ -17,7 +18,7 @@ def digest(data):
 
 # capability_id: rainbond.release.cnb-image-archive
 class ImageArchiveTests(unittest.TestCase):
-    def test_tag_and_digest_are_canonicalized_only_for_source_transport(self):
+    def test_tagged_and_untagged_pins_preserve_source_bytes_and_import_names(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             # Real OCI-shaped fixtures: one single manifest and a two-arch index.
@@ -43,32 +44,33 @@ class ImageArchiveTests(unittest.TestCase):
                 'single': 'registry.example.com:5000/rainbond/run:release-1@' + single_digest,
                 'digest-only': 'registry.example.com/rainbond/untagged@' + single_digest,
             }
-            expected_sources = {
-                'docker://registry.example.com/rainbond/builder@' + index_digest,
-                'docker://registry.example.com:5000/rainbond/run@' + single_digest,
-                'docker://registry.example.com/rainbond/untagged@' + single_digest,
-            }
+            expected_sources = set(images.values())
             calls = []
-            def skopeo(command, **kwargs):
-                self.assertEqual(command[:2], ['skopeo', 'copy'])
-                self.assertIn('--all', command)
-                self.assertIn('--preserve-digests', command)
-                source = command[-2]
-                self.assertIn(source, expected_sources, 'Skopeo transport cannot accept both a tag and digest')
-                calls.append(source)
-                layout, original_reference = command[-1].removeprefix('oci:').split(':', 1)
-                layout = Path(layout)
-                (layout / 'blobs/sha256').mkdir(parents=True, exist_ok=True)
+            def inspect(command, **kwargs):
+                if command[:2] == ['crane', 'manifest']:
+                    return blobs[command[-1].rsplit('@', 1)[1]].decode()
+                if command[:2] == ['crane', 'config']:
+                    selected = json.loads(blobs[command[-1].rsplit('@', 1)[1]])
+                    return blobs[selected['config']['digest']].decode()
+                raise AssertionError('archive metadata should be read-only')
+            def pull(command, **kwargs):
+                self.assertEqual(command[:5], ['crane', 'pull', '--format', 'oci', '--annotate-ref'])
+                self.assertNotIn('--platform', command)
+                self.assertEqual(set(command[5:-1]), expected_sources)
+                calls.extend(command[5:-1])
+                layout = Path(command[-1]); (layout / 'blobs/sha256').mkdir(parents=True)
                 for checksum, data in blobs.items():
                     (layout / 'blobs/sha256' / checksum.split(':')[1]).write_bytes(data)
-                data = blobs[source.rsplit('@', 1)[1]]
-                current = json.loads((layout / 'index.json').read_text()) if (layout / 'index.json').exists() else {'schemaVersion': 2, 'manifests': []}
-                current['manifests'].append({'mediaType': json.loads(data)['mediaType'], 'digest': digest(data), 'size': len(data),
-                    'annotations': {'org.opencontainers.image.ref.name': original_reference}})
-                release.write_json(layout / 'index.json', current)
-                return ''
+                rows = []
+                for source in command[5:-1]:
+                    data = blobs[source.rsplit('@', 1)[1]]
+                    rows.append({'mediaType': json.loads(data)['mediaType'], 'digest': digest(data), 'size': len(data),
+                                 'annotations': {'org.opencontainers.image.ref.name': source}})
+                release.write_json(layout / 'index.json', {'schemaVersion': 2, 'manifests': rows})
+                release.write_json(layout / 'oci-layout', {'imageLayoutVersion': '1.0.0'})
+                return __import__('subprocess').CompletedProcess(command, 0, '', '')
             output = root / 'images.tar.gz'
-            with patch.object(release, 'run', skopeo):
+            with patch.object(release, 'run', inspect), patch.object(oci_archive.subprocess, 'run', pull):
                 release.archive_images(images, output)
             self.assertEqual(set(calls), expected_sources)
             with tarfile.open(output, 'r:gz') as archive:

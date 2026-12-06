@@ -11,12 +11,25 @@ func TestMatchCNBVersionRuntimeConstraints(t *testing.T) {
 	python := []CNBVersion{{Version: "3.11"}, {Version: "3.12"}, {Version: "3.13"}, {Version: "3.14", Default: true}}
 	php := []CNBVersion{{Version: "8.1"}, {Version: "8.2"}, {Version: "8.3", Default: true}, {Version: "8.4"}}
 	golang := []CNBVersion{{Version: "1.24"}, {Version: "1.25", Default: true}, {Version: "1.26"}}
+	node := []CNBVersion{{Version: "22.23.5"}, {Version: "24.23.0", Default: true}, {Version: "26.14.0"}}
 	tests := []struct {
 		language string
 		spec     string
 		versions []CNBVersion
 		want     string
 	}{
+		{"nodejs", ">=18", node, "26.14.0"},
+		{"nodejs", ">=18.0.0", node, "26.14.0"},
+		{"nodejs", ">=20", node, "26.14.0"},
+		{"nodejs", ">24.0.0", node, "26.14.0"},
+		{"nodejs", "<25", node, "24.23.0"},
+		{"nodejs", "<=24", node, "24.23.0"},
+		{"nodejs", ">=18 <25", node, "24.23.0"},
+		{"nodejs", "18", node, ""},
+		{"nodejs", "18.x", node, ""},
+		{"nodejs", "24", node, "24.23.0"},
+		{"nodejs", "^24", node, "24.23.0"},
+		{"nodejs", "~24.0.0", node, ""},
 		{"python", "<3.14", python, "3.13"},
 		{"python", "<3.14.5", python, "3.13"},
 		{"python", "~3.12.5", python, ""},

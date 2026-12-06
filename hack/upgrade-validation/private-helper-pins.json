@@ -1,0 +1,11 @@
+{
+  "commit": "64a5ed668df78fc027fe71fc5e0d21c2bf9baf46",
+  "files": {
+    "apps.api.ts": "cc7ea77a99a83dfe3d2d4f42b355fd0303a43e0f5b5f26e47ad0c833af5c2fd0",
+    "client.ts": "1f275207a11f2177984c95c7a925475103859c8365d899786a23c3e187b0bbdd",
+    "components.api.ts": "dae8712492f96ae1d471b010a708f98dca9bff0efe386b56948682a6c4f5fde9",
+    "lifecycle.api.ts": "92f8d2aa63ce5c60d18d60b8981d904330451383da0c1d34f2c9f0f4c00eee99",
+    "source-build.api.ts": "73c1e43cc47b827ded8134077637cc80b6dfb003cfcf0899e6f920df554b27c0"
+  },
+  "repository": "goodrain/rainbond-e2e-tests"
+}
