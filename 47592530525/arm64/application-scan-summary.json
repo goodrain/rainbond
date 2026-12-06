@@ -1,0 +1,212 @@
+{
+  "applications": {
+    "dotnet": {
+      "error_type": "ValueError",
+      "evidence": [],
+      "exit_code": null,
+      "failed_stage": "fixture",
+      "failure_reason": "only the approved .NET default flag may change",
+      "state": "fail",
+      "strict_gate_passed": false
+    },
+    "go": {
+      "evidence": [
+        {
+          "bytes": 5897,
+          "path": "pack-attempts/go/pack-attempt-1.json",
+          "sha256": "191dcbfe0d4b3897210263de75f6b5dae81624c0d82d17c37a49409939553e9f"
+        },
+        {
+          "bytes": 4021,
+          "path": "application-output/go/scan-stderr.log",
+          "sha256": "b027f4f6374e39da9debf30a1549aa3bf2d0184e8930e207177070efddc089c5"
+        },
+        {
+          "bytes": 4528,
+          "path": "application-output/go/scan-stdout.log",
+          "sha256": "867c6ba72c86183de6181961bf0c4ab0b93bd81e209e0de3cc8ebb92a3c13d55"
+        }
+      ],
+      "state": "pass"
+    },
+    "java": {
+      "evidence": [
+        {
+          "bytes": 16879,
+          "path": "pack-attempts/java/pack-attempt-1.json",
+          "sha256": "7312da472f25f53e6d919af5492e0862e8ff079d1808f85bfb304c8898302db1"
+        },
+        {
+          "bytes": 13427,
+          "path": "application-output/java/scan-stderr.log",
+          "sha256": "2c4ea514024b2b9f564f2d93bd8bd0e9b149a89db8465b3884258b008b376e10"
+        },
+        {
+          "bytes": 3967,
+          "path": "application-output/java/scan-stdout.log",
+          "sha256": "a5d42362dbfbad44ff623418deae34fca5c693d848407c20d9ad0a7e1d611dac"
+        }
+      ],
+      "state": "pass"
+    },
+    "nginx": {
+      "evidence": [
+        {
+          "bytes": 10221,
+          "path": "pack-attempts/nginx/pack-attempt-1.json",
+          "sha256": "696b3a3a820b4d3fc7992eba83d9e1da995b61bc9529b2794b376ba762fb826e"
+        },
+        {
+          "bytes": 4287,
+          "path": "application-output/nginx/scan-stderr.log",
+          "sha256": "7e45ccb5e7d3db7f5b156ffa03b057f7b97d8117f3b62bc6841d8b720a015f3b"
+        },
+        {
+          "bytes": 3967,
+          "path": "application-output/nginx/scan-stdout.log",
+          "sha256": "1c83c1ca22deb15befb698d2cdfb250b09485a75cc23063cfe684af04eaa063e"
+        }
+      ],
+      "state": "pass"
+    },
+    "npm": {
+      "evidence": [
+        {
+          "bytes": 9691,
+          "path": "pack-attempts/npm/pack-attempt-1.json",
+          "sha256": "d8f39c6d155c2752947deaaafd3338ac8cab5ca562b03acfad01af93a9c1d1d0"
+        },
+        {
+          "bytes": 3543,
+          "path": "application-output/npm/scan-stderr.log",
+          "sha256": "a9727aaf6070cfea1cb95b3a13eb552672718b59bdd792a36ce3177f1283c6b6"
+        },
+        {
+          "bytes": 98246,
+          "path": "application-output/npm/scan-stdout.log",
+          "sha256": "3e8297203ece04bb0b54e5626d35167ab16952484b06bcca78901f9c4ccfe9dc"
+        }
+      ],
+      "state": "pass"
+    },
+    "pnpm": {
+      "error_type": "CalledProcessError",
+      "evidence": [
+        {
+          "bytes": 9696,
+          "path": "pack-attempts/pnpm/pack-attempt-1.json",
+          "sha256": "b7f34faa88a6bc7478e446a652f0fa4c706a9bf0886796af21f994973823eb87"
+        },
+        {
+          "bytes": 40,
+          "path": "application-output/pnpm/failure-stderr.log",
+          "sha256": "b5877834933f4ae308e4bf3137a989faa95bd53e88c626519fe11ac79a1fb7f8"
+        },
+        {
+          "bytes": 0,
+          "path": "application-output/pnpm/failure-stdout.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 3643,
+          "path": "application-output/pnpm/scan-stderr.log",
+          "sha256": "e7c146f95b5850a1f8f2f05cdf9e05bbd4f5bbeb135873ee2fdb061f1ad15299"
+        },
+        {
+          "bytes": 98246,
+          "path": "application-output/pnpm/scan-stdout.log",
+          "sha256": "225b7c12a78d26ae71f2b448e7bf60cd03e48e0c34aae41169f3aeacf2933816"
+        }
+      ],
+      "exit_code": 127,
+      "failed_stage": "runtime",
+      "state": "fail",
+      "strict_gate_passed": false
+    },
+    "python": {
+      "evidence": [
+        {
+          "bytes": 10535,
+          "path": "pack-attempts/python/pack-attempt-1.json",
+          "sha256": "0719da7439f0daca46e4af40a9fb40e01a6f26f89defaad583b302b9856320be"
+        },
+        {
+          "bytes": 558002,
+          "path": "application-python/classification.json",
+          "sha256": "beaa7f882fe89f5ddf4878a0e0b54bea1d9ba37aadafcd84ed8d24e32267ccf9"
+        },
+        {
+          "bytes": 882,
+          "path": "application-python/openvex.json",
+          "sha256": "b79a6530428cb4f0002b2aa4d6e068ae94525ba181024e0b90cb87dcb45ac3a0"
+        },
+        {
+          "bytes": 600364,
+          "path": "application-python/physical/python-runtime-evidence.json",
+          "sha256": "4b2f982fb3c517c9b004d7072bc4d1ba9730eada31ab228571b56f6b46aee05d"
+        },
+        {
+          "bytes": 601422,
+          "path": "application-python/result.json",
+          "sha256": "3d16c414cab2d897cfc7f26b6cbb3951f7346f848d171bdbe61d46b0033dd4bb"
+        },
+        {
+          "bytes": 749460,
+          "path": "application-python/trivy-raw.json",
+          "sha256": "2d4a5012c15e46960ac2ce51d359d1ddb4a162ee54c3431b28164f11b1db094e"
+        }
+      ],
+      "state": "pass"
+    },
+    "yarn": {
+      "evidence": [
+        {
+          "bytes": 8765,
+          "path": "pack-attempts/yarn/pack-attempt-1.json",
+          "sha256": "a2362d71bfdc8158ba6efa2bb060dc53e594c0450fac51507b79fac212f89f05"
+        },
+        {
+          "bytes": 4399,
+          "path": "application-output/yarn/scan-stderr.log",
+          "sha256": "f3097d3ac8bd9e923cb8009e6e8ce7b4a915733e9be83afc3dc4831d28cdea01"
+        },
+        {
+          "bytes": 98246,
+          "path": "application-output/yarn/scan-stdout.log",
+          "sha256": "46f6ab26015bcfe613f813a72f3d467a63851f61f29a42f68a43dbc3bc9a0894"
+        }
+      ],
+      "state": "pass"
+    }
+  },
+  "architecture": "arm64",
+  "attempted_fixtures": [
+    "java",
+    "go",
+    "python",
+    "dotnet",
+    "npm",
+    "pnpm",
+    "yarn",
+    "nginx"
+  ],
+  "expected_fixtures": [
+    "java",
+    "go",
+    "python",
+    "dotnet",
+    "npm",
+    "pnpm",
+    "yarn",
+    "nginx"
+  ],
+  "failed_applications": [
+    "dotnet",
+    "pnpm"
+  ],
+  "native_ready": false,
+  "schema_version": 1,
+  "source": "554d7673ec0fbca65a76603c90abb8e5e9b20eec",
+  "test_only": true,
+  "wrapper_sha256": "bdc8f979479dd7ba562f8b4c8b5b16617042a4f5b37aacde0b9bc7995779e53d"
+}
