@@ -270,6 +270,10 @@ jobs:
 
           test-manifest.md
 
+          builder/parser/code/cnb_versions.go
+
+          builder/build/cnb/node_inventory_resolution_test.go
+
           '
         draft: true
     - name: Open UI policy test source PR
@@ -295,7 +299,7 @@ jobs:
         GO_SHA: ${{ steps.platform-pr.outputs.pull-request-head-sha }}
         CONSOLE_SHA: ${{ steps.console-pr.outputs.pull-request-head-sha }}
         UI_SHA: ${{ steps.ui-pr.outputs.pull-request-head-sha }}
-      run: "import json,os,hashlib\nfrom pathlib import Path\nr={'go_sha':os.environ['GO_SHA'],'console_sha':os.environ['CONSOLE_SHA'],'ui_sha':os.environ['UI_SHA'],'run':os.environ['GITHUB_RUN_ID'],'source_sha':os.environ['GITHUB_SHA'],'manifest_sha256':hashlib.sha256(Path('rainbond/hack/cnb-release/cnb-release.json').read_bytes()).hexdigest()}\nr.update(original_native_run='47612801664',original_native_source='bb0781ed68e3918dfd58f27a58bb11495f011b09',original_native_attempt=1,original_merged_manifest_sha256='62f87fff994a160b72d977525c71a8aa5111dc6a3a8cc41d7c386bff81b69bd7')\nfor key in ('go_sha','console_sha','ui_sha'):\n if len(r[key])!=40:raise SystemExit('actual source candidate commit missing')\np=Path(os.environ['RUNNER_TEMP'])/'online-result/source-candidates.json';p.write_text(json.dumps(r,sort_keys=True,indent=2)+'\\n')\nencoded=json.dumps(r,sort_keys=True,separators=(',',':')).encode().hex().translate(str.maketrans('0123456789abcdef','ABCDEFGHIJKLMNOP'))\nprint('CNB-SOURCE-CANDIDATES-AP: '+encoded)\nwith open(os.environ['GITHUB_STEP_SUMMARY'],'a')as stream:stream.write('CNB-SOURCE-CANDIDATES-AP: '+encoded+'\\n')\n"
+      run: "import json,os,hashlib\nfrom pathlib import Path\nr={'go_sha':os.environ['GO_SHA'],'console_sha':os.environ['CONSOLE_SHA'],'ui_sha':os.environ['UI_SHA'],'run':os.environ['GITHUB_RUN_ID'],'source_sha':os.environ['GITHUB_SHA'],'manifest_sha256':hashlib.sha256((Path(os.environ['RUNNER_TEMP'])/'online-result/cnb-release.json').read_bytes()).hexdigest()}\nr.update(original_native_run='47612801664',original_native_source='bb0781ed68e3918dfd58f27a58bb11495f011b09',original_native_attempt=1,original_merged_manifest_sha256='62f87fff994a160b72d977525c71a8aa5111dc6a3a8cc41d7c386bff81b69bd7')\nfor key in ('go_sha','console_sha','ui_sha'):\n if len(r[key])!=40:raise SystemExit('actual source candidate commit missing')\np=Path(os.environ['RUNNER_TEMP'])/'online-result/source-candidates.json';p.write_text(json.dumps(r,sort_keys=True,indent=2)+'\\n')\nencoded=json.dumps(r,sort_keys=True,separators=(',',':')).encode().hex().translate(str.maketrans('0123456789abcdef','ABCDEFGHIJKLMNOP'))\nprint('CNB-SOURCE-CANDIDATES-AP: '+encoded)\nwith open(os.environ['GITHUB_STEP_SUMMARY'],'a')as stream:stream.write('CNB-SOURCE-CANDIDATES-AP: '+encoded+'\\n')\n"
     - uses: actions/upload-artifact@v4
       with:
         name: cnb-online-source-candidates-${{ github.run_id }}
