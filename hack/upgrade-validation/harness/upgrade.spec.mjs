@@ -8,7 +8,7 @@ import { AppsApi } from './api/apps.api.ts';
 import { ComponentsApi } from './api/components.api.ts';
 import { SourceBuildApi } from './api/source-build.api.ts';
 import { LifecycleApi } from './api/lifecycle.api.ts';
-import { expectedVersion, validateImages } from './policy.mjs';
+import { expectedVersion, validateImages, buildEnvs, runtimeAliases, changedParameters, changedCatalogPolicy, businessReasonMatches } from './policy.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'evidence');
@@ -41,9 +41,10 @@ function gitFixture(name, language, version, hard=false) {
   for(const [name,body] of Object.entries(files)){const p=path.join(work,name);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,body);}
   const env={...process.env,GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_NOSYSTEM:'1',GIT_AUTHOR_NAME:'upgrade-fixture',GIT_COMMITTER_NAME:'upgrade-fixture',GIT_AUTHOR_EMAIL:'fixture@example.invalid',GIT_COMMITTER_EMAIL:'fixture@example.invalid'};
   const git=(...args)=>execFileSync('git',args,{cwd:work,env,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
-  git('init','--initial-branch=main');git('add','.');git('commit','-m','test: isolated upgrade fixture');const commit=git('rev-parse','HEAD');git('clone','--bare',work,bare);git('--git-dir='+bare,'update-server-info');
-  save('source-'+name+'.json',{commit,language,files,hard_constraint:hard||language==='dotnet'});
-  return {url:'http://'+process.env.SOURCE_HOST+':9080/'+name+'.git',commit};
+  git('init','--initial-branch=main');git('add','.');git('commit','-m','test: isolated upgrade fixture');const commit=git('rev-parse','HEAD');
+  const tag='upgrade-'+commit.slice(0,16);git('tag',tag);git('clone','--bare',work,bare);
+  save('source-'+name+'.json',{commit,ref:'tag:'+tag,language,files,hard_constraint:hard||language==='dotnet'});
+  return {url:'http://'+process.env.SOURCE_HOST+':9080/'+name+'.git',commit,ref:'tag:'+tag};
 }
 
 test.afterEach(async({},info)=>{save('run-status.json',{status:info.status,expected_status:info.expectedStatus,actual_test_body_executed:true,upgrade_request_acknowledged:fs.existsSync(path.join(out,'upgrade-response.json')),candidate_pods_verified:fs.existsSync(path.join(out,'candidate-pods.json'))});});
@@ -52,7 +53,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   expect(process.env.RUNNER_ENVIRONMENT).toBe('github-hosted');expect(process.env.GITHUB_REPOSITORY).toBe('goodrain/rainbond');
   const candidate=validateImages(JSON.parse(process.env.CANDIDATE_IMAGES));
   const install=JSON.parse(fs.readFileSync(path.join(out,'baseline-install.json')));
-  const architecture=install.architecture;const cases=[];const gaps=[];
+  const architecture=install.architecture;const cases=[];const gaps=[];const baselineCatalogs=new Map();
   // Temporary account exists only in this newly installed cluster and this process.
   const username='upgrade-ci', secret=crypto.randomBytes(32).toString('base64url');
   const registration=await request.post(baseURL+'/console/users/register',{data:{user_name:username,email:'upgrade@example.invalid',password:secret,password_repeat:secret,enter_name:'upgrade-ci'}});
@@ -68,13 +69,32 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   await page.goto(baseURL);await page.locator('#nick_name').fill(username);await page.locator('#password').fill(secret);await page.locator('button[type="submit"]').click();await page.waitForURL('**/#/**',{timeout:60000});
   async function envs(c){return (await api.get(`/console/teams/${team}/apps/${c.alias}/build_envs`,{params:{region_name:region}})).bean;}
   function runtime(c,env){const p=env.cnb_version_policy?.[c.language]?.[c.runtime];if(!p)throw Error('actual runtime policy missing for '+c.language);return p;}
+  async function versions(c){return api.get(`/console/teams/${team}/apps/${c.alias}/version`,{params:{region_name:region,page_num:1,page_size:100}});}
+  async function newFinishedBuild(c,old,success){
+    const known=new Set((old.list??[]).map(row=>row.event_id??row.build_version));const deadline=Date.now()+25*60*1000;
+    while(Date.now()<deadline){
+      const data=await versions(c);const row=(data.list??[]).find(item=>!known.has(item.event_id??item.build_version));
+      if(row?.status==='failure'){if(success)throw Error('actual build failed: '+c.name);return row;}
+      if(row?.status==='success'){
+        if(!success)throw Error('expected business block unexpectedly built: '+c.name);
+        if(data.bean?.current_version===row.build_version)return row;
+      }
+      await new Promise(resolve=>setTimeout(resolve,3000));
+    }
+    throw Error('new actual build/deployment result missing: '+c.name);
+  }
   async function ui(c,selected,warning=false,saveForm=true){
     await page.goto(`${baseURL}/#/team/${team}/region/${region}/apps/${groupId}?type=components&componentID=${c.alias}&tab=resource`);
-    const radio=page.getByRole('radio',{name:selected,exact:true});await expect(radio).toBeChecked({timeout:60000});
-    if(warning)await expect(page.locator('.ant-alert-warning').first()).toBeVisible();
+    const radio=page.getByRole('radio',{name:new RegExp('^'+selected.replaceAll('.','\\.')+'(?:\\s|$)')});await expect(radio).toBeChecked({timeout:60000});
+    const card=radio.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ant-card ")][1]');
+    if(warning){
+      const alert=card.locator('.ant-alert-warning').filter({hasText:saveForm?c.saved:selected}).first();
+      await expect(alert).toBeVisible();
+      if(saveForm)await expect(alert).toContainText(selected);
+      else await expect(alert).toContainText(/禁止|not allowed|not permitted/i);
+    }
     await page.screenshot({path:path.join(out,c.name+'-'+c.phase+'.png'),fullPage:true});
     if(saveForm){
-      const card=radio.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ant-card ")][1]');
       const response=page.waitForResponse(r=>r.url().includes('/build_envs')&&r.request().method()==='PUT');
       await card.getByRole('button',{name:/确认|确定|保存|Save|Confirm/i}).last().click();
       const ok=page.locator('.ant-modal-confirm .ant-btn-primary');if(await ok.isVisible().catch(()=>false))await ok.click();
@@ -82,16 +102,26 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     }
   }
   async function blocked(c,label){
+    const old=await versions(c);
     let error;try{await api.post(`/console/teams/${team}/apps/${c.alias}/build`,{params:{region_name:region},json:{is_deploy:true}});}catch(e){error=e;}
+    if(!error){
+      const failure=await newFinishedBuild(c,old,false);
+      const logs=(await api.get(`/console/teams/${team}/apps/${c.alias}/event_log`,{params:{region_name:region,event_id:failure.event_id}})).list;
+      expect(businessReasonMatches(label,JSON.stringify(logs)),'new failure must have the expected business reason, not a network/runtime failure').toBe(true);
+      save(c.name+'-'+label+'.json',{blocked:true,async_failure:true,event_id:failure.event_id,build_version:failure.build_version,reason_verified:true});
+      return;
+    }
     expect(error instanceof ApiError,'business rejection required; a network/timeout failure is not proof').toBeTruthy();
     const businessCode=Number(error.body?.code);expect((error.status>=400&&error.status<500)||(businessCode>=400&&businessCode<500),'explicit HTTP or envelope business rejection').toBeTruthy();
-    const reason=String(error.body?.msg_show??error.body?.msg??error.message);expect(reason).toMatch(/版本|禁止|约束|架构|不允许|version|runtime|constraint|disabled|SDK/i);
-    save(c.name+'-'+label+'.json',{blocked:true,status:error.status,code:error.body?.code,message:error.body?.msg??error.body?.msg_show});
+    const reason=String(error.body?.msg_show??error.body?.msg??error.message);expect(businessReasonMatches(label,reason),'explicit expected business reason required').toBe(true);
+    save(c.name+'-'+label+'.json',{blocked:true,status:error.status,code:error.body?.code,reason_verified:true});
   }
   async function build(c){
     save('progress.json',{phase:c.phase,operation:'actual-build-and-run',component:c.name});
     const disk=fs.statfsSync(root);if(disk.bavail*disk.bsize<8*1024**3)throw Error('blocked_resources: fewer than 8GiB remain before '+c.name+' '+c.phase);
+    const previous=await versions(c);
     await components.build(c.alias,{lowResources:false});await components.applyLowResources(c.alias,{cpu:100,memory:512});
+    const actual=await newFinishedBuild(c,previous,true);
     await components.waitComponentStatus(groupId,c.name,['running','运行中'],25*60*1000);
     const detail=await sources.getComponentDetail(c.alias);
     if(c.phase==='before')c.service_id=detail.service_id;else expect(detail.service_id).toBe(c.service_id);
@@ -99,17 +129,18 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     expect(pods.length).toBeGreaterThan(0);const pod=pods.find(p=>p.status.containerStatuses?.every(x=>x.ready));expect(pod,'actual Ready application pod').toBeTruthy();
     const body=shell(['docker','exec',process.env.UPGRADE_CONTAINER,'curl','--fail','--max-time','20','http://'+pod.status.podIP+':8080/']);expect(body).toContain('cnb-upgrade-accept');
     const runningVersion=body.replace('cnb-upgrade-accept','').trim().split(/\s+/)[0];expect(normalized(c.language,runningVersion)).toBe(c.effective??c.saved);
-    save(c.name+'-'+c.phase+'-build.json',{service_id:detail.service_id,service_alias:c.alias,git_commit:c.commit,actual_response:body,pod_uid:pod.metadata.uid,images:pod.status.containerStatuses.map(x=>({image:x.image,imageID:x.imageID,ready:x.ready}))});
+    save(c.name+'-'+c.phase+'-build.json',{service_id:detail.service_id,service_alias:c.alias,git_commit:c.commit,event_id:actual.event_id,build_version:actual.build_version,actual_build_status:actual.status,actual_response:body,pod_uid:pod.metadata.uid,images:pod.status.containerStatuses.map(x=>({image:x.image,imageID:x.imageID,ready:x.ready}))});
     await lifecycle.stop([detail.service_id]);
     await components.waitComponentStatus(groupId,c.name,['closed','stopped','已关闭','已停止'],180000);
   }
   async function create(def,name,version,marker='user',hard=false){
     const [language,lang,runtimeKey,key]=def, git=gitFixture(name,language,version,hard);
-    const alias=await sources.createSourceComponent({groupId,appName,componentName:name,gitUrl:git.url,codeVersion:git.commit,arch:architecture});
+    const alias=await sources.createSourceComponent({groupId,appName,componentName:name,gitUrl:git.url,codeVersion:git.ref,arch:architecture});
     await components.runCheck(alias,10*60*1000);
     const c={language,lang,runtime:runtimeKey,key,name,alias,commit:git.commit,saved:version,marker,hard:hard||language==='dotnet',phase:'before'};
-    const current=await envs(c);const clean=Object.fromEntries(Object.entries(current).filter(([k])=>!['cnb_version_policy','runtime_info','build_strategy'].includes(k)));
-    await api.put(`/console/teams/${team}/apps/${alias}/build_envs`,{params:{region_name:region},json:{build_strategy:'cnb',build_env_dict:{...clean,[key]:version,CNB_RUNTIME_VERSION_SOURCE:marker}}});
+    const current=await envs(c);const clean=buildEnvs(current);
+    const selected=Object.fromEntries(runtimeAliases[language].filter(alias=>alias===key||Object.hasOwn(clean,alias)).map(alias=>[alias,version]));
+    await api.put(`/console/teams/${team}/apps/${alias}/build_envs`,{params:{region_name:region},json:{build_strategy:'cnb',build_env_dict:{...clean,...selected,CNB_RUNTIME_VERSION_SOURCE:marker}}});
     const observed=await envs(c);expect(observed.build_strategy).toBe('cnb');expect(String(observed[key])).toBe(version);save(name+'-before-settings.json',{...c,envs:observed});
     return c;
   }
@@ -121,13 +152,26 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     const defaults=eligible.filter(r=>r.first_choice===true||r.first_choice===1);expect(defaults.length,'exact actual baseline default').toBe(1);
     const version=normalized(def[0],defaults[0].version);
     const c=await create(def,def[0]+'-existing',version);await ui(c,version);await build(c);cases.push(c);
-    if(def[0]==='java'){const automatic=await create(def,'java-default-origin',version,'default');await build(automatic);cases.push(automatic);}
+    if(def[0]==='java'){
+      expect(eligible.some(row=>normalized('java',row.version)==='8'),'real 6.12 baseline must allow JDK8').toBeTruthy();
+      const automatic=await create(def,'java-default-origin','8','default');await ui(automatic,'8');await build(automatic);cases.push(automatic);
+    }
     if(def[0]==='nodejs'){
       const old=eligible.map(r=>normalized('nodejs',r.version)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))[0];
       const legacy=await create(def,'node-old',old,'default');await build(legacy);cases.push(legacy);
       const hard=await create(def,'node-project-hard',old,'user',true);await build(hard);cases.push(hard);
     }
   }
+  // Capture persisted parameters only after the baseline UI round-trip/builds.
+  for(const c of cases){c.beforeSettings=await envs(c);save(c.name+'-before-settings.json',{...c,envs:c.beforeSettings});}
+  // This is a disposable cluster: exercise a real existing administrator denial.
+  const javaDefinition=definitions.find(def=>def[0]==='java');
+  const javaRows=(await api.get(catalogPath,{params:{language:javaDefinition[1],build_strategy:'cnb'}})).list;
+  const unused=javaRows.find(row=>![...cases.filter(c=>c.language==='java').map(c=>c.saved)].includes(normalized('java',row.version))&&!row.first_choice&&row.is_allowed!==false);
+  expect(unused,'a non-fixture baseline version is needed to verify administrator denial persistence').toBeTruthy();
+  await api.put(catalogPath,{json:{language:javaDefinition[1],version:unused.version,show:unused.show,first_choice:false,build_strategy:'cnb',is_allowed:false}});
+  for(const def of definitions)baselineCatalogs.set(def[0],(await api.get(catalogPath,{params:{language:def[1],build_strategy:'cnb'}})).list);
+  save('baseline-admin-policy.json',Object.fromEntries(baselineCatalogs));
   save('baseline-components.json',{cases,unsupported:gaps});
   // This is the existing product upgrade API. Reuse the installation and data.
   save('progress.json',{phase:'upgrade',operation:'official-console-update-five-roles'});
@@ -138,6 +182,16 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   expect(upgraded,'candidate Console must actually serve 6.13').toBeTruthy();await api.login(username,secret);
   shell(['python3',path.join(root,'harness/runner.py'),'verify-images']);
   expect(JSON.parse(kc('get','ns','rbd-system','-o','json')).metadata.uid).toBe(install.rbd_system_uid);
+  for(const def of definitions){
+    const current=(await api.get(catalogPath,{params:{language:def[1],build_strategy:'cnb'}})).list;
+    const old=baselineCatalogs.get(def[0]);expect(changedCatalogPolicy(old,current),'existing administrator Show/IsAllowed changed').toEqual([]);
+    const oldKeys=new Set(old.map(row=>String(row.version)));
+    for(const row of current.filter(row=>row.system&&!oldKeys.has(String(row.version))&&row.is_available!==false)){
+      expect(row.is_allowed,'fresh release seed unexpectedly disabled (inspect old-pod restart evidence)').toBe(true);
+      expect(row.show??row.is_show,'fresh release seed unexpectedly hidden').toBe(true);
+    }
+    save(def[0]+'-after-catalog.json',current);
+  }
   if(architecture==='arm64'){
     const php=(await api.get(catalogPath,{params:{language:'php',build_strategy:'cnb'}})).list;
     save('php-arm-capability.json',php);
@@ -151,14 +205,18 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     if(expected.kind==='unsupported'){gaps.push({language:c.language,architecture,kind:'unexpected-unsupported'});throw Error('previously supported language became unsupported');}
     if(expected.kind==='blocked'){await blocked(c,expected.reason);results.push({...c,expected});continue;}
     c.effective=expected.version;expect(String(after[c.key])).toBe(expected.version);expect(p.runtime_state).toBe('verified');expect(p.runtime_identity).toBeTruthy();
-    await ui(c,expected.version,expected.kind==='fallback');const persisted=await envs(c);expect(String(persisted[c.key])).toBe(expected.version);await build(c);results.push({...c,expected});
+    expect(changedParameters(c.beforeSettings,after,c.language),'upgrade changed non-runtime build settings or provenance').toEqual([]);
+    if(c.name==='java-default-origin')expect(p.default_version,'JDK8 fixture must differ from the current default').not.toBe(c.saved);
+    await ui(c,expected.version,expected.kind==='fallback');const persisted=await envs(c);expect(String(persisted[c.key])).toBe(expected.version);
+    expect(changedParameters(c.beforeSettings,persisted,c.language),'read/edit/save lost baseline parameters').toEqual([]);
+    await build(c);results.push({...c,expected});
   }
   // Disable the exact saved Node version through the existing administrator API.
   const node=cases.find(c=>c.name==='nodejs-existing'), current=await envs(node), policy=runtime(node,current), selected=String(current[node.key]);
   const rows=(await api.get(catalogPath,{params:{language:node.lang,build_strategy:'cnb'}})).list;
   const row=rows.find(r=>normalized('nodejs',r.version)===selected);expect(row).toBeTruthy();
   try{
-    await api.put(catalogPath,{json:{language:node.lang,version:row.version,show:true,first_choice:row.first_choice,build_strategy:'cnb',is_allowed:false}});
+    await api.put(catalogPath,{json:{language:node.lang,version:row.version,show:true,first_choice:false,build_strategy:'cnb',is_allowed:false}});
     const denied=runtime(node,await envs(node));expect(denied.allowed_versions).not.toContain(selected);await blocked(node,'administrator-disabled');
     await ui(node,selected,true,false);await expect(page.getByRole('radio',{name:new RegExp('^'+selected.replaceAll('.','\\.'))}).first()).toBeDisabled();
   }finally{await api.put(catalogPath,{json:{language:node.lang,version:row.version,show:row.show,first_choice:row.first_choice,build_strategy:'cnb',is_allowed:row.is_allowed!==false}});}

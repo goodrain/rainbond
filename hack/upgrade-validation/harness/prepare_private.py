@@ -61,6 +61,11 @@ def main():
         git('-C', str(repo), 'fetch', '--depth=1', 'https://github.com/goodrain/rainbond-e2e-tests.git', pins['commit'])
         if git('-C', str(repo), 'rev-parse', 'FETCH_HEAD').decode().strip() != pins['commit']:
             raise SystemExit('private E2E fetched commit differs')
+        # The symlink resolves outside the public package's ESM scope. Keep the
+        # five pinned TS files loadable there without copying a private package.
+        module_scope = destination / 'package.json'
+        module_scope.write_text('{"type":"module"}\n')
+        module_scope.chmod(0o600)
         api = destination / 'api'
         api.mkdir(mode=0o700)
         for name, expected in pins['files'].items():

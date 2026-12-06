@@ -148,7 +148,7 @@ def main():
                          'imageIDs': [c.get('imageID') for c in p['status'].get('containerStatuses', [])]} for p in rows]
     save('baseline-install.json', baseline)
     (ROOT / 'sources').mkdir(exist_ok=False)
-    server = subprocess.Popen(['python3', '-m', 'http.server', '9080', '--bind', '0.0.0.0', '--directory', str(ROOT / 'sources')],
+    server = subprocess.Popen(['python3', str(Path(__file__).with_name('git_fixture_server.py')), '--port', '9080', '--bind', '0.0.0.0', '--root', str(ROOT / 'sources')],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     save('source-server.json', {'pid': server.pid, 'port': 9080})
 
