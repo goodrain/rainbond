@@ -8,6 +8,7 @@ import (
 	"time"
 
 	dbmodel "github.com/goodrain/rainbond/db/model"
+	"github.com/goodrain/rainbond/util/constants"
 	httputil "github.com/goodrain/rainbond/util/http"
 )
 
@@ -73,6 +74,7 @@ func TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence(t *testing.T) {
 				}
 			}
 			delete(row, "supported_architectures")
+			delete(row, "is_available")
 			var original map[string]interface{}
 			json.Unmarshal(originalJSON, &original)
 			if !reflect.DeepEqual(row, original) {
@@ -97,5 +99,30 @@ func TestLanguageVersionResponsesPreserveNilAndEmptyLists(t *testing.T) {
 	raw, _ := json.Marshal(values)
 	if string(raw) != "[null]" {
 		t.Fatalf("nil row shape changed: %s", raw)
+	}
+}
+
+func TestCNBResponseAvailabilityComesFromCurrentInventory(t *testing.T) {
+	rows := languageVersionResponses([]*dbmodel.EnterpriseLanguageVersion{
+		{Lang: "golang", Version: constants.DefaultCNBVersion("golang"), BuildStrategy: "cnb", IsAllowed: false},
+		{Lang: "golang", Version: "99.99", BuildStrategy: "cnb", Show: true, IsAllowed: true},
+		{Lang: "golang", Version: "99.99", BuildStrategy: "slug"},
+	})
+	data, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values []map[string]interface{}
+	if err := json.Unmarshal(data, &values); err != nil {
+		t.Fatal(err)
+	}
+	if values[0]["is_available"] != true || values[0]["is_allowed"] != false {
+		t.Fatalf("current disabled runtime changed policy: %s", data)
+	}
+	if values[1]["is_available"] != false {
+		t.Fatalf("invented runtime is available: %s", data)
+	}
+	if _, exists := values[2]["is_available"]; exists {
+		t.Fatalf("slug response gained CNB inventory: %s", data)
 	}
 }
