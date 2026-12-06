@@ -9515,6 +9515,27 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.remaining-noble-helper-source",
+      "title": "Bind remaining Noble helper parents and preserve dependency vectors",
+      "title_zh": "Bind remaining Noble helper parents and preserve dependency vectors",
+      "interface_type": "package_function",
+      "interface": "remaining_helpers.materialize",
+      "code_paths": [
+        "hack/cnb-release/remaining_helpers.py",
+        "hack/cnb-release/reviewed-remaining-helpers.json.gz",
+        "hack/cnb-release/noble_selection.py",
+        "hack/cnb-release/noble_repair.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/remaining_helpers_test.py",
+          "selector": "RemainingHelperTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.reviewed-parent-source",
       "title": "Bind reviewed native parent contents and source module updates exactly",
       "title_zh": "Bind reviewed native parent contents and source module updates exactly",

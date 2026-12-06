@@ -46,13 +46,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -88,7 +88,7 @@ jobs:
 
         p=Path(''hack/cnb-release/lock.json'');raw=p.read_bytes();lock=json.loads(raw)
 
-        assert lock[''release'']==''v6.13.0-release''and len(lock[''preparer_sha256''])==118
+        assert lock[''release'']==''v6.13.0-release''and len(lock[''preparer_sha256''])==120
 
         with open(os.environ[''GITHUB_OUTPUT''],''a'')as out:out.write(''go=''+lock[''go_version'']+''\n'')
 
@@ -148,13 +148,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -256,13 +256,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -364,13 +364,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -472,13 +472,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -586,13 +586,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -739,13 +739,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -883,13 +883,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1028,13 +1028,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1178,13 +1178,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1276,13 +1276,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1394,13 +1394,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1516,13 +1516,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1592,7 +1592,7 @@ jobs:
     - name: Record exact public preparation scope and generated changes
       working-directory: rainbond
       shell: python3 {0}
-      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);target=root/'normal-public-final';target.mkdir()\nmanifest=Path('hack/cnb-release/cnb-release.json');raw=manifest.read_bytes();value=json.loads(raw)\nassert value['ready']is True\n(target/'cnb-release.json').write_bytes(raw)\n(target/'lock.json').write_bytes(Path('hack/cnb-release/lock.json').read_bytes())\nfor label,source in [('go','.'),('console','../console')]:\n patch=subprocess.check_output(['git','-C',source,'diff','--binary']);(target/(label+'-generated.patch')).write_bytes(patch)\nresult={'workflow_source_commit':os.environ['GITHUB_SHA'],'normal_source_tree':'4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3','manifest_sha256':hashlib.sha256(raw).hexdigest(),'snapshot':value['snapshot'],'release':value['release'],'native_CNB_online_readiness_verified':True,'normal_default_branch_entry_executed':False,'full_offline_verified':False,'full_E2E_restore_verified':False,'real_612_to_613_upgrade_verified':False,'private_ROI_or_E2E_read':False,'formal_release':False,'platform_images_published':False,'public_console_base_commit':subprocess.check_output(['git','-C','../console','rev-parse','HEAD'],text=True).strip()}\n(target/'public-preparation-result.json').write_text(json.dumps(result,indent=2)+'\\n');print(json.dumps(result))\n"
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);target=root/'normal-public-final';target.mkdir()\nmanifest=Path('hack/cnb-release/cnb-release.json');raw=manifest.read_bytes();value=json.loads(raw)\nassert value['ready']is True\n(target/'cnb-release.json').write_bytes(raw)\n(target/'lock.json').write_bytes(Path('hack/cnb-release/lock.json').read_bytes())\nfor label,source in [('go','.'),('console','../console')]:\n patch=subprocess.check_output(['git','-C',source,'diff','--binary']);(target/(label+'-generated.patch')).write_bytes(patch)\nresult={'workflow_source_commit':os.environ['GITHUB_SHA'],'normal_source_tree':'7ec8936698fcecf3189ea62f5544d58018e036f0','manifest_sha256':hashlib.sha256(raw).hexdigest(),'snapshot':value['snapshot'],'release':value['release'],'native_CNB_online_readiness_verified':True,'normal_default_branch_entry_executed':False,'full_offline_verified':False,'full_E2E_restore_verified':False,'real_612_to_613_upgrade_verified':False,'private_ROI_or_E2E_read':False,'formal_release':False,'platform_images_published':False,'public_console_base_commit':subprocess.check_output(['git','-C','../console','rev-parse','HEAD'],text=True).strip()}\n(target/'public-preparation-result.json').write_text(json.dumps(result,indent=2)+'\\n');print(json.dumps(result))\n"
     - name: Retain exact public source, lock and stage evidence
       if: always()
       uses: actions/upload-artifact@v4
@@ -1636,13 +1636,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''4d9fb8f65aaefb7504c473ce9ad89a599f1e74e3'';index.unlink()
+        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==118
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''caccc14afeacbe34288d934a4fbf27b3a8cdd4a9db869a464fa655bd49fd1e81'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 

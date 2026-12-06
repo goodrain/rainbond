@@ -10,6 +10,7 @@ import re
 import noble_repair as audited
 import runtime_vendor
 import runtime_roles
+import remaining_helpers
 from noble_repair import (load_recipe, native, COMPILER, HERE, compile_source,
                          verify_target_contract, checked, _blob, _path,
                          LAYERS_LABEL, php_repair, replace_layout_layers,
@@ -91,6 +92,10 @@ def inputs(buildpacks,runtime_inputs=None):
         selected['go'] = reviewed_go['image']
         go_marker = go_parent_marker(reviewed_go)
         recipe = materialize_go_review(recipe, go_marker)
+    helper_marker = remaining_helpers.select(buildpacks)
+    if helper_marker is not None:
+        selected.update(helper_marker['images'])
+        recipe = remaining_helpers.materialize(recipe, helper_marker)
     if runtime_inputs is not None:
         runtime_roles.validate(runtime_inputs,buildpacks)
         for name in runtime_inputs['roles']:selected[name]=buildpacks[name]['image']
@@ -101,6 +106,8 @@ def inputs(buildpacks,runtime_inputs=None):
               'compiler_image': recipe['compiler_image'], 'upstream_images': selected}
     if go_marker is not None:
         result['reviewed_go_parent'] = go_marker
+    if helper_marker is not None:
+        result['reviewed_remaining_helpers'] = helper_marker
     if runtime_inputs is not None:
         result.update(selection_kind='controlled-runtime-data',runtime_inputs_sha256=hashlib.sha256(canonical(runtime_inputs)).hexdigest())
         return result
@@ -136,6 +143,8 @@ def _build_selected(lock,architecture,work_dir,registry,recipe=None):
         raise ValueError('partial repair must bind its exact selected original targets to the lock')
     if plan.get('reviewed_go_parent') is not None:
         recipe = materialize_go_review(recipe, plan['reviewed_go_parent'])
+    if plan.get('reviewed_remaining_helpers') is not None:
+        recipe = remaining_helpers.materialize(recipe, plan['reviewed_remaining_helpers'])
     names = set(plan['upstream_images'])
     roles=[row for row in recipe['roles'] if row['architecture']==architecture and role_name(row['role']) in names]
     targets=[row for row in recipe['targets'] if row['architecture']==architecture and role_name(row['role']) in names]
@@ -203,6 +212,8 @@ def _build_selected(lock,architecture,work_dir,registry,recipe=None):
                     'source_records':sources}
         if name == 'go' and plan.get('reviewed_go_parent') is not None:
             provenance['reviewed_go_parent'] = plan['reviewed_go_parent']
+        if name in (plan.get('reviewed_remaining_helpers') or {}).get('images', {}):
+            provenance['reviewed_remaining_helpers'] = plan['reviewed_remaining_helpers']
         expected=replace_layout_layers(layout,changes,provenance,architecture)
         target=registry+'/'+name+':noble-security-'+snapshot+'-'+architecture
         try:checked(['crane','digest',target],environment=environment)

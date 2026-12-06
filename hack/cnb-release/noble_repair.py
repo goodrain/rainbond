@@ -358,7 +358,8 @@ def verify_original_contract(item,info,default_godebug):
 
 
 def verify_target_contract(item, info, default_godebug, recipe, modules_file):
-    if not cpython_runtime.verify_target(item, info, default_godebug, recipe, modules_file):
+    if (not cpython_runtime.verify_target(item, info, default_godebug, recipe, modules_file)
+            or item.get('preserve_non_ar_modules') is True):
         verify_original_contract(item, info, default_godebug)
 
 

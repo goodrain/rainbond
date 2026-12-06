@@ -28,6 +28,7 @@ ASSET_NAMES = ('node-port3/payload.tgz', 'node-port3/runtime-profile.json',
 SOURCE_FILES = ('runtime_vendor.py', 'runtime-vendor/contract.json',
                 'reviewed-java-22.12-parent.json.gz',
                 'reviewed-go-4.23.7-parent.json.gz',
+                'remaining_helpers.py', 'reviewed-remaining-helpers.json.gz',
                 *('runtime-vendor/' + name for name in ASSET_NAMES))
 NODE_URL = 'https://github.com/paketo-buildpacks/node-engine'
 

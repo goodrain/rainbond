@@ -480,6 +480,7 @@
 | rainbond.release.private-source-log-boundary | 私有编译与加载诊断不进入公开日志 | active | regression | offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver | hack/release/private_source_command_test.py<br>hack/cnb-release/offline_inputs_test.py |
 | rainbond.release.public-scanner-origin | Resolve the public scanner release from its official stable origin | active | regression | release.public_scanner_release | hack/cnb-release/public_scanner_release_test.py::PublicScannerReleaseTests |
 | rainbond.release.real-upgrade-gate | 真实6.12升级与6.13发布候选绑定 | active | regression | release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference | hack/release/upgrade_release_gate_test.py |
+| rainbond.release.remaining-noble-helper-source | Bind remaining Noble helper parents and preserve dependency vectors | active | regression | remaining_helpers.materialize | hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests |
 | rainbond.release.reviewed-parent-source | Bind reviewed native parent contents and source module updates exactly | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py::ReviewedParentTests |
 | rainbond.resource-center.collect-ingress-services | 收集 Ingress 后端服务名 | active | regression | api/handler.collectIngressServiceNames | api/handler/resource_center_test.go::TestCollectIngressServiceNames |
 | rainbond.resource-center.event-summary | 汇总资源事件信息 | active | regression | api/handler.toResourceEventInfo | api/handler/resource_center_test.go::TestToResourceEventInfo |
@@ -5652,6 +5653,16 @@
 - 业务入口: `release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference`
 - 代码路径: `hack/release/upgrade_release_gate.py`, `hack/release/release_build_proof.py`, `.github/workflows/release.yml`, `.github/workflows/cnb-upgrade-612-613.yml`
 - 测试路径: `hack/release/upgrade_release_gate_test.py`
+
+### Bind remaining Noble helper parents and preserve dependency vectors
+
+- Capability ID: `rainbond.release.remaining-noble-helper-source`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `remaining_helpers.materialize`
+- 代码路径: `hack/cnb-release/remaining_helpers.py`, `hack/cnb-release/reviewed-remaining-helpers.json.gz`, `hack/cnb-release/noble_selection.py`, `hack/cnb-release/noble_repair.py`
+- 测试路径: `hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests`
 
 ### Bind reviewed native parent contents and source module updates exactly
 
