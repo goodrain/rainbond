@@ -9477,6 +9477,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.public-scanner-origin",
+      "title": "Resolve the public scanner release from its official stable origin",
+      "title_zh": "Resolve the public scanner release from its official stable origin",
+      "interface_type": "package_function",
+      "interface": "release.public_scanner_release",
+      "code_paths": [
+        "hack/cnb-release/release.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/public_scanner_release_test.py",
+          "selector": "PublicScannerReleaseTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.real-upgrade-gate",
       "title": "Bind real 6.12 upgrade to the exact 6.13 release producer",
       "title_zh": "\u771f\u5b9e6.12\u5347\u7ea7\u4e0e6.13\u53d1\u5e03\u5019\u9009\u7ed1\u5b9a",
@@ -9491,6 +9509,25 @@
       "tests": [
         {
           "path": "hack/release/upgrade_release_gate_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.reviewed-parent-source",
+      "title": "Bind reviewed native parent contents and source module updates exactly",
+      "title_zh": "Bind reviewed native parent contents and source module updates exactly",
+      "interface_type": "package_function",
+      "interface": "runtime_roles.reviewed_java_parent",
+      "code_paths": [
+        "hack/cnb-release/runtime_roles.py",
+        "hack/cnb-release/reviewed-java-22.12-parent.json.gz"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/runtime_parent_admission_test.py",
+          "selector": "ReviewedParentTests"
         }
       ],
       "test_type": "regression",

@@ -143,6 +143,39 @@ def stable_release(repository, *, github_auth=True):
     return latest_stable([item['tag_name']])
 
 
+def public_scanner_release():
+    """Resolve GitHub's official public latest link without API credentials."""
+    endpoint = 'https://github.com/aquasecurity/trivy/releases/latest'
+
+    def checked_tag(url):
+        parsed = urllib.parse.urlsplit(url)
+        match = re.fullmatch(r'/aquasecurity/trivy/releases/tag/(v\d+\.\d+\.\d+)', parsed.path)
+        if (parsed.scheme != 'https' or parsed.netloc != 'github.com'
+                or parsed.query or parsed.fragment or not match):
+            raise ValueError('public scanner release must retain its official stable origin')
+        return match[1]
+
+    class StablePublicRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, request, fp, code, message, headers, newurl):
+            checked_tag(newurl)
+            redirected = super().redirect_request(request, fp, code, message, headers, newurl)
+            if redirected is not None:
+                redirected.remove_header('Authorization')
+                redirected.remove_header('Cookie')
+            return redirected
+
+    request = urllib.request.Request(endpoint, headers={'User-Agent': 'rainbond-cnb-release', 'Accept': 'text/html'})
+    try:
+        with urllib.request.build_opener(StablePublicRedirect()).open(request, timeout=120) as response:
+            return latest_stable([checked_tag(response.geturl())])
+    except urllib.error.HTTPError as error:
+        status = error.code
+        error.close()
+        raise ValueError(f'public scanner release HTTP {status}: github.com/aquasecurity/trivy/releases/latest') from None
+    except urllib.error.URLError:
+        raise ValueError('public scanner release transport failed') from None
+
+
 def resolve_buildkit(policy):
     bounds = policy['buildkit']
     minimum, maximum = bounds['minimum_version'], bounds['maximum_version_exclusive']
@@ -651,10 +684,11 @@ def resolve(args):
         module, _ = tool_module(tool)
         version = request_json('https://proxy.golang.org/' + module + '/@latest')['Version']
         lock['tools'][name] = {**tool, 'version': latest_stable([version])}
-    # Public release metadata needs no token. Aqua's organization IP policy
-    # blocks the Actions installation token; other GitHub requests stay authenticated.
-    scanner_version = stable_release('aquasecurity/trivy', github_auth=False).removeprefix('v')
+    # Use the official public latest link directly. Other GitHub API requests
+    # retain their existing authentication and fail without anonymous retries.
+    scanner_version = public_scanner_release().removeprefix('v')
     lock['scanner'] = pin_image('docker.io/aquasec/trivy:' + scanner_version)
+    lock['scanner_release_source'] = {'url': 'https://github.com/aquasecurity/trivy/releases/latest', 'version': scanner_version}
     lock['preparer_sha256'] = preparer_hashes()
     lock['snapshot'] = snapshot_id(lock)
     write_json(args.output, lock)

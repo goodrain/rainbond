@@ -478,7 +478,9 @@
 | rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
 | rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
 | rainbond.release.private-source-log-boundary | 私有编译与加载诊断不进入公开日志 | active | regression | offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver | hack/release/private_source_command_test.py<br>hack/cnb-release/offline_inputs_test.py |
+| rainbond.release.public-scanner-origin | Resolve the public scanner release from its official stable origin | active | regression | release.public_scanner_release | hack/cnb-release/public_scanner_release_test.py::PublicScannerReleaseTests |
 | rainbond.release.real-upgrade-gate | 真实6.12升级与6.13发布候选绑定 | active | regression | release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference | hack/release/upgrade_release_gate_test.py |
+| rainbond.release.reviewed-parent-source | Bind reviewed native parent contents and source module updates exactly | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py::ReviewedParentTests |
 | rainbond.resource-center.collect-ingress-services | 收集 Ingress 后端服务名 | active | regression | api/handler.collectIngressServiceNames | api/handler/resource_center_test.go::TestCollectIngressServiceNames |
 | rainbond.resource-center.event-summary | 汇总资源事件信息 | active | regression | api/handler.toResourceEventInfo | api/handler/resource_center_test.go::TestToResourceEventInfo |
 | rainbond.resource-center.match-selector | 按选择器匹配资源标签 | active | regression | api/handler.labelsMatchSelector | api/handler/resource_center_test.go::TestLabelsMatchSelector |
@@ -5631,6 +5633,16 @@
 - 代码路径: `hack/release/private_source_command.py`, `hack/cnb-release/offline_inputs.py`, `.github/workflows/offline-main-acceptance.yml`, `.github/workflows/cnb-upgrade-612-613.yml`
 - 测试路径: `hack/release/private_source_command_test.py`, `hack/cnb-release/offline_inputs_test.py`
 
+### Resolve the public scanner release from its official stable origin
+
+- Capability ID: `rainbond.release.public-scanner-origin`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `release.public_scanner_release`
+- 代码路径: `hack/cnb-release/release.py`
+- 测试路径: `hack/cnb-release/public_scanner_release_test.py::PublicScannerReleaseTests`
+
 ### 真实6.12升级与6.13发布候选绑定
 
 - Capability ID: `rainbond.release.real-upgrade-gate`
@@ -5640,6 +5652,16 @@
 - 业务入口: `release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference`
 - 代码路径: `hack/release/upgrade_release_gate.py`, `hack/release/release_build_proof.py`, `.github/workflows/release.yml`, `.github/workflows/cnb-upgrade-612-613.yml`
 - 测试路径: `hack/release/upgrade_release_gate_test.py`
+
+### Bind reviewed native parent contents and source module updates exactly
+
+- Capability ID: `rainbond.release.reviewed-parent-source`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `runtime_roles.reviewed_java_parent`
+- 代码路径: `hack/cnb-release/runtime_roles.py`, `hack/cnb-release/reviewed-java-22.12-parent.json.gz`
+- 测试路径: `hack/cnb-release/runtime_parent_admission_test.py::ReviewedParentTests`
 
 ### 收集 Ingress 后端服务名
 

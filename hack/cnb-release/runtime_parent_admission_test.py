@@ -9,6 +9,7 @@ import runtime_generation as generation
 import runtime_roles as roles
 
 
+# capability_id: rainbond.release.reviewed-parent-source
 class ReviewedParentTests(unittest.TestCase):
     def fixture(self):
         before = {'known': {'type': 'file', 'sha256': 'a' * 64}}

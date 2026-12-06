@@ -160,6 +160,7 @@ class OrchestrationTests(unittest.TestCase):
                     patch.object(release, 'run', run), patch.object(release, 'pin_image', side_effect=pinned), \
                     patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']), \
                     patch.object(release.runtime_vendor, 'validate_selection'), \
+                    patch.object(release, 'public_scanner_release', return_value='v2.0.1') as scanner_release, \
                     patch.object(release.runtime_roles, 'capture', return_value=None):
                 # Synthetic upstream matrix; reviewed runtime scope has separate real-source tests.
                 release.resolve(args)
@@ -181,7 +182,9 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(lock['buildkit']['kind_image'], policy['buildkit']['kind_image'])
             self.assertEqual(lock['worker_sha256'], buildkit_proof.source_hashes(repo))
             self.assertEqual([url for url, authenticated in requests if not authenticated],
-                             ['https://api.github.com/repos/aquasecurity/trivy/releases/latest'])
+                             [])
+            scanner_release.assert_called_once_with()
+            self.assertEqual(lock['scanner_release_source'], {'url': 'https://github.com/aquasecurity/trivy/releases/latest', 'version': '2.0.1'})
             self.assertEqual(lock['scanner'], pinned('docker.io/aquasec/trivy:2.0.1'))
             content = copy.deepcopy(lock)
             snapshot = content.pop('snapshot')
