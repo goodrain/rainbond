@@ -51,6 +51,12 @@ func MatchCNBVersion(lang, versionSpec string) string {
 	return matchCNBVersions(lang, versionSpec, GetCNBVersions(lang))
 }
 
+// MatchCNBVersionFromInventory uses the supplied catalog for the same matching
+// rules, without consulting a different global release inventory.
+func MatchCNBVersionFromInventory(lang, versionSpec string, versions []CNBVersion) string {
+	return matchCNBVersions(lang, versionSpec, versions)
+}
+
 // matchCNBVersions resolves a request against one explicit immutable catalog.
 // Keeping selection separate lets parser tests use fixtures without pinning a
 // production release's changing dependency inventory.

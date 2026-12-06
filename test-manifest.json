@@ -3981,6 +3981,23 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-runtime.retired-selection-default",
+      "title": "Resolve retired runtime selections using an allowed current default",
+      "title_zh": "Resolve retired runtime selections using an allowed current default",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb.applyVersionPolicy",
+      "code_paths": [
+        "builder/build/cnb/version_policy.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/retired_version_fallback_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-version.extract-major",
       "title": "Extract major version from CNB spec",
       "title_zh": "\u4ece CNB \u7248\u672c\u8868\u8fbe\u5f0f\u63d0\u53d6\u4e3b\u7248\u672c",

@@ -20,6 +20,7 @@ package mysql
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"strconv"
 	"sync"
@@ -362,8 +363,13 @@ func (m *Manager) initLanguageVersion() {
 }
 
 func (m *Manager) updateLanguageVersions() {
-	versions := allSeedLanguageVersions()
+	versions := slugSeedLanguageVersions()
 	cnbVersions := cnbSeedLanguageVersions()
+	defer func() {
+		if err := syncCNBLanguageVersions(m.db, cnbVersions); err != nil {
+			logrus.Errorf("sync cnb language versions failure: %v", err)
+		}
+	}()
 
 	dbType := m.db.Dialect().GetName()
 	if dbType == "sqlite3" {
@@ -394,9 +400,6 @@ func (m *Manager) updateLanguageVersions() {
 				}
 			}
 		}
-		if err := retireMissingSystemCNBVersions(m.db, cnbVersions); err != nil {
-			logrus.Errorf("retire obsolete cnb language versions failure: %v", err)
-		}
 		return
 	}
 
@@ -414,9 +417,6 @@ func (m *Manager) updateLanguageVersions() {
 		} else {
 			logrus.Info("successfully updated language versions")
 		}
-	}
-	if err := retireMissingSystemCNBVersions(m.db, cnbVersions); err != nil {
-		logrus.Errorf("retire obsolete cnb language versions failure: %v", err)
 	}
 }
 
@@ -566,6 +566,71 @@ func deduplicateLanguageVersions(db *gorm.DB) error {
 		return err
 	}
 	return tx.Commit().Error
+}
+
+// syncCNBLanguageVersions updates inventory without replacing administrator policy.
+// Use the same read/create path for SQLite and MySQL; a bulk upsert of seed
+// booleans would re-enable administrator-disabled runtimes at every restart.
+func syncCNBLanguageVersions(db *gorm.DB, versions []*model.EnterpriseLanguageVersion) error {
+	active := map[string]bool{}
+	for _, version := range versions {
+		active[buildSeedLongVersionDedupKey(version.Lang, version.Version, version.BuildStrategy)] = true
+	}
+	var stored []model.EnterpriseLanguageVersion
+	if err := db.Where("build_strategy = ?", model.LongVersionBuildStrategyCNB).Find(&stored).Error; err != nil {
+		return err
+	}
+	hasDefault := map[string]bool{}
+	retiredDefault := map[string]bool{}
+	for _, row := range stored {
+		if row.FirstChoice && active[buildSeedLongVersionDedupKey(row.Lang, row.Version, row.BuildStrategy)] {
+			hasDefault[row.Lang] = true
+		} else if row.FirstChoice {
+			retiredDefault[row.Lang] = true
+		}
+	}
+
+	for _, version := range versions {
+		var existing model.EnterpriseLanguageVersion
+		err := db.Where("lang = ? AND version = ? AND build_strategy = ?", version.Lang, version.Version, version.BuildStrategy).First(&existing).Error
+		if gorm.IsRecordNotFoundError(err) {
+			candidate := *version
+			candidate.FirstChoice = version.FirstChoice && !hasDefault[version.Lang]
+			if createErr := db.Create(&candidate).Error; createErr != nil {
+				if !isCNBCatalogUniqueConflict(createErr) {
+					return createErr
+				}
+				// Another API instance may have inserted the exact composite key after
+				// our First. Re-read its row; never overwrite its administrator policy.
+				if reloadErr := db.Where("lang = ? AND version = ? AND build_strategy = ?", version.Lang, version.Version, version.BuildStrategy).First(&existing).Error; reloadErr != nil {
+					return fmt.Errorf("create CNB version %s-%s: %w; reload after duplicate insert: %w", version.Lang, version.Version, createErr, reloadErr)
+				}
+			} else {
+				if candidate.FirstChoice {
+					hasDefault[version.Lang] = true
+				}
+				continue
+			}
+		} else if err != nil {
+			return err
+		}
+		// Include a default created by the competing instance in this pass so a
+		// later seed cannot introduce another default from the stale initial scan.
+		if existing.FirstChoice {
+			hasDefault[version.Lang] = true
+		}
+		updates := map[string]interface{}{"file_name": version.FileName}
+		// Replace a default that disappeared only with the declared catalog default
+		// when the administrator still permits and shows that existing version.
+		if version.FirstChoice && !hasDefault[version.Lang] && retiredDefault[version.Lang] && existing.IsAllowed && existing.Show {
+			updates["first_choice"] = true
+			hasDefault[version.Lang] = true
+		}
+		if err := db.Model(&existing).Updates(updates).Error; err != nil {
+			return err
+		}
+	}
+	return retireMissingSystemCNBVersions(db, versions)
 }
 
 func retireMissingSystemCNBVersions(db *gorm.DB, seedVersions []*model.EnterpriseLanguageVersion) error {
