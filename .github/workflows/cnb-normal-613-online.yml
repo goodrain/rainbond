@@ -22,7 +22,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -46,13 +46,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -74,7 +74,31 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         REGISTRY: ${{ vars.CNB_REGISTRY || 'docker.io/rainbond' }}
         PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE || 'https://buildpack.rainbond.com/cnb' }}
-      run: "set -euo pipefail\npython3 hack/release/release.py check-tag v6.13.0-release\npython3 - \"$REGISTRY\" \"$PUBLIC_BASE\" <<'RESOLVE'\nimport argparse,json,os,sys\nfrom pathlib import Path\nsys.path.insert(0,'hack/cnb-release')\nimport release,runtime_roles,runtime_generation\ncontext={};original_pair=runtime_roles.inspect_pair;original_compare=runtime_generation.compare_parent\ndef inspect(name,image,architecture,work,*args,**kwargs):\n context.update(role=name,current_image=image,architecture=architecture)\n return original_pair(name,image,architecture,work,*args,**kwargs)\ndef compare(baseline,current,old_prefix,new_prefix):\n try:return original_compare(baseline,current,old_prefix,new_prefix)\n except ValueError:\n  import runtime_vendor\n  record={'kind':'rejected-public-runtime-parent-content','ready':False,**context,'baseline_image':runtime_vendor.load_contract()['node_roles'][context['role']],'old_node_prefix':old_prefix,'new_node_prefix':new_prefix,'baseline_catalog':baseline,'current_catalog':current,'original_validation_bypassed':False}\n  raw=json.dumps(record,sort_keys=True,indent=2).encode();assert len(raw)<=16*1024**2\n  Path(os.environ['RUNNER_TEMP'],'runtime-parent-content-review.json').write_bytes(raw)\n  print('PUBLIC-PARENT-REVIEW '+context['role']+' '+context['architecture']+' '+context['current_image'])\n  raise\nruntime_roles.inspect_pair=inspect;runtime_generation.compare_parent=compare\ntry:release.resolve(argparse.Namespace(release='v6.13.0-release',registry=sys.argv[1],public_base=sys.argv[2],policy=str(release.HERE/'policy.json'),output='hack/cnb-release/lock.json'))\nexcept Exception as error:print(type(error).__name__+': '+str(error));raise SystemExit(1)\nRESOLVE\npython3 - <<'LOCK'\nimport hashlib,json,os\nfrom pathlib import Path\np=Path('hack/cnb-release/lock.json');raw=p.read_bytes();lock=json.loads(raw)\nassert lock['release']=='v6.13.0-release'and len(lock['preparer_sha256'])==116\nwith open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+lock['go_version']+'\\n')\nPath(os.environ['RUNNER_TEMP'],'normal-resolved-lock.json').write_bytes(raw)\nprint('NORMAL-LOCK-SHA256 '+hashlib.sha256(raw).hexdigest()+' snapshot='+lock['snapshot'])\nLOCK\n"
+      run: 'set -euo pipefail
+
+        python3 hack/release/release.py check-tag v6.13.0-release
+
+        python3 hack/cnb-release/release.py resolve --release v6.13.0-release --registry "$REGISTRY" --public-base "$PUBLIC_BASE" --output hack/cnb-release/lock.json
+
+        python3 - <<''LOCK''
+
+        import hashlib,json,os
+
+        from pathlib import Path
+
+        p=Path(''hack/cnb-release/lock.json'');raw=p.read_bytes();lock=json.loads(raw)
+
+        assert lock[''release'']==''v6.13.0-release''and len(lock[''preparer_sha256''])==117
+
+        with open(os.environ[''GITHUB_OUTPUT''],''a'')as out:out.write(''go=''+lock[''go_version'']+''\n'')
+
+        Path(os.environ[''RUNNER_TEMP''],''normal-resolved-lock.json'').write_bytes(raw)
+
+        print(''NORMAL-LOCK-SHA256 ''+hashlib.sha256(raw).hexdigest()+'' snapshot=''+lock[''snapshot''])
+
+        LOCK
+
+        '
     - name: Pass the exact normal lock to the unchanged preparation jobs
       id: payload
       run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json --log-lock
@@ -100,7 +124,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -124,13 +148,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -208,7 +232,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -232,13 +256,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -316,7 +340,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -340,13 +364,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -424,7 +448,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -448,13 +472,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -538,7 +562,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -562,13 +586,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -691,7 +715,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -715,13 +739,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -835,7 +859,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -859,13 +883,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -980,7 +1004,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -1004,13 +1028,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1130,7 +1154,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -1154,13 +1178,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1228,7 +1252,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -1252,13 +1276,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1346,7 +1370,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -1370,13 +1394,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1468,7 +1492,7 @@ jobs:
       with:
         path: rainbond
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -1492,13 +1516,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1568,7 +1592,7 @@ jobs:
     - name: Record exact public preparation scope and generated changes
       working-directory: rainbond
       shell: python3 {0}
-      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);target=root/'normal-public-final';target.mkdir()\nmanifest=Path('hack/cnb-release/cnb-release.json');raw=manifest.read_bytes();value=json.loads(raw)\nassert value['ready']is True\n(target/'cnb-release.json').write_bytes(raw)\n(target/'lock.json').write_bytes(Path('hack/cnb-release/lock.json').read_bytes())\nfor label,source in [('go','.'),('console','../console')]:\n patch=subprocess.check_output(['git','-C',source,'diff','--binary']);(target/(label+'-generated.patch')).write_bytes(patch)\nresult={'workflow_source_commit':os.environ['GITHUB_SHA'],'normal_source_tree':'211a960394560a605900c7c712a7660f6e37c9f0','manifest_sha256':hashlib.sha256(raw).hexdigest(),'snapshot':value['snapshot'],'release':value['release'],'native_CNB_online_readiness_verified':True,'normal_default_branch_entry_executed':False,'full_offline_verified':False,'full_E2E_restore_verified':False,'real_612_to_613_upgrade_verified':False,'private_ROI_or_E2E_read':False,'formal_release':False,'platform_images_published':False,'public_console_base_commit':subprocess.check_output(['git','-C','../console','rev-parse','HEAD'],text=True).strip()}\n(target/'public-preparation-result.json').write_text(json.dumps(result,indent=2)+'\\n');print(json.dumps(result))\n"
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);target=root/'normal-public-final';target.mkdir()\nmanifest=Path('hack/cnb-release/cnb-release.json');raw=manifest.read_bytes();value=json.loads(raw)\nassert value['ready']is True\n(target/'cnb-release.json').write_bytes(raw)\n(target/'lock.json').write_bytes(Path('hack/cnb-release/lock.json').read_bytes())\nfor label,source in [('go','.'),('console','../console')]:\n patch=subprocess.check_output(['git','-C',source,'diff','--binary']);(target/(label+'-generated.patch')).write_bytes(patch)\nresult={'workflow_source_commit':os.environ['GITHUB_SHA'],'normal_source_tree':'d56d1d96b2818c91b53fdfb63f4b34b7adf9a763','manifest_sha256':hashlib.sha256(raw).hexdigest(),'snapshot':value['snapshot'],'release':value['release'],'native_CNB_online_readiness_verified':True,'normal_default_branch_entry_executed':False,'full_offline_verified':False,'full_E2E_restore_verified':False,'real_612_to_613_upgrade_verified':False,'private_ROI_or_E2E_read':False,'formal_release':False,'platform_images_published':False,'public_console_base_commit':subprocess.check_output(['git','-C','../console','rev-parse','HEAD'],text=True).strip()}\n(target/'public-preparation-result.json').write_text(json.dumps(result,indent=2)+'\\n');print(json.dumps(result))\n"
     - name: Retain exact public source, lock and stage evidence
       if: always()
       uses: actions/upload-artifact@v4
@@ -1588,7 +1612,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
-    - name: Verify the complete frozen normal source and 116 preparers
+    - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
 
@@ -1612,13 +1636,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''211a960394560a605900c7c712a7660f6e37c9f0'';index.unlink()
+        assert tree==''d56d1d96b2818c91b53fdfb63f4b34b7adf9a763'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
-        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==116
+        preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==117
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1a2e1a3d78539623c0c92d237be0053166cda0764c60dbd3fa02e2fbfb35bf07'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''80e25811eaaa32918fcb5ab189d81c9298267e005df87a6e4ff7059f3d98bfad'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 

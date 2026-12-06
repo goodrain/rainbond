@@ -1,5 +1,6 @@
 """Admit parent changes by measured content and fixed source/API fingerprints."""
 import copy
+import gzip
 import hashlib
 import json
 import os
@@ -17,6 +18,52 @@ import runtime_generation as generation
 PIN=re.compile(r'docker.io/paketobuildpacks/[a-z0-9-]+:[A-Za-z0-9_.-]+@sha256:[a-f0-9]{64}\Z')
 SHA=re.compile('[a-f0-9]{64}\\Z')
 COMMIT=re.compile('[a-f0-9]{40}\\Z')
+JAVA_PARENT_REVIEW_PATH=Path(__file__).resolve().parent/'reviewed-java-22.12-parent.json.gz'
+JAVA_PARENT_REVIEW_SHA256='61edbe8711f658fe07009d42291e80a1884ddb1fbc97fc8adbc792b08b5eca67'
+
+
+def load_java_parent_review():
+ p=JAVA_PARENT_REVIEW_PATH;generation.require(p.is_file() and not p.is_symlink() and p.stat().st_size<=1024**2,'reviewed public parent data missing')
+ raw=p.read_bytes();generation.require(hashlib.sha256(raw).hexdigest()==JAVA_PARENT_REVIEW_SHA256,'reviewed public parent data changed')
+ data=json.loads(gzip.decompress(raw));generation.require(data.get('schema_version')==1 and data.get('kind')=='reviewed-paketo-java-parent-source-update','reviewed parent data schema changed')
+ return data
+
+
+def parent_admission_marker(data,architecture):
+ return {'kind':'reviewed-public-java-parent','profile_sha256':JAVA_PARENT_REVIEW_SHA256,'image':data['current_image'],'architecture':architecture,'catalog_sha256':data['architectures'][architecture]['current_catalog_sha256'],'native_verified':False}
+
+
+def reviewed_java_parent(name,image,architecture,baseline,actual):
+ if name!='java':return None
+ data=load_java_parent_review()
+ if image!=data['current_image']:return None
+ generation.require(architecture in data['architectures'] and actual.get('architecture')==architecture and actual.get('image')==image and baseline.get('image')==data['baseline_image'],'reviewed parent source or architecture differs')
+ generation.require(data.get('native_rebuild_and_strict_scan_required') is True and data.get('actual_native_pass_claimed') is False,'parent data cannot replace native verification')
+ row=data['architectures'][architecture]
+ generation.require(baseline.get('child')==row['baseline_child'] and actual.get('child')==row['current_child'],'reviewed parent native child differs')
+ generation.require(hashlib.sha256(generation.canonical(baseline['catalog'])).hexdigest()==row['baseline_catalog_sha256'] and hashlib.sha256(generation.canonical(actual['catalog'])).hexdigest()==row['current_catalog_sha256'],'reviewed parent files differ')
+ return parent_admission_marker(data,architecture)
+
+
+def verify_parent_admission(record,architecture):
+ data=load_java_parent_review();generation.require(architecture in data['architectures'] and record.get('architecture')==architecture and record.get('image')==data['current_image'],'parent admission source differs')
+ expected=parent_admission_marker(data,architecture)
+ generation.require(record.get('child')==data['architectures'][architecture]['current_child'],'parent admission native child differs')
+ catalog=record.get('catalog_sha256') or hashlib.sha256(generation.canonical(record['catalog'])).hexdigest()
+ generation.require(catalog==expected['catalog_sha256'] and generation.canonical(record.get('parent_admission'))==generation.canonical(expected),'parent admission receipt differs')
+ return data
+
+
+def bind_reviewed_target(actual,target):
+ if actual.get('parent_admission') is None:return
+ data=verify_parent_admission(actual,actual['architecture']);updates=data['architectures'][actual['architecture']]['targets'].get(target['buildpack_id'])
+ target['image']=actual['image'];target['child']=actual['child']
+ if updates is None:return
+ fields={'buildpack_version','source_commit','source_go_mod_sha256','sha256','original_linked_modules_sha256','expected_non_ar_modules_sha256','original_build_settings'}
+ generation.require(set(updates)==fields and updates['buildpack_version']==target['buildpack_version'] and updates['original_build_settings']['GOARCH']==actual['architecture'],'reviewed target API or architecture differs')
+ target.update(copy.deepcopy(updates))
+ metadata=target['image_path'].lstrip('/').rsplit('/bin/',1)[0]+'/buildpack.toml'
+ target['buildpack_toml_sha256']=actual['catalog'][metadata]['sha256']
 
 
 def run(args,environment=None):
@@ -130,7 +177,9 @@ def read_parent(image,architecture,work,source_commit=None):
  return {'image':image,'architecture':architecture,'child':child_image,'config_sha256':hashlib.sha256(generation.canonical(config)).hexdigest(),'catalog':files,'prefix':prefix,'version':version,'metadata_sha256':hashlib.sha256(metadata[meta_name]).hexdigest(),'metadata_text':metadata[meta_name].decode(),'source_commit':commit,'source_archive_sha256':archive_sha,'source_proof':proof,'node_sha256':files[binary_name]['sha256'],'original_build_settings':{k:v for k,v in settings.items() if k not in ('vcs.modified','DefaultGODEBUG')},'non_ar_modules_sha256':hashlib.sha256(noble_repair.canonical(sorted(deps,key=lambda row:row['path']))).hexdigest(),'layers':layers,'behavior_sha256':hashlib.sha256(generation.canonical({k:v for k,v in config.get('config',{}).items() if k!='Labels'})).hexdigest()}
 
 def summary(value):
- return {k:copy.deepcopy(value[k]) for k in ('image','architecture','child','config_sha256','prefix','version','metadata_sha256','source_commit','source_archive_sha256','source_proof','node_sha256','original_build_settings','non_ar_modules_sha256')}|{'catalog_sha256':hashlib.sha256(generation.canonical(value['catalog'])).hexdigest(),'behavior_sha256':value.get('behavior_sha256'),'sdk_inputs':[{k:r[k] for k in ('version','arch','uri','checksum')} for r in generation.node_rows(tomllib.loads(value['metadata_text'])) if r['arch']==value['architecture']]}
+ result={k:copy.deepcopy(value[k]) for k in ('image','architecture','child','config_sha256','prefix','version','metadata_sha256','source_commit','source_archive_sha256','source_proof','node_sha256','original_build_settings','non_ar_modules_sha256')}|{'catalog_sha256':hashlib.sha256(generation.canonical(value['catalog'])).hexdigest(),'behavior_sha256':value.get('behavior_sha256'),'sdk_inputs':[{k:r[k] for k in ('version','arch','uri','checksum')} for r in generation.node_rows(tomllib.loads(value['metadata_text'])) if r['arch']==value['architecture']]}
+ if value.get('parent_admission') is not None:result['parent_admission']=copy.deepcopy(value['parent_admission'])
+ return result
 
 def validate_source(value):
  proof=value['source_proof'];template=generation.templates()['sources'].get(proof.get('template'),{})
@@ -142,7 +191,12 @@ def inspect_pair(name,image,architecture,work,reader=read_parent,expected_source
  import runtime_vendor,noble_repair
  original=runtime_vendor.load_contract()['node_roles'][name];repository=original.split('@',1)[0].rsplit(':',1)[0];generation.require(PIN.fullmatch(image) and image.startswith(repository+':'),'runtime parent must retain official provider/repository')
  baseline=reader(original,architecture,Path(work)/'baseline');actual=(reader(image,architecture,Path(work)/'current',source_commit=expected_source) if reader is read_parent else reader(image,architecture,Path(work)/'current')) if image!=original else baseline
- validate_source(baseline);template=validate_source(actual);generation.require(actual.get('behavior_sha256')==baseline.get('behavior_sha256'),'parent executable configuration changed; source review required');generation.compare_parent(baseline['catalog'],actual['catalog'],baseline['prefix'],actual['prefix'])
+ validate_source(baseline);template=validate_source(actual);generation.require(actual.get('behavior_sha256')==baseline.get('behavior_sha256'),'parent executable configuration changed; source review required')
+ try:generation.compare_parent(baseline['catalog'],actual['catalog'],baseline['prefix'],actual['prefix'])
+ except ValueError:
+  admission=reviewed_java_parent(name,image,architecture,baseline,actual)
+  if admission is None:raise
+  actual['parent_admission']=admission
  reference=next(t for t in noble_repair.load_recipe()['targets'] if t['buildpack_id']=='paketo-buildpacks/node-engine' and t['architecture']==architecture and t['buildpack_version']==template['version'])
  generation.require(actual['non_ar_modules_sha256']==reference['expected_non_ar_modules_sha256'],'embedded Node module API changed; source review required')
  return actual
@@ -174,6 +228,7 @@ def validate(plan,buildpacks):
   generation.require(set(records)=={'amd64','arm64'},'both native runtime content records required')
   for arch,row in records.items():
    generation.require(row['image']==buildpacks[name]['image'] and row['architecture']==arch and PIN.fullmatch(row['image']) and SHA.fullmatch(row.get('catalog_sha256','')),'runtime parent input differs from immutable lock');validate_source(row)
+   if row.get('parent_admission') is not None:verify_parent_admission(row,arch)
  return True
 
 def materialize(plan,buildpacks,architecture,work,reader=read_parent):
@@ -190,6 +245,6 @@ def materialize(plan,buildpacks,architecture,work,reader=read_parent):
    if target['buildpack_version'] not in versions and len(versions)==1:
     previous=target['buildpack_version'];target['buildpack_version']=next(iter(versions));target['image_path']=target['image_path'].replace('/'+previous+'/', '/'+target['buildpack_version']+'/')
    entry=versions.get(target['buildpack_version']);generation.require(entry is not None and entry['api']==target['api'] and entry['targets']==target['targets'],'unknown embedded buildpack API/path changed')
-   target['original_layer_diff_id']=entry['layerDiffID'];target['original_layer_descriptor']=entry['descriptor'];paths.append(target['image_path'])
+   target['original_layer_diff_id']=entry['layerDiffID'];target['original_layer_descriptor']=entry['descriptor'];bind_reviewed_target(actual,target);paths.append(target['image_path'])
   role['target_paths']=paths
  return recipe
