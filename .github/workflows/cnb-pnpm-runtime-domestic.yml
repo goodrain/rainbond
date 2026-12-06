@@ -31,27 +31,19 @@ jobs:
         cache: false
     - name: Install fixed public registry transport
       run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
-    - name: Authenticate only to the existing domestic candidate repositories
+    - name: Authenticate existing Docker Hub source and approved domestic destination
       env:
         REGISTRY_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
         REGISTRY_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
-      run: 'set -euo pipefail
-
-        : "${REGISTRY_USERNAME:?existing domestic account required}"
-
-        : "${REGISTRY_PASSWORD:?existing domestic account required}"
-
-        install -d -m700 "$CNB_MIRROR_ROOT/auth"
-
-        printf ''%s'' "$REGISTRY_PASSWORD" | docker --config "$CNB_MIRROR_ROOT/auth" login registry.cn-hangzhou.aliyuncs.com --username "$REGISTRY_USERNAME" --password-stdin
-
-        chmod 600 "$CNB_MIRROR_ROOT/auth/config.json"
-
-        echo "DOCKER_CONFIG=$CNB_MIRROR_ROOT/auth" >> "$GITHUB_ENV"
-
-        '
+        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: "import os,subprocess,time\nfrom pathlib import Path\nroot=Path(os.environ['CNB_MIRROR_ROOT'])/'auth';root.mkdir(mode=0o700,parents=True,exist_ok=True)\ndomestic=tuple(os.environ.get(key,'')for key in ['REGISTRY_USERNAME','REGISTRY_PASSWORD'])\ndedicated=tuple(os.environ.get(key,'')for key in ['CNB_REGISTRY_USERNAME','CNB_REGISTRY_PASSWORD'])\nfallback=tuple(os.environ.get(key,'')for key in ['DOCKER_USERNAME','DOCKER_PASSWORD']);hub=dedicated if any(dedicated)else fallback\nif not all(domestic)or not all(hub):raise ValueError('complete existing source and destination credential pairs required')\nchild={key:value for key,value in os.environ.items()if key not in ['REGISTRY_USERNAME','REGISTRY_PASSWORD','CNB_REGISTRY_USERNAME','CNB_REGISTRY_PASSWORD','DOCKER_USERNAME','DOCKER_PASSWORD']}\nfor host,pair in [('registry.cn-hangzhou.aliyuncs.com',domestic),('docker.io',hub)]:\n for attempt in range(3):\n  process=subprocess.run(['docker','--config',str(root),'login',host,'--username',pair[0],'--password-stdin'],input=pair[1]+'\\n',env=child,text=True,capture_output=True,timeout=120)\n  if process.returncode==0:break\n  transient=any(word in process.stderr.lower()for word in ['connection reset','i/o timeout','tls handshake timeout','client.timeout'])\n  if not transient or attempt==2:raise ValueError('existing registry authentication failed for '+host)\n  time.sleep(5*(attempt+1))\n(root/'config.json').chmod(0o600)\nwith open(os.environ['GITHUB_ENV'],'a')as output:output.write('DOCKER_CONFIG='+str(root)+'\\n')\nprint('Existing Docker Hub source and domestic destination accounts authenticated; no credential values exported')\n"
+      shell: python3 {0}
     - name: Preserve original index, native child and config digests for all five CNB roles
-      run: python3 "$CNB_MIRROR_ROOT/cnb_domestic_copy.py" --spec "$CNB_MIRROR_ROOT/spec.json" --spec-sha256 4e30f1de0a3b6c3d49c68e210b674dab6378b4795516de2cba6cfadeca130e88 --output "$CNB_MIRROR_ROOT/cnb-delivery-images.json"
+      run: "import os,sys\nsys.path.insert(0,os.environ['CNB_MIRROR_ROOT'])\n\"\"\"Keep the original exact5 copy checks; bound transfer time and retain safe diagnostics.\"\"\"\nimport hashlib,json,os,re,subprocess,time,urllib.parse\nfrom pathlib import Path\nimport cnb_domestic_copy,domestic_copy\n\nroot=Path(os.environ['CNB_MIRROR_ROOT']);raw=(root/'spec.json').read_bytes()\nassert hashlib.sha256(raw).hexdigest()=='4e30f1de0a3b6c3d49c68e210b674dab6378b4795516de2cba6cfadeca130e88'\nevents=[]\ndef runner(args,*,env,timeout):\n started=time.monotonic();limit=min(timeout,600 if args[:2]==['crane','copy']else 180)\n try:result=subprocess.run(args,env=env,capture_output=True,timeout=limit)\n except subprocess.TimeoutExpired:result=subprocess.CompletedProcess(args,124,b'',b'COPY_TIMEOUT')\n if result.returncode:\n  message=(result.stdout+result.stderr).decode(errors='replace')\n  endpoints=[]\n  for value in re.findall(r'https?://[^\\s]+',message):\n   parsed=urllib.parse.urlsplit(value.rstrip('\",;'));endpoints.append({'host':parsed.hostname,'path':parsed.path})\n  event={'operation':args[1],'returncode':result.returncode,'elapsed_ms':round((time.monotonic()-started)*1000),'timeout':result.returncode==124,'endpoints':endpoints,'registry_codes':[key for key in ['UNAUTHORIZED','DENIED','TOOMANYREQUESTS','NAME_UNKNOWN','MANIFEST_UNKNOWN']if key in message],'authorization_actions':re.findall(r'Action:(pull|push)',message)}\n  events.append(event);(root/'registry-diagnostics.json').write_text(json.dumps(events,indent=2)+'\\n');print(json.dumps(event),flush=True)\n return result\ncnb_domestic_copy.copy(json.loads(raw),root/'cnb-delivery-images.json',os.environ['DOCKER_CONFIG'],runner=runner)\n"
+      shell: python3 {0}
     - name: Remove registry authentication before exporting public proof
       id: cleanup
       if: always()
@@ -94,3 +86,10 @@ jobs:
         path: ${{ runner.temp }}/cnb-domestic-roles/cnb-delivery-images.json
         if-no-files-found: warn
         retention-days: 14
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: cnb-domestic-safe-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-domestic-roles/registry-diagnostics.json
+        if-no-files-found: ignore
+        retention-days: 7
