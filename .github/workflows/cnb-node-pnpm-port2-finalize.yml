@@ -100,6 +100,12 @@ jobs:
       with:
         go-version: 1.27.4
         cache: false
+    - name: Install exact original registry metadata tool before public digest verification
+      run: 'go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+
+        crane version
+
+        '
     - name: Install native Go build dependencies
       run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev
     - name: Restore exact original merged descriptor and sealed source inputs
