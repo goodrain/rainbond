@@ -1,0 +1,73 @@
+name: public-6.12-baseline-install-preflight
+run-name: 6.12 baseline only ${{ github.run_id }}
+on:
+  push:
+    branches: [codex/cnb-612-public-baseline-preflight]
+    paths:
+      - .github/workflows/cnb-612-public-baseline-preflight.yml
+      - hack/upgrade-validation-baseline/**
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cnb-612-baseline-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  baseline-install-only:
+    if: github.repository == 'goodrain/rainbond' && !github.event.repository.private && github.ref == 'refs/heads/codex/cnb-612-public-baseline-preflight'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: hack/upgrade-validation-baseline
+    env:
+      EXPECTED_ARCH: ${{ matrix.arch }}
+      BASELINE_REPOSITORY_PUBLIC: ${{ !github.event.repository.private }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: hack/upgrade-validation-baseline
+      - name: Verify baseline phase boundaries offline
+        run: python3 -m unittest -v test_runner.py
+      - name: Check hosted public test branch and native architecture
+        run: python3 runner.py guard
+      - name: Reuse reviewed disposable hosted SDK cleanup
+        run: bash free-space.sh
+      - name: Use only anonymous public image access
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline-anonymous-docker"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/baseline-anonymous-docker/config.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/baseline-anonymous-docker" >> "$GITHUB_ENV"
+      - name: Install the fixed official 6.12 baseline without upgrade or private helpers
+        id: install
+        timeout-minutes: 115
+        run: python3 runner.py start
+      - name: Collect bounded pod state without raw logs or credentials
+        if: always()
+        timeout-minutes: 5
+        run: python3 runner.py diagnose
+      - name: Always remove only the current disposable container
+        if: always()
+        timeout-minutes: 5
+        run: python3 runner.py cleanup
+      - name: Record installation-only result in a separate artifact schema
+        if: always()
+        run: python3 runner.py report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline612-preflight-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: hack/upgrade-validation-baseline/evidence/
+          if-no-files-found: error
+          retention-days: 3
