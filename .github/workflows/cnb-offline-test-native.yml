@@ -1,0 +1,87 @@
+name: CNB isolated offline TEST native acceptance
+permissions:
+  contents: read
+concurrency:
+  group: cnb-offline-test-native-${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    steps:
+    - name: Guard the existing isolated test branch and standard hosted native VM
+      shell: bash
+      run: 'set -euo pipefail
+
+        [ "$GITHUB_REPOSITORY" = goodrain/rainbond ]
+
+        [ "$GITHUB_REF" = refs/heads/codex/cnb-online-test-6d76 ]
+
+        [ "$RUNNER_ENVIRONMENT" = github-hosted ]
+
+        case "${{ matrix.architecture }}:$(uname -m)" in amd64:x86_64|arm64:aarch64) ;; *) exit 1 ;; esac
+
+        command -v zstd
+
+        '
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.25.0
+        cache: false
+    - name: Read exact public TEST catalog and sealed source kit
+      env:
+        CATALOG_URL: https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/packages/58cfc82f3f48ad51cc3106d476afdf4298cb49c19eea1622528b70ccf28cfb5b/dev-cnb-6d76cd1fd77dcac7-47626531674.1-continuation-result.json
+        CATALOG_SHA256: 58cfc82f3f48ad51cc3106d476afdf4298cb49c19eea1622528b70ccf28cfb5b
+      shell: bash
+      run: "python3 - <<'PY'\nimport hashlib,json,os,pathlib,re,tarfile,urllib.request\nprefix='https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/packages/'\ndef read(url,expected,maximum):\n    assert re.fullmatch('[a-f0-9]{64}',expected)\n    assert url.startswith(prefix+expected+'/') and '?'not in url and '#'not in url\n    with urllib.request.urlopen(url,timeout=120)as response:\n        assert response.status==200 and response.geturl()==url\n        body=response.read(maximum+1)\n    assert len(body)<=maximum and hashlib.sha256(body).hexdigest()==expected\n    return body\ncatalog=read(os.environ['CATALOG_URL'],os.environ['CATALOG_SHA256'],8*1024**2)\nvalue=json.loads(catalog)\nassert value['kind']=='cnb-offline-test-inputs' and value['test_only']is True and value['ready']is False\nassert value['original_online_manifest_sha256']=='e92219bdcbd541b9ff4abcab62010f49c47e6520440054a83fd721c2ec3fd874'\npathlib.Path('catalog.json').write_bytes(catalog)\nspec=value['source_materials']\nassert spec['sha256']=='a87d5b18ebc6126ce5181ac6b393e3738befc839baa706326cabac82e6ae0feb' and spec['size']==1859821\nbody=read(spec['url'],spec['sha256'],8*1024**2)\nassert len(body)==spec['size'];pathlib.Path('source-kit.tar.gz').write_bytes(body)\nroot=pathlib.Path('kit');root.mkdir(mode=0o700);seen=set();total=0\nwith tarfile.open('source-kit.tar.gz','r:gz')as archive:\n    for item in archive:\n        path=pathlib.PurePosixPath(item.name)\n        assert item.isfile() and not path.is_absolute() and '..'not in path.parts and chr(92)not in item.name\n        assert item.name not in seen and item.size<=16*1024**2\n        seen.add(item.name);total+=item.size\n        assert len(seen)<=1024 and total<=64*1024**2\n        target=root/item.name;target.parent.mkdir(parents=True,exist_ok=True)\n        with target.open('xb')as stream:stream.write(archive.extractfile(item).read())\ncompatibility=json.loads((root/'roi-source-provenance.json').read_bytes())['compatibility']\nassert compatibility=={'base_commit':'9fd43799581f5cc4ffaf9a6b212d5e4599f2c89b','patch_sha256':'10c1cc5f95c18369ab6936fdc89b8c009faca7ccaa92bf54f8d76d870d05ffb2','patched_file_sha256':'ca942b115bde66f36142d4b7e14a5b9b59f48d53b3bf1b5773bcfe161a338b0c'}\nassert hashlib.sha256((root/'roi-eight-mib.patch').read_bytes()).hexdigest()==compatibility['patch_sha256']\nwith tarfile.open(root/'roi-source.tar.gz','r:gz')as roi:\n    assert hashlib.sha256(roi.extractfile('pkg/packages/cnb_release.go').read()).hexdigest()==compatibility['patched_file_sha256']\nPY\n"
+    - name: Free approved unused hosted SDKs from the verified C3 kit
+      shell: bash
+      run: 'set -euo pipefail
+
+        [ "$RUNNER_ENVIRONMENT" = github-hosted ]
+
+        bash kit/src/free-space.sh
+
+        df -B1 "$RUNNER_TEMP"
+
+        '
+    - name: Consume actual complete native folder without deployment
+      env:
+        GOTOOLCHAIN: local
+        ARCHITECTURE: ${{ matrix.architecture }}
+      run: python3 -B kit/native_fullfolder.py --catalog catalog.json --architecture "$ARCHITECTURE" --work native-work
+    - name: Retain actual receipt and small bootstrap only
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-offline-test-native-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+        if-no-files-found: warn
+        retention-days: 7
+        path: 'catalog.json
+
+          native-work/*.json
+
+          native-work/prepared/*-bootstrap.tar.gz
+
+          native-work/prepared/bootstrap-proof.json
+
+          '
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-offline-test-native.yml
+  workflow_dispatch: {}
