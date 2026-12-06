@@ -1,0 +1,35 @@
+{
+  "source_sha": "0a8b4f30152768888489540d3292d18135fb7db3",
+  "run_id": "47595542952",
+  "candidate": "docker.io/rainbond/ubuntu-noble-builder:dev-cnb-node-port3-6d76-47585866151.1@sha256:c30488b8845caa9a1f6e068ee74095dbcef49bf076d3fbe6d05d4966024ab370",
+  "native_ready": false,
+  "strict_scan_passed": false,
+  "runtime_started": false,
+  "blocking_count": 21,
+  "physical_packages": [
+    {
+      "path": "layers/paketo-buildpacks_node-engine/node/lib/node_modules/pnpm/dist/node_modules/node-gyp/package.json",
+      "name": "node-gyp",
+      "version": "11.5.0",
+      "engines": {
+        "node": "^18.17.0 || >=20.5.0"
+      }
+    },
+    {
+      "path": "layers/paketo-buildpacks_node-engine/node/lib/node_modules/pnpm/dist/node_modules/tar/package.json",
+      "name": "tar",
+      "version": "7.5.22",
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    {
+      "path": "layers/paketo-buildpacks_node-engine/node/lib/node_modules/pnpm/package.json",
+      "name": "pnpm",
+      "version": "10.34.9",
+      "engines": {
+        "node": ">=18.12"
+      }
+    }
+  ]
+}

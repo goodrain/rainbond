@@ -1,0 +1,33 @@
+{
+  "export_run": "47596280845",
+  "files": {
+    "RESULT.json": {
+      "bytes": 1085,
+      "sha256": "c074c62c497e3bf337d56f00e2b1868d9d5a81f8efaa44bc3565728521a448c8"
+    },
+    "classification.json": {
+      "bytes": 56299,
+      "sha256": "a1fef3bc7cf339fd39088b33db7953b181ea426ca4ee16e987bcc72f5bced702"
+    },
+    "pack.log": {
+      "bytes": 24015,
+      "sha256": "d1247852e22a0b418df4d45a0861d6700142f3eaa0a0e5ee7f97779f90fc5916"
+    },
+    "physical-inventory.json": {
+      "bytes": 270243,
+      "sha256": "f452b6f61c0ad7488fdb9745dbdda17f0eaf737cfe45888b806ddcbec3ef51d9"
+    },
+    "scanner.log": {
+      "bytes": 3859,
+      "sha256": "783f66a41b5ed3cdf0d489822c13f4cfeacb6067be832a86e73293e80f63a2e9"
+    },
+    "trivy-raw.json": {
+      "bytes": 1124602,
+      "sha256": "555947ccd68a6b083beb9853e3ada7e308322de54424cd7a152553ec6f72a08e"
+    }
+  },
+  "kind": "original_pnpm_distribution_security_and_physical_evidence",
+  "native_ready": false,
+  "source_run": "47595542952",
+  "source_sha": "0a8b4f30152768888489540d3292d18135fb7db3"
+}
