@@ -1,0 +1,1691 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a2492b-e39c-7da3-a14e-94d8103eb27e",
+  "CreatedAt": "2026-12-06T02:25:42.812895667Z",
+  "ArtifactName": "/component",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "Node.js",
+      "Class": "lang-pkgs",
+      "Type": "node-pkg",
+      "Packages": [
+        {
+          "ID": "@isaacs/cliui@8.0.2",
+          "Name": "@isaacs/cliui",
+          "Identifier": {
+            "PURL": "pkg:npm/%40isaacs/cliui@8.0.2",
+            "UID": "ee249f63fed80868"
+          },
+          "Version": "8.0.2",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/@isaacs/cliui/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "@isaacs/fs-minipass@4.0.1",
+          "Name": "@isaacs/fs-minipass",
+          "Identifier": {
+            "PURL": "pkg:npm/%40isaacs/fs-minipass@4.0.1",
+            "UID": "16d268238038be89"
+          },
+          "Version": "4.0.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/@isaacs/fs-minipass/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "@npmcli/agent@3.0.0",
+          "Name": "@npmcli/agent",
+          "Identifier": {
+            "PURL": "pkg:npm/%40npmcli/agent@3.0.0",
+            "UID": "62d3a1ba6369ac0f"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/@npmcli/agent/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "@npmcli/fs@4.0.0",
+          "Name": "@npmcli/fs",
+          "Identifier": {
+            "PURL": "pkg:npm/%40npmcli/fs@4.0.0",
+            "UID": "5b13056cb897d126"
+          },
+          "Version": "4.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/@npmcli/fs/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "@pkgjs/parseargs@0.11.0",
+          "Name": "@pkgjs/parseargs",
+          "Identifier": {
+            "PURL": "pkg:npm/%40pkgjs/parseargs@0.11.0",
+            "UID": "5d76e260cd1b2f2"
+          },
+          "Version": "0.11.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/@pkgjs/parseargs/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "abbrev@3.0.1",
+          "Name": "abbrev",
+          "Identifier": {
+            "PURL": "pkg:npm/abbrev@3.0.1",
+            "UID": "d389525e149573ac"
+          },
+          "Version": "3.0.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/abbrev/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "agent-base@7.1.4",
+          "Name": "agent-base",
+          "Identifier": {
+            "PURL": "pkg:npm/agent-base@7.1.4",
+            "UID": "cafdbbe8362e7e53"
+          },
+          "Version": "7.1.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/agent-base/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ansi-regex@5.0.1",
+          "Name": "ansi-regex",
+          "Identifier": {
+            "PURL": "pkg:npm/ansi-regex@5.0.1",
+            "UID": "c32673b608638e27"
+          },
+          "Version": "5.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/string-width-cjs/node_modules/ansi-regex/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ansi-regex@5.0.1",
+          "Name": "ansi-regex",
+          "Identifier": {
+            "PURL": "pkg:npm/ansi-regex@5.0.1",
+            "UID": "6134147ed5e6001c"
+          },
+          "Version": "5.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/strip-ansi-cjs/node_modules/ansi-regex/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ansi-regex@5.0.1",
+          "Name": "ansi-regex",
+          "Identifier": {
+            "PURL": "pkg:npm/ansi-regex@5.0.1",
+            "UID": "e38e364d2ffccde"
+          },
+          "Version": "5.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/wrap-ansi-cjs/node_modules/ansi-regex/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ansi-regex@6.4.0",
+          "Name": "ansi-regex",
+          "Identifier": {
+            "PURL": "pkg:npm/ansi-regex@6.4.0",
+            "UID": "a4e845fd4407376e"
+          },
+          "Version": "6.4.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/ansi-regex/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ansi-styles@4.3.0",
+          "Name": "ansi-styles",
+          "Identifier": {
+            "PURL": "pkg:npm/ansi-styles@4.3.0",
+            "UID": "5146b2d7f968459"
+          },
+          "Version": "4.3.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/wrap-ansi-cjs/node_modules/ansi-styles/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ansi-styles@6.2.3",
+          "Name": "ansi-styles",
+          "Identifier": {
+            "PURL": "pkg:npm/ansi-styles@6.2.3",
+            "UID": "941f7e3aa1af901d"
+          },
+          "Version": "6.2.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/ansi-styles/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "balanced-match@1.0.2",
+          "Name": "balanced-match",
+          "Identifier": {
+            "PURL": "pkg:npm/balanced-match@1.0.2",
+            "UID": "9ba699d257269022"
+          },
+          "Version": "1.0.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/balanced-match/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "brace-expansion@2.1.7",
+          "Name": "brace-expansion",
+          "Identifier": {
+            "PURL": "pkg:npm/brace-expansion@2.1.7",
+            "UID": "e6ed36253ab7ddac"
+          },
+          "Version": "2.1.7",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/brace-expansion/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "cacache@19.0.1",
+          "Name": "cacache",
+          "Identifier": {
+            "PURL": "pkg:npm/cacache@19.0.1",
+            "UID": "96b3bd1c05c9d700"
+          },
+          "Version": "19.0.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/cacache/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "chownr@3.0.0",
+          "Name": "chownr",
+          "Identifier": {
+            "PURL": "pkg:npm/chownr@3.0.0",
+            "UID": "d516eef481c0c8bd"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "BlueOak-1.0.0"
+          ],
+          "FilePath": "dist/node_modules/chownr/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "color-convert@2.0.1",
+          "Name": "color-convert",
+          "Identifier": {
+            "PURL": "pkg:npm/color-convert@2.0.1",
+            "UID": "ac1bd1c547fd8031"
+          },
+          "Version": "2.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/color-convert/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "color-name@1.1.4",
+          "Name": "color-name",
+          "Identifier": {
+            "PURL": "pkg:npm/color-name@1.1.4",
+            "UID": "437d9f493845f65e"
+          },
+          "Version": "1.1.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/color-name/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "content-type@2.1.0",
+          "Name": "content-type",
+          "Identifier": {
+            "PURL": "pkg:npm/content-type@2.1.0",
+            "UID": "4d7c32fd703479ef"
+          },
+          "Version": "2.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/content-type/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "cross-spawn@7.1.0",
+          "Name": "cross-spawn",
+          "Identifier": {
+            "PURL": "pkg:npm/cross-spawn@7.1.0",
+            "UID": "4c1971aa9f86bca0"
+          },
+          "Version": "7.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/cross-spawn/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "debug@4.4.3",
+          "Name": "debug",
+          "Identifier": {
+            "PURL": "pkg:npm/debug@4.4.3",
+            "UID": "70dd874e8069c130"
+          },
+          "Version": "4.4.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/debug/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "eastasianwidth@0.2.0",
+          "Name": "eastasianwidth",
+          "Identifier": {
+            "PURL": "pkg:npm/eastasianwidth@0.2.0",
+            "UID": "289d52c993d20419"
+          },
+          "Version": "0.2.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/eastasianwidth/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "emoji-regex@8.0.0",
+          "Name": "emoji-regex",
+          "Identifier": {
+            "PURL": "pkg:npm/emoji-regex@8.0.0",
+            "UID": "49f370b132cd5625"
+          },
+          "Version": "8.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/string-width-cjs/node_modules/emoji-regex/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "emoji-regex@8.0.0",
+          "Name": "emoji-regex",
+          "Identifier": {
+            "PURL": "pkg:npm/emoji-regex@8.0.0",
+            "UID": "47aa037c7877019a"
+          },
+          "Version": "8.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/wrap-ansi-cjs/node_modules/emoji-regex/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "emoji-regex@9.2.2",
+          "Name": "emoji-regex",
+          "Identifier": {
+            "PURL": "pkg:npm/emoji-regex@9.2.2",
+            "UID": "76331c90d7f9a0b4"
+          },
+          "Version": "9.2.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/emoji-regex/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "encoding@0.1.14",
+          "Name": "encoding",
+          "Identifier": {
+            "PURL": "pkg:npm/encoding@0.1.14",
+            "UID": "26080a97673b55e3"
+          },
+          "Version": "0.1.14",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/encoding/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "env-paths@2.2.1",
+          "Name": "env-paths",
+          "Identifier": {
+            "PURL": "pkg:npm/env-paths@2.2.1",
+            "UID": "245542767902ee35"
+          },
+          "Version": "2.2.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/env-paths/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "err-code@2.0.3",
+          "Name": "err-code",
+          "Identifier": {
+            "PURL": "pkg:npm/err-code@2.0.3",
+            "UID": "380ebc98410effcd"
+          },
+          "Version": "2.0.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/err-code/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "exponential-backoff@3.1.3",
+          "Name": "exponential-backoff",
+          "Identifier": {
+            "PURL": "pkg:npm/exponential-backoff@3.1.3",
+            "UID": "328e0464a6df8f72"
+          },
+          "Version": "3.1.3",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "FilePath": "dist/node_modules/exponential-backoff/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "fdir@6.5.0",
+          "Name": "fdir",
+          "Identifier": {
+            "PURL": "pkg:npm/fdir@6.5.0",
+            "UID": "b4aaaaca79789bbf"
+          },
+          "Version": "6.5.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/fdir/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "foreground-child@3.3.1",
+          "Name": "foreground-child",
+          "Identifier": {
+            "PURL": "pkg:npm/foreground-child@3.3.1",
+            "UID": "71033c3bd680a94a"
+          },
+          "Version": "3.3.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/foreground-child/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "fs-minipass@3.0.3",
+          "Name": "fs-minipass",
+          "Identifier": {
+            "PURL": "pkg:npm/fs-minipass@3.0.3",
+            "UID": "789c152ab4136e2"
+          },
+          "Version": "3.0.3",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/fs-minipass/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "glob@10.5.0",
+          "Name": "glob",
+          "Identifier": {
+            "PURL": "pkg:npm/glob@10.5.0",
+            "UID": "3078af4e2f7e39b0"
+          },
+          "Version": "10.5.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/glob/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "graceful-fs@4.2.11",
+          "Name": "graceful-fs",
+          "Identifier": {
+            "PURL": "pkg:npm/graceful-fs@4.2.11",
+            "UID": "3bc78129810633c7"
+          },
+          "Version": "4.2.11",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/graceful-fs/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "http-cache-semantics@4.3.0",
+          "Name": "http-cache-semantics",
+          "Identifier": {
+            "PURL": "pkg:npm/http-cache-semantics@4.3.0",
+            "UID": "4b54d9842e8a9ae7"
+          },
+          "Version": "4.3.0",
+          "Licenses": [
+            "BSD-2-Clause"
+          ],
+          "FilePath": "dist/node_modules/http-cache-semantics/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "http-proxy-agent@7.0.2",
+          "Name": "http-proxy-agent",
+          "Identifier": {
+            "PURL": "pkg:npm/http-proxy-agent@7.0.2",
+            "UID": "e1ae1d0aba396ce2"
+          },
+          "Version": "7.0.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/http-proxy-agent/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "https-proxy-agent@7.0.6",
+          "Name": "https-proxy-agent",
+          "Identifier": {
+            "PURL": "pkg:npm/https-proxy-agent@7.0.6",
+            "UID": "7b667a3850c85263"
+          },
+          "Version": "7.0.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/https-proxy-agent/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "iconv-lite@0.7.3",
+          "Name": "iconv-lite",
+          "Identifier": {
+            "PURL": "pkg:npm/iconv-lite@0.7.3",
+            "UID": "3e946bf59d68fc3f"
+          },
+          "Version": "0.7.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/iconv-lite/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "imurmurhash@0.1.4",
+          "Name": "imurmurhash",
+          "Identifier": {
+            "PURL": "pkg:npm/imurmurhash@0.1.4",
+            "UID": "1394c9ab963c17b1"
+          },
+          "Version": "0.1.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/imurmurhash/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ip-address@10.7.4",
+          "Name": "ip-address",
+          "Identifier": {
+            "PURL": "pkg:npm/ip-address@10.7.4",
+            "UID": "dae67a3465f3f053"
+          },
+          "Version": "10.7.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/ip-address/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "is-fullwidth-code-point@3.0.0",
+          "Name": "is-fullwidth-code-point",
+          "Identifier": {
+            "PURL": "pkg:npm/is-fullwidth-code-point@3.0.0",
+            "UID": "91235964a40254ed"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/is-fullwidth-code-point/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "isexe@2.0.0",
+          "Name": "isexe",
+          "Identifier": {
+            "PURL": "pkg:npm/isexe@2.0.0",
+            "UID": "cf25e3b0b0c62e51"
+          },
+          "Version": "2.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/isexe/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "isexe@3.1.5",
+          "Name": "isexe",
+          "Identifier": {
+            "PURL": "pkg:npm/isexe@3.1.5",
+            "UID": "241bae3f048f60a6"
+          },
+          "Version": "3.1.5",
+          "Licenses": [
+            "BlueOak-1.0.0"
+          ],
+          "FilePath": "dist/node_modules/node-gyp/node_modules/isexe/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "jackspeak@3.4.3",
+          "Name": "jackspeak",
+          "Identifier": {
+            "PURL": "pkg:npm/jackspeak@3.4.3",
+            "UID": "3708fed868103ba5"
+          },
+          "Version": "3.4.3",
+          "Licenses": [
+            "BlueOak-1.0.0"
+          ],
+          "FilePath": "dist/node_modules/jackspeak/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "lru-cache@10.4.3",
+          "Name": "lru-cache",
+          "Identifier": {
+            "PURL": "pkg:npm/lru-cache@10.4.3",
+            "UID": "aaa02a24657ee18c"
+          },
+          "Version": "10.4.3",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/lru-cache/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "make-fetch-happen@14.0.3",
+          "Name": "make-fetch-happen",
+          "Identifier": {
+            "PURL": "pkg:npm/make-fetch-happen@14.0.3",
+            "UID": "56f70dcfe97eb8e4"
+          },
+          "Version": "14.0.3",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/make-fetch-happen/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minimatch@9.0.9",
+          "Name": "minimatch",
+          "Identifier": {
+            "PURL": "pkg:npm/minimatch@9.0.9",
+            "UID": "2e4bf26ba0d90378"
+          },
+          "Version": "9.0.9",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/minimatch/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass@3.3.6",
+          "Name": "minipass",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass@3.3.6",
+            "UID": "a81e96ddebea4257"
+          },
+          "Version": "3.3.6",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/minipass-flush/node_modules/minipass/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass@3.3.6",
+          "Name": "minipass",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass@3.3.6",
+            "UID": "2bed82815b7afabf"
+          },
+          "Version": "3.3.6",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/minipass-pipeline/node_modules/minipass/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass@3.3.6",
+          "Name": "minipass",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass@3.3.6",
+            "UID": "c952061e3ed3be7c"
+          },
+          "Version": "3.3.6",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/minipass-sized/node_modules/minipass/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass@7.1.3",
+          "Name": "minipass",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass@7.1.3",
+            "UID": "9d26b3db129f8549"
+          },
+          "Version": "7.1.3",
+          "Licenses": [
+            "BlueOak-1.0.0"
+          ],
+          "FilePath": "dist/node_modules/minipass/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass-collect@2.0.1",
+          "Name": "minipass-collect",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass-collect@2.0.1",
+            "UID": "bc4df9cd83628374"
+          },
+          "Version": "2.0.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/minipass-collect/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass-fetch@4.0.1",
+          "Name": "minipass-fetch",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass-fetch@4.0.1",
+            "UID": "588d7165beb7500e"
+          },
+          "Version": "4.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/minipass-fetch/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass-flush@1.0.7",
+          "Name": "minipass-flush",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass-flush@1.0.7",
+            "UID": "a7ae29d80094130c"
+          },
+          "Version": "1.0.7",
+          "Licenses": [
+            "BlueOak-1.0.0"
+          ],
+          "FilePath": "dist/node_modules/minipass-flush/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass-pipeline@1.2.4",
+          "Name": "minipass-pipeline",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass-pipeline@1.2.4",
+            "UID": "ffa1b3ea78c58450"
+          },
+          "Version": "1.2.4",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/minipass-pipeline/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minipass-sized@1.0.3",
+          "Name": "minipass-sized",
+          "Identifier": {
+            "PURL": "pkg:npm/minipass-sized@1.0.3",
+            "UID": "e1e11beaa2a53832"
+          },
+          "Version": "1.0.3",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/minipass-sized/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "minizlib@3.1.0",
+          "Name": "minizlib",
+          "Identifier": {
+            "PURL": "pkg:npm/minizlib@3.1.0",
+            "UID": "7bb94afe9561ffd2"
+          },
+          "Version": "3.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/minizlib/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ms@2.1.3",
+          "Name": "ms",
+          "Identifier": {
+            "PURL": "pkg:npm/ms@2.1.3",
+            "UID": "15035179b51cdf06"
+          },
+          "Version": "2.1.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/ms/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "negotiator@1.1.0",
+          "Name": "negotiator",
+          "Identifier": {
+            "PURL": "pkg:npm/negotiator@1.1.0",
+            "UID": "b3fcdc25ec4532c3"
+          },
+          "Version": "1.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/negotiator/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "node-gyp@11.5.0",
+          "Name": "node-gyp",
+          "Identifier": {
+            "PURL": "pkg:npm/node-gyp@11.5.0",
+            "UID": "9b8c43ddf0a743c5"
+          },
+          "Version": "11.5.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/node-gyp/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "nopt@8.1.0",
+          "Name": "nopt",
+          "Identifier": {
+            "PURL": "pkg:npm/nopt@8.1.0",
+            "UID": "85d004689de02f32"
+          },
+          "Version": "8.1.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/nopt/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "p-map@7.1.1",
+          "Name": "p-map",
+          "Identifier": {
+            "PURL": "pkg:npm/p-map@7.1.1",
+            "UID": "86138b87c55342c"
+          },
+          "Version": "7.1.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/p-map/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "package-json-from-dist@1.0.1",
+          "Name": "package-json-from-dist",
+          "Identifier": {
+            "PURL": "pkg:npm/package-json-from-dist@1.0.1",
+            "UID": "60c09ad90dbf6130"
+          },
+          "Version": "1.0.1",
+          "Licenses": [
+            "BlueOak-1.0.0"
+          ],
+          "FilePath": "dist/node_modules/package-json-from-dist/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "path-key@3.1.1",
+          "Name": "path-key",
+          "Identifier": {
+            "PURL": "pkg:npm/path-key@3.1.1",
+            "UID": "25c3a4ab6c0b080"
+          },
+          "Version": "3.1.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/path-key/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "path-scurry@1.11.1",
+          "Name": "path-scurry",
+          "Identifier": {
+            "PURL": "pkg:npm/path-scurry@1.11.1",
+            "UID": "4d59ba3e0f7235dd"
+          },
+          "Version": "1.11.1",
+          "Licenses": [
+            "BlueOak-1.0.0"
+          ],
+          "FilePath": "dist/node_modules/path-scurry/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "picomatch@4.0.7",
+          "Name": "picomatch",
+          "Identifier": {
+            "PURL": "pkg:npm/picomatch@4.0.7",
+            "UID": "a8379a34dce265f1"
+          },
+          "Version": "4.0.7",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/picomatch/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "pnpm@10.34.9",
+          "Name": "pnpm",
+          "Identifier": {
+            "PURL": "pkg:npm/pnpm@10.34.9",
+            "UID": "7d1319fae198d033"
+          },
+          "Version": "10.34.9",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "proc-log@5.0.0",
+          "Name": "proc-log",
+          "Identifier": {
+            "PURL": "pkg:npm/proc-log@5.0.0",
+            "UID": "d6d03cca51b3289a"
+          },
+          "Version": "5.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/proc-log/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "promise-retry@2.0.1",
+          "Name": "promise-retry",
+          "Identifier": {
+            "PURL": "pkg:npm/promise-retry@2.0.1",
+            "UID": "f2c8985bea2992b9"
+          },
+          "Version": "2.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/promise-retry/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "retry@0.12.0",
+          "Name": "retry",
+          "Identifier": {
+            "PURL": "pkg:npm/retry@0.12.0",
+            "UID": "25565c1143e38e79"
+          },
+          "Version": "0.12.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/retry/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "safer-buffer@2.1.2",
+          "Name": "safer-buffer",
+          "Identifier": {
+            "PURL": "pkg:npm/safer-buffer@2.1.2",
+            "UID": "f91df64e8a886ff7"
+          },
+          "Version": "2.1.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/safer-buffer/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "semver@7.8.5",
+          "Name": "semver",
+          "Identifier": {
+            "PURL": "pkg:npm/semver@7.8.5",
+            "UID": "903d9ab3d6ec1be9"
+          },
+          "Version": "7.8.5",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/semver/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "shebang-command@2.0.0",
+          "Name": "shebang-command",
+          "Identifier": {
+            "PURL": "pkg:npm/shebang-command@2.0.0",
+            "UID": "be43ff60abeab4d5"
+          },
+          "Version": "2.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/shebang-command/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "shebang-regex@3.0.0",
+          "Name": "shebang-regex",
+          "Identifier": {
+            "PURL": "pkg:npm/shebang-regex@3.0.0",
+            "UID": "5cffe76e0de4466f"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/shebang-regex/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "signal-exit@4.1.0",
+          "Name": "signal-exit",
+          "Identifier": {
+            "PURL": "pkg:npm/signal-exit@4.1.0",
+            "UID": "2d081cbfdff241da"
+          },
+          "Version": "4.1.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/signal-exit/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "smart-buffer@4.2.0",
+          "Name": "smart-buffer",
+          "Identifier": {
+            "PURL": "pkg:npm/smart-buffer@4.2.0",
+            "UID": "1852c4e160b0ea9e"
+          },
+          "Version": "4.2.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/smart-buffer/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "socks@2.8.10",
+          "Name": "socks",
+          "Identifier": {
+            "PURL": "pkg:npm/socks@2.8.10",
+            "UID": "89ac81fa4f12919a"
+          },
+          "Version": "2.8.10",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/socks/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "socks-proxy-agent@8.0.5",
+          "Name": "socks-proxy-agent",
+          "Identifier": {
+            "PURL": "pkg:npm/socks-proxy-agent@8.0.5",
+            "UID": "ddbae0579e9e588e"
+          },
+          "Version": "8.0.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/socks-proxy-agent/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "ssri@12.0.0",
+          "Name": "ssri",
+          "Identifier": {
+            "PURL": "pkg:npm/ssri@12.0.0",
+            "UID": "f56540248925f352"
+          },
+          "Version": "12.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/ssri/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "string-width@4.2.3",
+          "Name": "string-width",
+          "Identifier": {
+            "PURL": "pkg:npm/string-width@4.2.3",
+            "UID": "50e974071c89ec32"
+          },
+          "Version": "4.2.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/string-width-cjs/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "string-width@4.2.3",
+          "Name": "string-width",
+          "Identifier": {
+            "PURL": "pkg:npm/string-width@4.2.3",
+            "UID": "3eed3384772ac9d1"
+          },
+          "Version": "4.2.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/wrap-ansi-cjs/node_modules/string-width/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "string-width@5.1.2",
+          "Name": "string-width",
+          "Identifier": {
+            "PURL": "pkg:npm/string-width@5.1.2",
+            "UID": "df57eab08d22116b"
+          },
+          "Version": "5.1.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/string-width/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "strip-ansi@6.0.1",
+          "Name": "strip-ansi",
+          "Identifier": {
+            "PURL": "pkg:npm/strip-ansi@6.0.1",
+            "UID": "cbd57fab1d63541f"
+          },
+          "Version": "6.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/string-width-cjs/node_modules/strip-ansi/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "strip-ansi@6.0.1",
+          "Name": "strip-ansi",
+          "Identifier": {
+            "PURL": "pkg:npm/strip-ansi@6.0.1",
+            "UID": "5abda532cea7a46d"
+          },
+          "Version": "6.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/strip-ansi-cjs/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "strip-ansi@6.0.1",
+          "Name": "strip-ansi",
+          "Identifier": {
+            "PURL": "pkg:npm/strip-ansi@6.0.1",
+            "UID": "e62f2d30c8b9fcf1"
+          },
+          "Version": "6.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/wrap-ansi-cjs/node_modules/strip-ansi/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "strip-ansi@7.2.0",
+          "Name": "strip-ansi",
+          "Identifier": {
+            "PURL": "pkg:npm/strip-ansi@7.2.0",
+            "UID": "fa68d4d8b1302b21"
+          },
+          "Version": "7.2.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/strip-ansi/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "tar@8.1.3",
+          "Name": "tar",
+          "Identifier": {
+            "PURL": "pkg:npm/tar@8.1.3",
+            "UID": "5b77db1c1cda43e3"
+          },
+          "Version": "8.1.3",
+          "Licenses": [
+            "BlueOak-1.0.0"
+          ],
+          "FilePath": "dist/node_modules/tar/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "tinyglobby@0.2.17",
+          "Name": "tinyglobby",
+          "Identifier": {
+            "PURL": "pkg:npm/tinyglobby@0.2.17",
+            "UID": "e9cb6aadf6119723"
+          },
+          "Version": "0.2.17",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/tinyglobby/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "unique-filename@4.0.0",
+          "Name": "unique-filename",
+          "Identifier": {
+            "PURL": "pkg:npm/unique-filename@4.0.0",
+            "UID": "4fcbc947d7435372"
+          },
+          "Version": "4.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/unique-filename/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "unique-slug@5.0.0",
+          "Name": "unique-slug",
+          "Identifier": {
+            "PURL": "pkg:npm/unique-slug@5.0.0",
+            "UID": "f930b82832d416f7"
+          },
+          "Version": "5.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/unique-slug/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "v8-compile-cache@2.4.0",
+          "Name": "v8-compile-cache",
+          "Identifier": {
+            "PURL": "pkg:npm/v8-compile-cache@2.4.0",
+            "UID": "9e6a4e6557fc4f49"
+          },
+          "Version": "2.4.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/v8-compile-cache/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "which@2.0.2",
+          "Name": "which",
+          "Identifier": {
+            "PURL": "pkg:npm/which@2.0.2",
+            "UID": "b7f1afabcb0316d9"
+          },
+          "Version": "2.0.2",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/which/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "which@5.0.0",
+          "Name": "which",
+          "Identifier": {
+            "PURL": "pkg:npm/which@5.0.0",
+            "UID": "d25b76172e7ae27f"
+          },
+          "Version": "5.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/node-gyp/node_modules/which/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "wrap-ansi@7.0.0",
+          "Name": "wrap-ansi",
+          "Identifier": {
+            "PURL": "pkg:npm/wrap-ansi@7.0.0",
+            "UID": "56027510b3832e9a"
+          },
+          "Version": "7.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/wrap-ansi-cjs/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "wrap-ansi@8.1.0",
+          "Name": "wrap-ansi",
+          "Identifier": {
+            "PURL": "pkg:npm/wrap-ansi@8.1.0",
+            "UID": "2b008e1bcf69df52"
+          },
+          "Version": "8.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "FilePath": "dist/node_modules/wrap-ansi/package.json",
+          "AnalyzedBy": "node-pkg"
+        },
+        {
+          "ID": "yallist@4.0.0",
+          "Name": "yallist",
+          "Identifier": {
+            "PURL": "pkg:npm/yallist@4.0.0",
+            "UID": "8044d565e04bdf66"
+          },
+          "Version": "4.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "FilePath": "dist/node_modules/yallist/package.json",
+          "AnalyzedBy": "node-pkg"
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-137197",
+          "VendorIDs": [
+            "GHSA-w3gc-668g-rf8f"
+          ],
+          "PkgID": "cross-spawn@7.1.0",
+          "PkgName": "cross-spawn",
+          "PkgPath": "dist/node_modules/cross-spawn/package.json",
+          "PkgIdentifier": {
+            "PURL": "pkg:npm/cross-spawn@7.1.0",
+            "UID": "4c1971aa9f86bca0"
+          },
+          "InstalledVersion": "7.1.0",
+          "FixedVersion": "7.1.1, 6.0.8",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-137197",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory npm",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+          },
+          "Fingerprint": "sha256:2ff63f8745a52e69cabdf8cfdc25d3560b416113833beef350af8d47ff171d29",
+          "Title": "cross-spawn: Command injection on Windows when the command is not a plain program name or path",
+          "Description": "cross-spawn is a cross-platform solution for Node.js spawn and spawnSync. Prior to 6.0.8 and 7.1.1, applications running on Windows that pass untrusted arguments can be vulnerable when a command sent through cmd.exe is not written as a plain program name or path. Commands containing quotes, command-name delimiters, trailing whitespace, or a child-specific PATHEXT could cause cross-spawn to miss that cmd.exe would resolve a batch file. The arguments were then escaped as though the target were a regular program, allowing command metacharacters in an argument to be interpreted by cmd.exe and execute arbitrary commands. Applications are affected only when they use one of these command forms and pass untrusted input as arguments. This issue is fixed in versions 6.0.8 and 7.1.1.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-78"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+              "V3Score": 8.1
+            }
+          },
+          "References": [
+            "https://github.com/moxystudio/node-cross-spawn",
+            "https://github.com/moxystudio/node-cross-spawn/commit/4a15965b05415e9f817315206771b25558804b16",
+            "https://github.com/moxystudio/node-cross-spawn/commit/d0ead352a7380492cbb0f6548fa86f19448323c9",
+            "https://github.com/moxystudio/node-cross-spawn/pull/196",
+            "https://github.com/moxystudio/node-cross-spawn/pull/197",
+            "https://github.com/moxystudio/node-cross-spawn/releases/tag/v6.0.8",
+            "https://github.com/moxystudio/node-cross-spawn/releases/tag/v7.1.1",
+            "https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-w3gc-668g-rf8f",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-137197"
+          ],
+          "PublishedDate": "2026-11-30T21:17:25.223Z",
+          "LastModifiedDate": "2026-12-01T14:18:13.147Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-118773",
+          "VendorIDs": [
+            "GHSA-3g3m-2fjr-6pw4"
+          ],
+          "PkgID": "glob@10.5.0",
+          "PkgName": "glob",
+          "PkgPath": "dist/node_modules/glob/package.json",
+          "PkgIdentifier": {
+            "PURL": "pkg:npm/glob@10.5.0",
+            "UID": "3078af4e2f7e39b0"
+          },
+          "InstalledVersion": "10.5.0",
+          "FixedVersion": "14.0.2, 13.0.7",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-118773",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory npm",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+          },
+          "Fingerprint": "sha256:4ac8ce36c82d0e6903d0eaa9eb8696fb737ddbbd694af0a3fd289197166cee8a",
+          "Title": "glob: glob: Denial of Service (DoS) via incomplete traversal cancellation",
+          "Description": "Glob matches files using patterns the shell uses. From 9.0.0 until 14.0.2, abort branches in src/walker.ts, including GlobUtil.walkCB(), GlobUtil.walkCB2(), GlobUtil.walkCBSync(), and GlobUtil.walkCB2Sync(), invoke the callbacks without returning. After AbortSignal or AbortSignal.timeout() rejects or emits an error, execution can continue into processor.processPatterns(), readdirCB(), and recursive traversal. The issue affects glob() and globStream() when applications expose attacker-influenced patterns or directory trees and rely on cancellation as a traversal budget. Repeated timed-out requests can stack background filesystem operations and CPU work, degrading worker throughput or service availability; no confidentiality or integrity impact was observed. This issue is fixed in 14.0.2.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-400"
+          ],
+          "VendorSeverity": {
+            "alma": 3,
+            "ghsa": 2,
+            "oracle-oval": 3,
+            "redhat": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+              "V40Score": 6.3
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+              "V3Score": 5.3
+            }
+          },
+          "References": [
+            "https://access.redhat.com/errata/RHSA-2026:104740",
+            "https://access.redhat.com/security/cve/CVE-2026-118773",
+            "https://bugzilla.redhat.com/2563653",
+            "https://bugzilla.redhat.com/2568222",
+            "https://bugzilla.redhat.com/2571831",
+            "https://bugzilla.redhat.com/2571836",
+            "https://bugzilla.redhat.com/2571844",
+            "https://bugzilla.redhat.com/2571847",
+            "https://errata.almalinux.org/10/ALSA-2026-104740.html",
+            "https://github.com/isaacs/node-glob",
+            "https://github.com/isaacs/node-glob/commit/4682e8c9babee1b385202ede36389634e12076d7",
+            "https://github.com/isaacs/node-glob/commit/d94a8c8d0a89b89436d9612ebea6f9995104e05e",
+            "https://github.com/isaacs/node-glob/issues/664",
+            "https://github.com/isaacs/node-glob/releases/tag/v14.0.2",
+            "https://github.com/isaacs/node-glob/security/advisories/GHSA-3g3m-2fjr-6pw4",
+            "https://linux.oracle.com/cve/CVE-2026-118773.html",
+            "https://linux.oracle.com/errata/ELSA-2026-104740.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-118773",
+            "https://www.cve.org/CVERecord?id=CVE-2026-118773"
+          ],
+          "PublishedDate": "2026-10-29T19:17:19.72Z",
+          "LastModifiedDate": "2026-10-30T19:37:07.073Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-144291",
+          "VendorIDs": [
+            "GHSA-c6wh-w8c3-cv3g"
+          ],
+          "PkgID": "glob@10.5.0",
+          "PkgName": "glob",
+          "PkgPath": "dist/node_modules/glob/package.json",
+          "PkgIdentifier": {
+            "PURL": "pkg:npm/glob@10.5.0",
+            "UID": "3078af4e2f7e39b0"
+          },
+          "InstalledVersion": "10.5.0",
+          "FixedVersion": "14.0.6",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-144291",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory npm",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+          },
+          "Fingerprint": "sha256:5b09f4eeeecaba625214e91c563d05106ca2459af4683e9d19d72afe7b5d46ed",
+          "Title": "Glob matches files using patterns the shell uses. Prior to 14.0.6, the ...",
+          "Description": "Glob matches files using patterns the shell uses. Prior to 14.0.6, the glob ignore option composes absolute ignore patterns by inserting an escaped root/cwd path into a new glob string in src/ignore.ts, but the escape operation does not preserve braces as literal characters. When an affected application uses an absolute ignore rule and processes a brace-containing root/cwd path, the path is brace-expanded during re-parsing, the ignore matcher no longer matches the real literal path, and files intended to be excluded can be returned to the caller. This issue is fixed in version 14.0.6.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-20",
+            "CWE-693"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V40Vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+              "V40Score": 6.3
+            }
+          },
+          "References": [
+            "https://github.com/isaacs/node-glob",
+            "https://github.com/isaacs/node-glob/commit/17cb20749bc65a64ec44d40de2736cc587564866",
+            "https://github.com/isaacs/node-glob/releases/tag/v14.0.6",
+            "https://github.com/isaacs/node-glob/security/advisories/GHSA-c6wh-w8c3-cv3g",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-144291"
+          ],
+          "PublishedDate": "2026-12-03T17:18:11.64Z",
+          "LastModifiedDate": "2026-12-03T21:18:09.103Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-118764",
+          "VendorIDs": [
+            "GHSA-g3hv-75wg-m249"
+          ],
+          "PkgID": "minimatch@9.0.9",
+          "PkgName": "minimatch",
+          "PkgPath": "dist/node_modules/minimatch/package.json",
+          "PkgIdentifier": {
+            "PURL": "pkg:npm/minimatch@9.0.9",
+            "UID": "2e4bf26ba0d90378"
+          },
+          "InstalledVersion": "9.0.9",
+          "FixedVersion": "11.0.1",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-118764",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory npm",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+          },
+          "Fingerprint": "sha256:ac90463b191c9a7f6da624fe538e987183638352257337df233dbbb046226e86",
+          "Title": "minimatch: minimatch: Denial of Service via crafted glob pattern expansion",
+          "Description": "minimatch is a minimal matching utility for converting glob expressions into JavaScript RegExp objects. Starting in 7.0.0 and prior to 11.0.1, src/index.ts implements firstPhasePreProcess() so that, at optimizationLevel 2 or higher, it repeatedly expands attacker-controlled **/.. pattern segments inside a fixpoint loop, allowing generated globParts entries to be processed and expanded again. secondPhasePreProcess() then compares the expanded entries pairwise, so a short malicious glob can cause excessive CPU and memory consumption during pattern compilation. This issue is fixed in version 11.0.1.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-405"
+          ],
+          "VendorSeverity": {
+            "alma": 3,
+            "ghsa": 2,
+            "oracle-oval": 3,
+            "redhat": 2,
+            "rocky": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+              "V40Score": 6.9
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 5.9
+            }
+          },
+          "References": [
+            "https://access.redhat.com/errata/RHSA-2026:96226",
+            "https://access.redhat.com/security/cve/CVE-2026-118764",
+            "https://advisory.echohq.com/cve/CVE-2026-118764",
+            "https://bugzilla.redhat.com/2528759",
+            "https://bugzilla.redhat.com/2542700",
+            "https://bugzilla.redhat.com/2542707",
+            "https://bugzilla.redhat.com/2553656",
+            "https://bugzilla.redhat.com/2553677",
+            "https://bugzilla.redhat.com/2553678",
+            "https://bugzilla.redhat.com/2563607",
+            "https://bugzilla.redhat.com/2563953",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2528759",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2542700",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2542707",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2553656",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2553677",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2553678",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2563607",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2563953",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2563955",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2563978",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-102276",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-102278",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-109383",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-109869",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-118764",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-119373",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-119374",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-119379",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-19534",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-87018",
+            "https://errata.almalinux.org/9/ALSA-2026-96226.html",
+            "https://errata.rockylinux.org/RLSA-2026:96226",
+            "https://github.com/isaacs/minimatch",
+            "https://github.com/isaacs/minimatch/commit/297b6c1a01f2410b3ba1ebed14ba222d0c3c1033",
+            "https://github.com/isaacs/minimatch/commit/77a0f5c4b80bdc641c3c930a1d9edf5ad2db57f8",
+            "https://github.com/isaacs/minimatch/commit/fd0b3ab9cbc5bf1aff1c99f1f46e413c2b3340da",
+            "https://github.com/isaacs/minimatch/releases/tag/v11.0.1",
+            "https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249",
+            "https://linux.oracle.com/cve/CVE-2026-118764.html",
+            "https://linux.oracle.com/errata/ELSA-2026-96226.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-118764",
+            "https://www.cve.org/CVERecord?id=CVE-2026-118764"
+          ],
+          "PublishedDate": "2026-10-29T17:18:07.38Z",
+          "LastModifiedDate": "2026-11-03T17:17:59.437Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-140006",
+          "VendorIDs": [
+            "GHSA-c859-jr93-m5j4"
+          ],
+          "PkgID": "minimatch@9.0.9",
+          "PkgName": "minimatch",
+          "PkgPath": "dist/node_modules/minimatch/package.json",
+          "PkgIdentifier": {
+            "PURL": "pkg:npm/minimatch@9.0.9",
+            "UID": "2e4bf26ba0d90378"
+          },
+          "InstalledVersion": "9.0.9",
+          "FixedVersion": "11.0.8",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-140006",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory npm",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Anpm"
+          },
+          "Fingerprint": "sha256:c6da4255c8cf0ba9058cfb26085c93100d9975108ac3726b686c73f45f51da99",
+          "Title": "minimatch is a minimal matching utility for converting glob expression ...",
+          "Description": "minimatch is a minimal matching utility for converting glob expressions into JavaScript RegExp objects. From 7.4.0 until 11.0.8, minimatch.escape() can produce patterns that do not exclusively match the supplied literal input: leading ! can become negation, leading # can become a comment, braceExpand() can collapse an escaped backslash and reactivate a following magic character when an expanded brace group is present and the installed brace-expansion release has the affected behavior (2.x or 5.0.4 through 5.0.12), and windowsPathsNoEscape combined with magicalBraces can leave braces active. Applications that escape attacker-controlled text and then use the result as an authorization, filtering, or path-selection pattern may match unintended strings or fail to match the intended literal. This issue is fixed in version 11.0.8.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-116"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N",
+              "V3Score": 5.4
+            }
+          },
+          "References": [
+            "https://github.com/isaacs/minimatch",
+            "https://github.com/isaacs/minimatch/commit/784603e09641970d2ba2caf8c73a95d1015cc67d",
+            "https://github.com/isaacs/minimatch/security/advisories/GHSA-c859-jr93-m5j4",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-140006"
+          ],
+          "PublishedDate": "2026-11-30T22:17:30.267Z",
+          "LastModifiedDate": "2026-12-01T20:19:00.37Z"
+        }
+      ]
+    }
+  ]
+}
