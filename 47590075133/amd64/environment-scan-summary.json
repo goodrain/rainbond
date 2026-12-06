@@ -1,0 +1,1194 @@
+{
+  "applications_started_at_collection": false,
+  "architecture": "amd64",
+  "failed_roles": [
+    "builder",
+    "php_builder"
+  ],
+  "native_ready": false,
+  "roles": {
+    "builder": {
+      "error_type": "ValueError",
+      "evidence": [],
+      "failure_reason": "duplicate rootfs inventory path",
+      "state": "fail",
+      "strict_gate_passed": false
+    },
+    "buildkit": {
+      "evidence": [
+        {
+          "bytes": 370674,
+          "path": "environment-buildkit/trivy-raw.json",
+          "sha256": "9225e377709de304222e74b6dde6dda893cae2fc4f65226448afffdf62fe7bd4"
+        },
+        {
+          "bytes": 619,
+          "path": "environment-buildkit/unfiltered-classification.json",
+          "sha256": "c277f650db4ce503db9c72dd8ce913f8f6deb44a52aebe4fffaff93420774c3c"
+        }
+      ],
+      "state": "pass",
+      "unfiltered_evidence": {
+        "architecture": "amd64",
+        "child_digest": "sha256:765c61f178cf84ebf5b8b7401bda04d8ec389a5f1f2c0a2daa53f3876c4a5179",
+        "config_digest": "sha256:a6f47a33dd3303fd33961e640d2b70694b46566539b96e609bc96abf8c052204",
+        "image": "docker.io/rainbond/buildkit:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:eb3ce34bbc2202a04ddd88f9bdc933957ba4a768290249e2549f1a85c78c408e",
+        "kind": "unfiltered-evidence-only",
+        "native_ready": false,
+        "raw_file_sha256": "9225e377709de304222e74b6dde6dda893cae2fc4f65226448afffdf62fe7bd4",
+        "schema_version": 1,
+        "strict_gate_replaced": false,
+        "test_only": true
+      }
+    },
+    "php_builder": {
+      "error_type": "ValueError",
+      "evidence": [],
+      "failure_reason": "duplicate rootfs inventory path",
+      "state": "fail",
+      "strict_gate_passed": false
+    },
+    "php_run": {
+      "delta": {
+        "architecture": "amd64",
+        "base_assessment_sha256": "1155b85d02d6c0bda6a50d14e17fb0c3829d10c9b0e72847f61140143903c126",
+        "blocking": [],
+        "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+        "delta_assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+        "dispositions": [
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "db89d7587bbb4862c1bd1bcd74b86953bc9b1c3bc291b0605515b738e15ff324",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 1751,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "CRITICAL",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-139801"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "104c3d62a239d9949f3fbe7ca6b3ed52c35fa8f2d67154681d3ebb93d3d9ddc3",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 1775,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "CRITICAL",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99852"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "a5071c876391eeafbf22bcacb9230cce5c1dce34f9e07fadbc7f362ce1b88d29",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 1776,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "CRITICAL",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99890"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "2abc0997d4168cc42d52427a0eb52b463e01f8316245eaefe46db275906b64d7",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 1777,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "CRITICAL",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99896"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "e64418c1116d8ede46f52254ff553014a95a181c78d5a6bc0e9c8116beabbb20",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2029,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-139770"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "d20a1fe647f49243fbf7c09a6a935742d06749cfc23b172caf2c600ea8d8b395",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2030,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-139775"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "a136cec68e9d8181305d68bb660493b122a12d8d342473bd9ed8d77dcaafeff9",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2031,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-139782"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "8fc7b3a438f9fa051ae2204221a56be55f000ebcba60b5efcd7086049303377c",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2032,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-139788"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "03d5e5bf6f63175d5c6edb2b0bd169d63af523e2ed52edc42534864cecc02e5f",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2033,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-139792"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "598eb90194da8699bd68a4fe5fff1296ca82b5f631d505eeb8bb467b1e4dfbec",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2034,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-139795"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "194aea0afadcfb91302ddf88faf695f0bbf2b1baa04938a0bfd00309c5965c93",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2425,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99813"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "a01d8081d9a93fb20446953f222e485e8cbd72ee20f74da53783a00265a0683d",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2426,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99814"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "0399ef673a175abdbb3654b750d654be14cb91c841efde22617460db1d971dbb",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2427,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99815"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "db585f210ab161a48e7f3505b875f9137b2dfef218723257c23760a412b28223",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2428,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99816"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "f768622ab7b842b88dbef8414fcec3de35170d4916828402c6fc084c982bb3e5",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2429,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99819"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "07fb18adefafcacf8d9f53e5234f9580b010624b4dad7cb525d4b5db46210206",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2430,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99820"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "2297fd9a9d5829fbb816b4bb6a8453effc83fb6afc7ca4bc4de28a9fe3f9b152",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2431,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99822"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "fd6bbc96eef6d4aa30aad069bbe5e1f3eaa57e1d4ab21ca9f6cdb64b952ba0c8",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2432,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99835"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "8191245cece69cd96a042f1c9cd0e38b52da0b32e30247ee2638f8864bb363f0",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2433,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99854"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "64ab86db01d5b1905b4392d13cb2bcd359ecb298a32ccf11e2326651feffe6c7",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2434,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99857"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "7738f8e7d461a81fb89ff93576b9f7ae33c8992674b8415bb1c4a9f40e8b9e19",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2435,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99858"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "1f3eaa6e9bf202e49d41855533f82ab9c44d72df99143c0351691d84a87652ed",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2436,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99860"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "3860e4050fff565b82675feb1bd4780db6a8b1b47da0040459941f95fd6d2593",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2437,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99861"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "16e6e28c626f07682adbc1a326cae0fb396025766d43c275ee611067c0e81d8b",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2438,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99862"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "04d4c4bcb91f3e970ebbe99ed74c945f40474b057e4c44fe7a0d5507357dc916",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2439,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99863"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "434d0d796d7f1c13fb4ce62b0e1e8fb42f958caf3290e100270fceaa2c0ff4df",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2440,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99889"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "915d560276e1fc53bfeb32fb3d458705c282a835afed969d256cc5000333142d",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2441,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99891"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "8e615948e6034100fe54dee8899df1e25e56ee8cdb3c390d80d44b141cb731a7",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2442,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99894"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "7754ad366f0a5699801a5db065063f47b83dce49036b1d0f087f2f47e3b7dc87",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2443,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99895"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "232ad719afb0ae6233d6eb7d872ca402c2ebb9244d3398b2ef4f40d0968c791d",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2444,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99901"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "b25a091034fec92925e017090684f89b90bfd76921dc04730450f18aadd93134",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2445,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99902"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "a1bddd29a5111ae3b0321e4ab7c8c7fe5566fb6f61fe58d0938e5db717cb976b",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2446,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99915"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "fd0ef4946eb9a9d4fafc73631a77090b21173451395cb00cd5901a439897134e",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2447,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99943"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "bdaeac35916234458e3104055418cdb2ef2e8711484dc4f4c54a1b2b4e6834e2",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2448,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99950"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "a1bb6ffa28290f3ea7731d8bea05c41564b3d92bd9c6fa495d9e096ce6d4b175",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2449,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99957"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "8f2578c1adf35b7d916b95c1d544f8c35a88dfb279b335b554ba62683077dbd7",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2450,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99979"
+          },
+          {
+            "assessment_sha256": "472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef",
+            "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+            "cna_record_sha256": "fa74911d27db3f2f5e81d5012f4e4ba52d5d719991b6747e086022983d737ae0",
+            "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+            "finding_index": 2451,
+            "justification": "vulnerable_code_not_present",
+            "original_severity": "HIGH",
+            "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+            "result_index": 0,
+            "status": "not_affected",
+            "vulnerability": "CVE-2026-99990"
+          }
+        ],
+        "evidence_manifest_sha256": "2c01e6ba41d40f7cae1f3e98018de9c81ebe2a0d5a61282bab6c89e9f7fed897",
+        "header_inventory": {
+          "package_file_inventory_sha256": "820dbfab080d0e7a60047b703c4ada666ea7ca1b196ea54bb03051473961255e",
+          "package_list_sha256": "21fcb3cc559a045cd8a7635a9d23b882985db3aaed2ea39696a5ed53d2f7e37c",
+          "package_md5sums_sha256": "7299e0cd2b683a4ac73693ecbc7ed7f8662e537a7b62d55f4d569205469de9aa",
+          "package_section": {
+            "Architecture": "amd64",
+            "Package": "linux-libc-dev",
+            "Source": "linux",
+            "Status": "install ok installed",
+            "Version": "5.15.0-204.214"
+          }
+        },
+        "helper_sha256": "19b0aec148e8d1e23b6af7031991b4636617abf376265e6118d572c29588d557",
+        "image": "docker.io/rainbond/run-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f",
+        "jammy_kernel_delta": {
+          "architecture": "amd64",
+          "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+          "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+          "config_digest": "sha256:0dfce7df96daa9d80f497263f1df9f4e13d135fc25ced548adebb32fc8a6baba",
+          "converted": [
+            {
+              "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+              "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+              "finding_index": 2035,
+              "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+              "justification": "vulnerable_code_not_present",
+              "original_severity": "HIGH",
+              "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+              "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+              "result_index": 0,
+              "status": "not_affected",
+              "vulnerability": "CVE-2026-142790"
+            },
+            {
+              "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+              "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+              "finding_index": 2036,
+              "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+              "justification": "vulnerable_code_not_present",
+              "original_severity": "HIGH",
+              "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+              "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+              "result_index": 0,
+              "status": "not_affected",
+              "vulnerability": "CVE-2026-142808"
+            },
+            {
+              "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+              "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+              "finding_index": 2037,
+              "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+              "justification": "vulnerable_code_not_present",
+              "original_severity": "HIGH",
+              "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+              "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+              "result_index": 0,
+              "status": "not_affected",
+              "vulnerability": "CVE-2026-142815"
+            },
+            {
+              "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+              "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+              "finding_index": 2038,
+              "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+              "justification": "vulnerable_code_not_present",
+              "original_severity": "HIGH",
+              "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+              "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+              "result_index": 0,
+              "status": "not_affected",
+              "vulnerability": "CVE-2026-142820"
+            },
+            {
+              "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+              "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+              "finding_index": 2039,
+              "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+              "justification": "vulnerable_code_not_present",
+              "original_severity": "HIGH",
+              "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+              "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+              "result_index": 0,
+              "status": "not_affected",
+              "vulnerability": "CVE-2026-142844"
+            },
+            {
+              "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+              "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+              "finding_index": 2040,
+              "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+              "justification": "vulnerable_code_not_present",
+              "original_severity": "HIGH",
+              "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+              "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+              "result_index": 0,
+              "status": "not_affected",
+              "vulnerability": "CVE-2026-142870"
+            },
+            {
+              "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+              "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+              "finding_index": 2041,
+              "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+              "justification": "vulnerable_code_not_present",
+              "original_severity": "HIGH",
+              "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+              "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+              "result_index": 0,
+              "status": "not_affected",
+              "vulnerability": "CVE-2026-142907"
+            },
+            {
+              "assessment_sha256": "427f9ad6db22d25f0798b4e5d475da57829c5bad525f1b93955719bbd255869a",
+              "child_digest": "sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b",
+              "finding_index": 2042,
+              "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+              "justification": "vulnerable_code_not_present",
+              "original_severity": "HIGH",
+              "package_purl": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+              "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+              "result_index": 0,
+              "status": "not_affected",
+              "vulnerability": "CVE-2026-142924"
+            }
+          ],
+          "helper_sha256": "40bf10ed652fdca8ec7792665eec5a877d4e2c05c63bfa6b7a04bcb8553e9740",
+          "image": "docker.io/rainbond/run-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f",
+          "inheritance_sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+          "original_blocking": [
+            {
+              "finding": {
+                "CVSS": {
+                  "redhat": {
+                    "V3Score": 5.9,
+                    "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"
+                  }
+                },
+                "DataSource": {
+                  "ID": "ubuntu",
+                  "Name": "Ubuntu CVE Tracker",
+                  "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+                },
+                "Description": "In the Linux kernel, the following vulnerability has been resolved:\n\nsmb: client: fix OOB read in the SMB_FIND_FILE_UNIX name scan\n\ncifs_fill_dirent_unix() finds the length of an SMB_FIND_FILE_UNIX\nentry name by scanning for its terminating NUL, over up to PATH_MAX + 1\nUTF-16 units in cifs_unicode_bytelen() or PATH_MAX bytes in strnlen().\nNeither scan knows where the response ends. cifs_fill_dirent() only\nrequires the fixed part of the entry to fit, so the name can start\nexactly at the end of the received data, and a name that holds no\nterminator is then scanned for 8194 bytes, or 4096 bytes without\nunicode, past the end of the received data. SendReceive() copies at\nmost 16468 bytes into the 16588-byte cifs_request allocation, so for a\nresponse of that length up to 8074 of the bytes scanned lie past the\nend of the allocation. Before the preceding patches bounded where the\nentry starts, the entry itself could start up to 820 bytes past the\nend of the allocation at the default CIFSMaxBufSize, and its name 928\nbytes past it, so all 8194 scanned bytes would lie outside.\ncifs_fill_dirent() rejects the name afterwards because it extends past\nthe end of the response, so nothing of what was read is used, but the\nout-of-bounds read itself remains.\n\nSMB_FIND_FILE_UNIX is only used with SMB1 servers that offer the Unix\nextensions; SMB1 is not negotiated by default and requires an explicit\nvers=1.0 mount.\n\nBefore the preceding patches, an entry placed past the buffer left the\nscan out of bounds from its first read. They bound where the entry\nstarts, but nothing bounds the scan, so a name that holds no\nterminator still runs off the end of the allocation. Reproduced on\nthe unpatched tree with KASAN enabled, for an entry that starts\ninside the response, which is the case the preceding patches leave\nopen:\n\n ==================================================================\n BUG: KASAN: slab-out-of-bounds in cifs_save_resume_key.isra.0+0x75c/0x7f0\n Read of size 2 at addr ffff88807ee640cc by task ls/84\n\n CPU: 0 UID: 0 PID: 84 Comm: ls Not tainted 7.3.0-rc4-00457-gf14572c203d5 #69 PREEMPT(lazy)\n Call Trace:\n  <TASK>\n  kasan_report+0xdf/0x1a0\n  cifs_save_resume_key.isra.0+0x75c/0x7f0\n  cifs_readdir+0x1ed6/0x29c0\n  iterate_dir+0x1c0/0x570\n  __x64_sys_getdents64+0x133/0x270\n  do_syscall_64+0x109/0x5d0\n  entry_SYSCALL_64_after_hwframe+0x77/0x7f\n  </TASK>\n\n Allocated by task 84 on cpu 1 at 15.751078s:\n  cifs_buf_get+0x36/0x90\n  smb_init+0x4f/0x110\n  CIFSFindNext+0xf7/0x14c0\n  cifs_readdir+0xf51/0x29c0\n\n The buggy address belongs to the object at ffff88807ee60000\n  which belongs to the cache cifs_request of size 16588\n The buggy address is located 0 bytes to the right of\n  allocated 16588-byte region [ffff88807ee60000, ffff88807ee640cc)\n ==================================================================\n\nThe two bytes read there are one UTF-16 unit of the scan, at the first\nbyte past the end of the object. The scan carries on from there,\nreported again 2, 4 and 6 bytes to the right.\n\nPass the number of bytes that follow the fixed part of the entry to\ncifs_fill_dirent_unix() and stop both scans there. A scan that reaches\nthe end of the response without finding a terminator now fails: it\nreturns a name that ends exactly at the end of the response and would\notherwise pass the bound, so cifs_fill_dirent() requires the position\nof the terminator of an SMB_FIND_FILE_UNIX name to lie inside the\nresponse as well. Accepting such a name truncated at the end of the\nresponse would turn a malformed entry into a directory entry, or a\nresume name, that no server sent. A name longer than the PATH_MAX cap\nof the scans is still truncated there, as before, when the response\nextends past the cap. The message cifs_unicode_bytelen() logs when it\nfinds no terminator now covers both limits.\n\nThis patch depends on \"smb: client: fix OOB read of the resume name\nsent in TRANS2_FIND_NEXT2\", which adds the end argument of\ncifs_fill_dirent() and the length it deri\n---truncated---",
+                "Fingerprint": "sha256:5bd02a0e7161966d3225eb21e392e8929bd8b1e27c44c618eeae9f7ccd89aba9",
+                "InstalledVersion": "5.15.0-204.214",
+                "LastModifiedDate": "2026-12-03T04:18:12.193Z",
+                "Layer": {
+                  "DiffID": "sha256:fa40dc639bbc21210c5ca97974a7be04ce8c36d18d25d4a7283c40a572da8156",
+                  "Digest": "sha256:fb2e93270b63707b843ccd7a94f5350bc84364e6c6388c8c78f3600863fe8aa8"
+                },
+                "PkgID": "linux-libc-dev@5.15.0-204.214",
+                "PkgIdentifier": {
+                  "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+                  "UID": "e0a820aa7290ffe6"
+                },
+                "PkgName": "linux-libc-dev",
+                "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-142790",
+                "PublishedDate": "2026-12-03T04:18:12.193Z",
+                "References": [
+                  "https://access.redhat.com/security/cve/CVE-2026-142790",
+                  "https://git.kernel.org/stable/c/318f8316852f3f0780aa14b0ec66d5fe06b19b15",
+                  "https://git.kernel.org/stable/c/408054cbb7e43bb83e518d1c0278d8c8c7c06982",
+                  "https://git.kernel.org/stable/c/5bab3beacb28f13bb883aea30e489dd32557401a",
+                  "https://git.kernel.org/stable/c/9615d78d537db9e7599f55b8ad1f061e29ed1f11",
+                  "https://git.kernel.org/stable/c/b2817ed0d16c168aa5349f7e4b3af2b8f7ff39b6",
+                  "https://git.kernel.org/stable/c/fa0c2f082946917c3f07d2475c8ce73a8c96d0e2",
+                  "https://nvd.nist.gov/vuln/detail/CVE-2026-142790",
+                  "https://www.cve.org/CVERecord?id=CVE-2026-142790"
+                ],
+                "Severity": "HIGH",
+                "SeveritySource": "ubuntu",
+                "Status": "affected",
+                "Title": "kernel: kernel: Denial of service via out-of-bounds read in SMB client",
+                "VendorSeverity": {
+                  "redhat": 2,
+                  "ubuntu": 3
+                },
+                "VulnerabilityID": "CVE-2026-142790"
+              },
+              "finding_index": 2035,
+              "result_index": 0
+            },
+            {
+              "finding": {
+                "CVSS": {
+                  "redhat": {
+                    "V3Score": 4.6,
+                    "V3Vector": "CVSS:3.1/AV:P/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+                  }
+                },
+                "DataSource": {
+                  "ID": "ubuntu",
+                  "Name": "Ubuntu CVE Tracker",
+                  "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+                },
+                "Description": "In the Linux kernel, the following vulnerability has been resolved:\n\nHID: logitech-dj: validate unnumbered keyboard reports\n\nThe HID core invokes raw_event callbacks before validating the report\nlength.  For an unnumbered keyboard report, logi_dj_raw_event() uses the\nsecond byte as temporary storage while prepending a report ID.  A one-byte\nreport therefore makes both the initial write and the later restoration\naccess data beyond the received report.\n\nReject unnumbered keyboard reports that do not provide the temporary byte.\n\nCommit 47669bec44fe (\"HID: asus: refactor the two workqueues and init\nsequence\") added the same kind of raw_event length validation to hid-asus.",
+                "Fingerprint": "sha256:86a563403592e85747ba7dbcb0698271394b44d461f6b29a4cd5915c838ca808",
+                "InstalledVersion": "5.15.0-204.214",
+                "LastModifiedDate": "2026-12-03T04:18:14.94Z",
+                "Layer": {
+                  "DiffID": "sha256:fa40dc639bbc21210c5ca97974a7be04ce8c36d18d25d4a7283c40a572da8156",
+                  "Digest": "sha256:fb2e93270b63707b843ccd7a94f5350bc84364e6c6388c8c78f3600863fe8aa8"
+                },
+                "PkgID": "linux-libc-dev@5.15.0-204.214",
+                "PkgIdentifier": {
+                  "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+                  "UID": "e0a820aa7290ffe6"
+                },
+                "PkgName": "linux-libc-dev",
+                "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-142808",
+                "PublishedDate": "2026-12-03T04:18:14.94Z",
+                "References": [
+                  "https://access.redhat.com/security/cve/CVE-2026-142808",
+                  "https://git.kernel.org/stable/c/06a7f74be3e1bd1194ed068a92a769d17ea75c7e",
+                  "https://git.kernel.org/stable/c/28d0c18328218cc1a5ea7341bd457c658aca0f73",
+                  "https://git.kernel.org/stable/c/6e08d8d75a6023c8258ede089fdf922eb6333d78",
+                  "https://git.kernel.org/stable/c/78d8c658721b1333549c4bce0fe3c33f8b542e35",
+                  "https://git.kernel.org/stable/c/a588db7b31452e994408d67d14373b7048f057ff",
+                  "https://git.kernel.org/stable/c/bf3e9e06e850c78673b373f3a6bb4baaf2949d66",
+                  "https://git.kernel.org/stable/c/c2deafcb4c8227771f768d77ed3c0a489250e9b2",
+                  "https://git.kernel.org/stable/c/e77448e2ee9eb9db9437867f6864f4af633f2aad",
+                  "https://nvd.nist.gov/vuln/detail/CVE-2026-142808",
+                  "https://www.cve.org/CVERecord?id=CVE-2026-142808"
+                ],
+                "Severity": "HIGH",
+                "SeveritySource": "ubuntu",
+                "Status": "affected",
+                "Title": "kernel: kernel: Denial of service via out-of-bounds memory access in Logitech HID driver",
+                "VendorSeverity": {
+                  "redhat": 2,
+                  "ubuntu": 3
+                },
+                "VulnerabilityID": "CVE-2026-142808"
+              },
+              "finding_index": 2036,
+              "result_index": 0
+            },
+            {
+              "finding": {
+                "CVSS": {
+                  "redhat": {
+                    "V3Score": 3.7,
+                    "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L"
+                  }
+                },
+                "DataSource": {
+                  "ID": "ubuntu",
+                  "Name": "Ubuntu CVE Tracker",
+                  "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+                },
+                "Description": "In the Linux kernel, the following vulnerability has been resolved:\n\nksmbd: track delivery of queued TCP writes\n\nA nonblocking break send must distinguish a PDU accepted by TCP from one\nstill queued in ksmbd. Retrying an accepted PDU can send duplicates, while\nabandoning a partial send can corrupt the stream.\n\nQueue owned PDU bytes when TCP cannot accept the full message. Track the\nstream position through socket delivery and TCP ACK, and expose it to break\nretries. Bound retained data and stop queued writes during teardown.",
+                "Fingerprint": "sha256:f769df8335df8011df84433406ec68a5f166fc094ba343d3ff411fc2c21acdfe",
+                "InstalledVersion": "5.15.0-204.214",
+                "LastModifiedDate": "2026-12-03T04:18:16Z",
+                "Layer": {
+                  "DiffID": "sha256:fa40dc639bbc21210c5ca97974a7be04ce8c36d18d25d4a7283c40a572da8156",
+                  "Digest": "sha256:fb2e93270b63707b843ccd7a94f5350bc84364e6c6388c8c78f3600863fe8aa8"
+                },
+                "PkgID": "linux-libc-dev@5.15.0-204.214",
+                "PkgIdentifier": {
+                  "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+                  "UID": "e0a820aa7290ffe6"
+                },
+                "PkgName": "linux-libc-dev",
+                "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-142815",
+                "PublishedDate": "2026-12-03T04:18:16Z",
+                "References": [
+                  "https://access.redhat.com/security/cve/CVE-2026-142815",
+                  "https://git.kernel.org/stable/c/c0632d2010ffc006eed9becc8d0d10d54f294bbd",
+                  "https://git.kernel.org/stable/c/c814ae191f8ec88e2dc44cff76c8c44cd6b621f7",
+                  "https://nvd.nist.gov/vuln/detail/CVE-2026-142815",
+                  "https://www.cve.org/CVERecord?id=CVE-2026-142815"
+                ],
+                "Severity": "HIGH",
+                "SeveritySource": "ubuntu",
+                "Status": "affected",
+                "Title": "kernel: kernel: ksmbd: Denial of service via untracked TCP write queues",
+                "VendorSeverity": {
+                  "redhat": 1,
+                  "ubuntu": 3
+                },
+                "VulnerabilityID": "CVE-2026-142815"
+              },
+              "finding_index": 2037,
+              "result_index": 0
+            },
+            {
+              "finding": {
+                "CVSS": {
+                  "redhat": {
+                    "V3Score": 6.4,
+                    "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:H/I:H/A:H"
+                  }
+                },
+                "DataSource": {
+                  "ID": "ubuntu",
+                  "Name": "Ubuntu CVE Tracker",
+                  "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+                },
+                "Description": "In the Linux kernel, the following vulnerability has been resolved:\n\nkgdb: Fix buffer overflow in the 'm' packet handler\n\ngdb_cmd_memread() passes the length of the 'm' packet straight to\nkgdb_mem2hex(), which hex-encodes the reply into\nremcom_out_buffer[BUFMAX] without checking that the reply fits. A\nclient on the KGDB I/O console can ask for a read of any size, and\nthe hex encoding runs off the end of the buffer. kgdb_mem2hex() takes\nthat length as an int count, so 2^31 truncates to a negative value\nand copy_from_kernel_nofault() is handed buf + count as its\ndestination.\n\nOn x86 BUFMAX is 1024, so a read of 512 bytes overruns by the single\nbyte that terminates the hex string:\n\n  BUG: KASAN: global-out-of-bounds in kgdb_mem2hex+0x1dd/0x230\n  Write of size 1 at addr ffffffff87651780 by task sh/1\n  ...\n  The buggy address belongs to the variable:\n   remcom_out_buffer+0x400/0x420\n\nBounds check the length before the hex encoding:\n\n\t\tif (length > (BUFMAX - 1) / 2) {\n\t\t\terror_packet(remcom_out_buffer, -EINVAL);\n\t\t\treturn;\n\t\t}\n\ngdbstub_msg_write() already bounds the count it hex-encodes\nagainst BUFMAX. Reads over the limit never returned valid data,\nso an error reply loses nothing.",
+                "Fingerprint": "sha256:2d55a81e29be1f0ba30bf94c268fd39aad86aba3cafc77fa6a74ac9aa2091709",
+                "InstalledVersion": "5.15.0-204.214",
+                "LastModifiedDate": "2026-12-03T04:18:17.443Z",
+                "Layer": {
+                  "DiffID": "sha256:fa40dc639bbc21210c5ca97974a7be04ce8c36d18d25d4a7283c40a572da8156",
+                  "Digest": "sha256:fb2e93270b63707b843ccd7a94f5350bc84364e6c6388c8c78f3600863fe8aa8"
+                },
+                "PkgID": "linux-libc-dev@5.15.0-204.214",
+                "PkgIdentifier": {
+                  "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+                  "UID": "e0a820aa7290ffe6"
+                },
+                "PkgName": "linux-libc-dev",
+                "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-142820",
+                "PublishedDate": "2026-12-03T04:18:17.443Z",
+                "References": [
+                  "https://access.redhat.com/security/cve/CVE-2026-142820",
+                  "https://git.kernel.org/stable/c/129119bb1c3dba3c47bc620a831355dbd1451c7b",
+                  "https://git.kernel.org/stable/c/1397005178f69365f94457f1a402835f5e498008",
+                  "https://git.kernel.org/stable/c/17e89acda585072f5bce5852f16ddf5063c83819",
+                  "https://git.kernel.org/stable/c/45713e6218a0ae6e64a098593abaeab330ed476a",
+                  "https://git.kernel.org/stable/c/61485a6e004eaf84d5ee4d7eb27501247ce77524",
+                  "https://git.kernel.org/stable/c/ac0159129e2cb99a70c4b80cfbf58d03e092dc7b",
+                  "https://git.kernel.org/stable/c/b6ee49b448b539bbf09f638b57bbfb76da343764",
+                  "https://git.kernel.org/stable/c/e4eb329621b594a18e53f40c4021a0e18492dadb",
+                  "https://nvd.nist.gov/vuln/detail/CVE-2026-142820",
+                  "https://www.cve.org/CVERecord?id=CVE-2026-142820"
+                ],
+                "Severity": "HIGH",
+                "SeveritySource": "ubuntu",
+                "Status": "affected",
+                "Title": "kernel: kernel: Denial of Service via buffer overflow in KGDB memory read handler",
+                "VendorSeverity": {
+                  "redhat": 2,
+                  "ubuntu": 3
+                },
+                "VulnerabilityID": "CVE-2026-142820"
+              },
+              "finding_index": 2038,
+              "result_index": 0
+            },
+            {
+              "finding": {
+                "CVSS": {
+                  "redhat": {
+                    "V3Score": 6.5,
+                    "V3Vector": "CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+                  }
+                },
+                "DataSource": {
+                  "ID": "ubuntu",
+                  "Name": "Ubuntu CVE Tracker",
+                  "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+                },
+                "Description": "In the Linux kernel, the following vulnerability has been resolved:\n\nwifi: mt76: mt76x02: validate TX-status rate index before mac80211 handoff\n\nmt76x02_mac_process_tx_rate() extracts the rate index straight from\nthe hardware's raw TX-status word with no bounds check for the\nHT/HT_GF/VHT cases, and mt76x02_mac_fill_tx_status() ignores its\nreturn value. A stale or corrupt hardware index reaches mac80211's\nminstrel_ht rate control, whose per-group rate array is a fixed 10\nentries (MCS_GROUP_RATES), causing an out-of-bounds write.\n\nValidate the index in mt76x02_mac_process_tx_rate() (HT: 0-31,\nVHT: MCS nibble 0-9) and have mt76x02_mac_fill_tx_status() bail out\ncleanly on failure instead of passing an invalid index through.",
+                "Fingerprint": "sha256:c5c510794d05437c51aad877cac51e6c83690fc1bdcbce3fddc3e4dd4d1ae401",
+                "InstalledVersion": "5.15.0-204.214",
+                "LastModifiedDate": "2026-12-04T04:17:29.057Z",
+                "Layer": {
+                  "DiffID": "sha256:fa40dc639bbc21210c5ca97974a7be04ce8c36d18d25d4a7283c40a572da8156",
+                  "Digest": "sha256:fb2e93270b63707b843ccd7a94f5350bc84364e6c6388c8c78f3600863fe8aa8"
+                },
+                "PkgID": "linux-libc-dev@5.15.0-204.214",
+                "PkgIdentifier": {
+                  "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+                  "UID": "e0a820aa7290ffe6"
+                },
+                "PkgName": "linux-libc-dev",
+                "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-142844",
+                "PublishedDate": "2026-12-03T04:18:20.853Z",
+                "References": [
+                  "https://access.redhat.com/security/cve/CVE-2026-142844",
+                  "https://git.kernel.org/stable/c/14be29411927d4724b3ebe42c30f6d01e3fe264b",
+                  "https://git.kernel.org/stable/c/2d8a354ab5c200a8e3ef50859eb3a22e2f0a9399",
+                  "https://git.kernel.org/stable/c/5f489efeadc53cc61f6dc581bc8636c93fdc0654",
+                  "https://git.kernel.org/stable/c/7029520941cce29b729502b1de34bb079bbc4677",
+                  "https://git.kernel.org/stable/c/9ca82482de9f8a3b6ea1ee9c43cabedd16e380c3",
+                  "https://git.kernel.org/stable/c/ba6e31ad27f0acad5e2433adfed0fafaad54bedb",
+                  "https://git.kernel.org/stable/c/fbd12e8dabc8a9d2e81f427906749b4cff85d641",
+                  "https://git.kernel.org/stable/c/ffbb00ff33fe7399362dbbb23f34ef0c3e7704e0",
+                  "https://nvd.nist.gov/vuln/detail/CVE-2026-142844",
+                  "https://www.cve.org/CVERecord?id=CVE-2026-142844"
+                ],
+                "Severity": "HIGH",
+                "SeveritySource": "ubuntu",
+                "Status": "affected",
+                "Title": "kernel: kernel: Denial of service via unvalidated rate index in MediaTek Wi-Fi driver",
+                "VendorSeverity": {
+                  "redhat": 2,
+                  "ubuntu": 3
+                },
+                "VulnerabilityID": "CVE-2026-142844"
+              },
+              "finding_index": 2039,
+              "result_index": 0
+            },
+            {
+              "finding": {
+                "CVSS": {
+                  "redhat": {
+                    "V3Score": 6,
+                    "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:H/UI:N/S:U/C:H/I:N/A:H"
+                  }
+                },
+                "DataSource": {
+                  "ID": "ubuntu",
+                  "Name": "Ubuntu CVE Tracker",
+                  "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+                },
+                "Description": "In the Linux kernel, the following vulnerability has been resolved:\n\nfs/ntfs3: validate the EA value length in ntfs_read_ea()\n\nntfs_read_ea() checks the $EA list for consistency, but it only\nrecomputes the packed size of an entry when the entry's own size field is\nzero:\n\n\tfor (off = 0; off < size; off += ea_size) {\n\t\tconst struct EA_FULL *ef = Add2Ptr(ea_p, off);\n\t\tu32 bytes = size - off;\n\t\t...\n\t\tif (ef->size) {\n\t\t\tea_size = le32_to_cpu(ef->size);\n\t\t\tif (ea_size > bytes)\n\t\t\t\tgoto out1;\n\t\t\tcontinue;              /* <- elength never checked */\n\t\t}\n\t\t...\n\t\tea_size = ALIGN(struct_size(ef, name,\n\t\t\t\t\t    1 + ef->name_len +\n\t\t\t\t\t\t    le16_to_cpu(ef->elength)),\n\t\t\t\t4);\n\t\tif (ea_size > bytes)\n\t\t\tgoto out1;\n\t}\n\nef->size is non-zero for every entry except the last one, and it is what\nntfs3 itself writes (ntfs_set_ea() stores exactly that aligned packed\nsize), so in practice elength is not validated at all.  find_ea() then\nuses unpacked_ea_size(), which also prefers ea->size when it is set, so\nit agrees and hands the entry back.\n\nntfs_get_ea() copies elength bytes with no further bound of its own:\n\n\tlen = le16_to_cpu(ea->elength);\n\t...\n\tif (len > size) {              /* size is the *caller's* buffer */\n\t\terr = -ERANGE;\n\t\t...\n\t}\n\tmemcpy(buffer, ea->name + ea->name_len + 1, len);\n\nso a caller that supplies a large enough buffer receives up to 64 KiB of\nwhatever follows the small $EA allocation -- straight to userspace via\ngetxattr(2).\n\nCompute the packed size unconditionally and require it to fit in the\nentry.  Hoist the \"bytes < offsetof(struct EA_FULL, name)\" test above the\nef->size branch as well: name_len and elength were being read there\nwithout it, which is itself a small over-read of the kmalloc'd buffer\nwhen fewer than 8 bytes are left.  The old \"bytes < sizeof(ef->size)\"\ntest is subsumed by it.\n\n  # mkntfs image; create /mnt/ntfs/poc with user.ntfs6 set, then rewrite\n  # that EA_FULL's elength from 0xf to 0xff00 on the raw device\n  mount -t ntfs3 -o ro /dev/vda /mnt/ntfs\n  getxattr(\"/mnt/ntfs/poc\", \"user.ntfs6\", buf, 128 * 1024);\n\n  BUG: KASAN: slab-out-of-bounds in ntfs_get_ea+0x294/0x3e0\n  Read of size 65280 at addr ffff0000cca53acf by task xattr_probe/142\n   __asan_memcpy+0x3c/0xa0\n   ntfs_get_ea+0x294/0x3e0\n   ntfs_getxattr+0x284/0x318\n   __vfs_getxattr+0x104/0x160\n   vfs_getxattr+0x1b4/0x1e0\n   do_getxattr+0xcc/0x230\n   path_getxattrat+0x184/0x270\n   __arm64_sys_getxattr+0x64/0x80\n  Allocated by task 142:\n   __kmalloc_noprof+0x294/0x668\n   ntfs_read_ea+0x1e4/0x420\n   ntfs_get_ea+0x2c8/0x3e0\n  The buggy address belongs to the object at ffff0000cca53a80\n   which belongs to the cache kmalloc-96 of size 96\n\nThe object being over-read is the one ntfs_read_ea() just allocated, and\nit is 96 bytes.\n\nEntries written by ntfs3 and by Windows set size to the aligned packed\nsize, so the new test does not reject anything a working filesystem\nproduces.\n\n[almaz.alexandrovich@paragon-software.com: applied as-is, logic is the same but the code is cleaner]",
+                "Fingerprint": "sha256:0cdebba08fb377b44a40fb4d2d369701893758ed5b4580cf9d88ea066e8cd3d0",
+                "InstalledVersion": "5.15.0-204.214",
+                "LastModifiedDate": "2026-12-04T04:17:29.663Z",
+                "Layer": {
+                  "DiffID": "sha256:fa40dc639bbc21210c5ca97974a7be04ce8c36d18d25d4a7283c40a572da8156",
+                  "Digest": "sha256:fb2e93270b63707b843ccd7a94f5350bc84364e6c6388c8c78f3600863fe8aa8"
+                },
+                "PkgID": "linux-libc-dev@5.15.0-204.214",
+                "PkgIdentifier": {
+                  "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+                  "UID": "e0a820aa7290ffe6"
+                },
+                "PkgName": "linux-libc-dev",
+                "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-142870",
+                "PublishedDate": "2026-12-03T04:18:24.89Z",
+                "References": [
+                  "https://access.redhat.com/security/cve/CVE-2026-142870",
+                  "https://git.kernel.org/stable/c/29738a6aca06e434a502efc3d9eb9ea8d08daf74",
+                  "https://git.kernel.org/stable/c/351817226fbf0031c4c63d1f5d7f15c3172312eb",
+                  "https://git.kernel.org/stable/c/365dbe4103d45ffae69c67dc792a2a9ad7db32cb",
+                  "https://git.kernel.org/stable/c/4e430d82526c15a71286ba439185937c313da2d1",
+                  "https://git.kernel.org/stable/c/612f7ce7898bdd03123ae899e31eb94247042ff2",
+                  "https://git.kernel.org/stable/c/8c384b0c832852aab6a8c8529360abff9d5f6d98",
+                  "https://git.kernel.org/stable/c/f63c866dba9ca7c79cc41443bdcefb04ac86e232",
+                  "https://nvd.nist.gov/vuln/detail/CVE-2026-142870",
+                  "https://www.cve.org/CVERecord?id=CVE-2026-142870"
+                ],
+                "Severity": "HIGH",
+                "SeveritySource": "ubuntu",
+                "Status": "affected",
+                "Title": "kernel: kernel: information disclosure via improper extended attribute validation in ntfs3",
+                "VendorSeverity": {
+                  "redhat": 2,
+                  "ubuntu": 3
+                },
+                "VulnerabilityID": "CVE-2026-142870"
+              },
+              "finding_index": 2040,
+              "result_index": 0
+            },
+            {
+              "finding": {
+                "CVSS": {
+                  "redhat": {
+                    "V3Score": 8.8,
+                    "V3Vector": "CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+                  }
+                },
+                "DataSource": {
+                  "ID": "ubuntu",
+                  "Name": "Ubuntu CVE Tracker",
+                  "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+                },
+                "Description": "In the Linux kernel, the following vulnerability has been resolved:\n\nBluetooth: L2CAP: hold chan in l2cap_ecred_conn_rsp()\n\nl2cap_chan_del() calls l2cap_chan_put() to drop the conn->chan_l\nreference.  If this was the last reference, UAF follows.\n\nl2cap_ecred_conn_rsp() iterates chan_l list and calls l2cap_chan_del()\non some members, without holding chan reference.\n\nFix by holding refcount while using chan after l2cap_chan_del().\n\nSince orig is looked up by dcid provided by remote, it's also possible\norig == chan, so reference needs to be held also after orig use.",
+                "Fingerprint": "sha256:2fea127c19c8029250c31a3ad856f5f913c7bbded37ffceb29a157e099204760",
+                "InstalledVersion": "5.15.0-204.214",
+                "LastModifiedDate": "2026-12-03T04:18:30.4Z",
+                "Layer": {
+                  "DiffID": "sha256:fa40dc639bbc21210c5ca97974a7be04ce8c36d18d25d4a7283c40a572da8156",
+                  "Digest": "sha256:fb2e93270b63707b843ccd7a94f5350bc84364e6c6388c8c78f3600863fe8aa8"
+                },
+                "PkgID": "linux-libc-dev@5.15.0-204.214",
+                "PkgIdentifier": {
+                  "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+                  "UID": "e0a820aa7290ffe6"
+                },
+                "PkgName": "linux-libc-dev",
+                "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-142907",
+                "PublishedDate": "2026-12-03T04:18:30.4Z",
+                "References": [
+                  "https://access.redhat.com/security/cve/CVE-2026-142907",
+                  "https://git.kernel.org/stable/c/40e77e4130cbb8eebff9596266e6495514441fb3",
+                  "https://git.kernel.org/stable/c/6192a2fcf3b3098ba7e21f268880b5bb5ec20c87",
+                  "https://git.kernel.org/stable/c/6a4945894e77d9d9a79c263ec732f94006db57dc",
+                  "https://git.kernel.org/stable/c/6b5ec0f50f5fa24edf25d038d0463be0241700ee",
+                  "https://git.kernel.org/stable/c/b508a2a2d846ccc4c8f691e4e3dfca6f97dfe85a",
+                  "https://git.kernel.org/stable/c/bd817236f9ddce3d71cf4e7218e0ca00aed3f315",
+                  "https://git.kernel.org/stable/c/c1bdb2ec71d1777ebb9f866ef77a86e4e10ce658",
+                  "https://git.kernel.org/stable/c/f63c53051746bdf2167f3b960e59fff9cf6460ed",
+                  "https://nvd.nist.gov/vuln/detail/CVE-2026-142907",
+                  "https://www.cve.org/CVERecord?id=CVE-2026-142907"
+                ],
+                "Severity": "HIGH",
+                "SeveritySource": "ubuntu",
+                "Status": "affected",
+                "Title": "kernel: kernel: Denial of Service via Bluetooth L2CAP use-after-free",
+                "VendorSeverity": {
+                  "redhat": 3,
+                  "ubuntu": 3
+                },
+                "VulnerabilityID": "CVE-2026-142907"
+              },
+              "finding_index": 2041,
+              "result_index": 0
+            },
+            {
+              "finding": {
+                "CVSS": {
+                  "redhat": {
+                    "V3Score": 5.5,
+                    "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H"
+                  }
+                },
+                "DataSource": {
+                  "ID": "ubuntu",
+                  "Name": "Ubuntu CVE Tracker",
+                  "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+                },
+                "Description": "In the Linux kernel, the following vulnerability has been resolved:\n\nRDMA/siw: Fix qp use-after-free in siw_get_base_qp()\n\nThe reference taken by siw_qp_id2obj() is dropped before the address\nof the embedded ib_qp is taken from the QP.  If that reference was\nthe last one the QP is freed and the pointer returned to the iwarp\ncore is dangling; the core only pins the QP with iw_add_ref() after\nthe call has returned.\n\nCopy the pointer while the reference is still held.",
+                "Fingerprint": "sha256:1897498d9d7a2aa22af25848c7304381bd8b88b77a9f70a83c840695439e2886",
+                "InstalledVersion": "5.15.0-204.214",
+                "LastModifiedDate": "2026-12-04T04:17:30.833Z",
+                "Layer": {
+                  "DiffID": "sha256:fa40dc639bbc21210c5ca97974a7be04ce8c36d18d25d4a7283c40a572da8156",
+                  "Digest": "sha256:fb2e93270b63707b843ccd7a94f5350bc84364e6c6388c8c78f3600863fe8aa8"
+                },
+                "PkgID": "linux-libc-dev@5.15.0-204.214",
+                "PkgIdentifier": {
+                  "PURL": "pkg:deb/ubuntu/linux-libc-dev@5.15.0-204.214?arch=amd64&distro=ubuntu-22.04",
+                  "UID": "e0a820aa7290ffe6"
+                },
+                "PkgName": "linux-libc-dev",
+                "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-142924",
+                "PublishedDate": "2026-12-03T04:18:33.087Z",
+                "References": [
+                  "https://access.redhat.com/security/cve/CVE-2026-142924",
+                  "https://git.kernel.org/stable/c/323c4aeea73a3365c642a70c638e85476eff54dd",
+                  "https://git.kernel.org/stable/c/4ddc372c6176a8936366b1cd127da46867e6cafa",
+                  "https://git.kernel.org/stable/c/75fcde2a02f2c9e09b6fb7759ec6db0b54c942cb",
+                  "https://git.kernel.org/stable/c/8c4d2eea412e375a2cdb574c1b7540cc5a4ae8f7",
+                  "https://git.kernel.org/stable/c/bc01f4874576b433bf291ee6386617cb9c8d238e",
+                  "https://git.kernel.org/stable/c/e676b1bb9f3b3e5018fcb0dcb29e224aa05f652c",
+                  "https://git.kernel.org/stable/c/e781a287eb8841fb2d136b2da8e8392cd5d14a43",
+                  "https://git.kernel.org/stable/c/ef15197f81ffedf29560edf2221199d92fd83dc2",
+                  "https://nvd.nist.gov/vuln/detail/CVE-2026-142924",
+                  "https://www.cve.org/CVERecord?id=CVE-2026-142924"
+                ],
+                "Severity": "HIGH",
+                "SeveritySource": "ubuntu",
+                "Status": "affected",
+                "Title": "kernel: kernel: Denial of service via use-after-free in siw_get_base_qp()",
+                "VendorSeverity": {
+                  "redhat": 2,
+                  "ubuntu": 3
+                },
+                "VulnerabilityID": "CVE-2026-142924"
+              },
+              "finding_index": 2042,
+              "result_index": 0
+            }
+          ],
+          "original_blocking_count": 8,
+          "original_classification_sha256": "c294e2c59dbc2559d680f332afdea303e2f10608f5a6dc78938215daad33f89c",
+          "original_php_delta_sha256": "d786cca726f5c7c3ed17d072ad02cfaa3b94e246928ef449d1faaed279005608",
+          "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+          "remaining_blocking_count": 0,
+          "role": "php_run",
+          "schema_version": 1,
+          "test_only": true
+        },
+        "original_classifier_sha256": "9b38f0ca9535e17ad5c64087133f3062aa66134c958aba8f1f48d369b52f5f3c",
+        "original_files_sha256": {
+          "classification.json": "c294e2c59dbc2559d680f332afdea303e2f10608f5a6dc78938215daad33f89c",
+          "derived/header-inheritance.json": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f",
+          "openvex.json": "e10775fbaf42ab0cbc758c56befd9054e92c78f3dee7ec2061547616bb931936",
+          "trivy-raw.json": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644"
+        },
+        "profile": "independent-php-37-header-delta",
+        "raw_config_digest": "sha256:0dfce7df96daa9d80f497263f1df9f4e13d135fc25ced548adebb32fc8a6baba",
+        "raw_file_sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644",
+        "raw_report_sha256": "ab3a4fc57eb677fd1526e70ab750b8a6317086120ca1549c3b7e08f961032c92",
+        "role": "php_run",
+        "scan_completed": true,
+        "schema_version": 1,
+        "test_only": true
+      },
+      "evidence": [
+        {
+          "bytes": 59314,
+          "path": "environment-php_run/delta-classification.json",
+          "sha256": "d786cca726f5c7c3ed17d072ad02cfaa3b94e246928ef449d1faaed279005608"
+        },
+        {
+          "bytes": 67255,
+          "path": "environment-php_run/jammy-kernel-effective.json",
+          "sha256": "04881a565ec881d0a51a4bfd706bc400f2097abbdb1240a05de278fe2be921f8"
+        },
+        {
+          "bytes": 27489509,
+          "path": "environment-php_run/original/classification.json",
+          "sha256": "c294e2c59dbc2559d680f332afdea303e2f10608f5a6dc78938215daad33f89c"
+        },
+        {
+          "bytes": 1029,
+          "path": "environment-php_run/original/derived/header-inheritance.json",
+          "sha256": "e732348a8abb83df5aa220461385ac367a0d17d9c3ef0ba80b6dc80a228d360f"
+        },
+        {
+          "bytes": 589564,
+          "path": "environment-php_run/original/openvex.json",
+          "sha256": "e10775fbaf42ab0cbc758c56befd9054e92c78f3dee7ec2061547616bb931936"
+        },
+        {
+          "bytes": 24669951,
+          "path": "environment-php_run/original/trivy-raw.json",
+          "sha256": "1a3f02db6743dd5e9ce6c5e5b42dca1469593e6dae18514bc06187c1306a3644"
+        }
+      ],
+      "state": "pass"
+    },
+    "run": {
+      "evidence": [
+        {
+          "bytes": 684495,
+          "path": "environment-run/trivy-raw.json",
+          "sha256": "5c155f20cb66bfc013421d039dfe6f3b65e582038e2f07f6fd686c5eb9aebc48"
+        },
+        {
+          "bytes": 627,
+          "path": "environment-run/unfiltered-classification.json",
+          "sha256": "177188c5e5d8a9224547611b8a2ac084c12bd36ae15fad5fe73ad3a1c89aef51"
+        }
+      ],
+      "state": "pass",
+      "unfiltered_evidence": {
+        "architecture": "amd64",
+        "child_digest": "sha256:5ec0bf5a8ffebb56733fb841b5643fb8b9ee2d7acccb4351205ca806336dfd71",
+        "config_digest": "sha256:3d2139f13b6b42db15f31d33a18695e387a6d70aabf60451a2ee790fef17f380",
+        "image": "docker.io/rainbond/ubuntu-noble-run:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71",
+        "kind": "unfiltered-evidence-only",
+        "native_ready": false,
+        "raw_file_sha256": "5c155f20cb66bfc013421d039dfe6f3b65e582038e2f07f6fd686c5eb9aebc48",
+        "schema_version": 1,
+        "strict_gate_replaced": false,
+        "test_only": true
+      }
+    }
+  },
+  "schema_version": 1,
+  "source": "a75171e40d9539b662d99cec8f9fa3f6c0cec94d",
+  "test_only": true,
+  "wrapper_sha256": "bdc8f979479dd7ba562f8b4c8b5b16617042a4f5b37aacde0b9bc7995779e53d"
+}
