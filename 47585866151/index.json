@@ -1,0 +1,36 @@
+{
+  "files": {
+    "builder-amd64-raw-config.json": {
+      "bytes": 84292,
+      "sha256": "415cfb81c2b52c7619f080a9a2741fa2927c0a8844c2192ceba4f00ee0e06182"
+    },
+    "builder-amd64-raw-manifest.json": {
+      "bytes": 14685,
+      "sha256": "4bf4834b802cc6a7717c5f1abb7cc36370d575a9cc1cf5a7227a52764a63df17"
+    },
+    "builder-arm64-raw-config.json": {
+      "bytes": 84292,
+      "sha256": "5ccf6b47ce4b1c77e680b3b3332363107abdf70b172941b58201b3ae9aa79cd9"
+    },
+    "builder-arm64-raw-manifest.json": {
+      "bytes": 14684,
+      "sha256": "6d4f244757d99f875a2866cc5a141b1dd268e201c4285e7263480608e6267d15"
+    },
+    "php_builder-amd64-raw-config.json": {
+      "bytes": 139813,
+      "sha256": "6ef59bffae86715de205d740b37ad83117e59395ef60d8bd553a59217912572d"
+    },
+    "php_builder-amd64-raw-manifest.json": {
+      "bytes": 17632,
+      "sha256": "afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7"
+    },
+    "publisher-result.json": {
+      "bytes": 10764,
+      "sha256": "b670e3a657fe0f00c72c3c895969e31416a462abcf8a0ed9ac147389ab8dc581"
+    }
+  },
+  "kind": "exact_Node_only_TEST_candidate_publication_evidence",
+  "native_ready": false,
+  "run_id": "47585866151",
+  "source_sha": "e5895598941f4cb2f96d7bafed487a6adaa8bf4a"
+}

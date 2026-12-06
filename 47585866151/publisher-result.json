@@ -1,0 +1,181 @@
+{
+  "attempt": "1",
+  "cache_acceptance_runs": [
+    47584342028,
+    47584442160
+  ],
+  "children": {
+    "builder": {
+      "amd64": {
+        "config_digest": "sha256:415cfb81c2b52c7619f080a9a2741fa2927c0a8844c2192ceba4f00ee0e06182",
+        "digest": "sha256:4bf4834b802cc6a7717c5f1abb7cc36370d575a9cc1cf5a7227a52764a63df17",
+        "image": "docker.io/rainbond/ubuntu-noble-builder:dev-cnb-node-port3-6d76-47585866151.1-amd64@sha256:4bf4834b802cc6a7717c5f1abb7cc36370d575a9cc1cf5a7227a52764a63df17",
+        "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "size": 14685
+      },
+      "arm64": {
+        "config_digest": "sha256:5ccf6b47ce4b1c77e680b3b3332363107abdf70b172941b58201b3ae9aa79cd9",
+        "digest": "sha256:6d4f244757d99f875a2866cc5a141b1dd268e201c4285e7263480608e6267d15",
+        "image": "docker.io/rainbond/ubuntu-noble-builder:dev-cnb-node-port3-6d76-47585866151.1-arm64@sha256:6d4f244757d99f875a2866cc5a141b1dd268e201c4285e7263480608e6267d15",
+        "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "size": 14684
+      }
+    },
+    "php_builder": {
+      "amd64": {
+        "config_digest": "sha256:6ef59bffae86715de205d740b37ad83117e59395ef60d8bd553a59217912572d",
+        "digest": "sha256:afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7",
+        "image": "docker.io/rainbond/builder-jammy-full:dev-cnb-node-port3-6d76-47585866151.1-amd64@sha256:afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7",
+        "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "size": 17632
+      }
+    }
+  },
+  "formal_release": false,
+  "full_native17_passed": false,
+  "git_tag": false,
+  "images": {
+    "builder": "docker.io/rainbond/ubuntu-noble-builder:dev-cnb-node-port3-6d76-47585866151.1@sha256:c30488b8845caa9a1f6e068ee74095dbcef49bf076d3fbe6d05d4966024ab370",
+    "php_builder": "docker.io/rainbond/builder-jammy-full:dev-cnb-node-port3-6d76-47585866151.1@sha256:afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7"
+  },
+  "kind": "exact_Node_only_Builder_TEST_candidate_publication",
+  "latest": false,
+  "payload_sha256": "36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972",
+  "profile_sha256": "4464d1f470cfc4870145898e87396b1f323605ec5d2a58c12fa2272a73b28422",
+  "ready": false,
+  "registry_published": true,
+  "run_id": "47585866151",
+  "schema_version": 1,
+  "security_approved": false,
+  "source_sha": "e5895598941f4cb2f96d7bafed487a6adaa8bf4a",
+  "sources": [
+    {
+      "architecture": "amd64",
+      "base_image": "docker.io/rainbond/ubuntu-noble-builder:cnb-python-security-candidate-4dcfc4c221f7-47288867645.1@sha256:094a773d640f345c30ecbbbf088245840c5eb857d809c6ac194b0c8b50898dad",
+      "config_digest": "sha256:415cfb81c2b52c7619f080a9a2741fa2927c0a8844c2192ceba4f00ee0e06182",
+      "digest": "sha256:4bf4834b802cc6a7717c5f1abb7cc36370d575a9cc1cf5a7227a52764a63df17",
+      "image": "docker.io/rainbond/ubuntu-noble-builder:dev-cnb-node-port3-6d76-47585866151.1-amd64@sha256:4bf4834b802cc6a7717c5f1abb7cc36370d575a9cc1cf5a7227a52764a63df17",
+      "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+      "physical_inheritance": {
+        "base_child": "sha256:608a2559f85e24d8fbd3ea0e12d58ae04aa01893fcef362bc08b93e47ee2a3e3",
+        "base_prefix_preserved": true,
+        "candidate_config_digest": "sha256:415cfb81c2b52c7619f080a9a2741fa2927c0a8844c2192ceba4f00ee0e06182",
+        "candidate_digest": "sha256:4bf4834b802cc6a7717c5f1abb7cc36370d575a9cc1cf5a7227a52764a63df17",
+        "changed_paths": [
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/bin/run",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/buildpack.toml",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/payload.tgz",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/runtime-profile.json",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/bin/run",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/buildpack.toml",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/payload.tgz",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/runtime-profile.json",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/bin/run",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/buildpack.toml",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security/payload.tgz",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security/runtime-profile.json"
+        ],
+        "container_generated_files_excluded": [
+          "etc/hosts",
+          "etc/hostname",
+          "etc/resolv.conf"
+        ],
+        "header_python_assessment_unchanged_pending_new_binding": true,
+        "inventory_method": "docker create/export; containers never started",
+        "original_sdk_profiles_unchanged": true,
+        "outside_node_identical": true
+      },
+      "role": "builder",
+      "size": 14685,
+      "source_run": 47582973243,
+      "source_sha": "a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4"
+    },
+    {
+      "architecture": "arm64",
+      "base_image": "docker.io/rainbond/ubuntu-noble-builder:cnb-python-security-candidate-4dcfc4c221f7-47288867645.1@sha256:094a773d640f345c30ecbbbf088245840c5eb857d809c6ac194b0c8b50898dad",
+      "config_digest": "sha256:5ccf6b47ce4b1c77e680b3b3332363107abdf70b172941b58201b3ae9aa79cd9",
+      "digest": "sha256:6d4f244757d99f875a2866cc5a141b1dd268e201c4285e7263480608e6267d15",
+      "image": "docker.io/rainbond/ubuntu-noble-builder:dev-cnb-node-port3-6d76-47585866151.1-arm64@sha256:6d4f244757d99f875a2866cc5a141b1dd268e201c4285e7263480608e6267d15",
+      "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+      "physical_inheritance": {
+        "base_child": "sha256:0de401c48a5901794a80633109df1f510c0bc0d043fa968e3f57a1dc2b777843",
+        "base_prefix_preserved": true,
+        "candidate_config_digest": "sha256:5ccf6b47ce4b1c77e680b3b3332363107abdf70b172941b58201b3ae9aa79cd9",
+        "candidate_digest": "sha256:6d4f244757d99f875a2866cc5a141b1dd268e201c4285e7263480608e6267d15",
+        "changed_paths": [
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/bin/run",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/buildpack.toml",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/payload.tgz",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/runtime-profile.json",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/bin/run",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/buildpack.toml",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/payload.tgz",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/runtime-profile.json",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/bin/run",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/buildpack.toml",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security/payload.tgz",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.13.0/npm-security/runtime-profile.json"
+        ],
+        "container_generated_files_excluded": [
+          "etc/hosts",
+          "etc/hostname",
+          "etc/resolv.conf"
+        ],
+        "header_python_assessment_unchanged_pending_new_binding": true,
+        "inventory_method": "docker create/export; containers never started",
+        "original_sdk_profiles_unchanged": true,
+        "outside_node_identical": true
+      },
+      "role": "builder",
+      "size": 14684,
+      "source_run": 47582973243,
+      "source_sha": "a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4"
+    },
+    {
+      "architecture": "amd64",
+      "base_image": "docker.io/rainbond/builder-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.recover.47149935558.1@sha256:8e9019fe5f8d94f244a8def0bb35c9689f1976d3949468a4b84ed2dce2f0746d",
+      "config_digest": "sha256:6ef59bffae86715de205d740b37ad83117e59395ef60d8bd553a59217912572d",
+      "digest": "sha256:afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7",
+      "image": "docker.io/rainbond/builder-jammy-full:dev-cnb-node-port3-6d76-47585866151.1-amd64@sha256:afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7",
+      "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+      "physical_inheritance": {
+        "base_child": "sha256:8e9019fe5f8d94f244a8def0bb35c9689f1976d3949468a4b84ed2dce2f0746d",
+        "base_prefix_preserved": true,
+        "candidate_config_digest": "sha256:6ef59bffae86715de205d740b37ad83117e59395ef60d8bd553a59217912572d",
+        "candidate_digest": "sha256:afa7055b8e589e1cb2101bb29c6f557c2337ed0a00c45263413df77e7fdca9c7",
+        "changed_paths": [
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/bin/run",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/buildpack.toml",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/payload.tgz",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.3/npm-security/runtime-profile.json",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/bin/run",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/buildpack.toml",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/payload.tgz",
+          "cnb/buildpacks/paketo-buildpacks_node-engine/8.12.4/npm-security/runtime-profile.json"
+        ],
+        "container_generated_files_excluded": [
+          "etc/hosts",
+          "etc/hostname",
+          "etc/resolv.conf"
+        ],
+        "header_python_assessment_unchanged_pending_new_binding": true,
+        "inventory_method": "docker create/export; containers never started",
+        "original_sdk_profiles_unchanged": true,
+        "outside_node_identical": true
+      },
+      "role": "php_builder",
+      "size": 17632,
+      "source_run": 47583548021,
+      "source_sha": "ea6a6f7128fd8b75eeffa120f4bbbf4bfccca636"
+    }
+  ],
+  "test_only": true
+}
