@@ -478,6 +478,7 @@
 | rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
 | rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
 | rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
+| rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
 | rainbond.release.private-source-log-boundary | 私有编译与加载诊断不进入公开日志 | active | regression | offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver | hack/release/private_source_command_test.py<br>hack/cnb-release/offline_inputs_test.py |
 | rainbond.release.public-scanner-origin | 从官方公开发布入口解析稳定扫描器版本 | active | regression | release.public_scanner_release | hack/cnb-release/public_scanner_release_test.py |
 | rainbond.release.real-upgrade-gate | 真实6.12升级与6.13发布候选绑定 | active | regression | release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference | hack/release/upgrade_release_gate_test.py |
@@ -5634,6 +5635,16 @@
 - 业务入口: `hack/cnb-release/release.py`
 - 代码路径: `hack/cnb-release/release.py`
 - 测试路径: `hack/cnb-release/release_test.py::SnapshotTests`
+
+### Native private memfd with scoped storage architecture guard
+
+- Capability ID: `rainbond.release.native-private-memfd`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `remote_storage.MemoryConfig`
+- 代码路径: `hack/cnb-release/remote_storage.py`
+- 测试路径: `hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver`
 
 ### 私有编译与加载诊断不进入公开日志
 

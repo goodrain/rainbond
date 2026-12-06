@@ -283,14 +283,19 @@ def select_subject(manifest_bytes, binding, selector, *, source_sha256, source_s
         raise Failure(Stage.SUBJECT, Code.INVALID) from None
 
 
-def require_linux():
-    require(platform.system() == 'Linux' and platform.machine().lower() in ('x86_64', 'amd64')
+def require_memory_platform():
+    require(platform.system() == 'Linux' and platform.machine().lower() in ('x86_64', 'amd64', 'aarch64', 'arm64')
             and hasattr(os, 'memfd_create') and Path('/proc/self/fd').is_dir(), Stage.MEMORY, Code.UNVERIFIED)
+
+
+def require_linux():
+    require_memory_platform()
+    require(platform.machine().lower() in ('x86_64', 'amd64'), Stage.MEMORY, Code.UNVERIFIED)
 
 
 @contextlib.contextmanager
 def MemoryConfig(data):
-    require_linux()
+    require_memory_platform()
     descriptor = None
     try:
         descriptor = os.memfd_create('cnb-tos-config', os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)

@@ -87,6 +87,7 @@ jobs:
       - name: Release fixtures including real GNU timeout cases
         run: python3 -m unittest discover -s hack/release -p '*_test.py' -v > "$RUNNER_TEMP/normal-public-source-check/release.log" 2>&1
       - name: Public CNB fixtures; private helper integration remains pending
+        # Exercise the real sealed memfd lifecycle on each native architecture.
         if: always()
         run: python3 -m unittest discover -s hack/cnb-release -p '*_test.py' -v > "$RUNNER_TEMP/normal-public-source-check/cnb.log" 2>&1
       - name: Public upgrade harness transport and policy fixtures

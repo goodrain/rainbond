@@ -318,6 +318,24 @@ class UploadTests(unittest.TestCase):
 
 
 class PrimitiveTests(unittest.TestCase):
+    # capability_id: rainbond.release.native-private-memfd
+    def test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver(self):
+        with mock.patch.object(storage.platform, 'system', return_value='Linux'), \
+                mock.patch.object(storage.Path, 'is_dir', return_value=True), \
+                mock.patch.object(storage.os, 'memfd_create', create=True):
+            for architecture in ('x86_64', 'amd64', 'aarch64', 'arm64'):
+                with self.subTest(architecture=architecture), mock.patch.object(storage.platform, 'machine', return_value=architecture):
+                    storage.require_memory_platform()
+                    if architecture in ('aarch64', 'arm64'):
+                        with self.assertRaises(storage.Failure):
+                            storage.require_linux()
+                    else:
+                        storage.require_linux()
+            for system, architecture in [('Darwin', 'arm64'), ('Linux', 's390x')]:
+                with mock.patch.object(storage.platform, 'system', return_value=system), \
+                        mock.patch.object(storage.platform, 'machine', return_value=architecture), self.assertRaises(storage.Failure):
+                    storage.require_memory_platform()
+
     def test_bounded_envelope_and_duplicate_keys_do_not_echo_input(self):
         for raw in (b'x' * (storage.MAX_ENVELOPE + 1), b'{"private":"PUBLIC-NEVER-ECHO","private":"again"}'):
             with self.subTest(size=len(raw)), self.assertRaises(storage.Failure) as caught:

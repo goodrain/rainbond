@@ -9471,6 +9471,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.native-private-memfd",
+      "title": "Native private memfd with scoped storage architecture guard",
+      "title_zh": "Native private memfd with scoped storage architecture guard",
+      "interface_type": "workflow",
+      "interface": "remote_storage.MemoryConfig",
+      "code_paths": [
+        "hack/cnb-release/remote_storage.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/remote_storage_test.py",
+          "selector": "PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.private-source-log-boundary",
       "title": "Keep private compiler and loader diagnostics out of public logs",
       "title_zh": "\u79c1\u6709\u7f16\u8bd1\u4e0e\u52a0\u8f7d\u8bca\u65ad\u4e0d\u8fdb\u5165\u516c\u5f00\u65e5\u5fd7",
