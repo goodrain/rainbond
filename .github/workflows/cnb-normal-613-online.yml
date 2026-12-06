@@ -74,31 +74,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         REGISTRY: ${{ vars.CNB_REGISTRY || 'docker.io/rainbond' }}
         PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE || 'https://buildpack.rainbond.com/cnb' }}
-      run: 'set -euo pipefail
-
-        python3 hack/release/release.py check-tag v6.13.0-release
-
-        python3 hack/cnb-release/release.py resolve --release v6.13.0-release --registry "$REGISTRY" --public-base "$PUBLIC_BASE" --output hack/cnb-release/lock.json
-
-        python3 - <<''LOCK''
-
-        import hashlib,json,os
-
-        from pathlib import Path
-
-        p=Path(''hack/cnb-release/lock.json'');raw=p.read_bytes();lock=json.loads(raw)
-
-        assert lock[''release'']==''v6.13.0-release''and len(lock[''preparer_sha256''])==116
-
-        with open(os.environ[''GITHUB_OUTPUT''],''a'')as out:out.write(''go=''+lock[''go_version'']+''\n'')
-
-        Path(os.environ[''RUNNER_TEMP''],''normal-resolved-lock.json'').write_bytes(raw)
-
-        print(''NORMAL-LOCK-SHA256 ''+hashlib.sha256(raw).hexdigest()+'' snapshot=''+lock[''snapshot''])
-
-        LOCK
-
-        '
+      run: "set -euo pipefail\npython3 hack/release/release.py check-tag v6.13.0-release\npython3 - \"$REGISTRY\" \"$PUBLIC_BASE\" <<'RESOLVE'\nimport argparse,json,os,sys\nfrom pathlib import Path\nsys.path.insert(0,'hack/cnb-release')\nimport release,runtime_roles,runtime_generation\ncontext={};original_pair=runtime_roles.inspect_pair;original_compare=runtime_generation.compare_parent\ndef inspect(name,image,architecture,work,*args,**kwargs):\n context.update(role=name,current_image=image,architecture=architecture)\n return original_pair(name,image,architecture,work,*args,**kwargs)\ndef compare(baseline,current,old_prefix,new_prefix):\n try:return original_compare(baseline,current,old_prefix,new_prefix)\n except ValueError:\n  import runtime_vendor\n  record={'kind':'rejected-public-runtime-parent-content','ready':False,**context,'baseline_image':runtime_vendor.load_contract()['node_roles'][context['role']],'old_node_prefix':old_prefix,'new_node_prefix':new_prefix,'baseline_catalog':baseline,'current_catalog':current,'original_validation_bypassed':False}\n  raw=json.dumps(record,sort_keys=True,indent=2).encode();assert len(raw)<=16*1024**2\n  Path(os.environ['RUNNER_TEMP'],'runtime-parent-content-review.json').write_bytes(raw)\n  print('PUBLIC-PARENT-REVIEW '+context['role']+' '+context['architecture']+' '+context['current_image'])\n  raise\nruntime_roles.inspect_pair=inspect;runtime_generation.compare_parent=compare\ntry:release.resolve(argparse.Namespace(release='v6.13.0-release',registry=sys.argv[1],public_base=sys.argv[2],policy=str(release.HERE/'policy.json'),output='hack/cnb-release/lock.json'))\nexcept Exception as error:print(type(error).__name__+': '+str(error));raise SystemExit(1)\nRESOLVE\npython3 - <<'LOCK'\nimport hashlib,json,os\nfrom pathlib import Path\np=Path('hack/cnb-release/lock.json');raw=p.read_bytes();lock=json.loads(raw)\nassert lock['release']=='v6.13.0-release'and len(lock['preparer_sha256'])==116\nwith open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+lock['go_version']+'\\n')\nPath(os.environ['RUNNER_TEMP'],'normal-resolved-lock.json').write_bytes(raw)\nprint('NORMAL-LOCK-SHA256 '+hashlib.sha256(raw).hexdigest()+' snapshot='+lock['snapshot'])\nLOCK\n"
     - name: Pass the exact normal lock to the unchanged preparation jobs
       id: payload
       run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json --log-lock
@@ -109,7 +85,9 @@ jobs:
         name: normal613-lock-${{ github.run_id }}-${{ github.run_attempt }}
         path: '${{ runner.temp }}/normal-source-identity.json
 
-          ${{ runner.temp }}/normal-resolved-lock.json'
+          ${{ runner.temp }}/normal-resolved-lock.json
+
+          ${{ runner.temp }}/runtime-parent-content-review.json'
         if-no-files-found: warn
         retention-days: 7
   buildkit-amd64:
