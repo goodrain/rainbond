@@ -1,0 +1,8 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import {expectedVersion,validateImages,roles} from './policy.mjs';
+const p = {available_versions:['22','24'], allowed_versions:['22','24'], default_version:'24', supported_architectures:['amd64'], runtime_state:'verified', runtime_identity:'measured-identity'};
+test('valid existing selection survives a changed default regardless of source marker',()=>assert.deepEqual(expectedVersion('22',p,'amd64'),{kind:'retained',version:'22'}));
+test('removed unconstrained version uses only a verified allowed default',()=>{ assert.equal(expectedVersion('20',p,'amd64').version,'24'); assert.equal(expectedVersion('20',{...p,runtime_state:'unknown'},'amd64').kind,'blocked'); assert.equal(expectedVersion('20',{...p,runtime_identity:''},'amd64').kind,'blocked'); });
+test('project constraint and admin disabled versions block',()=>{assert.equal(expectedVersion('20',p,'amd64',true).reason,'project-constraint');assert.equal(expectedVersion('22',{...p,allowed_versions:['24']},'amd64').reason,'disabled');});
+test('unsupported PHP arm is explicit and unknown architecture is never supported',()=>{assert.equal(expectedVersion('8.4',p,'arm64').kind,'unsupported');assert.equal(expectedVersion('22',{...p,supported_architectures:undefined},'amd64').kind,'unsupported');});
+test('upgrade accepts exactly the official five pinned roles',()=>{const v=Object.fromEntries(roles.map(r=>[r,'docker.io/rainbond/'+r+':v6.13.0-release@sha256:'+'a'.repeat(64)]));assert.equal(validateImages(v),v);assert.throws(()=>validateImages({...v,'rainbond-operator':v['rbd-api']}));assert.throws(()=>validateImages({...v,'rbd-api':'mutable:tag'}));});

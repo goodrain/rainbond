@@ -1,0 +1,127 @@
+name: cnb-node-port3-test-publish
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-node-port3-test-publish.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Use a temporary isolated registry authentication directory
+      shell: python3 {0}
+      run: 'import os
+
+        from pathlib import Path
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''DOCKER_CONFIG=''+str(Path(os.environ[''RUNNER_TEMP''])/''node-port3-publish/auth'')+''\n'')
+
+        '
+    - name: Require exact verified native source and cache runs
+      shell: python3 {0}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: "import json,os,urllib.request\nfor run,source,path in [(47582973243,'a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4','cnb-node-port3-builder.yml'),(47583548021,'ea6a6f7128fd8b75eeffa120f4bbbf4bfccca636','cnb-node-port3-php-builder.yml'),(47584342028,'fdf41bec0904b4ec5dc525a57806ee5d2abde4da','cnb-node-port3-cache.yml'),(47584442160,'41c7e1d8a2cf2d005345434ebc6110c5cfc8e7b9','cnb-node-port3-php-cache.yml')]:\n request=urllib.request.Request('https://api.github.com/repos/goodrain/rainbond/actions/runs/'+str(run),headers={'Authorization':'Bearer '+os.environ['GITHUB_TOKEN']})\n with urllib.request.urlopen(request,timeout=40)as response:row=json.load(response)\n assert row['head_sha']==source and row['conclusion']=='success'and row['run_attempt']==1 and row['path']=='.github/workflows/'+path\nprint('All fixed actual Builder/cache runs passed; candidate-only publication, Ready remains false')\n"
+    - name: Free unused hosted SDKs
+      run: bash hack/cnb-release/free-space.sh
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - name: Install original fixed OCI transport
+      run: 'go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+
+        crane index append --help > "$RUNNER_TEMP/crane-index-append-help.txt"
+
+        '
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47582973243
+        name: node-port3-builder-evidence-amd64
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/publish-input/builder/amd64/evidence
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47582973243
+        name: node-port3-builder-oci-amd64
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/publish-input/builder/amd64/oci
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47582973243
+        name: node-port3-builder-evidence-arm64
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/publish-input/builder/arm64/evidence
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47582973243
+        name: node-port3-builder-oci-arm64
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/publish-input/builder/arm64/oci
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47583548021
+        name: node-port3-php-builder-evidence-amd64
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/publish-input/php_builder/amd64/evidence
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47583548021
+        name: node-port3-php-builder-oci-amd64
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/publish-input/php_builder/amd64/oci
+    - name: Verify full original OCI blobs and actual physical inheritance before authentication
+      shell: python3 {0}
+      env:
+        PUBLISH_PHASE: verify
+      run: "\"\"\"Publish only verified isolated candidate OCI bytes; never a formal release.\"\"\"\nimport gzip,hashlib,json,os,re,subprocess\nfrom pathlib import Path\nROOT=Path(os.environ['RUNNER_TEMP'])/'node-port3-publish';PUBLIC=ROOT/'public';PUBLIC.mkdir(parents=True,mode=0o700,exist_ok=True)\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'and os.environ['GITHUB_REF']=='refs/heads/codex/cnb-online-test-6d76'\nID=os.environ['GITHUB_RUN_ID']+'.'+os.environ['GITHUB_RUN_ATTEMPT'];assert re.fullmatch(r'[0-9]+\\.[0-9]+',ID);TAG='dev-cnb-node-port3-6d76-'+ID\nSPECS=[('builder','amd64',47582973243,'a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4','ubuntu-noble-builder'),('builder','arm64',47582973243,'a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4','ubuntu-noble-builder'),('php_builder','amd64',47583548021,'ea6a6f7128fd8b75eeffa120f4bbbf4bfccca636','builder-jammy-full')]\ndef cmd(args,allow_missing=False):\n p=subprocess.run(args,capture_output=True,text=True,timeout=900)\n if p.returncode:\n  if allow_missing and any(x in p.stderr for x in ['MANIFEST_UNKNOWN','NAME_UNKNOWN','404 Not Found']):return None\n  raise RuntimeError('candidate registry operation failed: '+args[0]+' '+args[1])\n return p.stdout.strip()\ndef digest(raw):return hashlib.sha256(raw).hexdigest()\ndef jsonblob(layout,value):\n raw=(layout/'blobs/sha256'/value['digest'].removeprefix('sha256:')).read_bytes();assert 'sha256:'+digest(raw)==value['digest']and len(raw)==value['size'];return raw,json.loads(raw)\ndef tree_records(path):return json.loads(gzip.decompress(path.read_bytes()))\nitems=[]\nfor role,arch,parent,source,repo in SPECS:\n directory=Path(os.environ['RUNNER_TEMP'])/'publish-input'/role/arch;record=json.loads((directory/'evidence/RESULT.json').read_bytes());assert record['architecture']==arch and record['run_id']==str(parent)and record['source_sha']==source and record['physical_inheritance_verified']is True and record['published']is False and record['ready']is False\n layout=directory/'oci';index=json.loads((layout/'index.json').read_bytes());assert len(index['manifests'])==1;descriptor=index['manifests'][0];assert descriptor['digest']==record['candidate_digest'];manifest_raw,manifest=jsonblob(layout,descriptor);config_raw,config=jsonblob(layout,manifest['config']);assert manifest['config']['digest']==record['candidate_config_digest']and config['architecture']==arch and config['os']=='linux'\n for layer in manifest['layers']:\n  p=layout/'blobs/sha256'/layer['digest'].removeprefix('sha256:');assert p.stat().st_size==layer['size']\n  with p.open('rb')as f:assert 'sha256:'+hashlib.file_digest(f,'sha256').hexdigest()==layer['digest']\n inherited=json.loads((directory/'evidence/physical-inheritance.json').read_bytes());assert inherited['base_prefix_preserved']and inherited['outside_node_identical']and inherited['candidate_digest']==descriptor['digest']and inherited['candidate_config_digest']==manifest['config']['digest']\n before=tree_records(directory/'evidence/base-filesystem.json.gz');after=tree_records(directory/'evidence/candidate-filesystem.json.gz');assert {k:v for k,v in before.items()if not k.startswith('cnb/buildpacks/paketo-buildpacks_node-engine/')}=={k:v for k,v in after.items()if not k.startswith('cnb/buildpacks/paketo-buildpacks_node-engine/')}\n original_manifest=json.loads((directory/'evidence/base-manifest.json').read_bytes());original_config=json.loads((directory/'evidence/base-config.json').read_bytes());assert manifest['layers'][:-1]==original_manifest['layers']and config['rootfs']['diff_ids'][:-1]==original_config['rootfs']['diff_ids']\n label=json.loads(config['config']['Labels']['io.rainbond.node-npm-repair']);assert label['payload_sha256']=='36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972'and label['profile_sha256']=='4464d1f470cfc4870145898e87396b1f323605ec5d2a58c12fa2272a73b28422'\n child='docker.io/rainbond/'+repo+':'+TAG+'-'+arch\n assert re.fullmatch(r'docker.io/rainbond/(?:ubuntu-noble-builder|builder-jammy-full):dev-cnb-node-port3-6d76-[0-9]+\\.[0-9]+-(?:amd64|arm64)',child)\n existing=cmd(['crane','digest',child],allow_missing=True)\n if existing is not None:assert existing==descriptor['digest'],'unique candidate target already has different bytes'\n (PUBLIC/(role+'-'+arch+'-raw-config.json')).write_bytes(config_raw);(PUBLIC/(role+'-'+arch+'-raw-manifest.json')).write_bytes(manifest_raw)\n items.append({'role':role,'architecture':arch,'image':child+'@'+descriptor['digest'],'tag':child,'digest':descriptor['digest'],'config_digest':manifest['config']['digest'],'mediaType':descriptor['mediaType'],'size':descriptor['size'],'layout':str(layout),'source_run':parent,'source_sha':source,'base_image':record['base_index'],'physical_inheritance':inherited})\n(ROOT/'verified-local.json').write_text(json.dumps(items,indent=2)+'\\n')\nif os.environ.get('PUBLISH_PHASE')=='verify':print('All3 exact OCI candidates and physical inheritance verified before authentication');raise SystemExit(0)\nassert os.environ.get('PUBLISH_PHASE')=='publish'\nfor row in items:\n cmd(['crane','push',row['layout'],row['tag']]);assert cmd(['crane','digest',row['tag']])==row['digest']\n assert cmd(['crane','digest',row['tag']+'@'+row['digest']])==row['digest']\nrole_images={};role_children={}\nfor role,repo,architectures in [('builder','ubuntu-noble-builder',['amd64','arm64']),('php_builder','builder-jammy-full',['amd64'])]:\n rows=[r for r in items if r['role']==role];target='docker.io/rainbond/'+repo+':'+TAG;existing=cmd(['crane','digest',target],allow_missing=True)\n if existing is None:\n  if len(rows)==1:cmd(['crane','copy',rows[0]['image'],target])\n  else:\n   command=['crane','index','append']\n   for row in rows:command+=['--manifest',row['image']]\n   cmd(command+['--tag',target])\n final_digest=cmd(['crane','digest',target]);raw=cmd(['crane','manifest',target]);manifest=json.loads(raw)\n if len(rows)>1:\n  assert {d['digest']for d in manifest['manifests']}=={r['digest']for r in rows}\n  assert {(d['platform']['os'],d['platform']['architecture'])for d in manifest['manifests']}=={('linux',a)for a in architectures}\n else:assert final_digest==rows[0]['digest']\n for row in rows:\n  assert cmd(['crane','digest','--platform','linux/'+row['architecture'],target])==row['digest'];actual=json.loads(cmd(['crane','config',row['image']]));assert actual['architecture']==row['architecture']and actual['os']=='linux'\n role_images[role]=target+'@'+final_digest;role_children[role]={r['architecture']:{k:r[k]for k in ['digest','config_digest','mediaType','size','image']}for r in rows}\nresult={'schema_version':1,'test_only':True,'kind':'exact_Node_only_Builder_TEST_candidate_publication','run_id':os.environ['GITHUB_RUN_ID'],'source_sha':os.environ['GITHUB_SHA'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],'images':role_images,'children':role_children,'sources':[{k:v for k,v in r.items()if k not in ['tag','layout']}for r in items],'profile_sha256':'4464d1f470cfc4870145898e87396b1f323605ec5d2a58c12fa2272a73b28422','payload_sha256':'36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972','cache_acceptance_runs':[47584342028,47584442160],'registry_published':True,'security_approved':False,'ready':False,'full_native17_passed':False,'formal_release':False,'git_tag':False,'latest':False};(PUBLIC/'publisher-result.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\\n');print(json.dumps({'images':role_images,'ready':False,'test_only':True}))\n"
+    - name: Authenticate existing Docker Hub candidate account
+      shell: python3 {0}
+      env:
+        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: "import os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['DOCKER_CONFIG']);root.mkdir(mode=0o700,parents=True,exist_ok=True);root.chmod(0o700)\ndedicated=tuple(os.environ.get(x,'')for x in ['CNB_REGISTRY_USERNAME','CNB_REGISTRY_PASSWORD'])\nfallback=tuple(os.environ.get(x,'')for x in ['DOCKER_USERNAME','DOCKER_PASSWORD'])\nif any(dedicated):\n if not all(dedicated):raise ValueError('incomplete existing candidate registry credential pair')\n selected=dedicated\nelse:\n if not all(fallback):raise ValueError('existing Docker Hub credential pair required')\n selected=fallback\nchild={k:v for k,v in os.environ.items()if k not in ['CNB_REGISTRY_USERNAME','CNB_REGISTRY_PASSWORD','DOCKER_USERNAME','DOCKER_PASSWORD']}\nprocess=subprocess.run(['docker','login','docker.io','--username',selected[0],'--password-stdin'],input=selected[1]+'\\n',env=child,capture_output=True,text=True)\nif process.returncode:raise ValueError('existing Docker Hub candidate registry login failed')\n(root/'config.json').chmod(0o600)\n"
+    - name: Publish immutable isolated TEST candidates with Ready false
+      shell: python3 {0}
+      env:
+        PUBLISH_PHASE: publish
+      run: "\"\"\"Publish only verified isolated candidate OCI bytes; never a formal release.\"\"\"\nimport gzip,hashlib,json,os,re,subprocess\nfrom pathlib import Path\nROOT=Path(os.environ['RUNNER_TEMP'])/'node-port3-publish';PUBLIC=ROOT/'public';PUBLIC.mkdir(parents=True,mode=0o700,exist_ok=True)\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'and os.environ['GITHUB_REF']=='refs/heads/codex/cnb-online-test-6d76'\nID=os.environ['GITHUB_RUN_ID']+'.'+os.environ['GITHUB_RUN_ATTEMPT'];assert re.fullmatch(r'[0-9]+\\.[0-9]+',ID);TAG='dev-cnb-node-port3-6d76-'+ID\nSPECS=[('builder','amd64',47582973243,'a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4','ubuntu-noble-builder'),('builder','arm64',47582973243,'a8b94dd0771dfd0b310b6e4c1f4055734d14f1d4','ubuntu-noble-builder'),('php_builder','amd64',47583548021,'ea6a6f7128fd8b75eeffa120f4bbbf4bfccca636','builder-jammy-full')]\ndef cmd(args,allow_missing=False):\n p=subprocess.run(args,capture_output=True,text=True,timeout=900)\n if p.returncode:\n  if allow_missing and any(x in p.stderr for x in ['MANIFEST_UNKNOWN','NAME_UNKNOWN','404 Not Found']):return None\n  raise RuntimeError('candidate registry operation failed: '+args[0]+' '+args[1])\n return p.stdout.strip()\ndef digest(raw):return hashlib.sha256(raw).hexdigest()\ndef jsonblob(layout,value):\n raw=(layout/'blobs/sha256'/value['digest'].removeprefix('sha256:')).read_bytes();assert 'sha256:'+digest(raw)==value['digest']and len(raw)==value['size'];return raw,json.loads(raw)\ndef tree_records(path):return json.loads(gzip.decompress(path.read_bytes()))\nitems=[]\nfor role,arch,parent,source,repo in SPECS:\n directory=Path(os.environ['RUNNER_TEMP'])/'publish-input'/role/arch;record=json.loads((directory/'evidence/RESULT.json').read_bytes());assert record['architecture']==arch and record['run_id']==str(parent)and record['source_sha']==source and record['physical_inheritance_verified']is True and record['published']is False and record['ready']is False\n layout=directory/'oci';index=json.loads((layout/'index.json').read_bytes());assert len(index['manifests'])==1;descriptor=index['manifests'][0];assert descriptor['digest']==record['candidate_digest'];manifest_raw,manifest=jsonblob(layout,descriptor);config_raw,config=jsonblob(layout,manifest['config']);assert manifest['config']['digest']==record['candidate_config_digest']and config['architecture']==arch and config['os']=='linux'\n for layer in manifest['layers']:\n  p=layout/'blobs/sha256'/layer['digest'].removeprefix('sha256:');assert p.stat().st_size==layer['size']\n  with p.open('rb')as f:assert 'sha256:'+hashlib.file_digest(f,'sha256').hexdigest()==layer['digest']\n inherited=json.loads((directory/'evidence/physical-inheritance.json').read_bytes());assert inherited['base_prefix_preserved']and inherited['outside_node_identical']and inherited['candidate_digest']==descriptor['digest']and inherited['candidate_config_digest']==manifest['config']['digest']\n before=tree_records(directory/'evidence/base-filesystem.json.gz');after=tree_records(directory/'evidence/candidate-filesystem.json.gz');assert {k:v for k,v in before.items()if not k.startswith('cnb/buildpacks/paketo-buildpacks_node-engine/')}=={k:v for k,v in after.items()if not k.startswith('cnb/buildpacks/paketo-buildpacks_node-engine/')}\n original_manifest=json.loads((directory/'evidence/base-manifest.json').read_bytes());original_config=json.loads((directory/'evidence/base-config.json').read_bytes());assert manifest['layers'][:-1]==original_manifest['layers']and config['rootfs']['diff_ids'][:-1]==original_config['rootfs']['diff_ids']\n label=json.loads(config['config']['Labels']['io.rainbond.node-npm-repair']);assert label['payload_sha256']=='36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972'and label['profile_sha256']=='4464d1f470cfc4870145898e87396b1f323605ec5d2a58c12fa2272a73b28422'\n child='docker.io/rainbond/'+repo+':'+TAG+'-'+arch\n assert re.fullmatch(r'docker.io/rainbond/(?:ubuntu-noble-builder|builder-jammy-full):dev-cnb-node-port3-6d76-[0-9]+\\.[0-9]+-(?:amd64|arm64)',child)\n existing=cmd(['crane','digest',child],allow_missing=True)\n if existing is not None:assert existing==descriptor['digest'],'unique candidate target already has different bytes'\n (PUBLIC/(role+'-'+arch+'-raw-config.json')).write_bytes(config_raw);(PUBLIC/(role+'-'+arch+'-raw-manifest.json')).write_bytes(manifest_raw)\n items.append({'role':role,'architecture':arch,'image':child+'@'+descriptor['digest'],'tag':child,'digest':descriptor['digest'],'config_digest':manifest['config']['digest'],'mediaType':descriptor['mediaType'],'size':descriptor['size'],'layout':str(layout),'source_run':parent,'source_sha':source,'base_image':record['base_index'],'physical_inheritance':inherited})\n(ROOT/'verified-local.json').write_text(json.dumps(items,indent=2)+'\\n')\nif os.environ.get('PUBLISH_PHASE')=='verify':print('All3 exact OCI candidates and physical inheritance verified before authentication');raise SystemExit(0)\nassert os.environ.get('PUBLISH_PHASE')=='publish'\nfor row in items:\n cmd(['crane','push',row['layout'],row['tag']]);assert cmd(['crane','digest',row['tag']])==row['digest']\n assert cmd(['crane','digest',row['tag']+'@'+row['digest']])==row['digest']\nrole_images={};role_children={}\nfor role,repo,architectures in [('builder','ubuntu-noble-builder',['amd64','arm64']),('php_builder','builder-jammy-full',['amd64'])]:\n rows=[r for r in items if r['role']==role];target='docker.io/rainbond/'+repo+':'+TAG;existing=cmd(['crane','digest',target],allow_missing=True)\n if existing is None:\n  if len(rows)==1:cmd(['crane','copy',rows[0]['image'],target])\n  else:\n   command=['crane','index','append']\n   for row in rows:command+=['--manifest',row['image']]\n   cmd(command+['--tag',target])\n final_digest=cmd(['crane','digest',target]);raw=cmd(['crane','manifest',target]);manifest=json.loads(raw)\n if len(rows)>1:\n  assert {d['digest']for d in manifest['manifests']}=={r['digest']for r in rows}\n  assert {(d['platform']['os'],d['platform']['architecture'])for d in manifest['manifests']}=={('linux',a)for a in architectures}\n else:assert final_digest==rows[0]['digest']\n for row in rows:\n  assert cmd(['crane','digest','--platform','linux/'+row['architecture'],target])==row['digest'];actual=json.loads(cmd(['crane','config',row['image']]));assert actual['architecture']==row['architecture']and actual['os']=='linux'\n role_images[role]=target+'@'+final_digest;role_children[role]={r['architecture']:{k:r[k]for k in ['digest','config_digest','mediaType','size','image']}for r in rows}\nresult={'schema_version':1,'test_only':True,'kind':'exact_Node_only_Builder_TEST_candidate_publication','run_id':os.environ['GITHUB_RUN_ID'],'source_sha':os.environ['GITHUB_SHA'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],'images':role_images,'children':role_children,'sources':[{k:v for k,v in r.items()if k not in ['tag','layout']}for r in items],'profile_sha256':'4464d1f470cfc4870145898e87396b1f323605ec5d2a58c12fa2272a73b28422','payload_sha256':'36ec3a5b11908037be03daa4f4500a35e4d90c3f7dce95e326a6e25be2474972','cache_acceptance_runs':[47584342028,47584442160],'registry_published':True,'security_approved':False,'ready':False,'full_native17_passed':False,'formal_release':False,'git_tag':False,'latest':False};(PUBLIC/'publisher-result.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\\n');print(json.dumps({'images':role_images,'ready':False,'test_only':True}))\n"
+    - name: Remove temporary registry credentials
+      id: cleanup
+      if: always()
+      shell: python3 {0}
+      run: 'import os,shutil
+
+        from pathlib import Path
+
+        p=Path(os.environ[''DOCKER_CONFIG'']);assert not p.is_symlink()
+
+        if p.exists():shutil.rmtree(p)
+
+        assert not p.exists()
+
+        '
+    - name: Retain publication evidence only after credential cleanup
+      if: success() && steps.cleanup.outcome == 'success'
+      shell: python3 {0}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);source=root/'node-port3-publish/public';out=root/'node-port3-published-evidence';out.mkdir(mode=0o700);run=os.environ['GITHUB_RUN_ID'];folder=out/run;folder.mkdir()\nnames=['publisher-result.json']+[role+'-'+arch+'-raw-'+kind+'.json'for role,arch in [('builder','amd64'),('builder','arm64'),('php_builder','amd64')]for kind in ['config','manifest']];files={}\nfor name in names:\n p=source/name;assert p.is_file()and not p.is_symlink()and p.stat().st_size<4*1024*1024\n raw=p.read_bytes();(folder/name).write_bytes(raw);files[name]={'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}\nrecord={'kind':'exact_Node_only_TEST_candidate_publication_evidence','run_id':run,'source_sha':os.environ['GITHUB_SHA'],'native_ready':False,'files':files};(folder/'index.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\\n')\ndef git(*args):return subprocess.run(['git','-c','core.hooksPath=/dev/null',*args],cwd=out,check=True,capture_output=True,text=True).stdout.strip()\ngit('init');git('config','user.name','github-actions[bot]');git('config','user.email','41898282+github-actions[bot]@users.noreply.github.com');git('remote','add','origin','https://github.com/goodrain/rainbond.git');git('add','--',run);git('commit','-m','test: retain exact isolated Node Builder candidate publication');branch='codex/cnb-node-port3-published-'+run\nif git('ls-remote','--heads','origin','refs/heads/'+branch):raise ValueError('immutable candidate publication evidence branch exists')\nask=root/'published-evidence-askpass';ask.write_text('#!/usr/bin/env python3\\nimport os,sys\\nprint(\"x-access-token\" if \"Username\" in sys.argv[1] else os.environ[\"GITHUB_TOKEN\"])\\n');ask.chmod(0o700)\ntry:subprocess.run(['git','-c','core.hooksPath=/dev/null','push','origin','HEAD:refs/heads/'+branch],cwd=out,env=dict(os.environ,GIT_ASKPASS=str(ask),GIT_TERMINAL_PROMPT='0'),capture_output=True,text=True,check=True,timeout=180)\nfinally:ask.unlink(missing_ok=True)\nwith open(os.environ['GITHUB_STEP_SUMMARY'],'a')as f:f.write('Publication evidence branch: '+branch+'\\n\\n'+json.dumps(json.loads((source/'publisher-result.json').read_bytes())['images'],indent=2)+'\\n\\nReady=false; final17 and full platform8 still required.\\n')\n"
+    - uses: actions/upload-artifact@v4
+      if: success() && steps.cleanup.outcome == 'success'
+      with:
+        name: node-port3-test-publication
+        path: ${{ runner.temp }}/node-port3-publish/public
+        if-no-files-found: error
+        retention-days: 7

@@ -1,0 +1,29 @@
+name: cnb-native-retest-evidence
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-native-retest-evidence.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+    - name: Verify exact failed native producer and original artifacts
+      shell: python3 {0}
+      run: "import json,os,urllib.request\nbase='https://api.github.com/repos/goodrain/rainbond/'\ndef api(path):\n request=urllib.request.Request(base+path,headers={'Authorization':'Bearer '+os.environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json'})\n with urllib.request.urlopen(request,timeout=60)as response:return json.load(response)\nrun=api('actions/runs/47527726612');artifacts=api('actions/runs/47527726612/artifacts')['artifacts']\nassert run['head_sha']=='c4c0587fd9834ef6b861968302a944131f2bb68e'and run['path']=='.github/workflows/cnb-online-native-resume.yml'and run['conclusion']=='failure'\nselected=[a for a in artifacts if a['name']in('cnb-reviewed-native-amd64-1','cnb-reviewed-native-arm64-1')]\nassert len(selected)==2 and all(not a['expired']and a['workflow_run']['head_sha']==run['head_sha']for a in selected)\nprint(json.dumps({'source_run':run['id'],'source_conclusion':run['conclusion'],'artifact_ids':[a['id']for a in selected],'native_ready':False}))\n"
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47527726612
+        pattern: cnb-reviewed-native-*
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/native-evidence
+    - name: Retain all failed role original reports and compact matrix without changing verdicts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'native-evidence';out=Path(os.environ['RUNNER_TEMP'])/'public-retest-evidence';out.mkdir(mode=0o700)\nfiles={};summaries={};blockers={}\nfor arch in ('amd64','arm64'):\n base=root/('cnb-reviewed-native-'+arch+'-1')/'cnb-header-delta-evidence';summary=base/'environment-scan-summary.json';full=json.loads(summary.read_bytes());assert full['architecture']==arch and full['source']=='c4c0587fd9834ef6b861968302a944131f2bb68e'\n summaries[arch]={'failed_roles':full['failed_roles'],'roles':{role:{k:v for k,v in row.items()if k not in('evidence','runtime_repair_noble','delta')}for role,row in full['roles'].items()},'wrapper_sha256':full['wrapper_sha256']}\n selected=[summary]\n for role in full['failed_roles']:\n  selected.extend(p for p in (base/('environment-'+role)).rglob('*.json')if p.name in('trivy-raw.json','classification.json','delta-classification.json','header-inheritance.json','unfiltered-classification.json'))\n selected.extend(base.glob('environment-*/derived/header-inheritance.json'))\n for p in sorted(set(selected)):\n  if any(x.is_symlink()for x in(p,*p.parents))or not p.is_file()or p.stat().st_size>64*1024*1024:raise SystemExit('unsafe original evidence file')\n  raw=p.read_bytes();name='47527726612/'+arch+'/'+p.relative_to(base).as_posix();dest=out/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw);files[name]={'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}\n  if p.name in('classification.json','delta-classification.json','unfiltered-classification.json'):\n   v=json.loads(raw);rows=v.get('blocking',[])\n   blockers[name]=[{'cve':x.get('finding',x).get('VulnerabilityID',x.get('vulnerability')),'package':x.get('finding',x).get('PkgName'),'version':x.get('finding',x).get('InstalledVersion'),'severity':x.get('finding',x).get('Severity'),'purl':x.get('finding',x).get('PkgIdentifier',{}).get('PURL')}for x in rows]\nrecord={'schema_version':1,'test_only':True,'native_ready':False,'source_run':47527726612,'source_conclusion':'failure','source_sha':'c4c0587fd9834ef6b861968302a944131f2bb68e','export_run':os.environ['GITHUB_RUN_ID'],'export_source_sha':os.environ['GITHUB_SHA'],'files':files,'summaries':summaries,'blockers':blockers}\n(out/'47527726612/receipt.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\\n')\ndef git(*args):return subprocess.run(['git','-c','core.hooksPath=/dev/null',*args],cwd=out,check=True,capture_output=True,text=True).stdout.strip()\ngit('init');git('config','user.name','github-actions[bot]');git('config','user.email','41898282+github-actions[bot]@users.noreply.github.com');git('remote','add','origin','https://github.com/goodrain/rainbond.git');git('add','--','47527726612');git('commit','-m','test: retain complete failed native role scan evidence')\nbranch='codex/cnb-security-evidence-47527726612'\nif git('ls-remote','--heads','origin','refs/heads/'+branch):raise SystemExit('immutable evidence branch exists; never overwrite')\naskpass=Path(os.environ['RUNNER_TEMP'])/'retest-evidence-askpass';askpass.write_text('#!/usr/bin/env python3\\nimport os,sys\\nprint(\"x-access-token\" if \"Username\" in sys.argv[1] else os.environ[\"GITHUB_TOKEN\"])\\n');askpass.chmod(0o700)\ntry:subprocess.run(['git','-c','core.hooksPath=/dev/null','push','origin','HEAD:refs/heads/'+branch],cwd=out,env=dict(os.environ,GIT_ASKPASS=str(askpass),GIT_TERMINAL_PROMPT='0'),capture_output=True,check=True,text=True,timeout=180)\nfinally:askpass.unlink(missing_ok=True)\nrecord['evidence_source_sha']=git('rev-parse','HEAD');record['evidence_branch']=branch\nencoded=json.dumps(record,sort_keys=True,separators=(',',':')).encode().hex().translate(str.maketrans('0123456789abcdef','ABCDEFGHIJKLMNOP'))\nprint('CNB-RETEST-EVIDENCE-AP: '+encoded)\nwith open(os.environ['GITHUB_STEP_SUMMARY'],'a')as output:output.write('CNB-RETEST-EVIDENCE-AP: '+encoded+'\\n')\n"
