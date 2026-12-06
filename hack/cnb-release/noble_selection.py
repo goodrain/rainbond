@@ -1,5 +1,6 @@
 """Select only exact original Noble roles; the full audited recipe stays immutable."""
 import copy
+import gzip
 import hashlib
 import json
 import os
@@ -13,6 +14,40 @@ from noble_repair import (load_recipe, native, COMPILER, HERE, compile_source,
                          verify_target_contract, checked, _blob, _path,
                          LAYERS_LABEL, php_repair, replace_layout_layers,
                          RECIPE_VERSION, file_sha, canonical)
+
+GO_PARENT_REVIEW_PATH = HERE / 'reviewed-go-4.23.7-parent.json.gz'
+GO_PARENT_REVIEW_SHA256 = 'be886f81477ad9868cc5087c0fbed18d13536981138f73156668860e2f5e2cfa'
+
+
+def load_go_parent_review():
+    raw = GO_PARENT_REVIEW_PATH.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != GO_PARENT_REVIEW_SHA256:
+        raise ValueError('reviewed Go parent source profile changed')
+    data = json.loads(gzip.decompress(raw))
+    if (data.get('schema_version') != 1 or data.get('kind') != 'exact-reviewed-paketo-go-source-security-repair'
+            or data.get('native_rebuild_and_strict_scan_required') is not True
+            or data.get('actual_native_pass_claimed') is not False
+            or set(data.get('architectures', {})) != {'amd64', 'arm64'}):
+        raise ValueError('reviewed Go source profile cannot assert native success')
+    return data
+
+
+def go_parent_marker(data):
+    return {'image': data['image'], 'profile_sha256': GO_PARENT_REVIEW_SHA256,
+            'source_reviews_sha256': hashlib.sha256(canonical(data['source_reviews'])).hexdigest()}
+
+
+def materialize_go_review(recipe, marker):
+    data = load_go_parent_review()
+    if marker != go_parent_marker(data):
+        raise ValueError('Go source repair requires its exact reviewed profile binding')
+    result = copy.deepcopy(recipe)
+    for kind in ('roles', 'targets'):
+        result[kind] = [row for row in result[kind] if row['role'] != 'buildpack-go']
+        for architecture in ('amd64', 'arm64'):
+            native = data['architectures'][architecture]
+            result[kind].extend(copy.deepcopy([native['role']] if kind == 'roles' else native['targets']))
+    return result
 
 
 def role_name(value):
@@ -50,6 +85,12 @@ def inputs(buildpacks,runtime_inputs=None):
             raise ValueError('every original role needs an actual immutable upstream selection')
         if row['image'] == original:
             selected[name] = original
+    reviewed_go = load_go_parent_review()
+    go_marker = None
+    if buildpacks.get('go', {}).get('image') == reviewed_go['image']:
+        selected['go'] = reviewed_go['image']
+        go_marker = go_parent_marker(reviewed_go)
+        recipe = materialize_go_review(recipe, go_marker)
     if runtime_inputs is not None:
         runtime_roles.validate(runtime_inputs,buildpacks)
         for name in runtime_inputs['roles']:selected[name]=buildpacks[name]['image']
@@ -58,6 +99,8 @@ def inputs(buildpacks,runtime_inputs=None):
     result = {'recipe_version': audited.RECIPE_VERSION,
               'recipe_sha256': audited.file_sha(audited.HERE / 'noble-remediation.json'),
               'compiler_image': recipe['compiler_image'], 'upstream_images': selected}
+    if go_marker is not None:
+        result['reviewed_go_parent'] = go_marker
     if runtime_inputs is not None:
         result.update(selection_kind='controlled-runtime-data',runtime_inputs_sha256=hashlib.sha256(canonical(runtime_inputs)).hexdigest())
         return result
@@ -91,6 +134,8 @@ def _build_selected(lock,architecture,work_dir,registry,recipe=None):
     plan = inputs(lock['buildpacks'],lock.get('runtime_inputs'))
     if plan is None or lock.get('noble_repair') != plan or plan.get('selection_kind') not in ('audited-subset','controlled-runtime-data'):
         raise ValueError('partial repair must bind its exact selected original targets to the lock')
+    if plan.get('reviewed_go_parent') is not None:
+        recipe = materialize_go_review(recipe, plan['reviewed_go_parent'])
     names = set(plan['upstream_images'])
     roles=[row for row in recipe['roles'] if row['architecture']==architecture and role_name(row['role']) in names]
     targets=[row for row in recipe['targets'] if row['architecture']==architecture and role_name(row['role']) in names]
@@ -156,6 +201,8 @@ def _build_selected(lock,architecture,work_dir,registry,recipe=None):
                     'compiler_image':compiler,'complete':True,'targets':[item['image_path'] for item in selected],
                     'original_dirty_artifacts':[{'path':item['image_path'],'sha256':item['sha256'],'assessment':item['original_dirty_assessment']} for item in selected if 'original_dirty_assessment' in item],
                     'source_records':sources}
+        if name == 'go' and plan.get('reviewed_go_parent') is not None:
+            provenance['reviewed_go_parent'] = plan['reviewed_go_parent']
         expected=replace_layout_layers(layout,changes,provenance,architecture)
         target=registry+'/'+name+':noble-security-'+snapshot+'-'+architecture
         try:checked(['crane','digest',target],environment=environment)
