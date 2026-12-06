@@ -1,0 +1,6 @@
+node_modules/
+evidence/
+playwright-cache/
+harness/api
+__pycache__/
+*.pyc

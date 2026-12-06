@@ -1,0 +1,1406 @@
+[
+  {
+    "name": "java/retired",
+    "lang": "Java-maven",
+    "env_key": "BP_JVM_VERSION",
+    "requested": "11",
+    "inventory": [
+      {
+        "version": "17",
+        "default": true
+      },
+      {
+        "version": "21",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "java": {
+          "lang_key": "openJDK",
+          "visible_versions": [
+            "17",
+            "21"
+          ],
+          "allowed_versions": [
+            "17",
+            "21"
+          ],
+          "default_version": "17",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "17"
+  },
+  {
+    "name": "java/supported",
+    "lang": "Java-maven",
+    "env_key": "BP_JVM_VERSION",
+    "requested": "21",
+    "inventory": [
+      {
+        "version": "17",
+        "default": true
+      },
+      {
+        "version": "21",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "java": {
+          "lang_key": "openJDK",
+          "visible_versions": [
+            "17",
+            "21"
+          ],
+          "allowed_versions": [
+            "17",
+            "21"
+          ],
+          "default_version": "17",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "21"
+  },
+  {
+    "name": "java/denied-default",
+    "lang": "Java-maven",
+    "env_key": "BP_JVM_VERSION",
+    "requested": "11",
+    "inventory": [
+      {
+        "version": "17",
+        "default": true
+      },
+      {
+        "version": "21",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "java": {
+          "lang_key": "openJDK",
+          "visible_versions": [
+            "17",
+            "21"
+          ],
+          "allowed_versions": [
+            "21"
+          ],
+          "default_version": "17",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "17"
+  },
+  {
+    "name": "java/forbidden",
+    "lang": "Java-maven",
+    "env_key": "BP_JVM_VERSION",
+    "requested": "17",
+    "inventory": [
+      {
+        "version": "17",
+        "default": true
+      },
+      {
+        "version": "21",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "java": {
+          "lang_key": "openJDK",
+          "visible_versions": [
+            "17",
+            "21"
+          ],
+          "allowed_versions": [
+            "21"
+          ],
+          "default_version": "17",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "17"
+  },
+  {
+    "name": "java/denied-all",
+    "lang": "Java-maven",
+    "env_key": "BP_JVM_VERSION",
+    "requested": "11",
+    "inventory": [
+      {
+        "version": "17",
+        "default": true
+      },
+      {
+        "version": "21",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "java": {
+          "lang_key": "openJDK",
+          "visible_versions": [
+            "17",
+            "21"
+          ],
+          "allowed_versions": [],
+          "default_version": "17",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "17"
+  },
+  {
+    "name": "java/no-default",
+    "lang": "Java-maven",
+    "env_key": "BP_JVM_VERSION",
+    "requested": "11",
+    "inventory": [
+      {
+        "version": "17",
+        "default": true
+      },
+      {
+        "version": "21",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "java": {
+          "lang_key": "openJDK",
+          "visible_versions": [
+            "17",
+            "21"
+          ],
+          "allowed_versions": [
+            "17",
+            "21"
+          ],
+          "default_version": "",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "17"
+  },
+  {
+    "name": "python/retired",
+    "lang": "Python",
+    "env_key": "BP_CPYTHON_VERSION",
+    "requested": "3.11",
+    "inventory": [
+      {
+        "version": "3.13",
+        "default": true
+      },
+      {
+        "version": "3.14",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "python": {
+          "lang_key": "python",
+          "visible_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "allowed_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "default_version": "3.13",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "3.13"
+  },
+  {
+    "name": "python/supported",
+    "lang": "Python",
+    "env_key": "BP_CPYTHON_VERSION",
+    "requested": "3.14",
+    "inventory": [
+      {
+        "version": "3.13",
+        "default": true
+      },
+      {
+        "version": "3.14",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "python": {
+          "lang_key": "python",
+          "visible_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "allowed_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "default_version": "3.13",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "3.14"
+  },
+  {
+    "name": "python/denied-default",
+    "lang": "Python",
+    "env_key": "BP_CPYTHON_VERSION",
+    "requested": "3.11",
+    "inventory": [
+      {
+        "version": "3.13",
+        "default": true
+      },
+      {
+        "version": "3.14",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "python": {
+          "lang_key": "python",
+          "visible_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "allowed_versions": [
+            "3.14"
+          ],
+          "default_version": "3.13",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "3.13"
+  },
+  {
+    "name": "python/forbidden",
+    "lang": "Python",
+    "env_key": "BP_CPYTHON_VERSION",
+    "requested": "3.13",
+    "inventory": [
+      {
+        "version": "3.13",
+        "default": true
+      },
+      {
+        "version": "3.14",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "python": {
+          "lang_key": "python",
+          "visible_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "allowed_versions": [
+            "3.14"
+          ],
+          "default_version": "3.13",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "3.13"
+  },
+  {
+    "name": "python/denied-all",
+    "lang": "Python",
+    "env_key": "BP_CPYTHON_VERSION",
+    "requested": "3.11",
+    "inventory": [
+      {
+        "version": "3.13",
+        "default": true
+      },
+      {
+        "version": "3.14",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "python": {
+          "lang_key": "python",
+          "visible_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "allowed_versions": [],
+          "default_version": "3.13",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "3.13"
+  },
+  {
+    "name": "python/no-default",
+    "lang": "Python",
+    "env_key": "BP_CPYTHON_VERSION",
+    "requested": "3.11",
+    "inventory": [
+      {
+        "version": "3.13",
+        "default": true
+      },
+      {
+        "version": "3.14",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "python": {
+          "lang_key": "python",
+          "visible_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "allowed_versions": [
+            "3.13",
+            "3.14"
+          ],
+          "default_version": "",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "3.13"
+  },
+  {
+    "name": "golang/retired",
+    "lang": "Go",
+    "env_key": "BP_GO_VERSION",
+    "requested": "1.25",
+    "inventory": [
+      {
+        "version": "1.26",
+        "default": true
+      },
+      {
+        "version": "1.27",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "golang": {
+          "lang_key": "golang",
+          "visible_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "allowed_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "default_version": "1.26",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "1.26"
+  },
+  {
+    "name": "golang/supported",
+    "lang": "Go",
+    "env_key": "BP_GO_VERSION",
+    "requested": "1.27",
+    "inventory": [
+      {
+        "version": "1.26",
+        "default": true
+      },
+      {
+        "version": "1.27",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "golang": {
+          "lang_key": "golang",
+          "visible_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "allowed_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "default_version": "1.26",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "1.27"
+  },
+  {
+    "name": "golang/denied-default",
+    "lang": "Go",
+    "env_key": "BP_GO_VERSION",
+    "requested": "1.25",
+    "inventory": [
+      {
+        "version": "1.26",
+        "default": true
+      },
+      {
+        "version": "1.27",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "golang": {
+          "lang_key": "golang",
+          "visible_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "allowed_versions": [
+            "1.27"
+          ],
+          "default_version": "1.26",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "1.26"
+  },
+  {
+    "name": "golang/forbidden",
+    "lang": "Go",
+    "env_key": "BP_GO_VERSION",
+    "requested": "1.26",
+    "inventory": [
+      {
+        "version": "1.26",
+        "default": true
+      },
+      {
+        "version": "1.27",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "golang": {
+          "lang_key": "golang",
+          "visible_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "allowed_versions": [
+            "1.27"
+          ],
+          "default_version": "1.26",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "1.26"
+  },
+  {
+    "name": "golang/denied-all",
+    "lang": "Go",
+    "env_key": "BP_GO_VERSION",
+    "requested": "1.25",
+    "inventory": [
+      {
+        "version": "1.26",
+        "default": true
+      },
+      {
+        "version": "1.27",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "golang": {
+          "lang_key": "golang",
+          "visible_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "allowed_versions": [],
+          "default_version": "1.26",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "1.26"
+  },
+  {
+    "name": "golang/no-default",
+    "lang": "Go",
+    "env_key": "BP_GO_VERSION",
+    "requested": "1.25",
+    "inventory": [
+      {
+        "version": "1.26",
+        "default": true
+      },
+      {
+        "version": "1.27",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "golang": {
+          "lang_key": "golang",
+          "visible_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "allowed_versions": [
+            "1.26",
+            "1.27"
+          ],
+          "default_version": "",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "1.26"
+  },
+  {
+    "name": "php/retired",
+    "lang": "PHP",
+    "env_key": "BP_PHP_VERSION",
+    "requested": "8.2",
+    "inventory": [
+      {
+        "version": "8.3",
+        "default": true
+      },
+      {
+        "version": "8.4",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "php": {
+          "lang_key": "php",
+          "visible_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "allowed_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "default_version": "8.3",
+          "supported_architectures": [
+            "amd64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "8.3"
+  },
+  {
+    "name": "php/supported",
+    "lang": "PHP",
+    "env_key": "BP_PHP_VERSION",
+    "requested": "8.4",
+    "inventory": [
+      {
+        "version": "8.3",
+        "default": true
+      },
+      {
+        "version": "8.4",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "php": {
+          "lang_key": "php",
+          "visible_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "allowed_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "default_version": "8.3",
+          "supported_architectures": [
+            "amd64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "8.4"
+  },
+  {
+    "name": "php/denied-default",
+    "lang": "PHP",
+    "env_key": "BP_PHP_VERSION",
+    "requested": "8.2",
+    "inventory": [
+      {
+        "version": "8.3",
+        "default": true
+      },
+      {
+        "version": "8.4",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "php": {
+          "lang_key": "php",
+          "visible_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "allowed_versions": [
+            "8.4"
+          ],
+          "default_version": "8.3",
+          "supported_architectures": [
+            "amd64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "8.3"
+  },
+  {
+    "name": "php/forbidden",
+    "lang": "PHP",
+    "env_key": "BP_PHP_VERSION",
+    "requested": "8.3",
+    "inventory": [
+      {
+        "version": "8.3",
+        "default": true
+      },
+      {
+        "version": "8.4",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "php": {
+          "lang_key": "php",
+          "visible_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "allowed_versions": [
+            "8.4"
+          ],
+          "default_version": "8.3",
+          "supported_architectures": [
+            "amd64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "8.3"
+  },
+  {
+    "name": "php/denied-all",
+    "lang": "PHP",
+    "env_key": "BP_PHP_VERSION",
+    "requested": "8.2",
+    "inventory": [
+      {
+        "version": "8.3",
+        "default": true
+      },
+      {
+        "version": "8.4",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "php": {
+          "lang_key": "php",
+          "visible_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "allowed_versions": [],
+          "default_version": "8.3",
+          "supported_architectures": [
+            "amd64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "8.3"
+  },
+  {
+    "name": "php/no-default",
+    "lang": "PHP",
+    "env_key": "BP_PHP_VERSION",
+    "requested": "8.2",
+    "inventory": [
+      {
+        "version": "8.3",
+        "default": true
+      },
+      {
+        "version": "8.4",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "php": {
+          "lang_key": "php",
+          "visible_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "allowed_versions": [
+            "8.3",
+            "8.4"
+          ],
+          "default_version": "",
+          "supported_architectures": [
+            "amd64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "8.3"
+  },
+  {
+    "name": "dotnet/retired",
+    "lang": ".NetCore",
+    "env_key": "BP_DOTNET_FRAMEWORK_VERSION",
+    "requested": "6.0",
+    "inventory": [
+      {
+        "version": "8.0",
+        "default": true
+      },
+      {
+        "version": "10.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "dotnet": {
+          "lang_key": "dotnet",
+          "visible_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "allowed_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "default_version": "8.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "8.0"
+  },
+  {
+    "name": "dotnet/supported",
+    "lang": ".NetCore",
+    "env_key": "BP_DOTNET_FRAMEWORK_VERSION",
+    "requested": "10.0",
+    "inventory": [
+      {
+        "version": "8.0",
+        "default": true
+      },
+      {
+        "version": "10.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "dotnet": {
+          "lang_key": "dotnet",
+          "visible_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "allowed_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "default_version": "8.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "10.0"
+  },
+  {
+    "name": "dotnet/denied-default",
+    "lang": ".NetCore",
+    "env_key": "BP_DOTNET_FRAMEWORK_VERSION",
+    "requested": "6.0",
+    "inventory": [
+      {
+        "version": "8.0",
+        "default": true
+      },
+      {
+        "version": "10.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "dotnet": {
+          "lang_key": "dotnet",
+          "visible_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "allowed_versions": [
+            "10.0"
+          ],
+          "default_version": "8.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "8.0"
+  },
+  {
+    "name": "dotnet/forbidden",
+    "lang": ".NetCore",
+    "env_key": "BP_DOTNET_FRAMEWORK_VERSION",
+    "requested": "8.0",
+    "inventory": [
+      {
+        "version": "8.0",
+        "default": true
+      },
+      {
+        "version": "10.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "dotnet": {
+          "lang_key": "dotnet",
+          "visible_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "allowed_versions": [
+            "10.0"
+          ],
+          "default_version": "8.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "8.0"
+  },
+  {
+    "name": "dotnet/denied-all",
+    "lang": ".NetCore",
+    "env_key": "BP_DOTNET_FRAMEWORK_VERSION",
+    "requested": "6.0",
+    "inventory": [
+      {
+        "version": "8.0",
+        "default": true
+      },
+      {
+        "version": "10.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "dotnet": {
+          "lang_key": "dotnet",
+          "visible_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "allowed_versions": [],
+          "default_version": "8.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "8.0"
+  },
+  {
+    "name": "dotnet/no-default",
+    "lang": ".NetCore",
+    "env_key": "BP_DOTNET_FRAMEWORK_VERSION",
+    "requested": "6.0",
+    "inventory": [
+      {
+        "version": "8.0",
+        "default": true
+      },
+      {
+        "version": "10.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "dotnet": {
+          "lang_key": "dotnet",
+          "visible_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "allowed_versions": [
+            "8.0",
+            "10.0"
+          ],
+          "default_version": "",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "8.0"
+  },
+  {
+    "name": "nodejs/retired",
+    "lang": "Node.js",
+    "env_key": "CNB_NODE_VERSION",
+    "requested": "18.20.8",
+    "inventory": [
+      {
+        "version": "22.22.0",
+        "default": true
+      },
+      {
+        "version": "24.13.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "nodejs": {
+          "lang_key": "node",
+          "visible_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "allowed_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "default_version": "22.22.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "22.22.0"
+  },
+  {
+    "name": "nodejs/supported",
+    "lang": "Node.js",
+    "env_key": "CNB_NODE_VERSION",
+    "requested": "24.13.0",
+    "inventory": [
+      {
+        "version": "22.22.0",
+        "default": true
+      },
+      {
+        "version": "24.13.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "nodejs": {
+          "lang_key": "node",
+          "visible_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "allowed_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "default_version": "22.22.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": false,
+    "expected": "24.13.0"
+  },
+  {
+    "name": "nodejs/denied-default",
+    "lang": "Node.js",
+    "env_key": "CNB_NODE_VERSION",
+    "requested": "18.20.8",
+    "inventory": [
+      {
+        "version": "22.22.0",
+        "default": true
+      },
+      {
+        "version": "24.13.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "nodejs": {
+          "lang_key": "node",
+          "visible_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "allowed_versions": [
+            "24.13.0"
+          ],
+          "default_version": "22.22.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "22.22.0"
+  },
+  {
+    "name": "nodejs/forbidden",
+    "lang": "Node.js",
+    "env_key": "CNB_NODE_VERSION",
+    "requested": "22.22.0",
+    "inventory": [
+      {
+        "version": "22.22.0",
+        "default": true
+      },
+      {
+        "version": "24.13.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "nodejs": {
+          "lang_key": "node",
+          "visible_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "allowed_versions": [
+            "24.13.0"
+          ],
+          "default_version": "22.22.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "22.22.0"
+  },
+  {
+    "name": "nodejs/denied-all",
+    "lang": "Node.js",
+    "env_key": "CNB_NODE_VERSION",
+    "requested": "18.20.8",
+    "inventory": [
+      {
+        "version": "22.22.0",
+        "default": true
+      },
+      {
+        "version": "24.13.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "nodejs": {
+          "lang_key": "node",
+          "visible_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "allowed_versions": [],
+          "default_version": "22.22.0",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "22.22.0"
+  },
+  {
+    "name": "nodejs/no-default",
+    "lang": "Node.js",
+    "env_key": "CNB_NODE_VERSION",
+    "requested": "18.20.8",
+    "inventory": [
+      {
+        "version": "22.22.0",
+        "default": true
+      },
+      {
+        "version": "24.13.0",
+        "default": false
+      }
+    ],
+    "policy": {
+      "version": 1,
+      "languages": {
+        "nodejs": {
+          "lang_key": "node",
+          "visible_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "allowed_versions": [
+            "22.22.0",
+            "24.13.0"
+          ],
+          "default_version": "",
+          "supported_architectures": [
+            "amd64",
+            "arm64"
+          ],
+          "target_architecture": "amd64"
+        }
+      }
+    },
+    "expect_error": true,
+    "expected": "22.22.0"
+  }
+]

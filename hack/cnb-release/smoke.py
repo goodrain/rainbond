@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build small real applications with each candidate language/Node package manager."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -14,6 +15,8 @@ from pathlib import Path
 import php_header_vex
 import php_smoke_scan
 import noble_header_vex
+import python_smoke_scan
+import upstream_acceptance
 
 PHP_COMPOSER_JSON = '{"name":"rainbond/php-security-smoke","require":{}}\n'
 # Composer 2.11.3 Locker::getContentHash parses empty objects as arrays, sorts
@@ -45,9 +48,9 @@ def scan_image(scanner, image, architecture, *, header_evidence_dir=None, header
     if header_evidence_dir is not None:
         if header_profile not in ('php', 'noble'):
             raise ValueError('unknown image header assessment profile')
-        classifier = noble_header_vex if header_profile == 'noble' else php_header_vex
-        return _header_scan_result(classifier.scan_image(scanner, image, architecture, header_evidence_dir, allow_derived=True),
-                                   'Noble' if header_profile == 'noble' else 'PHP')
+        if header_profile == 'noble':
+            return _header_scan_result(upstream_acceptance.scan_noble(scanner, image, architecture, header_evidence_dir), 'Noble')
+        return _header_scan_result(php_header_vex.scan_image(scanner, image, architecture, header_evidence_dir, allow_derived=True), 'PHP')
     loopback = image.startswith('127.0.0.1:')
     if loopback:
         match = re.fullmatch(r'127\.0\.0\.1:([0-9]{1,5})/[a-z0-9][a-z0-9./_:-]*@sha256:[a-f0-9]{64}', image)
@@ -104,7 +107,7 @@ def fixtures(languages):
             'main.go': 'package main\nimport "fmt"\nfunc main(){fmt.Println("cnb-smoke")}\n'}, {'BP_GO_VERSION': defaults['golang'] + '.*'}),
         'python': ({'requirements.txt': '', 'app.py': 'print("cnb-smoke")\n', 'Procfile': 'web: python app.py\n'}, {'BP_CPYTHON_VERSION': defaults['python'] + '.*'}),
         'dotnet': ({'smoke.csproj': '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net' + defaults['dotnet'] + '</TargetFramework></PropertyGroup></Project>',
-            'Program.cs': 'System.Console.WriteLine("cnb-smoke");'}, {'BP_DOTNET_FRAMEWORK_VERSION': defaults['dotnet'] + '.*'}),
+            'Program.cs': 'System.Console.WriteLine("cnb-smoke");'}, {'BP_DOTNET_FRAMEWORK_VERSION': defaults['dotnet']}),
         'php': ({'composer.json': PHP_COMPOSER_JSON, 'composer.lock': PHP_COMPOSER_LOCK,
                  'index.php': '<?php echo "cnb-smoke";'}, {'BP_PHP_VERSION': defaults['php'] + '.*'}),
         'npm': ({'package.json': json.dumps(node), 'index.js': 'console.log("cnb-smoke");'}, {'BP_NODE_VERSION': defaults['nodejs']}),
@@ -149,6 +152,7 @@ def select_fixtures(manifest, architecture):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', required=True)
+    parser.add_argument('--lock', help='immutable source lock required for controlled Python runtime acceptance')
     parser.add_argument('--architecture', choices=['amd64', 'arm64'], required=True)
     parser.add_argument('--scanner', required=True, help='digest-pinned scanner from the dependency lock')
     args = parser.parse_args()
@@ -174,15 +178,35 @@ def main():
                 result = php_smoke_scan.scan_application(args.scanner, image, args.architecture,
                                                         evidence / ('application-php-' + args.architecture))
                 _header_scan_result(result)
+            elif name == 'python':
+                evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
+                upstream_acceptance.scan_python(args.scanner, image, args.architecture, manifest,
+                    args.lock or Path(args.manifest).resolve().parent / 'lock.json',
+                    evidence / ('application-python-' + args.architecture))
             else:
                 scan_image(args.scanner, image, args.architecture)
-            if name in ('nginx', 'php'):
+            if name == 'python':
+                # The controlled verifier has already run the exact scanned config
+                # with seven checks, including the unchanged default application.
+                pass
+            elif name in ('nginx', 'php'):
                 verify_http(image, args.architecture)
             else:
                 result = subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/' + args.architecture, image], text=True, capture_output=True, check=True)
                 if 'cnb-smoke' not in result.stdout:
                     raise SystemExit(name + ': built image did not run successfully')
             subprocess.run(['docker', 'image', 'rm', '-f', image], check=True)
+    generated=manifest.get('noble_repair',{}).get('selection_kind')=='controlled-runtime-data'
+    if args.lock and Path(args.lock).is_file():
+        raw_lock=Path(args.lock).read_bytes();lock=json.loads(raw_lock);generated=generated or bool(lock.get('runtime_inputs'))
+    if generated:
+        import runtime_matrix,release
+        if not args.lock:raise ValueError('generated runtime acceptance requires its immutable lock')
+        raw_lock=Path(args.lock).read_bytes();lock=json.loads(raw_lock)
+        if manifest.get('lock_sha256')!=hashlib.sha256(raw_lock).hexdigest() or lock.get('snapshot')!=manifest.get('snapshot') or lock.get('scanner')!=args.scanner:raise ValueError('generated runtime acceptance lock differs')
+        release.verify_preparers(lock.get('preparer_sha256'));release.verify_noble_repair(lock,manifest)
+        evidence=Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR',str(Path(args.manifest).resolve().parent/'cnb-scan-evidence')))
+        runtime_matrix.accept(lock,manifest,args.architecture,args.scanner,evidence/('generated-runtime-'+args.architecture))
     manifest['smoke_architectures'] = sorted(set(manifest.get('smoke_architectures', [])) | {args.architecture})
     Path(args.manifest).write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
 

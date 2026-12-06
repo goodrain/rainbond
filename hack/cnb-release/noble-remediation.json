@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "recipe_version": "noble-buildpacks-rainbond.1",
+  "recipe_version": "noble-buildpacks-rainbond.2-python-runtime",
   "complete": true,
   "source_lock_snapshot": "cc32bf1cdaf0f380",
   "source_lock_sha256": "0d7004817b93476f26357fbd9d62810ac6380802fd7d6d05daf84391dffcd441",
@@ -3948,5 +3948,71 @@
       "purpose": "Only native default runtime-ID expectations follow runtime.GOARCH; explicit user --runtime override remains unchanged.",
       "diff": "--- a/dotnet_publish_process_test.go\n+++ b/dotnet_publish_process_test.go\n@@ -5,6 +5,7 @@\n \t\"errors\"\n \t\"fmt\"\n \t\"os\"\n+\t\"runtime\"\n \t\"strings\"\n \t\"testing\"\n \t\"time\"\n@@ -21,6 +22,7 @@\n )\n \n func testDotnetPublishProcess(t *testing.T, context spec.G, it spec.S) {\n+\tdefaultRuntime := \"linux-\" + map[string]string{\"amd64\": \"x64\", \"arm64\": \"arm64\"}[runtime.GOARCH]\n \tvar (\n \t\tExpect = NewWithT(t).Expect\n \n@@ -76,7 +78,7 @@\n \t\targs := []string{\n \t\t\t\"publish\", \"some-working-dir/some/project/path\",\n \t\t\t\"--configuration\", \"Release\",\n-\t\t\t\"--runtime\", \"linux-x64\",\n+\t\t\t\"--runtime\", defaultRuntime,\n \t\t\t\"--self-contained\", \"false\",\n \t\t\t\"--output\", \"some-publish-output-dir\",\n \t\t\t\"--flag\", \"value\",\n@@ -102,7 +104,7 @@\n \t\t\targs := []string{\n \t\t\t\t\"publish\", \"some-working-dir/some/project/path\",\n \t\t\t\t\"--configuration\", \"Debug\",\n-\t\t\t\t\"--runtime\", \"linux-x64\",\n+\t\t\t\t\"--runtime\", defaultRuntime,\n \t\t\t\t\"--self-contained\", \"false\",\n \t\t\t\t\"--output\", \"some-publish-output-dir\",\n \t\t\t\t\"--flag\", \"value\",\n@@ -153,7 +155,7 @@\n \t\t\targs := []string{\n \t\t\t\t\"publish\", \"some-working-dir/some/project/path\",\n \t\t\t\t\"--configuration\", \"Release\",\n-\t\t\t\t\"--runtime\", \"linux-x64\",\n+\t\t\t\t\"--runtime\", defaultRuntime,\n \t\t\t\t\"--output\", \"some-publish-output-dir\",\n \t\t\t\t\"--no-self-contained\",\n \t\t\t}\n"
     }
-  ]
+  ],
+  "runtime_pip_repair": {
+    "schema_version": 1,
+    "pip_version": "26.3",
+    "pip_wheel_sha256": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+    "helper_files_sha256": {
+      "runtime_pip.go": "12223515c0a1d236beb3659583d84d80cd0676ec896bedd63b8fa0846e55ecf6",
+      "runtime_pip_test.go": "75333f13cf1c8f25f24bf165fea9ed5989d1c7c84be445c6982c080555ca84db",
+      "runtime_pip.whl": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+      "runtime_sbom.go": "0731b268b042cd4ee2fa8f153484dc62e847db30c4376a8e6245c5c20aa2b549",
+      "runtime_sbom_test.go": "7d1752009fc06de29be6f92e59f3bba7099c6a4324c6d173373719384df5eb2e",
+      "runtime_cache_test.go": "e264da2240dcc2031f6448ebc29e8477a39552584eab783487707296902d9ced"
+    },
+    "sources": {
+      "922d6537afdd2af721c7160bab96628e92cffad4": {
+        "source_url": "https://github.com/paketo-buildpacks/cpython",
+        "source_commit": "922d6537afdd2af721c7160bab96628e92cffad4",
+        "buildpack_version": "1.19.1",
+        "source_tag": "v1.19.1",
+        "patch_file": "cpython-1.19.1-hook.patch",
+        "patch_sha256": "932c01bdaef3cdaaed097edb29b83ca4a4926bcec804184dea60bf1fba949630",
+        "before_files_sha256": {
+          "build.go": "e25a900ae1752d2e992f7a0eb525ad17031d6bbd24f4a1cc2887d0da17d47328",
+          "build_test.go": "62a70fb0aaf6530d69e5081fc6a86564429495632d1c81e968f148560dc9e267",
+          "run/main.go": "e189b0f9e640fa921b1b875a620f07e974b4d16cced7e67afba7712788123b7a"
+        },
+        "after_files_sha256": {
+          "build.go": "fe3babc0412580a4e92a52f2dd27c590237f10aba44f88bc70f62ab48ad23c9a",
+          "build_test.go": "12a49b95f1e07ad32652924fac21c0bea63d178bde5ee4d6eca8a1187042417d",
+          "run/main.go": "5b97ebbb9a8fab919e5abf3db2018691365aba81f9df2c4e8a36e0a907c37d82"
+        },
+        "expected_module_files_sha256": {
+          "go.mod": "4a40b83511ac3e3eef45553175203676313c85aaf1ad0c6a5c91d57ca25685c0",
+          "go.sum": "44606e066aaa3daf5ccdaaa4cf74ec332b36fa1d86e840f14e6955469573ff6b",
+          "modules.json": "aeea48856d173a6058cbd9df154e520d430f0e848eca4fefa85ea90e15e1130f"
+        }
+      },
+      "4e862e8a5350d03d8e9e6c0de77888453160b525": {
+        "source_url": "https://github.com/paketo-buildpacks/cpython",
+        "source_commit": "4e862e8a5350d03d8e9e6c0de77888453160b525",
+        "buildpack_version": "1.19.2",
+        "source_tag": "v1.19.2",
+        "patch_file": "cpython-1.19.2-hook.patch",
+        "patch_sha256": "932c01bdaef3cdaaed097edb29b83ca4a4926bcec804184dea60bf1fba949630",
+        "before_files_sha256": {
+          "build.go": "e25a900ae1752d2e992f7a0eb525ad17031d6bbd24f4a1cc2887d0da17d47328",
+          "build_test.go": "62a70fb0aaf6530d69e5081fc6a86564429495632d1c81e968f148560dc9e267",
+          "run/main.go": "e189b0f9e640fa921b1b875a620f07e974b4d16cced7e67afba7712788123b7a"
+        },
+        "after_files_sha256": {
+          "build.go": "fe3babc0412580a4e92a52f2dd27c590237f10aba44f88bc70f62ab48ad23c9a",
+          "build_test.go": "12a49b95f1e07ad32652924fac21c0bea63d178bde5ee4d6eca8a1187042417d",
+          "run/main.go": "5b97ebbb9a8fab919e5abf3db2018691365aba81f9df2c4e8a36e0a907c37d82"
+        },
+        "expected_module_files_sha256": {
+          "go.mod": "2294a6e1efa733c8ee6cd6a5df9fca91fc2b27ecdda28d9fd53353522bfcc96c",
+          "go.sum": "33f6740a440109c54902f46527fcb0cd1df901870dd75e877b45b24b7247a4fe",
+          "modules.json": "8ddca154252764aabc558a9e60f211d2a97e43783b41dd45b83e4a4e23459ebe"
+        }
+      }
+    },
+    "pip_wheel": {
+      "uri": "https://files.pythonhosted.org/packages/07/25/ee8c38ae72d66b844ce8eb9711ba905dba21ca1a8a0c960057c41cd23337/pip-26.3-py3-none-any.whl",
+      "sha256": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+      "bytes": 1950951
+    }
+  }
 }

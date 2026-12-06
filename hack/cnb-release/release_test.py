@@ -745,6 +745,8 @@ class SnapshotTests(unittest.TestCase):
                 runtime_metadata = copy.deepcopy(updated)
                 runtime_metadata['metadata']['dependencies'] = [actual_dependency]
                 config.write_text(release.toml_text(runtime_metadata))
+                (root / 'cnb/order.toml').write_text(release.toml_text({
+                    'order': [{'group': [{'id': 'goodrain/pnpm-install', 'version': '2.3.3'}]}]}))
                 roots[arch] = root
             manifest = inventory.inspect_roots(roots)
             release.validate_pnpm_inventory(manifest, pnpm)

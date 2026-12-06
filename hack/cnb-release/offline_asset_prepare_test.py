@@ -1,0 +1,111 @@
+"""Actual benign ELF/ZIP outputs; GitHub API and tool compilation are injected."""
+import hashlib,io,json,os,shutil,subprocess,tempfile,unittest,zipfile
+from pathlib import Path
+from unittest.mock import patch
+from types import SimpleNamespace
+import offline_asset_prepare as assets
+import offline_inputs
+import offline_pipeline_test as fixtures
+import continuation_contract_test as contracts
+
+
+class PreparationTests(unittest.TestCase):
+    def test_private_roi_checkout_authenticates_only_the_exact_fetch_without_persisting_credentials(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve()/'roi';calls=[]
+            credential='fixture-credential'
+            def run(argv,**kwargs):
+                calls.append((argv,kwargs))
+                return SimpleNamespace(returncode=0,stdout=('a'*40+'\n').encode())
+            with patch.object(assets.subprocess,'run',side_effect=run):
+                assets.checkout_source('goodrain/roi','a'*40,root,{'PATH':os.environ['PATH'],'CROSS_REPO_RELEASE_TOKEN':credential},private=True)
+            fetch=[row for row in calls if 'fetch' in row[0]]
+            self.assertEqual(len(fetch),1)
+            self.assertEqual(fetch[0][1]['env']['GIT_CONFIG_KEY_0'],'http.https://github.com/goodrain/roi.git.extraheader')
+            self.assertTrue(fetch[0][1]['env']['GIT_CONFIG_VALUE_0'].startswith('AUTHORIZATION: basic '))
+            self.assertEqual(fetch[0][1]['env']['GIT_CONFIG_KEY_1'],'http.https://github.com/goodrain/roi.git.followRedirects')
+            self.assertEqual(fetch[0][1]['env']['GIT_CONFIG_VALUE_1'],'false')
+            self.assertNotIn('CROSS_REPO_RELEASE_TOKEN',fetch[0][1]['env'])
+            self.assertNotIn(credential,repr([row[0] for row in calls]))
+            self.assertTrue(all('GIT_CONFIG_VALUE_0' not in (row[1].get('env') or {}) for row in calls if 'fetch' not in row[0]))
+            self.assertEqual(list(root.iterdir()),[])
+            # Exercise Git's actual URL matching without making a network request.
+            env=fetch[0][1]['env']
+            header=subprocess.run(['git','config','--get-urlmatch','http.extraHeader','https://github.com/goodrain/roi.git'],env=env,capture_output=True,check=True)
+            self.assertTrue(header.stdout.startswith(b'AUTHORIZATION: basic '))
+            public=subprocess.run(['git','config','--get-urlmatch','http.extraHeader','https://github.com/facebook/zstd.git'],env=env,capture_output=True)
+            self.assertEqual(public.returncode,1);self.assertEqual(public.stdout,b'')
+            redirects=subprocess.run(['git','config','--get-urlmatch','http.followRedirects','https://github.com/goodrain/roi.git'],env=env,capture_output=True,check=True)
+            self.assertEqual(redirects.stdout,b'false\n')
+            with self.assertRaisesRegex(ValueError,'existing cross-repository credential'):
+                assets.checkout_source('goodrain/roi','a'*40,root.parent/'missing',{},private=True)
+
+    def test_untrusted_source_repository_cannot_select_cross_token_and_public_builds_receive_no_github_credentials(self):
+        with tempfile.TemporaryDirectory()as d:
+            root=Path(d).resolve();calls=[];environment={'PATH':os.environ['PATH'],'ROI_REPO':'approved/private-roi',
+                'CROSS_REPO_RELEASE_TOKEN':'cross-fixture','GH_TOKEN':'current-fixture','GIT_CONFIG_VALUE_0':'inherited-fixture','GIT_TRACE_CURL':'1'}
+            def run(argv,**kwargs):calls.append((argv,kwargs));return SimpleNamespace(returncode=0,stdout=('a'*40+'\n').encode())
+            with patch.object(assets.subprocess,'run',side_effect=run):
+                with self.assertRaisesRegex(ValueError,'configured ROI repository'):
+                    assets.checkout_source('unapproved/private','a'*40,root/'blocked',environment,private=True)
+                self.assertEqual(calls,[])
+                assets.checkout_source('facebook/zstd','a'*40,root/'public',environment)
+            for _,kwargs in calls:
+                env=kwargs['env'];self.assertFalse({'GH_TOKEN','GITHUB_TOKEN','CROSS_REPO_RELEASE_TOKEN','GIT_CONFIG_VALUE_0','GIT_TRACE_CURL'}&env.keys())
+
+    def test_workflow_exports_only_binary_and_metadata_artifacts_and_uses_trusted_repository_settings(self):
+        import yaml
+        root=Path(__file__).resolve().parents[2]
+        value=yaml.safe_load((root/'.github/workflows/cnb-offline-prepare-inputs.yml').read_text())
+        build=value['jobs']['build'];exports=[row['with']['path']for row in build['steps']if str(row.get('uses','')).startswith('actions/upload-artifact@')]
+        self.assertEqual(exports,['${{ runner.temp }}/cnb-offline-source-preparation/binaries/*','${{ runner.temp }}/cnb-offline-source-preparation/asset-build.json'])
+        self.assertEqual(value['env']['ROI_REPO'],"${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}")
+
+    def test_real_two_elf_zip_metadata_refs_assemble_without_placeholder_refs(self):
+        with tempfile.TemporaryDirectory()as d:
+            root=Path(d).resolve();request,source_reader,env,objects,put=fixtures.PipelineTests().fixture(root)
+            go=os.environ.get('GO_TEST_BINARY')or shutil.which('go')
+            if not go:self.skipTest('Go required for actual ELF preparation fixture')
+            program=root/'main.go';program.write_text('package main\nfunc main() {}\n')
+            compiled={}
+            for arch in('amd64','arm64'):
+                file=root/arch
+                subprocess.run([go,'build','-o',str(file),str(program)],env={**os.environ,'GOOS':'linux','GOARCH':arch,'CGO_ENABLED':'0','GOTOOLCHAIN':'local'},capture_output=True,check=True,timeout=180)
+                compiled[arch]=file
+            client=compiled['amd64'].read_bytes()
+            source={'schema_version':1,'kind':'rainbond-offline-source-preparation','mode':request['mode'],
+                'base_inputs':{k:request[k]for k in('intent','online_manifest','lock','online_gates','platform','cnb_parts')},
+                'roi_source':{'repository':'example/fixed-roi','commit':'a'*40,'existing_assets':None},'chart':request['roi_assets']['chart'],
+                'cluster_config':request['roi_assets']['cluster_config'],'compressor_source':{'repository':'example/fixed-compressor','commit':'b'*40},
+                'tosutil_source':{'url':'https://buildpack.rainbond.com/public-fixture/client','sha256':hashlib.sha256(client).hexdigest()},
+                'image_reuse_evidence':None,'limits':{'platform_archive_limit':1024**2,'bootstrap_limit':1024**2}}
+            raw=assets.roi_authority.canonical(source);target=root/'prepared'
+            def builder(source,lock,bins):
+                for arch,file in compiled.items():shutil.copyfile(file,bins/('roi-linux-'+arch))
+                shutil.copyfile(compiled['amd64'],bins/'zstd-linux-amd64')
+            built=assets.build(raw,hashlib.sha256(raw).hexdigest(),target,Path(__file__).parent,env,resolver=source_reader,
+                builder=builder,opener=lambda *args,**kwargs:io.BytesIO(client))
+            self.assertFalse(built['ready']);self.assertFalse(built['production_roi_urls_changed'])
+            binary_zip=(target/'binaries.zip').read_bytes();index={'repository':env['GITHUB_REPOSITORY'],'run_id':int(env['GITHUB_RUN_ID']),
+                'attempt':int(env['GITHUB_RUN_ATTEMPT']),'artifact_id':900,'name':'source-assets-binaries'}
+            identity=request['caller'];records=contracts.ContractTests().records(identity,{'source-assets':201})
+            records['jobs'][0]['name']='offline-assets-build'
+            def api(path):
+                if '/artifacts/'in path:
+                    if path.endswith('/zip'):return {'redirect':'https://fixture.blob.core.windows.net/immutable'}
+                    return {'id':900,'name':index['name'],'expired':False,'workflow_run':{'id':identity['run_id'],'head_sha':identity['source_sha']},
+                        'size_in_bytes':len(binary_zip),'digest':'sha256:'+hashlib.sha256(binary_zip).hexdigest()}
+                if '/jobs?'in path:return {'jobs':records['jobs']}
+                return records['run']
+            reader=offline_inputs.Resolver(root/'actual-artifact-cache',{},api=api,public=lambda url,limit:binary_zip)
+            metadata=assets.metadata(target,index,env,resolver=reader)
+            prepared=assets.references(target,901,'prepared-metadata',env)
+            assembled=assets.assemble(prepared,request['caller'])
+            self.assertEqual(assembled['roi_assets']['binary_jobs'],{'binary/amd64':201,'binary/arm64':201})
+            self.assertGreater(prepared['runtime_kit_ref']['size'],0);self.assertEqual(prepared['tools_ref']['artifact_id'],901)
+            self.assertEqual(metadata['roi-assets.json']['architectures']['amd64']['roi']['artifact_id'],900)
+            self.assertNotEqual(metadata['roi-assets.json']['architectures']['amd64']['roi']['sha256'],metadata['roi-assets.json']['architectures']['arm64']['roi']['sha256'])
+            self.assertEqual(assembled['online_manifest'],request['online_manifest']);self.assertEqual(records['run']['status'],'in_progress')
+
+
+if __name__=='__main__':unittest.main()

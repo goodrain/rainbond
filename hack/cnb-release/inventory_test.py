@@ -7,6 +7,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from urllib.error import HTTPError
 from unittest import mock
 
 
@@ -130,9 +131,13 @@ class InventoryTest(unittest.TestCase):
         base_root(self.root / "noble")
         write_pack(self.root / "noble", "paketo-buildpacks/go-dist", "2.0", [dep("go", "1.25.8")])
         write_pack(self.root / "noble", "paketo-buildpacks/dotnet-core-runtime", "2.0", [dep("dotnet-runtime", "8.0.22")])
-        append_order(self.root / "noble", "paketo-buildpacks/go-dist", "2.0")
-        append_order(self.root / "noble", "paketo-buildpacks/dotnet-core-runtime", "2.0")
+        write_pack(self.root / "noble", "paketo-buildpacks/go", "1.0", children=[("paketo-buildpacks/go-dist", "2.0")])
+        write_pack(self.root / "noble", "paketo-buildpacks/dotnet-core", "1.0", children=[("paketo-buildpacks/dotnet-core-runtime", "2.0")])
+        append_order(self.root / "noble", "paketo-buildpacks/go", "1.0")
+        append_order(self.root / "noble", "paketo-buildpacks/dotnet-core", "1.0")
         write_pack(self.root / "php", "paketo-buildpacks/php-dist", "3.0", [dep("php", "8.3.11", stack="io.buildpacks.stacks.jammy"), dep("php", "8.4.1", stack="io.buildpacks.stacks.noble")])
+        write_pack(self.root / "php", "paketo-buildpacks/php", "1.0", children=[("paketo-buildpacks/php-dist", "3.0")])
+        write_order(self.root / "php", [("paketo-buildpacks/php", "1.0")])
         result = inventory.inspect_roots({"amd64": self.root / "noble", "amd64-php": self.root / "php"})
         self.assertEqual([v["version"] for v in result["languages"]["golang"]], ["1.25"])
         self.assertEqual([v["version"] for v in result["languages"]["dotnet"]], ["8.0"])
@@ -212,6 +217,70 @@ class InventoryTest(unittest.TestCase):
         inventory.download_artifacts(manifest(resource), self.root, opener=opener)
         self.assertEqual(len(calls), 2)
 
+    def apache_resource(self, project="tomcat", host="downloads.apache.org"):
+        data=b"unchanged official archive fixture bytes"
+        if project=="tomcat":
+            path="tomcat/tomcat-10/v10.1.61/bin/apache-tomcat-10.1.61.tar.gz"
+            item=artifact(path,data);item.update(id="tomcat",version="10.1.61")
+        else:
+            path="tomee/tomee-10.3.0/apache-tomee-10.3.0-plus.tar.gz"
+            item=artifact(path,data);item.update(id="tomee-plus",version="10.3.0")
+        item["uri"]="https://"+host+"/"+path
+        item["checksum"]="sha512:"+hashlib.sha512(data).hexdigest()
+        return item,data
+
+    def test_official_apache_404_uses_same_version_archive_without_changing_metadata(self):
+        for index,(project,host) in enumerate((("tomcat","downloads.apache.org"),("tomee","dlcdn.apache.org"))):
+            item,data=self.apache_resource(project,host);before=dict(item);calls=[]
+            archive="https://archive.apache.org/dist/"+item["path"]
+            def opener(request,timeout):
+                calls.append(request.full_url)
+                self.assertNotIn("Authorization",request.headers)
+                if request.full_url==before["uri"]:raise HTTPError(request.full_url,404,"fixture moved",{},None)
+                self.assertEqual(request.full_url,archive);return io.BytesIO(data)
+            with self.subTest(project=project):
+                destination=self.root/str(index)
+                inventory.download_artifacts(manifest(item),destination,opener=opener)
+                self.assertEqual((destination/item["path"]).read_bytes(),data)
+                self.assertEqual(item,before);self.assertEqual(calls,[before["uri"],archive])
+
+    def test_apache_archive_bad_bytes_never_override_original_sha256_or_sha512(self):
+        item,data=self.apache_resource();calls=[]
+        def opener(request,timeout):
+            calls.append(request.full_url)
+            if len(calls)==1:raise HTTPError(request.full_url,404,"fixture moved",{},None)
+            return io.BytesIO(b"wrong archive bytes")
+        with self.assertRaisesRegex(ValueError,"checksum"):
+            inventory.download_artifacts(manifest(item),self.root,opener=opener)
+        self.assertEqual(len(calls),2);self.assertFalse((self.root/item["path"]).exists())
+        self.assertEqual(item["sha256"],sha(data))
+
+    def test_apache_fallback_is_not_used_for_other_source_identity_or_error(self):
+        for mode in ("host","version","path","403","500","mirror","same-mirror"):
+            item,data=self.apache_resource();calls=[]
+            if mode=="host":item["uri"]=item["uri"].replace("downloads.apache.org","other.example.com")
+            elif mode=="version":item["version"]="10.1.62"
+            elif mode=="path":item["path"]=item["path"].replace("/bin/","/other/");item["uri"]="https://downloads.apache.org/"+item["path"]
+            def opener(request,timeout):
+                calls.append(request.full_url)
+                raise HTTPError(request.full_url,int(mode) if mode in ("403","500") else 404,"fixture unavailable",{},None)
+            options={"mirror_base":"https://mirror.example.com/cache"} if mode=="mirror" else {}
+            if mode=="same-mirror":options={"mirror_base":"https://downloads.apache.org"}
+            with self.subTest(mode=mode),self.assertRaises(HTTPError):
+                inventory.download_artifacts(manifest(item),self.root/mode,opener=opener,**options)
+            self.assertEqual(len(calls),1);self.assertFalse(any("archive.apache.org" in url for url in calls))
+
+    def test_apache_unsafe_or_unchecksummed_input_is_rejected_before_network(self):
+        for mode in ("traversal","query","userinfo","checksum"):
+            item,data=self.apache_resource()
+            if mode=="traversal":item["path"]="tomcat/../private/file.tar.gz";item["uri"]="https://downloads.apache.org/"+item["path"]
+            elif mode=="query":item["uri"]+="?fixture=1"
+            elif mode=="userinfo":item["uri"]=item["uri"].replace("https://","https://fixture@")
+            else:item.pop("checksum");item["sha256"]=""
+            with self.subTest(mode=mode),mock.patch.object(inventory,"_safe_open") as opened:
+                with self.assertRaises(ValueError):inventory.download_artifacts(manifest(item),self.root/mode)
+                opened.assert_not_called()
+
     def test_failed_checksum_and_network_do_not_leave_a_finished_file(self):
         resource = artifact("tool.tar.gz", b"expected")
         with self.assertRaisesRegex(ValueError, "checksum|SHA|sha"):
@@ -227,6 +296,8 @@ class InventoryTest(unittest.TestCase):
         dependency = dep("dotnet-runtime", "8.0.22", data)
         dependency["checksum"] = "sha512:" + hashlib.sha512(data).hexdigest()
         write_pack(self.root / "builder", "paketo-buildpacks/dotnet-core-runtime", "2.0", [dependency])
+        write_pack(self.root / "builder", "paketo-buildpacks/dotnet-core", "1.0", children=[("paketo-buildpacks/dotnet-core-runtime", "2.0")])
+        write_order(self.root / "builder", [("paketo-buildpacks/dotnet-core", "1.0")])
         result = inventory.inspect_roots({"amd64": self.root / "builder"})
         resource = result["artifacts"][0]
         self.assertEqual(resource["sha256"], "")

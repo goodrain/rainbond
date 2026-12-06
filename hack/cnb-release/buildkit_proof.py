@@ -25,10 +25,13 @@ def source_hashes(repo):
     for relative in WORKER_FILES:
         path = root / relative
         if (not path.is_file() or any(entry.is_symlink() for entry in (path, *path.parents) if entry != root and root in entry.parents)
-                or not path.resolve().is_relative_to(root)):
+                or not (path.resolve() == root or root in path.resolve().parents)):
             raise ValueError('BuildKit worker source is missing, linked or outside the repository: ' + relative)
         with path.open('rb') as stream:
-            hashes[relative] = hashlib.file_digest(stream, 'sha256').hexdigest()
+            digest = hashlib.sha256()
+            for body in iter(lambda: stream.read(1024 * 1024), b''):
+                digest.update(body)
+            hashes[relative] = digest.hexdigest()
     return hashes
 
 

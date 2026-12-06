@@ -1,0 +1,10 @@
+{
+  "name": "rainbond-isolated-upgrade-validation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "devDependencies": {
+    "@playwright/test": "1.58.2"
+  }
+}

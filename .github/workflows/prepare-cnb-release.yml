@@ -3,8 +3,37 @@ name: prepare-cnb-release
 # Prepare a reviewed immutable CNB snapshot before prerelease E2E. This workflow
 # neither publishes a platform release nor bypasses either release approval.
 on:
+  workflow_call:
+    inputs:
+      release_intent:
+        type: boolean
+        default: false
+      version:
+        required: true
+        type: string
+      refresh:
+        type: boolean
+        default: false
+      lock_run_id:
+        type: string
+        default: ''
+      delivery:
+        type: string
+        default: online
+    outputs:
+      manifest_sha256_ap:
+        value: ${{ jobs.finalize.outputs.manifest_sha256_ap }}
+      platform_pr_ap:
+        value: ${{ jobs.finalize.outputs.platform_pr_ap }}
+      console_pr_ap:
+        value: ${{ jobs.finalize.outputs.console_pr_ap }}
   workflow_dispatch:
     inputs:
+      delivery:
+        description: Online runtime readiness or complete offline delivery
+        type: choice
+        options: [online, offline]
+        default: online
       version:
         description: Platform version (vX.Y.Z-release)
         required: true
@@ -29,6 +58,9 @@ concurrency:
 
 jobs:
   lock:
+    permissions:
+      contents: write
+      actions: read
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -48,6 +80,13 @@ jobs:
           go-version: '1.25.0'
       - name: Install bootstrap registry inspector
         run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Restore the first lock of the original release request
+        if: inputs.release_intent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          python3 hack/cnb-release/release_entry.py restore-lock --version "$VERSION" --lock "$RUNNER_TEMP/intent-lock.json"
       - name: Resolve or restore the immutable lock
         id: resolve
         env:
@@ -63,7 +102,10 @@ jobs:
           python3 hack/release/release.py check-tag "$VERSION"
           branch="codex/cnb-release-${VERSION}"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          if [ -n "$LOCK_RUN_ID" ]; then
+          if [ -f "$RUNNER_TEMP/intent-lock.json" ]; then
+            [ "$REFRESH" != true ] || { echo '::error::an active release intent cannot refresh its lock'; exit 1; }
+            cp "$RUNNER_TEMP/intent-lock.json" hack/cnb-release/lock.json
+          elif [ -n "$LOCK_RUN_ID" ]; then
             [ "$REFRESH" != true ] || { echo '::error::refresh cannot be combined with lock_run_id'; exit 1; }
             [[ "$LOCK_RUN_ID" =~ ^[0-9]+$ ]] || { echo '::error::lock_run_id must be numeric'; exit 1; }
             gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${LOCK_RUN_ID}" > "$RUNNER_TEMP/lock-run.json"
@@ -113,6 +155,12 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
               output.write('Dependency snapshot: `' + lock['snapshot'] + '`\n')
           PY
+      - name: Pin the lock before starting native jobs
+        if: inputs.release_intent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: python3 hack/cnb-release/release_entry.py pin-lock --version "$VERSION" --lock hack/cnb-release/lock.json
       - name: Pass the small lock to downstream jobs and retry logs
         id: payload
         run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json --log-lock
@@ -213,6 +261,7 @@ jobs:
         run: python3 hack/cnb-release/registry_auth.py --lock hack/cnb-release/lock.json --clients docker skopeo --authfile "$REGISTRY_AUTH_FILE"
       - name: Build immutable images and inventory only
         env:
+          GH_TOKEN: ${{ github.token }}
           BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
         run: |
           set -euo pipefail
@@ -240,30 +289,35 @@ jobs:
       manifest: ${{ needs.images.outputs.manifest }}
       architecture: amd64
       kind: dependencies
+      delivery: ${{ inputs.delivery }}
     secrets: inherit
 
   dependencies-arm64:
-    needs: [lock, images]
+    needs: [lock, images, dependencies-amd64]
     uses: ./.github/workflows/cnb-package.yml
     with:
       lock: ${{ needs.lock.outputs.lock }}
       manifest: ${{ needs.images.outputs.manifest }}
       architecture: arm64
       kind: dependencies
+      delivery: ${{ inputs.delivery }}
     secrets: inherit
 
   image-package:
-    needs: [lock, images]
+    if: inputs.delivery == 'offline'
+    needs: [lock, images, dependencies-amd64, dependencies-arm64]
     uses: ./.github/workflows/cnb-package.yml
     with:
       lock: ${{ needs.lock.outputs.lock }}
       manifest: ${{ needs.images.outputs.manifest }}
       architecture: all
       kind: images
+      delivery: offline
     secrets: inherit
 
   assemble:
-    needs: [images, dependencies-amd64, dependencies-arm64, image-package]
+    if: always() && needs.images.result == 'success' && needs.dependencies-amd64.result == 'success' && needs.dependencies-arm64.result == 'success' && (inputs.delivery == 'online' || needs.image-package.result == 'success')
+    needs: [lock, images, dependencies-amd64, dependencies-arm64, image-package]
     runs-on: ubuntu-24.04
     outputs:
       manifest: ${{ steps.payload.outputs.payload }}
@@ -280,18 +334,36 @@ jobs:
         run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/base-manifest.json"
       - name: Restore amd64 dependency result
         env:
-          CNB_PAYLOAD: ${{ needs.dependencies-amd64.outputs.payload }}
-        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/deps-amd64.json"
+          CNB_RECEIPT_AP: ${{ needs.dependencies-amd64.outputs.payload }}
+        run: python3 hack/cnb-release/online.py restore-receipt --file "$RUNNER_TEMP/parts/deps-amd64.json"
       - name: Restore arm64 dependency result
         env:
-          CNB_PAYLOAD: ${{ needs.dependencies-arm64.outputs.payload }}
-        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/deps-arm64.json"
+          CNB_RECEIPT_AP: ${{ needs.dependencies-arm64.outputs.payload }}
+        run: python3 hack/cnb-release/online.py restore-receipt --file "$RUNNER_TEMP/parts/deps-arm64.json"
       - name: Restore complete OCI archive result
+        if: inputs.delivery == 'offline'
         env:
-          CNB_PAYLOAD: ${{ needs.image-package.outputs.payload }}
-        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/images-all.json"
+          CNB_RECEIPT_AP: ${{ needs.image-package.outputs.payload }}
+        run: python3 hack/cnb-release/online.py restore-receipt --file "$RUNNER_TEMP/parts/images-all.json"
+      - uses: actions/setup-go@v5
+        if: inputs.delivery == 'online'
+        with:
+          go-version: ${{ needs.lock.outputs.go }}
+          cache: false
+      - name: Restore online metadata tool lock
+        if: inputs.delivery == 'online'
+        env:
+          CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/lock.json"
+      - name: Install locked public registry inspector
+        if: inputs.delivery == 'online'
+        run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane
       - name: Assemble only matching complete package parts
+        if: inputs.delivery == 'offline'
         run: python3 hack/cnb-release/hosted.py assemble --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
+      - name: Assemble and recheck whole online resources and original native image metadata
+        if: inputs.delivery == 'online'
+        run: python3 hack/cnb-release/hosted.py assemble-online --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
       - id: payload
         run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
 
@@ -316,6 +388,10 @@ jobs:
     secrets: inherit
 
   finalize:
+    outputs:
+      manifest_sha256_ap: ${{ steps.ready-output.outputs.sha256_ap }}
+      platform_pr_ap: ${{ steps.ready-output.outputs.platform_pr_ap }}
+      console_pr_ap: ${{ steps.ready-output.outputs.console_pr_ap }}
     needs: [lock, assemble, smoke-amd64, smoke-arm64]
     runs-on: ubuntu-24.04
     environment: cnb-release
@@ -345,7 +421,7 @@ jobs:
         with:
           go-version: ${{ needs.lock.outputs.go }}
       - name: Install native Go build dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev sshpass
       - name: Restore lock and assembled manifest
         working-directory: rainbond
         env:
@@ -380,6 +456,7 @@ jobs:
           go build ./...
           go vet ./...
       - name: Install checksum-pinned TOS client
+        if: inputs.delivery == 'offline'
         env:
           TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
           TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
@@ -391,39 +468,71 @@ jobs:
           curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
           printf '%s  %s\n' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/tosutil"
-      - name: Publish only immutable readiness metadata and checksum
-        working-directory: rainbond
+      - name: Checkout the immutable official Artifact uploader for metadata tools
+        if: inputs.delivery == 'offline'
+        uses: actions/checkout@v4
+        with:
+          repository: actions/upload-artifact
+          ref: ea165f8d65b6e75b540449e92b4886f43607fa02
+          path: .cnb-upload-artifact
+          persist-credentials: false
+      - name: Publish only verified readiness metadata through the server relay
+        if: inputs.delivery == 'offline'
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9
+        timeout-minutes: 45
         env:
+          GH_TOKEN: ${{ github.token }}
+          CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+          CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+          CNB_TRANSFER_SSH_USER: ${{ secrets.CNB_TRANSFER_SSH_USER }}
+          CNB_TRANSFER_SSH_PASSWORD: ${{ secrets.CNB_TRANSFER_SSH_PASSWORD }}
+          CNB_TRANSFER_SSH_HOST_KEY: ${{ secrets.CNB_TRANSFER_SSH_HOST_KEY }}
           TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
           TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
           TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
           TOS_REGION: ${{ vars.CNB_TOS_REGION }}
           TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
-        run: |
-          set -euo pipefail
-          : "${TOS_ACCESS_KEY:?configure dedicated CNB_TOS_ACCESS_KEY in cnb-release}"
-          : "${TOS_SECRET_KEY:?configure dedicated CNB_TOS_SECRET_KEY in cnb-release}"
-          : "${TOS_ENDPOINT:?configure CNB_TOS_ENDPOINT}"
-          : "${TOS_REGION:?configure CNB_TOS_REGION}"
-          : "${TOS_PREFIX:?configure CNB_TOS_PREFIX}"
-          export TOSUTIL_CONFIG="$RUNNER_TEMP/cnb-final-tos.config"
-          install -m 600 /dev/null "$TOSUTIL_CONFIG"
-          "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" >/dev/null
-          chmod 600 "$TOSUTIL_CONFIG"
-          python3 - <<'PY'
-          import os, re, sys
-          from pathlib import Path
-          sys.path.insert(0, 'hack/cnb-release')
-          import release
-          manifest = Path('hack/cnb-release/cnb-release.json')
-          import json
-          snapshot = json.loads(manifest.read_text())['snapshot']
-          prefix = os.environ['TOS_PREFIX'].rstrip('/') + '/releases/' + snapshot + '/manifests/' + release.sha256(manifest)
-          if not re.fullmatch(r'tos://[a-z0-9-]+/[A-Za-z0-9/_-]+', prefix):
-              raise SystemExit('invalid immutable TOS metadata prefix')
-          for path in (manifest, Path(str(manifest) + '.sha256')):
-              release.upload_verified(path, prefix + '/' + path.name, os.environ['RUNNER_TEMP'] + '/tosutil')
-          PY
+          TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+          TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        with:
+          script: |
+            const cp = require('node:child_process');
+            const path = require('node:path');
+            process.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;
+            const temp = process.env.RUNNER_TEMP;
+            cp.execFileSync('python3', [
+              'hack/cnb-release/relay.py', 'metadata',
+              '--lock', 'hack/cnb-release/lock.json',
+              '--manifest', 'hack/cnb-release/cnb-release.json',
+              '--kind', 'metadata', '--architecture', 'all',
+              '--repo', '.', '--console', '../console',
+              '--work-dir', path.join(temp, 'cnb-server-ready'),
+              '--output', path.join(temp, 'cnb-server-ready-upload.json'),
+              '--tos-prefix', process.env.TOS_PREFIX,
+              '--tosutil', path.join(temp, 'tosutil'),
+              '--artifact-upload-action', path.join(process.env.GITHUB_WORKSPACE, '.cnb-upload-artifact/dist/upload/index.js'),
+              '--handoff-max-artifacts', '2', '--handoff-timeout-seconds', '2400'
+            ], {cwd: path.join(process.env.GITHUB_WORKSPACE, 'rainbond'), env: process.env, stdio: 'inherit', timeout: 2520000});
+      - name: Preserve offline metadata tool and handoff receipts
+        if: always() && inputs.delivery == 'offline'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cnb-offline-metadata-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/cnb-server-ready-upload.json
+            ${{ runner.temp }}/cnb-server-ready/tools/tosutil/source.json
+            ${{ runner.temp }}/cnb-server-ready/tools/tosutil/transfer.json
+            ${{ runner.temp }}/cnb-server-ready/tools/tosutil/receipt.json
+            ${{ runner.temp }}/cnb-server-ready/handoff-receipts/*.json
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: inputs.delivery == 'online'
+        with:
+          name: cnb-online-ready-${{ github.run_id }}-${{ github.run_attempt }}
+          path: rainbond/hack/cnb-release/cnb-release.json*
+          if-no-files-found: error
+          retention-days: 14
       - name: Open Console source update PR
         id: console-pr
         uses: peter-evans/create-pull-request@v7
@@ -449,6 +558,32 @@ jobs:
             hack/cnb-release/cnb-release.json
             hack/cnb-release/cnb-release.json.sha256
             util/constants/cnb_release_generated.go
+      - name: Record exact completed online or offline candidate identity
+        id: ready-output
+        working-directory: rainbond
+        shell: python3 {0}
+        env:
+          PLATFORM_PR: ${{ steps.platform-pr.outputs.pull-request-url }}
+          CONSOLE_PR: ${{ steps.console-pr.outputs.pull-request-url }}
+        run: |
+          import hashlib, os
+          from pathlib import Path
+          path = Path('hack/cnb-release/cnb-release.json')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              alphabet = str.maketrans('0123456789abcdef', 'ABCDEFGHIJKLMNOP')
+              output.write('sha256_ap=' + hashlib.sha256(path.read_bytes()).hexdigest().translate(alphabet) + '\n')
+              for name in ('PLATFORM_PR', 'CONSOLE_PR'):
+                  output.write(name.lower() + '_ap=' + os.environ.get(name, '').encode().hex().translate(alphabet) + '\n')
+      - name: Save the final candidate bytes and review references for automatic continuation
+        if: inputs.release_intent
+        working-directory: rainbond
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          PLATFORM_PR: ${{ steps.platform-pr.outputs.pull-request-number }}
+          CONSOLE_PR: ${{ steps.console-pr.outputs.pull-request-number }}
+        run: |
+          python3 hack/cnb-release/release_entry.py prepared --version "$VERSION" --lock hack/cnb-release/lock.json --manifest hack/cnb-release/cnb-release.json --platform-pr "$PLATFORM_PR" --console-pr "$CONSOLE_PR"
       - name: Run required checks for the generated platform PR
         if: steps.platform-pr.outputs.pull-request-operation == 'created' || steps.platform-pr.outputs.pull-request-operation == 'updated'
         working-directory: rainbond
@@ -461,7 +596,26 @@ jobs:
           PLATFORM_PR: ${{ steps.platform-pr.outputs.pull-request-url }}
           CONSOLE_PR: ${{ steps.console-pr.outputs.pull-request-url }}
         run: |
-          printf 'Platform: %s\n\nConsole: %s\n\nMerge both, run full prerelease E2E, then use the existing two release approvals.\n' "$PLATFORM_PR" "$CONSOLE_PR" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Platform: %s\n\nConsole: %s\n\nNormal review and merge remain required. The original release intent resumes exact full E2E automatically when its contract is available; both release approvals remain required.\n' "$PLATFORM_PR" "$CONSOLE_PR" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove temporary TOS credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/cnb-final-tos.config"
+
+
+  timing-summary:
+    if: always()
+    needs: [lock, buildkit-amd64, buildkit-arm64, noble-amd64, noble-arm64, images, dependencies-amd64, dependencies-arm64, image-package, assemble, smoke-amd64, smoke-arm64, finalize]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Summarize every numbered preparation step including failed and skipped jobs
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 hack/cnb-release/workflow_timing.py --output "$RUNNER_TEMP/cnb-workflow-timings.json"
