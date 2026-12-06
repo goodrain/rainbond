@@ -1,0 +1,26 @@
+name: cnb-pnpm-vendor-evidence
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-pnpm-vendor-evidence.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47598119640
+        pattern: pnpm-vendor-native-*
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/input
+    - name: Retain exact original vendor raw JSON before any correction
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nrun='47598119640';root=Path(os.environ['RUNNER_TEMP']);source=root/'input';out=root/'evidence';out.mkdir();folder=out/run;folder.mkdir();files={};summaries={}\nfor arch in ['amd64','arm64']:\n source_dir=source/('pnpm-vendor-native-'+arch);target=folder/arch;target.mkdir()\n for name in ['stock-raw.json','vendor-raw.json','stock-classification.json','vendor-classification.json','stock-scanner.log','vendor-scanner.log']:\n  p=source_dir/name;assert p.is_file()and not p.is_symlink()and p.stat().st_size<64*1024*1024;raw=p.read_bytes();(target/name).write_bytes(raw);files[arch+'/'+name]={'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}\n summaries[arch]={k:json.loads((target/(k+'-classification.json')).read_bytes())for k in ['stock','vendor']}\n(folder/'index.json').write_text(json.dumps({'source_run':run,'source_sha':'96ffafd14c9e931b6b6de100bfb5feb525bb051a','export_run':os.environ['GITHUB_RUN_ID'],'kind':'original_PNPM_vendor_native_scan_failure_evidence','native_ready':False,'files':files,'summaries':summaries},sort_keys=True,indent=2)+'\\n')\ndef git(*args):return subprocess.run(['git','-c','core.hooksPath=/dev/null',*args],cwd=out,check=True,capture_output=True,text=True).stdout.strip()\ngit('init');git('config','user.name','github-actions[bot]');git('config','user.email','41898282+github-actions[bot]@users.noreply.github.com');git('remote','add','origin','https://github.com/goodrain/rainbond.git');git('add','--',run);git('commit','-m','test: retain original PNPM vendor native scanner findings');branch='codex/cnb-pnpm-vendor-evidence-'+run\nif git('ls-remote','--heads','origin','refs/heads/'+branch):raise ValueError('immutable evidence exists')\nask=root/'vendor-evidence-askpass';ask.write_text('#!/usr/bin/env python3\\nimport os,sys\\nprint(\"x-access-token\" if \"Username\" in sys.argv[1] else os.environ[\"GITHUB_TOKEN\"])\\n');ask.chmod(0o700)\ntry:subprocess.run(['git','-c','core.hooksPath=/dev/null','push','origin','HEAD:refs/heads/'+branch],cwd=out,env=dict(os.environ,GIT_ASKPASS=str(ask),GIT_TERMINAL_PROMPT='0'),capture_output=True,text=True,check=True,timeout=180)\nfinally:ask.unlink(missing_ok=True)\nprint(json.dumps(summaries,indent=2))\n"
