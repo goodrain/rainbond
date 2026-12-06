@@ -1,0 +1,191 @@
+name: Combined reviewed main source Linux acceptance TEST
+permissions:
+  contents: read
+concurrency:
+  group: combined-main-linux-acceptance
+  cancel-in-progress: false
+jobs:
+  linux:
+    if: ${{ github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-online-test-6d76' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+    - name: Guard isolated read-only Linux acceptance scope
+      run: 'set -euo pipefail
+
+        [ "$GITHUB_REPOSITORY" = goodrain/rainbond ]
+
+        [ "$GITHUB_REF" = refs/heads/codex/cnb-online-test-6d76 ]
+
+        [ "$RUNNER_ENVIRONMENT" = github-hosted ]
+
+        [ "$(uname -m)" = x86_64 ]
+
+        '
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+        path: .review-inputs
+        persist-credentials: false
+        sparse-checkout: .github/cnb-test-data/combined-main-608b2771.patch.gz
+        sparse-checkout-cone-mode: false
+    - name: Restore exact full combined source and record its real local Git identity
+      id: source
+      shell: python3 {0}
+      env:
+        PATCH_GZ_SHA256: 5624d6c098d8eb5031f22478ed4486bcbe986c41102fc0b40cf94c3ee7c3df2d
+      run: 'import gzip,hashlib,json,os,pathlib,subprocess
+
+        root=pathlib.Path(os.environ[''GITHUB_WORKSPACE'']);source=root/''.acceptance-source''
+
+        evidence=pathlib.Path(os.environ[''RUNNER_TEMP''])/''offline-main-acceptance'';evidence.mkdir()
+
+        p=root/''.review-inputs/.github/cnb-test-data/combined-main-608b2771.patch.gz''
+
+        assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==os.environ[''PATCH_GZ_SHA256'']
+
+        with gzip.open(p,''rb'')as stream:patch=stream.read(20*1024**2+1)
+
+        assert len(patch)==16520771 and hashlib.sha256(patch).hexdigest()==''5ad85be6503e93a4c922582ca315152d5836800cdd4c9d10656b38df04bf291b''
+
+        patch_path=evidence/''reviewed-combined.patch'';patch_path.write_bytes(patch)
+
+        def git(*args):return subprocess.check_output([''git'',''-C'',str(source),*args],text=True).strip()
+
+        source.mkdir();subprocess.run([''git'',''init'',str(source)],check=True)
+
+        git(''remote'',''add'',''origin'',''https://github.com/goodrain/rainbond.git'')
+
+        base=''7319e8d0fd2c8dc840b22cf1878afda58f76ed29''
+
+        git(''-c'',''core.hooksPath=/dev/null'',''fetch'',''--depth=100'',''origin'',base)
+
+        git(''-c'',''core.hooksPath=/dev/null'',''checkout'',''--detach'',base)
+
+        git(''-c'',''core.autocrlf=false'',''apply'',''--check'',''--whitespace=error'',str(patch_path))
+
+        git(''-c'',''core.autocrlf=false'',''apply'',''--whitespace=error'',str(patch_path))
+
+        git(''-c'',''core.autocrlf=false'',''add'',''-A'')
+
+        tree=git(''write-tree'');assert tree==''608b2771e570160862213578a760a935284b501b''
+
+        env=dict(os.environ,GIT_AUTHOR_NAME=''github-actions[bot]'',GIT_COMMITTER_NAME=''github-actions[bot]'',GIT_AUTHOR_EMAIL=''41898282+github-actions[bot]@users.noreply.github.com'',GIT_COMMITTER_EMAIL=''41898282+github-actions[bot]@users.noreply.github.com'')
+
+        commit=subprocess.check_output([''git'',''-C'',str(source),''commit-tree'',tree,''-p'',base],input=b''test: validate exact reviewed combined source on Linux\n'',env=env).decode().strip()
+
+        git(''update-ref'',''HEAD'',commit)
+
+        assert git(''rev-parse'',''HEAD^{tree}'')==tree
+
+        value={''workflow_source_sha'':os.environ[''GITHUB_SHA''],''source_base_commit'':base,''actual_local_source_commit'':commit,''actual_source_tree'':tree,''source_commit_location'':''local acceptance checkout; not a GitHub branch commit'',''read_only_acceptance'':True,''production_ready'':False,''future_F19_not_yet_included'':True}
+
+        (evidence/''actual-source-identity.json'').write_text(json.dumps(value,indent=2)+''\n'')
+
+        with open(os.environ[''GITHUB_OUTPUT''],''a'')as out:out.write(''sha=''+commit+''\n'')
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as out:out.write(''SOURCE_ROOT=''+str(source)+''\nWORKFLOW_SOURCE_SHA=''+os.environ[''GITHUB_SHA'']+''\n'')
+
+        print(json.dumps(value))
+
+        '
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.25.0
+        cache: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install existing test prerequisites
+      run: 'sudo apt-get update
+
+        sudo apt-get install -y pkg-config libzmq3-dev coreutils
+
+        python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+
+        timeout --version | head -n 1
+
+        '
+      working-directory: .acceptance-source
+    - name: Check out the original helper source
+      uses: actions/checkout@v4
+      with:
+        repository: goodrain/roi
+        ref: 9fd43799581f5cc4ffaf9a6b212d5e4599f2c89b
+        path: .acceptance-roi
+        persist-credentials: false
+    - name: Build the actual SDK and Helm integration helpers
+      working-directory: .acceptance-roi
+      run: "go build -mod=readonly -trimpath -o \"$RUNNER_TEMP/verify-cnb\" \"$SOURCE_ROOT/hack/cnb-release/verify_cnb.go\"\ngo build -mod=readonly -trimpath -o \"$RUNNER_TEMP/render-check\" \"$SOURCE_ROOT/hack/cnb-release/render_chart.go\"\n{\n  echo \"OFFLINE_TEST_VERIFY_CNB=$RUNNER_TEMP/verify-cnb\"\n  echo \"OFFLINE_TEST_RENDER_CHECK=$RUNNER_TEMP/render-check\"\n  echo \"GO_TEST_BINARY=$(command -v go)\"\n} >> \"$GITHUB_ENV\"\n"
+    - name: Seal source and actual preparer registry
+      env:
+        EXPECTED_SHA: ${{ steps.source.outputs.sha }}
+      run: "mkdir -p \"$RUNNER_TEMP/offline-main-acceptance\"\npython3 - <<'PY'\nimport hashlib,json,os,pathlib,subprocess,sys\nroot=pathlib.Path.cwd()\nif subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()!=os.environ['EXPECTED_SHA']:\n    raise SystemExit('checkout differs from the reviewed source')\nsys.path.insert(0,str(root/'hack/cnb-release'));import release\nregistry=release.preparer_hashes();release.verify_preparers(registry)\nnames=subprocess.check_output(['git','ls-files','-z']).decode().split('\\0')\nfiles={name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in names if name and (root/name).is_file()}\nvalue={'workflow_source_sha':os.environ['WORKFLOW_SOURCE_SHA'],'source_commit_location':'local combined tree, not a GitHub branch commit','source_sha':os.environ['EXPECTED_SHA'],'preparers':registry,'files':files,'helper_source_sha':'9fd43799581f5cc4ffaf9a6b212d5e4599f2c89b'}\ntarget=pathlib.Path(os.environ['RUNNER_TEMP'])/'offline-main-acceptance/source-registry.json'\ntarget.write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\nPY\n"
+      working-directory: .acceptance-source
+    - name: Full original release command, including real GNU timeout cases
+      run: python3 -m unittest discover -s hack/release -p '*_test.py' -v > "$RUNNER_TEMP/offline-main-acceptance/release.log" 2>&1
+      working-directory: .acceptance-source
+    - name: Full original CNB command
+      if: always()
+      run: python3 -m unittest discover -s hack/cnb-release -p '*_test.py' -v > "$RUNNER_TEMP/offline-main-acceptance/cnb.log" 2>&1
+      working-directory: .acceptance-source
+    - name: Test manifest
+      if: always()
+      run: python3 scripts/validate_test_manifest.py > "$RUNNER_TEMP/offline-main-acceptance/test-manifest.log" 2>&1
+      working-directory: .acceptance-source
+    - name: Go build
+      if: always()
+      env:
+        GOFLAGS: -p=2
+      run: go build ./... > "$RUNNER_TEMP/offline-main-acceptance/go-build.log" 2>&1
+      working-directory: .acceptance-source
+    - name: Go vet
+      if: always()
+      env:
+        GOFLAGS: -p=2
+      run: go vet ./... > "$RUNNER_TEMP/offline-main-acceptance/go-vet.log" 2>&1
+      working-directory: .acceptance-source
+    - name: Related runtime, API and catalog database Go tests
+      if: always()
+      env:
+        GOFLAGS: -p=2
+      run: go test ./api/controller ./builder/build/cnb ./builder/parser/code ./db/mysql -count=1 -p=1 > "$RUNNER_TEMP/offline-main-acceptance/go-related-tests.log" 2>&1
+      working-directory: .acceptance-source
+    - name: Close source hashes after all checks
+      if: always()
+      run: 'python3 - <<''PY''
+
+        import hashlib,json,os,pathlib,subprocess
+
+        root=pathlib.Path.cwd();path=pathlib.Path(os.environ[''RUNNER_TEMP''])/''offline-main-acceptance/source-registry.json''
+
+        value=json.loads(path.read_text())
+
+        changed=[name for name,digest in value[''files''].items() if not (root/name).is_file() or hashlib.sha256((root/name).read_bytes()).hexdigest()!=digest]
+
+        if changed:raise SystemExit(''tracked acceptance source changed during checks'')
+
+        subprocess.run([''git'',''diff'',''--exit-code'',''HEAD'',''--''],check=True)
+
+        (path.parent/''source-closure.json'').write_text(json.dumps({''source_sha'':value[''source_sha''],''tracked_files_unchanged'':len(value[''files'']),''preparer_count'':len(value[''preparers'']),''real_GHA_source_checks_only'':True,''production_or_customer_operations'':False},indent=2)+''\n'')
+
+        PY
+
+        '
+      working-directory: .acceptance-source
+    - name: Save bounded validation evidence
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: combined-main-linux-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/offline-main-acceptance
+        if-no-files-found: warn
+        retention-days: 7
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-combined-main-linux-acceptance.yml
