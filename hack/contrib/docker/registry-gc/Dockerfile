@@ -21,6 +21,7 @@ ARG REGISTRY_IMAGE
 ENV CGO_ENABLED=0 GOOS=linux
 WORKDIR /source
 COPY go.mod go.sum ./
+COPY third_party ./third_party
 RUN go mod download
 COPY . .
 RUN digest="${REGISTRY_IMAGE##*@sha256:}" && \
