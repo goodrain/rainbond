@@ -140,7 +140,7 @@ def validate_source(value):
 
 def inspect_pair(name,image,architecture,work,reader=read_parent,expected_source=None):
  import runtime_vendor,noble_repair
- original=runtime_vendor.load_contract()['node_roles'][name];generation.require(PIN.fullmatch(image) and image.startswith(original.rsplit(':',1)[0]+':'),'runtime parent must retain official provider/repository')
+ original=runtime_vendor.load_contract()['node_roles'][name];repository=original.split('@',1)[0].rsplit(':',1)[0];generation.require(PIN.fullmatch(image) and image.startswith(repository+':'),'runtime parent must retain official provider/repository')
  baseline=reader(original,architecture,Path(work)/'baseline');actual=(reader(image,architecture,Path(work)/'current',source_commit=expected_source) if reader is read_parent else reader(image,architecture,Path(work)/'current')) if image!=original else baseline
  validate_source(baseline);template=validate_source(actual);generation.require(actual.get('behavior_sha256')==baseline.get('behavior_sha256'),'parent executable configuration changed; source review required');generation.compare_parent(baseline['catalog'],actual['catalog'],baseline['prefix'],actual['prefix'])
  reference=next(t for t in noble_repair.load_recipe()['targets'] if t['buildpack_id']=='paketo-buildpacks/node-engine' and t['architecture']==architecture and t['buildpack_version']==template['version'])

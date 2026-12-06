@@ -8,6 +8,18 @@ import runtime_roles as roles
 import runtime_vendor
 
 class RuntimeRoleTests(unittest.TestCase):
+ def test_new_tag_in_the_same_official_parent_repository_reaches_content_verification(self):
+  for role,original in runtime_vendor.load_contract()['node_roles'].items():
+   image=original.split('@',1)[0].rsplit(':',1)[0]+':99.0.0@sha256:'+'e'*64
+   with self.subTest(role=role),tempfile.TemporaryDirectory() as folder:
+    value=roles.capture({role:{'image':image}},Path(folder),reader=self.fixture)
+    self.assertEqual(value['roles'][role]['amd64']['image'],image)
+    roles.validate(value,{role:{'image':image}})
+ def test_another_official_repository_or_a_role_suffix_is_rejected(self):
+  for repository in ('docker.io/paketobuildpacks/node-engine-other','docker.io/other/node-engine','docker.io/paketobuildpacks/java'):
+   image=repository+':8.13.0@sha256:'+'e'*64
+   with self.subTest(repository=repository),tempfile.TemporaryDirectory() as folder,self.assertRaises(ValueError):
+    roles.capture({'node-engine':{'image':image}},Path(folder),reader=self.fixture)
  def fixture(self,image,arch,work):
   recipe=noble_repair.load_recipe();original=next(r for r in recipe['roles'] if r['role']=='buildpack-node-engine' and r['architecture']==arch)
   target=next(t for t in recipe['targets'] if t['role']==original['role'] and t['architecture']==arch)
