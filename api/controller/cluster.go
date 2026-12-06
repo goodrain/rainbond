@@ -574,6 +574,7 @@ func (c *ClusterController) GetLangVersion(w http.ResponseWriter, r *http.Reques
 // embedded database model and its existing JSON field names remain unchanged.
 type languageVersionResponse struct {
 	*dbmodel.EnterpriseLanguageVersion
+	IsAvailable            *bool     `json:"is_available,omitempty"`
 	SupportedArchitectures *[]string `json:"supported_architectures,omitempty"`
 }
 
@@ -588,6 +589,14 @@ func languageVersionResponses(versions []*dbmodel.EnterpriseLanguageVersion) []*
 		}
 		entry := &languageVersionResponse{EnterpriseLanguageVersion: version}
 		if strings.EqualFold(strings.TrimSpace(version.BuildStrategy), dbmodel.LongVersionBuildStrategyCNB) {
+			available := false
+			for _, runtime := range code.GetCNBVersions(version.Lang) {
+				if runtime.Version == version.Version {
+					available = true
+					break
+				}
+			}
+			entry.IsAvailable = &available
 			architectures := cnbArchitecturesForLanguage(version.Lang)
 			entry.SupportedArchitectures = &architectures
 		}

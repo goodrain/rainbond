@@ -140,10 +140,12 @@ type CNBVersionPolicy struct {
 
 // CNBLanguagePolicy stores the policy for one CNB language.
 type CNBLanguagePolicy struct {
-	LangKey         string   `json:"lang_key"`
-	VisibleVersions []string `json:"visible_versions,omitempty"`
-	AllowedVersions []string `json:"allowed_versions,omitempty"`
-	DefaultVersion  string   `json:"default_version,omitempty"`
+	LangKey                string   `json:"lang_key"`
+	SupportedArchitectures []string `json:"supported_architectures,omitempty"`
+	TargetArchitecture     string   `json:"target_architecture,omitempty"`
+	VisibleVersions        []string `json:"visible_versions,omitempty"`
+	AllowedVersions        []string `json:"allowed_versions,omitempty"`
+	DefaultVersion         string   `json:"default_version,omitempty"`
 }
 
 // HostAlias holds the mapping between IP and hostnames that will be injected as an entry in the
