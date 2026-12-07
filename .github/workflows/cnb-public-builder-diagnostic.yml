@@ -1,0 +1,60 @@
+name: CNB exact original builder pack diagnostic
+'on':
+  push:
+    branches:
+    - codex/cnb-normal-613-online-20261207
+    paths:
+    - .github/workflows/cnb-public-builder-diagnostic.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  builder:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+        path: producer
+        persist-credentials: false
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47715285881'
+        name: normal613-lock-47715285881-1
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/original-lock
+    - name: Install only locked public pack and loopback metadata tools
+      run: 'python3 -B producer/hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/original-lock/normal-resolved-lock.json" --tools pack crane
+
+        go install github.com/google/go-containerregistry/cmd/registry@v0.22.1
+
+        '
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47715285881'
+        name: normal613-noble-amd64-47715285881-1
+        github-token: ${{ github.token }}
+        path: original-noble-amd64
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47715285881'
+        name: normal613-noble-arm64-47715285881-1
+        github-token: ${{ github.token }}
+        path: original-noble-arm64
+    - name: Diagnose exact original builder assembly with bounded sanitized operation output
+      shell: python3 {0}
+      env:
+        ORIGINAL_RECEIPTS: '{"amd64": {"receipt_sha256": "7802eb268123d55ad58c7f671780470cdcc1703a3586db3144bace1a9e8e5196"}, "arm64": {"receipt_sha256": "7194556344126b84552f33d0afbe227dff5e40cafdbb6512dee74a045350ed89"}}'
+      run: "\"\"\"Reproduce only the exact original builder assembly with bounded public diagnostics.\"\"\"\nfrom pathlib import Path\nimport copy,hashlib,json,os,re,subprocess,sys,time,tomllib\n\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond' and os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\noriginal_receipts=json.loads(os.environ['ORIGINAL_RECEIPTS']);run_id=os.environ['GITHUB_RUN_ID'];task=Path(os.environ['RUNNER_TEMP'])/'public-builder-diagnostic';task.mkdir();out=task/'evidence';out.mkdir();home=task/'anonymous-home';home.mkdir(mode=0o700);auth=task/'anonymous-docker';auth.mkdir(mode=0o700);(auth/'config.json').write_text('{\"auths\":{}}\\n')\nraw=Path(os.environ['RUNNER_TEMP'],'original-lock/normal-resolved-lock.json').read_bytes();assert hashlib.sha256(raw).hexdigest()=='ac59d72a01e5eebbde6589d86bcb725b1188b6502bb03cc2f992fefcf56c658d';lock=json.loads(raw)\npublic={k:v for k,v in os.environ.items() if k in ('PATH','LANG','LC_ALL','SSL_CERT_FILE','SSL_CERT_DIR')};public.update(HOME=str(home),DOCKER_CONFIG=str(auth),GOTOOLCHAIN='local',GOWORK='off',GOPROXY='https://proxy.golang.org',GOSUMDB='sum.golang.org')\nos.environ.clear();os.environ.update(public);sys.path.insert(0,str(Path('producer/hack/cnb-release').resolve()));import release\nrelease.verify_preparers(lock['preparer_sha256']);tag='6.13.0-cnb.'+lock['snapshot']+'.47715285881.1'\nrecord={'original_failed_run':47733716073,'native_producer_run':47715285881,'native_cohort':'47715285881.1','actual_diagnostic_run':run_id,'lock_sha256':hashlib.sha256(raw).hexdigest(),'preparers_unchanged':True,'private_source_or_credentials':False,'external_registry_publication':False,'Noble_BuildKit_SDK_rebuilt':False,'commands':[],'architecture':None,'operation':'restore exact original inputs'}\nregistry=None\n# No credentials exist in this process. Still strip URLs, auth strings, terminal controls and bound each output.\ndef sanitize(value):\n value=re.sub(r'\\x1b\\[[0-?]*[ -/]*[@-~]','',value)\n value=re.sub(r'(?i)(authorization\\s*[:=]\\s*(?:bearer|basic)?\\s*)\\S+',r'\\1<redacted>',value)\n value=re.sub(r'(?i)\\b(?:https?|docker)://[^\\s\\\"\\'<>]+','<url>',value)\n value=re.sub(r'(?i)\\b(?:token|password|passwd|secret|credential)\\s*[:=]\\s*\\S+','<redacted-field>',value)\n return value[-65536:]\ndef observed(args,cwd=None,env=None):\n args=[str(a) for a in args];environment=public if env is None else env\n assert not any(k in environment for k in ('GH_TOKEN','GITHUB_TOKEN','CROSS_REPO_RELEASE_TOKEN','E2E_READ_TOKEN','DOCKER_PASSWORD','CNB_REGISTRY_PASSWORD','TOS_SECRET_KEY'))\n is_pack=Path(args[0]).name=='pack'\n if is_pack:\n  record['operation']=' '.join(args[:3]);record['architecture']=args[args.index('--target')+1] if '--target' in args else 'multiarch'\n  print('DIAGNOSTIC-OPERATION',record['operation'],record['architecture'],flush=True)\n p=subprocess.run(args,cwd=cwd,env=environment,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=900)\n row={'executable':Path(args[0]).name,'operation':args[1:3],'architecture':record['architecture'] if is_pack else None,'exit_code':p.returncode};record['commands'].append(row)\n if is_pack or p.returncode:\n  label=str(len(record['commands'])).zfill(3)+'-'+Path(args[0]).name\n  (out/(label+'-stdout.txt')).write_text(sanitize(p.stdout));(out/(label+'-stderr.txt')).write_text(sanitize(p.stderr))\n  if is_pack:print(sanitize(p.stdout),sanitize(p.stderr),flush=True)\n if p.returncode:raise subprocess.CalledProcessError(p.returncode,args,output=p.stdout,stderr=p.stderr)\n return p.stdout.strip()\nrelease.run=observed\ntry:\n records={}\n for arch in ('amd64','arm64'):\n  folder=Path('original-noble-'+arch);raw_receipt=(folder/'cnb-noble-result.json').read_bytes();expected=original_receipts[arch]\n  assert hashlib.sha256(raw_receipt).hexdigest()==expected['receipt_sha256']\n  identity=json.loads((folder/'normal-source-identity.json').read_bytes());assert identity['workflow_source_commit']=='6e00359c4db91ee874f8ff7807b86dee8b85d897' and identity['preparer_sha256']==lock['preparer_sha256']\n  r=json.loads(raw_receipt);assert r['snapshot']==lock['snapshot'] and r['build_id']=='47715285881.1' and r['architecture']==arch and r['complete']is True and r['repair']==lock['noble_repair'];records[arch]=r\n pins=copy.deepcopy(lock['buildpacks'])\n for name in sorted(records['amd64']['images']):\n  ref=release.pin_image(lock['registry']+'/'+name+':'+tag+'-noble')\n  children={a:records[a]['images'][name] for a in ('amd64','arm64')}\n  release.verify_noble_index(ref,release.run(['crane','manifest',ref]),children);pins[name]['image']=ref\n for name in ('pnpm-install','pnpm-start'):\n  checkout=task/name;release.ensure_source(lock['sources'][name],checkout)\n  version=tomllib.loads((checkout/'buildpack.toml').read_text())['buildpack']['version'].split('-')[0]+'-rainbond.'+lock['snapshot']\n  pins[name]={'version':version,'image':release.pin_image(lock['registry']+'/'+name+':'+tag)}\n node=task/'nodejs';release.ensure_source(lock['sources']['nodejs'],node);version=tomllib.loads((node/'buildpack.toml').read_text())['buildpack']['version'].split('-')[0]+'-rainbond.'+lock['snapshot'];node_image=release.pin_image(lock['registry']+'/nodejs:'+tag)\n builder_root=task/'builder';release.ensure_source(lock['sources']['builder'],builder_root);builder=builder_root/'builders/builder/builder.toml';config=tomllib.loads(builder.read_text());config['build']['image']=lock['base']['build'];config['run']['images']=[{'image':release.pin_image(lock['registry']+'/ubuntu-noble-run:'+tag)}];config.pop('stack',None)\n for entry in config['buildpacks']:\n  name=entry['uri'].split('/')[-1].split(':')[0];pin={'version':version,'image':node_image} if name=='nodejs' else pins[name];entry['uri']='docker://'+pin['image'];entry['version']=pin['version']\n for order in config['order']:\n  for entry in order['group']:\n   name=entry['id'].split('/')[-1];entry['version']=version if name=='nodejs' else pins[name]['version']\n (out/'exact-original-builder-config.toml').write_text(release.toml_text(config));record['input_images']={name:pin['image'] for name,pin in pins.items()};record['node_image']=node_image\n registry_log=task/'registry.log'\n with registry_log.open('w') as stream:\n  registry=subprocess.Popen(['registry','-port=0'],env=public,stdout=stream,stderr=subprocess.STDOUT)\n  for _ in range(100):\n   match=re.search(r'serving on port ([0-9]+)',registry_log.read_text())\n   if match:address='127.0.0.1:'+match[1];break\n   time.sleep(.1)\n  else:raise RuntimeError('anonymous loopback registry unavailable')\n  record['builder_image']=release.create_builder_images(config,builder,address+'/diagnostic/builder:original-'+lock['snapshot'],lock['lifecycle']['image']);record['builder_assembly_completed']=True\nexcept subprocess.CalledProcessError as e:\n record.update(builder_assembly_completed=False,failed_executable=Path(e.cmd[0]).name,exit_code=e.returncode)\n raise SystemExit('exact original builder diagnostic failed; bounded sanitized operation evidence retained')\nfinally:\n (out/'result.json').write_text(json.dumps(record,indent=2)+'\\n')\n if registry:registry.terminate();registry.wait(timeout=10)\n"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: public-builder-diagnostic-${{ github.run_id }}
+        path: ${{ runner.temp }}/public-builder-diagnostic/evidence
+        retention-days: 5
+        if-no-files-found: warn
