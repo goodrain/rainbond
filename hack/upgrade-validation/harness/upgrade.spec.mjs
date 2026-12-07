@@ -10,6 +10,7 @@ import { SourceBuildApi } from './api/source-build.api.ts';
 import { LifecycleApi } from './api/lifecycle.api.ts';
 import { expectedVersion, validateImages, buildEnvs, runtimeAliases, changedParameters, changedCatalogPolicy, businessReasonMatches } from './policy.mjs';
 import {errorSummary} from './error_summary.mjs';
+import {observeCheckGet,probeFixture} from './source_check_evidence.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'evidence');
@@ -64,6 +65,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   const registration=await request.post(baseURL+'/console/users/register',{data:{user_name:username,email:'upgrade@example.invalid',password:secret,password_repeat:secret,enter_name:'upgrade-ci'}});
   expect(registration.ok(),'fresh isolated registration must succeed').toBeTruthy();
   const account=(await registration.json()).data.bean;const api=new ApiClient(request,baseURL);await api.login(username,secret);
+  observeCheckGet(api,value=>save('detector-status.json',value));
   const region='rainbond', added=await api.post('/console/teams/add-teams',{json:{team_alias:'upgrade-ci',namespace:'upgrade-ci',useable_regions:region,bind_existing_namespace:false}});
   const team=added.bean.tenant_name ?? added.bean.team_name;expect(team,'actual created team name').toBeTruthy();
   const regions=await api.get('/console/enterprise/'+account.enterprise_id+'/regions');
@@ -146,6 +148,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     save(name+'-creation-contract.json',{return_type:typeof alias,nonempty_alias:typeof alias==='string'&&alias.length>0});
     expect(typeof alias,'fixed createSourceComponent return contract').toBe('string');
     expect(alias.length,'actual source component alias is required').toBeGreaterThan(0);
+    save(name+'-git-transport.json',probeFixture(git,process.env.SOURCE_HOST,process.env.UPGRADE_CONTAINER));
     await boundary({...context,operation:'runCheck'},()=>components.runCheck(alias,10*60*1000));
     const c={language,lang,runtime:runtimeKey,key,name,alias,commit:git.commit,saved:version,marker,hard:hard||language==='dotnet',phase:'before'};
     const current=await boundary({...context,operation:'first-build-settings-get',endpoint_pattern:'GET /console/teams/{team}/apps/{component}/build_envs'},()=>envs(c));const clean=buildEnvs(current);
