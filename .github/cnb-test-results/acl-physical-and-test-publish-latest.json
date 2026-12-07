@@ -1,0 +1,212 @@
+{
+  "run_id": 47891373157,
+  "source": "c62125f3322a4b3dcc1e7e9585dca59c9dda0004",
+  "original_image_run": 47882934434,
+  "physical_scope_run": 47890086048,
+  "rows": [
+    {
+      "artifact": "acl-F-same-OCI-scope-amd64-47890086048",
+      "metadata": {
+        "same-subject-scope-binding.json": {
+          "actual_consumer_paths": [
+            "/usr/bin/cp",
+            "/usr/bin/install",
+            "/usr/bin/mv",
+            "/usr/bin/sed",
+            "/usr/bin/tar",
+            "/usr/sbin/useradd",
+            "/usr/sbin/usermod"
+          ],
+          "actual_original_tar_mode_owner_used": true,
+          "all_aliases_and_original_header_metadata_matched": true,
+          "architecture": "amd64",
+          "config": "sha256:04b7700f3427275d51283b9f494d29f2fdc2e634b4d0380c18a3f2688c799c61",
+          "formal_CVE_pass": false,
+          "layer_chain_verified": true,
+          "manifest": "sha256:0c512aee0bd587797b545be72a32807c72c900f1f03af226504f37b383fa621b",
+          "merged_tar_sha256": "b641230a89046acdeb7a289f7550eff8dc92a1bdad732a6d00ca8a5f7455916c",
+          "new_build_or_C_or_UI_compile": false,
+          "normal_original_producer": false,
+          "old_Linux5_profile_passed": false,
+          "original_image_run": 47882934434,
+          "original_image_source": "93ebdfdf4b05e120c378972cbe9b4b2901a24220",
+          "original_product_tree": "1128b5bf85a98d782ac8f8a94adffa38902047fd",
+          "physical_ELF_count": 916,
+          "probe_run": 47890086048,
+          "probe_source": "801ba48afa869b3228db118f49b1720a763cf8b3",
+          "provider": "/usr/lib/x86_64-linux-gnu/libacl.so.1.1.2302",
+          "scope_sha256": "ee12eb7cc5c32c6d8d63bac84457e216f853d59a03fb3130e9f57c243a08fcff"
+        },
+        "same-OCI-trivy-binding.json": {
+          "all_original_severities_retained": true,
+          "application_executed": false,
+          "architecture": "amd64",
+          "database_files": {
+            "db/metadata.json": {
+              "bytes": 153,
+              "sha256": "374f61d4e818888a00c7964521d47aa987bc3a22f73e280f3e303ce36787f436"
+            },
+            "db/trivy.db": {
+              "bytes": 1933971456,
+              "sha256": "ca3f53f24816cbbb815e3c8422463a17df32759d0b8095279eb9206428ddd91e"
+            }
+          },
+          "docker_socket_mounted": false,
+          "exit_code": 1,
+          "formal_security_pass": false,
+          "ignorefile": "/dev/null",
+          "original_config": "sha256:04b7700f3427275d51283b9f494d29f2fdc2e634b4d0380c18a3f2688c799c61",
+          "original_manifest": "sha256:0c512aee0bd587797b545be72a32807c72c900f1f03af226504f37b383fa621b",
+          "scanner": "docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
+        },
+        "physical-scope-file.json": {
+          "bytes": 9758167,
+          "sha256": "ee12eb7cc5c32c6d8d63bac84457e216f853d59a03fb3130e9f57c243a08fcff"
+        },
+        "failure.json": {
+          "architecture": "amd64",
+          "message": "same-OCI raw scanner transport or subject binding failed",
+          "normal_or_CVE_pass": false,
+          "original_image_run": 47882934434,
+          "probe_source": "801ba48afa869b3228db118f49b1720a763cf8b3",
+          "type": "AssertionError"
+        },
+        "selected-exit.json": {
+          "added_caps": [],
+          "container_exit": 0,
+          "source_image_config": "sha256:04b7700f3427275d51283b9f494d29f2fdc2e634b4d0380c18a3f2688c799c61",
+          "start_exit": 0
+        }
+      },
+      "logs": {
+        "trivy-stdout.log": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tail": ""
+        },
+        "trivy-stderr.log": {
+          "sha256": "895e4ae45a885a17ee280138a556389203e5b2cd5765ff6c09b3d0f51928ee44",
+          "tail": "Unable to find image 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36' locally\ndocker.io/aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36: Pulling from aquasec/trivy\n7b229517ed22: Pulling fs layer\n82ef52dae778: Pulling fs layer\n7bf7b88f0919: Pulling fs layer\n80797454ceb7: Pulling fs layer\n80797454ceb7: Waiting\n7b229517ed22: Verifying Checksum\n7b229517ed22: Download complete\n82ef52dae778: Verifying Checksum\n82ef52dae778: Download complete\n7b229517ed22: Pull complete\n80797454ceb7: Verifying Checksum\n80797454ceb7: Download complete\n7bf7b88f0919: Verifying Checksum\n7bf7b88f0919: Download complete\n82ef52dae778: Pull complete\n7bf7b88f0919: Pull complete\n80797454ceb7: Pull complete\nDigest: sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36\nStatus: Downloaded newer image for aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36\n2026-12-07T18:24:51Z\tINFO\t[vulndb] Need to update DB\n2026-12-07T18:24:51Z\tINFO\t[vulndb] Downloading vulnerability DB...\n2026-12-07T18:24:51Z\tINFO\t[vulndb] Downloading artifact...\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n24.00 MiB / 144.17 MiB [--------->__________________________________________________] 16.65% ? p/s ?70.35 MiB / 144.17 MiB [----------------------------->______________________________] 48.80% ? p/s ?124.41 MiB / 144.17 MiB [-------------------------------------------------->________] 86.29% ? p/s ?144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 200.33 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 200.33 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 200.33 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 187.40 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 187.40 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 187.40 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 175.31 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 175.31 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 175.31 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 164.00 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 164.00 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 164.00 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 153.42 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 153.42 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [-----------------------------------------------] 100.00% 42.46 MiB p/s 3.6s2026-12-07T18:24:56Z\tINFO\t[vulndb] Artifact successfully downloaded\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n2026-12-07T18:24:56Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-07T18:24:56Z\tFATAL\tFatal error\trun error: image scan error: scan error: unable to initialize a scan service: unable to initialize artifact: unable to initialize archive image: 2 errors occurred:\n\t* unable to open /input/console.oci.tar as a Docker image: file manifest.json not found in tar\n\t* unable to open /input/console.oci.tar as an OCI Image: stat /input/console.oci.tar/index.json: not a directory\n\n\n"
+        },
+        "probe-stderr.log": {
+          "sha256": "bd09d8c5ce8e41dc0d07c1c644fc0fb4134de2ef410f259a932e25be86c222ff",
+          "tail": "Traceback (most recent call last):\n  File \"/home/runner/work/_temp/acl-same-OCI-scope/recover_scope.py\", line 133, in <module>\n    try:main()\n        ^^^^^^\n  File \"/home/runner/work/_temp/acl-same-OCI-scope/recover_scope.py\", line 128, in main\n    assert raw_scan(archive),'same-OCI raw scanner transport or subject binding failed'\n           ^^^^^^^^^^^^^^^^^\nAssertionError: same-OCI raw scanner transport or subject binding failed\n"
+        }
+      },
+      "retained": {
+        "selected-native-scope.json": {
+          "raw_sha256": "cd84802d588fea079b10f26bf3ba44d29bab9fbafdd7575081d99526118a383d",
+          "raw_size": 64059,
+          "retained_file": "acl-amd64-47890086048-selected-native-scope.json.gz"
+        },
+        "acl-final-physical-scope.json": {
+          "raw_sha256": "ee12eb7cc5c32c6d8d63bac84457e216f853d59a03fb3130e9f57c243a08fcff",
+          "raw_size": 9758167,
+          "retained_file": "acl-amd64-47890086048-acl-final-physical-scope.json.gz"
+        }
+      }
+    },
+    {
+      "artifact": "acl-F-same-OCI-scope-arm64-47890086048",
+      "metadata": {
+        "same-subject-scope-binding.json": {
+          "actual_consumer_paths": [
+            "/usr/bin/cp",
+            "/usr/bin/install",
+            "/usr/bin/mv",
+            "/usr/bin/sed",
+            "/usr/bin/tar",
+            "/usr/sbin/useradd",
+            "/usr/sbin/usermod"
+          ],
+          "actual_original_tar_mode_owner_used": true,
+          "all_aliases_and_original_header_metadata_matched": true,
+          "architecture": "arm64",
+          "config": "sha256:40e3a683ccc45404eae9b8ee7c9b191398a57d7e4d600a7b5e7110f52beef665",
+          "formal_CVE_pass": false,
+          "layer_chain_verified": true,
+          "manifest": "sha256:0ab91cadb843cd5cc75a37945ad3b70b1601326637f979bc2f9553348b07d51e",
+          "merged_tar_sha256": "ecdbae4765aeb6bf4daf04bd14835ba90603828733acad8b4bf1d97cd997653e",
+          "new_build_or_C_or_UI_compile": false,
+          "normal_original_producer": false,
+          "old_Linux5_profile_passed": false,
+          "original_image_run": 47882934434,
+          "original_image_source": "93ebdfdf4b05e120c378972cbe9b4b2901a24220",
+          "original_product_tree": "1128b5bf85a98d782ac8f8a94adffa38902047fd",
+          "physical_ELF_count": 912,
+          "probe_run": 47890086048,
+          "probe_source": "801ba48afa869b3228db118f49b1720a763cf8b3",
+          "provider": "/usr/lib/aarch64-linux-gnu/libacl.so.1.1.2302",
+          "scope_sha256": "b1308b3fce3dc784cb9a7f284071f7c2ac4188ae38a5e24c02c8c04437a6af58"
+        },
+        "same-OCI-trivy-binding.json": {
+          "all_original_severities_retained": true,
+          "application_executed": false,
+          "architecture": "arm64",
+          "database_files": {
+            "db/metadata.json": {
+              "bytes": 153,
+              "sha256": "a9b6362038bcd468a39b254a5622ee2ea8a32a98daf0def3e57786ea8a4539cb"
+            },
+            "db/trivy.db": {
+              "bytes": 1933971456,
+              "sha256": "ca3f53f24816cbbb815e3c8422463a17df32759d0b8095279eb9206428ddd91e"
+            }
+          },
+          "docker_socket_mounted": false,
+          "exit_code": 1,
+          "formal_security_pass": false,
+          "ignorefile": "/dev/null",
+          "original_config": "sha256:40e3a683ccc45404eae9b8ee7c9b191398a57d7e4d600a7b5e7110f52beef665",
+          "original_manifest": "sha256:0ab91cadb843cd5cc75a37945ad3b70b1601326637f979bc2f9553348b07d51e",
+          "scanner": "docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
+        },
+        "physical-scope-file.json": {
+          "bytes": 9778857,
+          "sha256": "b1308b3fce3dc784cb9a7f284071f7c2ac4188ae38a5e24c02c8c04437a6af58"
+        },
+        "failure.json": {
+          "architecture": "arm64",
+          "message": "same-OCI raw scanner transport or subject binding failed",
+          "normal_or_CVE_pass": false,
+          "original_image_run": 47882934434,
+          "probe_source": "801ba48afa869b3228db118f49b1720a763cf8b3",
+          "type": "AssertionError"
+        },
+        "selected-exit.json": {
+          "added_caps": [],
+          "container_exit": 0,
+          "source_image_config": "sha256:40e3a683ccc45404eae9b8ee7c9b191398a57d7e4d600a7b5e7110f52beef665",
+          "start_exit": 0
+        }
+      },
+      "logs": {
+        "trivy-stdout.log": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tail": ""
+        },
+        "trivy-stderr.log": {
+          "sha256": "62da6da71e2c597c4418302999e4d2ee0e6c87bc8450e5a0ac027902175f8289",
+          "tail": "Unable to find image 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36' locally\ndocker.io/aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36: Pulling from aquasec/trivy\nd3531b7a4f21: Pulling fs layer\na8ab725f95b4: Pulling fs layer\nfaff23e638de: Pulling fs layer\nf621caeee3fa: Pulling fs layer\nf621caeee3fa: Waiting\nd3531b7a4f21: Verifying Checksum\nd3531b7a4f21: Download complete\na8ab725f95b4: Verifying Checksum\na8ab725f95b4: Download complete\nd3531b7a4f21: Pull complete\nfaff23e638de: Verifying Checksum\nfaff23e638de: Download complete\nf621caeee3fa: Verifying Checksum\nf621caeee3fa: Download complete\na8ab725f95b4: Pull complete\nfaff23e638de: Pull complete\nf621caeee3fa: Pull complete\nDigest: sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36\nStatus: Downloaded newer image for aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36\n2026-12-07T18:25:09Z\tINFO\t[vulndb] Need to update DB\n2026-12-07T18:25:09Z\tINFO\t[vulndb] Downloading vulnerability DB...\n2026-12-07T18:25:09Z\tINFO\t[vulndb] Downloading artifact...\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n58.42 MiB / 144.17 MiB [------------------------>___________________________________] 40.52% ? p/s ?129.85 MiB / 144.17 MiB [----------------------------------------------------->_____] 90.07% ? p/s ?144.17 MiB / 144.17 MiB [--------------------------------------------------------->] 100.00% ? p/s ?144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 142.83 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 142.83 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 142.83 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 133.61 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 133.61 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 133.61 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 124.99 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 124.99 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 124.99 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 116.93 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 116.93 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 116.93 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 109.38 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 109.38 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 109.38 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [-----------------------------------------------] 100.00% 41.70 MiB p/s 3.7s2026-12-07T18:25:14Z\tINFO\t[vulndb] Artifact successfully downloaded\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n2026-12-07T18:25:14Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-07T18:25:14Z\tFATAL\tFatal error\trun error: image scan error: scan error: unable to initialize a scan service: unable to initialize artifact: unable to initialize archive image: 2 errors occurred:\n\t* unable to open /input/console.oci.tar as a Docker image: file manifest.json not found in tar\n\t* unable to open /input/console.oci.tar as an OCI Image: stat /input/console.oci.tar/index.json: not a directory\n\n\n"
+        },
+        "probe-stderr.log": {
+          "sha256": "bd09d8c5ce8e41dc0d07c1c644fc0fb4134de2ef410f259a932e25be86c222ff",
+          "tail": "Traceback (most recent call last):\n  File \"/home/runner/work/_temp/acl-same-OCI-scope/recover_scope.py\", line 133, in <module>\n    try:main()\n        ^^^^^^\n  File \"/home/runner/work/_temp/acl-same-OCI-scope/recover_scope.py\", line 128, in main\n    assert raw_scan(archive),'same-OCI raw scanner transport or subject binding failed'\n           ^^^^^^^^^^^^^^^^^\nAssertionError: same-OCI raw scanner transport or subject binding failed\n"
+        }
+      },
+      "retained": {
+        "selected-native-scope.json": {
+          "raw_sha256": "fef063cd1a05538dffdaa680f7fa42c8b15290bfbf29eeb92e7ec3836bbe6f18",
+          "raw_size": 61885,
+          "retained_file": "acl-arm64-47890086048-selected-native-scope.json.gz"
+        },
+        "acl-final-physical-scope.json": {
+          "raw_sha256": "b1308b3fce3dc784cb9a7f284071f7c2ac4188ae38a5e24c02c8c04437a6af58",
+          "raw_size": 9778857,
+          "retained_file": "acl-arm64-47890086048-acl-final-physical-scope.json.gz"
+        }
+      }
+    }
+  ],
+  "published_test_image": null,
+  "old_Linux5_or_formal_pass": false
+}
