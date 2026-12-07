@@ -11,6 +11,7 @@ CVE='CVE-2026-54369'
 DATA=('acl-config.h','acl-dpkg-buildflags.txt','acl-source-signature.log','cp-config.h','cp-dpkg-buildflags.txt','tar-config.h','tar-dpkg-buildflags.txt')
 OUTPUTS=('libacl/libacl.so.1.2.2400','tar','cp')
 COMMANDS=['tar','tar','cp','cp','cp','sed','install','mv','mv']
+LEAD_FEATURES={'libacl_literal','ACL_legacy_get_file','ACL_legacy_set_file','ACL_legacy_get_fd','ACL_legacy_set_fd'}
 
 
 def condition():return json.loads((HERE/'console-acl-source-condition.json').read_bytes())
@@ -160,7 +161,95 @@ def classify_leads(root,scope):
     return result
 
 
+def unique_rows(rows,label,key='path'):
+    e.require(isinstance(rows,list),'missing '+label+' collection')
+    result={}
+    for row in rows:
+        e.require(isinstance(row,dict)and isinstance(row.get(key),str)
+                  and row[key]not in result,'duplicate/invalid '+label+' coordinate')
+        result[row[key]]=row
+    return result
+
+
+def collection_projection(scope):
+    """Close every derived ACL collection against the complete physical census."""
+    import platform_console_scope as collector
+    e.require(scope.get('collection_complete')is True and not scope.get('collection_errors')
+              and not scope.get('unexamined_archive_payloads'),'incomplete ACL physical/packed collection')
+    rows=unique_rows(scope['complete_rootfs_inventory'],'rootfs')
+    payloads={name:row for name,row in rows.items()if row['export']['kind']in ('file','hardlink')}
+    features={}
+    for name,row in payloads.items():
+        values=row.get('feature_ids')
+        e.require(isinstance(values,list)and all(isinstance(v,str)for v in values)
+                  and len(values)==len(set(values))and 'carrier_magic'in row
+                  and type(row.get('elf_magic'))is bool,'missing original ACL per-file facts')
+        if values:features[name]={'path':name,'sha256':row['sha256'],'feature_ids':values}
+    observed=unique_rows(scope['global_static_feature_hits'],'global feature')
+    e.require(observed==features,'complete original per-file feature collection differs')
+    expected={name:row for name,row in features.items()if set(row['feature_ids'])&LEAD_FEATURES}
+    leads=unique_rows(scope['libacl_consumer_scope']['literal_or_dlopen_leads'],'ACL lead')
+    e.require(leads==expected,'complete original ACL literal/dlopen lead collection differs')
+    classified=unique_rows(scope['ACL_lead_classifications'],'ACL classification')
+    e.require(set(classified)==set(expected),'complete ACL classification collection differs')
+    arch=scope['subject']['architecture'];policy=condition();allowed=policy['policy']['architectures'][arch]['files']
+    info=unique_rows(scope['all_dpkg_file_lists_and_md5sums'],'dpkg metadata')
+    receipt_paths={'usr/local/share/rainbond-acl/actual-code-provenance.json',
+                   'usr/local/share/rainbond-acl/normal-functional-checks.json'}
+    for name,lead in classified.items():
+        row=rows[name];kind='unknown'
+        if row.get('elf_magic')and '/'+row['resolved_path']in allowed:kind='ELF_checked_by_closed_graph'
+        elif not row.get('elf_magic'):
+            if name in receipt_paths:kind='ACL_receipt_data'
+            elif name=='var/lib/dpkg/status'and row['sha256']==scope['dpkg_status_sha256']:kind='parsed_dpkg_status_data'
+            elif name in info and info[name]['sha256']==row['sha256']:kind='parsed_dpkg_list_or_md5_data'
+            elif name=='var/cache/ldconfig/aux-cache':kind='parsed_ldconfig_auxiliary_cache_data'
+            elif name=='var/lib/dpkg/info/libacl1:'+arch+'.symbols'and row['sha256']==policy['data_metadata']['libacl1_symbols_sha256']:kind='exact_published_dpkg_symbols_data'
+            elif name=='etc/ld.so.cache':kind='loader_cache_data_with_closed_provider_graph'
+        e.require(kind!='unknown'and lead=={'path':name,'sha256':row['sha256'],'classification':kind},
+                  'unreviewed or mismatched ACL lead classification')
+    expected_carriers={name:row['sha256']for name,row in payloads.items()
+                       if row['carrier_magic']or collector.ARCHIVE_SUFFIX.search(PurePosixPath(name).name)}
+    carriers=unique_rows(scope['all_shipped_archives_and_packed_payloads'],'packed carrier')
+    e.require({name:row['sha256']for name,row in carriers.items()}==expected_carriers,
+              'complete original packed carrier collection differs')
+    packed=[]
+    for name,carrier in sorted(carriers.items()):
+        members=unique_rows(carrier['members'],'packed member')
+        e.require(type(carrier.get('member_count'))is int and carrier['member_count']==len(members)
+                  and not carrier.get('errors_or_unexamined')and carrier.get('candidate_code_executed')is False,
+                  'incomplete or inconsistent packed member collection')
+        for coordinate,member in members.items():
+            e.require(coordinate.startswith(PurePosixPath(name).name+'!')and not member.get('body_inspection'),
+                      'unexamined or invalid packed member coordinate')
+            if member['kind']not in ('link','directory'):
+                e.require(e.SHA256.fullmatch(member.get('sha256',''))and type(member.get('ELF_magic'))is bool
+                          and isinstance(member.get('feature_ids'),list),'missing packed member body facts')
+        packed.append({**carrier,'members':[members[key]for key in sorted(members)]})
+    elves=unique_rows(scope['all_ELF_files'],'ELF')
+    e.require(set(elves)=={name for name,row in payloads.items()if row['elf_magic']}
+              and type(scope.get('all_ELF_count'))is int and len(elves)==scope['all_ELF_count'],
+              'complete ACL ELF collection differs')
+    aliases=unique_rows(scope['ELF_logical_aliases'],'ELF alias','alias')
+    # The original native collector independently parses these same bytes. Keep
+    # parsed symbols/dependencies and all carrier bodies in that join, so a
+    # scanner-side edit cannot hide a caller or erase/relabel a packed member.
+    return e.sha(e.canonical({'features':[features[key]for key in sorted(features)],
+                             'classifications':[classified[key]for key in sorted(classified)],
+                             'ELF':[elves[key]for key in sorted(elves)],
+                             'aliases':[aliases[key]for key in sorted(aliases)],'carriers':packed,
+                             'carrier_sources':[{'path':name,'sha256':payloads[name]['sha256'],
+                                                 'carrier_magic':payloads[name]['carrier_magic']}
+                                                for name in sorted(expected_carriers)]}))
+
+
+def original_collection(scope,original):
+    e.require(collection_projection(scope)==collection_projection(original),
+              'independent original ACL collection differs')
+
+
 def qualify(scope,native,arch):
+    collection_projection(scope)
     policy=condition();rules=policy['policy']['architectures'][arch];capture=native['acl_capture']
     source=source_condition(capture,arch);record=capture['record'];installed=scope['installer_provenance']['acl'];receipt=installed['value']
     e.require(receipt.get('schema')==1 and receipt.get('architecture')==arch and receipt.get('source')==source

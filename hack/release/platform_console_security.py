@@ -664,6 +664,7 @@ def inspect_candidate(subject, scope, metadata, raw_reports, native=None):
     acl_status={'status':'unknown_missing_exact_ACL_capture','old_kernel_profile':'separate_target_result_required'}
     if any(r['finding'].get('VulnerabilityID')==acl_evidence.CVE for r in findings):
         try:
+            acl_evidence.original_collection(scope,native['physical']['scope'])
             acl_status=acl_evidence.qualify(scope,native,subject['architecture'])
             checks['acl']='source_outputs_matched'
         except (ValueError,KeyError,TypeError,AttributeError):
