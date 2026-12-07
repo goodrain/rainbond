@@ -1,6 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {checkSummary,fixtureCoordinate,probeFixture,observeCheckGet}from'./source_check_evidence.mjs';
 const commit='a'.repeat(40),source={url:'http://172.17.0.1:9080/java-existing.git',ref:'tag:upgrade-'+commit.slice(0,16),commit};
+test('public detector phrases produce precise derived reasons without exporting original text',()=>{
+  const phrase='识别为JavaMaven语言，非SpringBoot项目默认只支持War打包';
+  const value=checkSummary({check_status:'failure',error_infos:[{error_type:'FatalError',error_info:phrase,solve_advice:'private-marker'}]});
+  assert.equal(value.errors[0].actual_error_type,'FatalError');assert.equal(value.errors[0].error_code_present,false);
+  assert.equal(value.errors[0].fixed_public_reason,'JAVA_MAVEN_PROCFILE_REQUIRED');
+  assert(!JSON.stringify(value).includes(phrase));assert(!JSON.stringify(value).includes('private-marker'));
+});
 test('detection evidence exposes enums and keys but not raw error or auth',()=>{
   const result=checkSummary({check_status:'failure',error_infos:[{error_type:'git clone error',error_info:'connection refused private-marker',password:'private-marker'}]});
   assert.equal(result.check_status,'failure');assert.equal(result.errors[0].reason,'connection_refused');assert(!JSON.stringify(result).includes('private-marker'));

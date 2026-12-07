@@ -7,6 +7,15 @@ const rules=[['connection_refused',/connection refused|ECONNREFUSED/i],['connect
   ['language_detection_failure',/language|语言|未识别/i],['parse_failure',/parse|解析/i],
   ['parameter_validation',/parameter|invalid|参数|字段/i]];
 export function reasonCategory(value){return rules.find(([,r])=>r.test(String(value??'')))?.[0]??'unclassified';}
+// Diagnostic enums derived only from fixed public 6.12 detector messages.
+// These are not invented numeric wire error codes; unmatched text is omitted.
+const publicReasons=[['JAVA_MAVEN_PROCFILE_REQUIRED',/识别为JavaMaven语言，非SpringBoot项目默认只支持War打包/],
+  ['SOURCE_LANGUAGE_UNRECOGNIZED',/代码无法识别语言类型/],['RUNTIME_VERSION_UNSUPPORTED',/代码选择的运行时版本不支持/],
+  ['SOURCE_REPOSITORY_MISSING',/Git项目仓库不存在|no such repository/],['SOURCE_REF_MISSING',/Git项目仓库指定分支 .* 不存在/],
+  ['SOURCE_REPOSITORY_EMPTY',/Git项目仓库无有效文件|仓库中代码不存在/],['SOURCE_DIRECTORY_MISSING',/源码目录不存在/],
+  ['SOURCE_CONNECTION_REFUSED',/网络连接被拒绝，无法连接到仓库服务器/],['SOURCE_NETWORK_UNREACHABLE',/网络不可达，请检查网络连接/],
+  ['SOURCE_DNS_FAILURE',/网络连接失败，无法解析仓库地址/],['SOURCE_PROXY_FAILURE',/代理连接失败/],
+  ['PROCFILE_INVALID',/Procfile文件不符合规范/],['MULTI_SERVICE_ENUMERATION_FAILED',/error listing modules:/]];
 export function checkSummary(bean){
   const statuses=new Set(['checking','success','failure']);
   const present=bean!==null&&typeof bean==='object'&&Object.hasOwn(bean,'check_status');
@@ -19,6 +28,10 @@ export function checkSummary(bean){
     service_count:Array.isArray(bean?.service_info)?bean.service_info.length:0,
     errors:(Array.isArray(bean?.error_infos)?bean.error_infos:[]).slice(0,12).map(row=>({
       reason:reasonCategory([row?.error_type,row?.error_info,row?.solve_advice].join(' ')),
+      actual_error_type:['FatalError','NegligibleError','api invoke error'].includes(row?.error_type)?row.error_type:'unknown',
+      error_code_present:row!==null&&typeof row==='object'&&Object.hasOwn(row,'error_code'),
+      error_code:Number.isInteger(row?.error_code)?row.error_code:null,
+      fixed_public_reason:publicReasons.find(([,pattern])=>pattern.test(String(row?.error_info??'')))?.[0]??'unmatched',
       field_keys:Object.keys(row??{}).filter(k=>['error_type','error_info','solve_advice','code','status','error_code'].includes(k)),
       ...(Number.isInteger(row?.code)?{code:row.code}:{})}))};
 }

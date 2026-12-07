@@ -1,6 +1,18 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import fs from 'node:fs';import vm from 'node:vm';
 import {expectedVersion,validateImages,roles,buildEnvs,changedParameters,changedCatalogPolicy,businessReasonMatches} from './policy.mjs';
 const p = {available_versions:['22','24'], allowed_versions:['22','24'], default_version:'24', supported_architectures:['amd64'], runtime_state:'verified', runtime_identity:'measured-identity'};
+test('Java fixture declares the launch command required by the actual 6.12 Maven specification',()=>{
+  const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('function fixture('),end=source.indexOf('function gitFixture(');
+  assert(start>=0&&end>start);
+  for(const version of ['8','17']){
+    const files=vm.runInNewContext(source.slice(start,end)+`\nfixture('java','${version}',false);`);
+    assert.equal(files.Procfile,'web: java -cp .:target/classes Main\n');
+    assert.match(files['pom.xml'],/<mainClass>Main<\/mainClass>/);
+    assert.match(files['src/main/java/Main.java'],/HttpServer/);
+  }
+});
 test('valid existing selection survives a changed default regardless of source marker',()=>assert.deepEqual(expectedVersion('22',p,'amd64'),{kind:'retained',version:'22'}));
 test('removed unconstrained version uses only a verified allowed default',()=>{ assert.equal(expectedVersion('20',p,'amd64').version,'24'); assert.equal(expectedVersion('20',{...p,runtime_state:'unknown'},'amd64').kind,'blocked'); assert.equal(expectedVersion('20',{...p,runtime_identity:''},'amd64').kind,'blocked'); });
 test('project constraint and admin disabled versions block',()=>{assert.equal(expectedVersion('20',p,'amd64',true).reason,'project-constraint');assert.equal(expectedVersion('22',{...p,allowed_versions:['24']},'amd64').reason,'disabled');});
