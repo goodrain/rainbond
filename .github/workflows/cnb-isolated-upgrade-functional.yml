@@ -95,7 +95,7 @@ jobs:
       - name: Run the original public harness boundary and parameter policy tests
         run: |
           python3 -B -m unittest discover -s harness -p 'test_*.py' -v
-          node --test harness/policy.test.mjs
+          node --test harness/*.test.mjs
       - name: Reuse the disposable hosted SDK cleanup for the full upgrade
         if: env.ACCEPTANCE_STAGE == 'full-upgrade'
         working-directory: .

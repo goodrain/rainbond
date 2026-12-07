@@ -9,6 +9,7 @@ import { ComponentsApi } from './api/components.api.ts';
 import { SourceBuildApi } from './api/source-build.api.ts';
 import { LifecycleApi } from './api/lifecycle.api.ts';
 import { expectedVersion, validateImages, buildEnvs, runtimeAliases, changedParameters, changedCatalogPolicy, businessReasonMatches } from './policy.mjs';
+import {errorSummary} from './error_summary.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'evidence');
@@ -19,6 +20,10 @@ const definitions = [
   ['nodejs','node','nodejs','CNB_NODE_VERSION'], ['dotnet','dotnet','framework','BP_DOTNET_FRAMEWORK_VERSION']
 ];
 function save(name, value) { fs.mkdirSync(out,{recursive:true}); fs.writeFileSync(path.join(out,name), JSON.stringify(value,null,2)+'\n'); }
+async function boundary(context, action) {
+  save('progress.json',context);
+  try{return await action();}catch(error){save('failure-summary.json',errorSummary(error,context));throw error;}
+}
 function shell(argv) { return execFileSync(argv[0],argv.slice(1),{encoding:'utf8',timeout:20*60*1000,stdio:['ignore','pipe','pipe']}).trim(); }
 function kc(...args) { return shell(['docker','exec',process.env.UPGRADE_CONTAINER,'/bin/k3s','kubectl',...args]); }
 function normalized(language, version) {
@@ -136,10 +141,14 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   }
   async function create(def,name,version,marker='user',hard=false){
     const [language,lang,runtimeKey,key]=def, git=gitFixture(name,language,version,hard);
-    const alias=await sources.createSourceComponent({groupId,appName,componentName:name,gitUrl:git.url,codeVersion:git.ref,arch:architecture});
-    await components.runCheck(alias,10*60*1000);
+    const context={phase:'before',component:name};
+    const alias=await boundary({...context,operation:'createSourceComponent',endpoint_pattern:'POST /console/teams/{team}/apps/source_code'},()=>sources.createSourceComponent({groupId,appName,componentName:name,gitUrl:git.url,codeVersion:git.ref,arch:architecture}));
+    save(name+'-creation-contract.json',{return_type:typeof alias,nonempty_alias:typeof alias==='string'&&alias.length>0});
+    expect(typeof alias,'fixed createSourceComponent return contract').toBe('string');
+    expect(alias.length,'actual source component alias is required').toBeGreaterThan(0);
+    await boundary({...context,operation:'runCheck'},()=>components.runCheck(alias,10*60*1000));
     const c={language,lang,runtime:runtimeKey,key,name,alias,commit:git.commit,saved:version,marker,hard:hard||language==='dotnet',phase:'before'};
-    const current=await envs(c);const clean=buildEnvs(current);
+    const current=await boundary({...context,operation:'first-build-settings-get',endpoint_pattern:'GET /console/teams/{team}/apps/{component}/build_envs'},()=>envs(c));const clean=buildEnvs(current);
     const selected=Object.fromEntries(runtimeAliases[language].filter(alias=>alias===key||Object.hasOwn(clean,alias)).map(alias=>[alias,version]));
     await api.put(`/console/teams/${team}/apps/${alias}/build_envs`,{params:{region_name:region},json:{build_strategy:'cnb',build_env_dict:{...clean,...selected,CNB_RUNTIME_VERSION_SOURCE:marker}}});
     const observed=await envs(c);expect(observed.build_strategy).toBe('cnb');expect(String(observed[key])).toBe(version);save(name+'-before-settings.json',{...c,envs:observed});
