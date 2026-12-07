@@ -1,0 +1,239 @@
+diff --git a/build.go b/build.go
+index 70efd2e..fd8753a 100644
+--- a/build.go
++++ b/build.go
+@@ -117,15 +117,21 @@ func Build(
+ 			dependencyChecksum = dependency.SHA256
+ 		}
+ 
+-		if ok && cachedChecksum != "" && cargo.Checksum(cachedChecksum).MatchString(dependencyChecksum) {
+-			logger.Process("Reusing cached layer %s", cpythonLayer.Path)
+-			logger.Break()
+-
+-			return packit.BuildResult{
+-				Layers: []packit.Layer{cpythonLayer},
+-				Build:  buildMetadata,
+-				Launch: launchMetadata,
+-			}, nil
++		cachedPipRepair, _ := cpythonLayer.Metadata["rainbond-runtime-pip-sha256"].(string)
++		if ok && cachedChecksum != "" && cargo.Checksum(cachedChecksum).MatchString(dependencyChecksum) && cachedPipRepair == runtimePipWheelSHA {
++			needsRepair, checkErr := runtimePipNeedsRepair(cpythonLayer.Path, dependency.Version)
++			if checkErr != nil {
++				logger.Process("Discarding cached CPython layer: runtime pip verification failed: %s", checkErr)
++			} else if !needsRepair {
++				logger.Process("Reusing cached layer %s", cpythonLayer.Path)
++				logger.Break()
++
++				return packit.BuildResult{
++					Layers: []packit.Layer{cpythonLayer},
++					Build:  buildMetadata,
++					Launch: launchMetadata,
++				}, nil
++			}
+ 		}
+ 
+ 		logger.Process("Executing build process")
+@@ -188,6 +194,12 @@ func Build(
+ 			duration = downloadDuration
+ 		}
+ 
++		// The SDK archive remains immutable. Repair both real pip copies before
++		// the optional upstream cleanup and before generating the final SBOM.
++		if _, err := repairRuntimePip(cpythonLayer.Path, dependency.Version); err != nil {
++			return packit.BuildResult{}, err
++		}
++
+ 		pipCleanupDuration, err := clock.Measure(func() error {
+ 			if _, ok := os.LookupEnv("BP_CPYTHON_RM_SETUPTOOLS"); ok {
+ 				return pipCleanup.Cleanup(pipPackagesToBeUninstalled(), cpythonLayer.Path)
+@@ -222,7 +234,8 @@ func Build(
+ 		}
+ 
+ 		cpythonLayer.Metadata = map[string]interface{}{
+-			DepKey: dependencyChecksum,
++			DepKey:                        dependencyChecksum,
++			"rainbond-runtime-pip-sha256": runtimePipWheelSHA,
+ 		}
+ 
+ 		cpythonLayer.BuildEnv.Default("PYTHONPYCACHEPREFIX", "/tmp")
+diff --git a/build_test.go b/build_test.go
+index 7d68014..99cdbf6 100644
+--- a/build_test.go
++++ b/build_test.go
+@@ -58,7 +58,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 			Checksum: "python-dependency-sha",
+ 			Stacks:   []string{"some-stack"},
+ 			URI:      "python-dependency-uri",
+-			Version:  "python-dependency-version",
++			Version:  "3.14.10",
+ 		}
+ 
+ 		// Legacy SBOM
+@@ -71,7 +71,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 						Hash:      "cpython-dependency-sha",
+ 					},
+ 					URI:     "cpython-dependency-uri",
+-					Version: "cpython-dependency-version",
++					Version: "c3.14.10",
+ 				},
+ 			},
+ 		}
+@@ -144,7 +144,8 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 		Expect(layer.Cache).To(BeFalse())
+ 
+ 		Expect(layer.Metadata).To(Equal(map[string]interface{}{
+-			"dependency-sha": "python-dependency-sha",
++			"dependency-sha":              "python-dependency-sha",
++			"rainbond-runtime-pip-sha256": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+ 		}))
+ 
+ 		Expect(layer.ExecD).To(Equal([]string{
+@@ -170,7 +171,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 			Checksum: "python-dependency-sha",
+ 			Stacks:   []string{"some-stack"},
+ 			URI:      "python-dependency-uri",
+-			Version:  "python-dependency-version",
++			Version:  "3.14.10",
+ 		}))
+ 		Expect(dependencyManager.DeliverCall.Receives.CnbPath).To(Equal(cnbDir))
+ 		Expect(dependencyManager.DeliverCall.Receives.DestinationPath).To(Equal(filepath.Join(layersDir, "cpython")))
+@@ -183,7 +184,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 				Checksum: "python-dependency-sha",
+ 				Stacks:   []string{"some-stack"},
+ 				URI:      "python-dependency-uri",
+-				Version:  "python-dependency-version",
++				Version:  "3.14.10",
+ 			},
+ 		}))
+ 
+@@ -193,15 +194,15 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 			Checksum: "python-dependency-sha",
+ 			Stacks:   []string{"some-stack"},
+ 			URI:      "python-dependency-uri",
+-			Version:  "python-dependency-version",
++			Version:  "3.14.10",
+ 		}))
+ 		Expect(sbomGenerator.GenerateFromDependencyCall.Receives.Dir).To(Equal(filepath.Join(layersDir, "cpython")))
+ 
+ 		Expect(buffer.String()).To(ContainSubstring("cpython some-version"))
+ 		Expect(buffer.String()).To(ContainSubstring("Resolving CPython version"))
+-		Expect(buffer.String()).To(ContainSubstring("Selected CPython version (using <unknown>): python-dependency-version"))
++		Expect(buffer.String()).To(ContainSubstring("Selected CPython version (using <unknown>): 3.14.10"))
+ 		Expect(buffer.String()).To(ContainSubstring("Executing build process"))
+-		Expect(buffer.String()).To(ContainSubstring("Installing CPython python-dependency-version"))
++		Expect(buffer.String()).To(ContainSubstring("Installing CPython 3.14.10"))
+ 		Expect(buffer.String()).To(ContainSubstring("Completed in"))
+ 
+ 		// Pre-compiled binary installation does not call pythonInstaller.Install
+@@ -248,7 +249,8 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 		Expect(layer.Cache).To(BeFalse())
+ 
+ 		Expect(layer.Metadata).To(Equal(map[string]interface{}{
+-			"dependency-sha": "python-dependency-sha",
++			"dependency-sha":              "python-dependency-sha",
++			"rainbond-runtime-pip-sha256": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+ 		}))
+ 
+ 		Expect(layer.ExecD).To(Equal([]string{
+@@ -275,7 +277,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 			Stacks:          []string{"some-stack"},
+ 			URI:             "python-dependency-uri",
+ 			Source:          "python-dependency-uri",
+-			Version:         "python-dependency-version",
++			Version:         "3.14.10",
+ 			StripComponents: 1,
+ 		}))
+ 		Expect(dependencyManager.DeliverCall.Receives.CnbPath).To(Equal(cnbDir))
+@@ -290,7 +292,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 				Stacks:   []string{"some-stack"},
+ 				URI:      "python-dependency-uri",
+ 				Source:   "python-dependency-uri",
+-				Version:  "python-dependency-version",
++				Version:  "3.14.10",
+ 			},
+ 		}))
+ 
+@@ -301,16 +303,16 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 			Stacks:          []string{"some-stack"},
+ 			URI:             "python-dependency-uri",
+ 			Source:          "python-dependency-uri",
+-			Version:         "python-dependency-version",
++			Version:         "3.14.10",
+ 			StripComponents: 1,
+ 		}))
+ 		Expect(sbomGenerator.GenerateFromDependencyCall.Receives.Dir).To(Equal(filepath.Join(layersDir, "cpython")))
+ 
+ 		Expect(buffer.String()).To(ContainSubstring("cpython some-version"))
+ 		Expect(buffer.String()).To(ContainSubstring("Resolving CPython version"))
+-		Expect(buffer.String()).To(ContainSubstring("Selected CPython version (using <unknown>): python-dependency-version"))
++		Expect(buffer.String()).To(ContainSubstring("Selected CPython version (using <unknown>): 3.14.10"))
+ 		Expect(buffer.String()).To(ContainSubstring("Executing build process"))
+-		Expect(buffer.String()).To(ContainSubstring("Installing CPython python-dependency-version"))
++		Expect(buffer.String()).To(ContainSubstring("Installing CPython 3.14.10"))
+ 		Expect(buffer.String()).To(ContainSubstring("Completed in"))
+ 	})
+ 
+@@ -342,7 +344,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 								Hash:      "cpython-dependency-sha",
+ 							},
+ 							URI:     "cpython-dependency-uri",
+-							Version: "cpython-dependency-version",
++							Version: "c3.14.10",
+ 						},
+ 					},
+ 				},
+@@ -358,7 +360,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 								Hash:      "cpython-dependency-sha",
+ 							},
+ 							URI:     "cpython-dependency-uri",
+-							Version: "cpython-dependency-version",
++							Version: "c3.14.10",
+ 						},
+ 					},
+ 				},
+@@ -368,12 +370,22 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 
+ 	context("when the cached SHA matches the dependency SHA", func() {
+ 		it.Before(func() {
+-			err := os.WriteFile(filepath.Join(layersDir, "cpython.toml"), []byte("[metadata]\ndependency-sha = \"python-dependency-sha\"\n"), 0600)
++			Expect(os.MkdirAll(filepath.Join(layersDir, "cpython"), 0755)).To(Succeed())
++			err := os.WriteFile(filepath.Join(layersDir, "cpython.toml"), []byte("[metadata]\ndependency-sha = \"python-dependency-sha\"\nrainbond-runtime-pip-sha256 = \"f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13\"\n"), 0600)
+ 			Expect(err).NotTo(HaveOccurred())
+ 
+ 			buildContext.Plan.Entries[0].Metadata = map[string]interface{}{"build": true}
+ 		})
+ 
++		it("reinstalls a legacy cached SDK that has no reviewed pip repair identity", func() {
++			Expect(os.WriteFile(filepath.Join(layersDir, "cpython.toml"), []byte("[metadata]\ndependency-sha = \"python-dependency-sha\"\n"), 0600)).To(Succeed())
++			result, err := build(buildContext)
++			Expect(err).NotTo(HaveOccurred())
++			Expect(dependencyManager.DeliverCall.CallCount).To(Equal(1))
++			Expect(sbomGenerator.GenerateFromDependencyCall.CallCount).To(Equal(1))
++			Expect(result.Layers[0].Metadata["rainbond-runtime-pip-sha256"]).To(Equal("f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13"))
++		})
++
+ 		it("reuses the existing layer", func() {
+ 			result, err := build(buildContext)
+ 			Expect(err).NotTo(HaveOccurred())
+@@ -397,7 +409,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
+ 								Hash:      "cpython-dependency-sha",
+ 							},
+ 							URI:     "cpython-dependency-uri",
+-							Version: "cpython-dependency-version",
++							Version: "c3.14.10",
+ 						},
+ 					},
+ 				},
+diff --git a/run/main.go b/run/main.go
+index e6a64d2..f5dbeeb 100644
+--- a/run/main.go
++++ b/run/main.go
+@@ -16,7 +16,7 @@ import (
+ type Generator struct{}
+ 
+ func (f Generator) GenerateFromDependency(dependency postal.Dependency, path string) (sbom.SBOM, error) {
+-	return sbom.GenerateFromDependency(dependency, path)
++	return cpython.GenerateRuntimeSBOM(dependency, path)
+ }
+ 
+ func main() {

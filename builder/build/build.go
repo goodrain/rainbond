@@ -119,17 +119,19 @@ type Request struct {
 	ServerType       string
 	BuildStrategy    string
 	CNBVersionPolicy *CNBVersionPolicy
-	Commit           Commit
-	Lang             code.Lang
-	BuildEnvs        map[string]string
-	Logger           event.Logger
-	ImageClient      sources.ImageClient
-	KubeClient       kubernetes.Interface
-	ExtraHosts       []string
-	HostAlias        []HostAlias
-	Ctx              context.Context
-	Arch             string
-	BRVersion        string
+	// CNBDefaultUsed is recalculated by the worker; never accepted from a request payload.
+	CNBDefaultUsed bool `json:"-"`
+	Commit         Commit
+	Lang           code.Lang
+	BuildEnvs      map[string]string
+	Logger         event.Logger
+	ImageClient    sources.ImageClient
+	KubeClient     kubernetes.Interface
+	ExtraHosts     []string
+	HostAlias      []HostAlias
+	Ctx            context.Context
+	Arch           string
+	BRVersion      string
 }
 
 // CNBVersionPolicy is the normalized policy snapshot sent by console for CNB builds.
@@ -140,10 +142,13 @@ type CNBVersionPolicy struct {
 
 // CNBLanguagePolicy stores the policy for one CNB language.
 type CNBLanguagePolicy struct {
-	LangKey         string   `json:"lang_key"`
-	VisibleVersions []string `json:"visible_versions,omitempty"`
-	AllowedVersions []string `json:"allowed_versions,omitempty"`
-	DefaultVersion  string   `json:"default_version,omitempty"`
+	LangKey                string   `json:"lang_key"`
+	SupportedArchitectures []string `json:"supported_architectures,omitempty"`
+	TargetArchitecture     string   `json:"target_architecture,omitempty"`
+	VisibleVersions        []string `json:"visible_versions,omitempty"`
+	AllowedVersions        []string `json:"allowed_versions,omitempty"`
+	DefaultVersion         string   `json:"default_version,omitempty"`
+	RuntimeIdentity        string   `json:"runtime_identity,omitempty"`
 }
 
 // HostAlias holds the mapping between IP and hostnames that will be injected as an entry in the

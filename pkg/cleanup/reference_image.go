@@ -3,7 +3,7 @@ package cleanup
 import (
 	"strings"
 
-	"github.com/docker/distribution/reference"
+	"github.com/distribution/reference"
 )
 
 // ReferenceScopesForImage returns repository dependencies without guessing an

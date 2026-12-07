@@ -25,11 +25,11 @@ import (
 
 	"github.com/goodrain/rainbond/builder/sources/registry"
 
-	"github.com/docker/distribution/reference"
+	"github.com/distribution/reference"
 	"github.com/sirupsen/logrus"
 )
 
-//GetTagFromNamedRef get image tag by name
+// GetTagFromNamedRef get image tag by name
 func GetTagFromNamedRef(ref reference.Named) string {
 	if digested, ok := ref.(reference.Digested); ok {
 		return digested.Digest().String()
@@ -41,7 +41,7 @@ func GetTagFromNamedRef(ref reference.Named) string {
 	return ""
 }
 
-//ImageExist check image exist
+// ImageExist check image exist
 func ImageExist(imageName, user, password string) (bool, error) {
 	startTime := time.Now()
 	logrus.Infof("开始检查镜像是否存在: %s", imageName)

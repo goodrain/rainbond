@@ -1,0 +1,64 @@
+{
+  "upstream_commit": "3b1f45c9b5d684aee52c8fdf86ce36ae2c22823e",
+  "upstream_module": "github.com/goodrain/rainbond-oam",
+  "upstream_version": "v0.0.0-20260616140235-3b1f45c9b5d6",
+  "upstream_module_h1": "h1:4Z5lJPkGij3LRUAXM1Qa9I5huxGuVatV2ZRl40hziec=",
+  "upstream_module_zip_sha256": "7587d2eefc1103285720a998c607b6b3ba04f7bc1c240668c1d94b035ab1aed6",
+  "source_files_sha256": {
+    ".gitignore": "796a6c28556765ad3215f871affae66e346e01f704a913222ebcb7c375b81047",
+    "README.md": "8137c941ff3788f9f8139de18336516b0c23adc5eba75e704ee07b326e0f3f86",
+    "go.mod": "289719fc8780bfb9058b34d500c2f1c0efaca80a879acbaa7f68fe9191368f64",
+    "go.sum": "aa815d994a58cbcf80146b34125a805fc4458b07677260d22f291123f897ec6a",
+    "pkg/export/appAll.sh": "3445bf6e2a4bbb7e892f10a52f0df2b8335b6b710620bfeada4417fb2ddd6819",
+    "pkg/export/appSlug.sh": "0b70dbda574a938ef50674ae1f2a43c61c7a592e6bc76464200cfff483218acb",
+    "pkg/export/docker-compose.go": "79b2d257b641c07805a659d5290aa634d3eabbe6666d0ba301c28fe498b386b6",
+    "pkg/export/export.go": "772383007bac07b94f3305f79dbc541dca91b86624f4e1059c43720c8ee0a869",
+    "pkg/export/helm-chart.go": "53fc7c4e35ec0ec43d1f5c59f6f1e15af010617dc01a96148ad5ee8b7c0ce8a3",
+    "pkg/export/ram.go": "0fc175f4b6ad91a9ad485078124cf78407977e8acb7351a04d888e63cc7e0c25",
+    "pkg/export/slug.go": "b47ef31a8a3d15f61062d27e9d5806603ee78ba47308cd325cbcfa10e6436e6f",
+    "pkg/export/util.go": "dfc621633361e68603bb1a4ee6336a2c2ca78504910c72ea89cb838c1b3e1109",
+    "pkg/localimport/import.go": "adfb34dd5fa29acd6116f8d7bfbe8ed8912300fe8aaf36551d26eaf7102ad093",
+    "pkg/localimport/import_test.go": "3229ba97ea1c429e54234e7d0e844ea456ec33fe94a5d74d69ffd6c71f529bdd",
+    "pkg/oam/containerworkload.go": "2cfd9c7f0183a22d0b7a67fed3f938cb0cdc86640c59c4d9b5ac6b31f15d1587",
+    "pkg/oam/convert.go": "62ce9458dd07e013e6469a5915aad90e3dbb2d59a4c1bc06e923b33b7c6e5c1a",
+    "pkg/oam/statefulsetworkload.go": "71f908d56b670a3203172b54eae48c703343daaf81d71fe40117ab9002de27c7",
+    "pkg/oam/util.go": "22db7f3a4aca7f79d91fc14a1d4c25093f63693fe22ebdc7390f5c7d0e005324",
+    "pkg/ram/v1alpha1/types.go": "a85f326c19984fc4c791e0ba07ddb88d9cf74988da1b756f1ef69873a58a64e1",
+    "pkg/ram/v1alpha1/types_test.go": "49c76ab6ba7148caa0cb5d5640f30265050b2e9eda8744bb891be1d5f8cb97f2",
+    "pkg/util/common.go": "62df10e9b94bf885a33b905531d45c0fe961b95b5bd8e7caa5981982e5bc706f",
+    "pkg/util/common_test.go": "5337b705232a26a1a7111097866347d47cc96e564f07d49db96573ec9302061a",
+    "pkg/util/docker/image.go": "5f69c9e40e7df992796bec08d39f0255b46c5b870d8d3e79b0721600d3c2a6d9",
+    "pkg/util/docker/image_test.go": "c9483b01e9532a13cb39377a3125fab72361d5d2448933e8213382a87966b4b4",
+    "pkg/util/docker/jsonmessage.go": "616f932379d957123642e6178291e4ebb538d1aa7dfe24e45e0dab2caa88551a",
+    "pkg/util/docker/trust.go": "7f7a46b20d73dc2a54ea2863c615870b870d816dfe224dbc2e4d3fcfaea4a515",
+    "pkg/util/image/client.go": "762c0d3901de577ca5dd9c3a7428cf99987566f6c165d61bc72213ad6e3513ed",
+    "pkg/util/image/containerd_client.go": "63fdf864f6610c92c4237e97106fc111a3d9af6a07fdd69a1b1235117362b9a8",
+    "pkg/util/image/containerd_client_test.go": "5047983fe763ee1cf459edb9ad36ce5f331aaed5c31bf621386dd7c458735f97",
+    "pkg/util/image/docker_client.go": "87a8c67ae3842bd22392c40139925aa18740cac7b1fbe4269774826ff9f0efc6",
+    "pkg/util/zip/reader.go": "ac28866842b19ea890735bd03682bae6bb6b8f53ac5bc4c53f84dee4ab9ddd63",
+    "pkg/util/zip/register.go": "59aef991a7311350b82a7e1819572d2c9027a1ef3db5920f8dcb6b23455cb798",
+    "pkg/util/zip/struct.go": "70cee603f6d07622b91e70f12e5e67b545950505e87f757eb4f7618914869f7a",
+    "pkg/util/zip/writer.go": "7638263f4aedf5124c2ff528468d516abb9305172b6cb643a2573d420102e7be"
+  },
+  "standalone_license_in_upstream_go_module": false,
+  "per_file_license_headers_preserved": true,
+  "upstream_archive_sha256": "3dae0c6961e72b38f5347b2955c509b0689c8167f8394d53d575b5f804df38e2",
+  "changes": [
+    "Switch to github.com/distribution/reference",
+    "Replace SplitHostname by the equivalent Domain/Path API at its two call sites",
+    "For explicitly selected HTTP only, omit DefaultTLS so containerd 1.7 does not prefer HTTPS; keep HTTPS TLS configuration and credential closure unchanged"
+  ],
+  "modified_files": {
+    "pkg/util/docker/image.go": {
+      "before_sha256": "5f69c9e40e7df992796bec08d39f0255b46c5b870d8d3e79b0721600d3c2a6d9",
+      "after_sha256": "e72e0c547c13f13107d2b6fae042d17e0bc7910ea6825ff1d74e9177260b6bd4"
+    },
+    "pkg/util/image/containerd_client.go": {
+      "before_sha256": "63fdf864f6610c92c4237e97106fc111a3d9af6a07fdd69a1b1235117362b9a8",
+      "after_sha256": "14057f4f0004aa74dd9a8e960e13ec272a3154ed30a5daa842fe922e5b89c615"
+    }
+  },
+  "combined_patch_sha256": "00d54e482a4ff6ee7db57c65cdd6430a525b9978af62807bc27cd730213dd843",
+  "resolver_patch_sha256": "2c1d09a588ce84187ef388a1f36c888971dc1b8cfac5e2ce98df3e02ead81d3b",
+  "reference_patch_sha256": "f4b7ada561a73f379c18b6be9c1c51522c4c76d828dc0146b8748abc3f7c4bda"
+}

@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -227,8 +228,8 @@ func TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions(t *testing.T
 		if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", version, model.LongVersionBuildStrategyCNB, true).First(&got).Error; err != nil {
 			t.Fatalf("query retired system CNB version %s: %v", version, err)
 		}
-		if got.Show || got.IsAllowed || got.FirstChoice {
-			t.Errorf("retired system CNB version %s remains visible, allowed or default: %+v", version, got)
+		if !got.Show || !got.IsAllowed || got.FirstChoice {
+			t.Errorf("retired system CNB version %s lost policy or remains default: %+v", version, got)
 		}
 	}
 	// The retained default and every other currently declared release must be
@@ -368,5 +369,73 @@ func TestRetireMissingSystemCNBVersionsQuotesSystemWhereForMySQL(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("mysql expectations: %v", err)
+	}
+}
+
+func TestCNBCatalogRefreshPreservesAdministratorDisabledVersion(t *testing.T) {
+	db := newLongVersionPatchTestDB(t)
+	defer db.Close()
+	version := constants.DefaultCNBVersion("golang")
+	row := &model.EnterpriseLanguageVersion{Lang: "golang", Version: version, BuildStrategy: model.LongVersionBuildStrategyCNB, System: true, Show: false, IsAllowed: false, FirstChoice: false}
+	if err := db.Create(row).Error; err != nil {
+		t.Fatal(err)
+	}
+	manager := &Manager{db: db, config: config.Config{DBType: "sqlite"}}
+	manager.updateLanguageVersions()
+	var got model.EnterpriseLanguageVersion
+	if err := db.First(&got, row.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.IsAllowed || got.Show || got.FirstChoice {
+		t.Fatalf("catalog refresh overwrote administrator policy: %+v", got)
+	}
+}
+
+func TestCNBCatalogRefreshDoesNotIntroduceSecondDefault(t *testing.T) {
+	db := newLongVersionPatchTestDB(t)
+	defer db.Close()
+	row := &model.EnterpriseLanguageVersion{Lang: "golang", Version: "1.25", BuildStrategy: "cnb", FirstChoice: true, Show: true, IsAllowed: true, System: true}
+	if err := db.Create(row).Error; err != nil {
+		t.Fatal(err)
+	}
+	seeds := []*model.EnterpriseLanguageVersion{
+		{Lang: "golang", Version: "1.25", BuildStrategy: "cnb", Show: true, IsAllowed: true, System: true},
+		{Lang: "golang", Version: "1.26", BuildStrategy: "cnb", FirstChoice: true, Show: true, IsAllowed: true, System: true},
+	}
+	if err := syncCNBLanguageVersions(db, seeds); err != nil {
+		t.Fatal(err)
+	}
+	var rows []model.EnterpriseLanguageVersion
+	db.Where("lang = ? AND build_strategy = ? AND first_choice = ?", "golang", "cnb", true).Find(&rows)
+	if len(rows) != 1 || rows[0].Version != "1.25" {
+		t.Fatalf("admin default must stay unambiguous: %+v", rows)
+	}
+}
+
+func TestCNBCatalogRetiredDefaultMovesOnlyToAllowedVisibleDeclaredDefault(t *testing.T) {
+	for _, allowed := range []bool{true, false} {
+		t.Run(fmt.Sprint(allowed), func(t *testing.T) {
+			db := newLongVersionPatchTestDB(t)
+			defer db.Close()
+			for _, row := range []*model.EnterpriseLanguageVersion{
+				{Lang: "golang", Version: "1.25", BuildStrategy: "cnb", FirstChoice: true, Show: true, IsAllowed: true, System: true},
+				{Lang: "golang", Version: "1.26", BuildStrategy: "cnb", Show: true, IsAllowed: allowed, System: true},
+			} {
+				if err := db.Create(row).Error; err != nil {
+					t.Fatal(err)
+				}
+			}
+			seeds := []*model.EnterpriseLanguageVersion{{Lang: "golang", Version: "1.26", BuildStrategy: "cnb", FirstChoice: true, Show: true, IsAllowed: true, System: true}}
+			if err := syncCNBLanguageVersions(db, seeds); err != nil {
+				t.Fatal(err)
+			}
+			var row model.EnterpriseLanguageVersion
+			if err := db.Where("version = ?", "1.26").First(&row).Error; err != nil {
+				t.Fatal(err)
+			}
+			if row.FirstChoice != allowed || row.IsAllowed != allowed {
+				t.Fatalf("retired default replacement bypassed policy: %+v", row)
+			}
+		})
 	}
 }

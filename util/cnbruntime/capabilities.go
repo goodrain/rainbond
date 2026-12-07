@@ -1,0 +1,84 @@
+// Package cnbruntime describes the catalog compiled from validated release outputs.
+// It never inspects, downloads, or treats a mutable image tag as verified evidence.
+package cnbruntime
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
+
+	"github.com/goodrain/rainbond/util/constants"
+)
+
+type Images struct {
+	Builder string `json:"builder"`
+	Run     string `json:"run"`
+}
+
+type Language struct {
+	State                  string                 `json:"state"`
+	Identity               string                 `json:"identity,omitempty"`
+	Versions               []constants.CNBVersion `json:"versions"`
+	SupportedArchitectures []string               `json:"supported_architectures"`
+	BuilderDigest          string                 `json:"builder_digest,omitempty"`
+	RunDigest              string                 `json:"run_digest,omitempty"`
+}
+
+type Capabilities struct {
+	Version        int                 `json:"version"`
+	ReleaseVersion string              `json:"release_version"`
+	ManifestSHA256 string              `json:"manifest_sha256"`
+	LockSHA256     string              `json:"lock_sha256"`
+	Languages      map[string]Language `json:"languages"`
+}
+
+// New compares the final configured image references with the generated expected
+// pins. Registry aliases are equivalent only when their immutable digests agree.
+// ManifestSHA256 is the platform_sync semantic snapshot identity, not a raw file hash.
+func New(release, manifest, lock string, catalog map[string]Language, expected, actual map[string]Images) Capabilities {
+	result := Capabilities{Version: 1, ReleaseVersion: release, ManifestSHA256: manifest, LockSHA256: lock, Languages: map[string]Language{}}
+	for key, value := range catalog {
+		value.Versions = append([]constants.CNBVersion{}, value.Versions...)
+		value.SupportedArchitectures = append([]string{}, value.SupportedArchitectures...)
+		value.State, value.Identity = "unknown", ""
+		value.BuilderDigest, value.RunDigest = digest(actual[key].Builder), digest(actual[key].Run)
+		if validSHA(manifest) && validSHA(lock) && value.BuilderDigest != "" && value.RunDigest != "" &&
+			value.BuilderDigest == digest(expected[key].Builder) && value.RunDigest == digest(expected[key].Run) {
+			value.State = "verified"
+			encoded, _ := json.Marshal(struct {
+				Manifest, Lock string
+				Key            string
+				Language       Language
+			}{manifest, lock, key, value})
+			hash := sha256.Sum256(encoded)
+			value.Identity = hex.EncodeToString(hash[:])
+		}
+		result.Languages[key] = value
+	}
+	return result
+}
+
+func validSHA(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+func digest(image string) string {
+	parts := strings.Split(image, "@sha256:")
+	if len(parts) != 2 || !validSHA(parts[1]) {
+		return ""
+	}
+	return "sha256:" + strings.ToLower(parts[1])
+}
+
+func CompiledCatalog() map[string]Language {
+	result := map[string]Language{}
+	for _, language := range []string{"java", "nodejs", "golang", "python", "dotnet", "php"} {
+		result[language] = Language{Versions: constants.CNBVersions(language), SupportedArchitectures: constants.CNBArchitectures(language)}
+	}
+	return result
+}

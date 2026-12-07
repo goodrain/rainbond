@@ -1,0 +1,152 @@
+name: cnb-offline-prepare-inputs
+'on':
+  workflow_call:
+    inputs:
+      source_json:
+        type: string
+        required: true
+      source_sha256:
+        type: string
+        required: true
+    outputs:
+      prepared_refs:
+        value: ${{ jobs.metadata.outputs.prepared_refs }}
+      preparation_ref:
+        value: ${{ jobs.metadata.outputs.preparation_ref }}
+      runtime_kit_ref:
+        value: ${{ jobs.metadata.outputs.runtime_kit_ref }}
+      tools_ref:
+        value: ${{ jobs.metadata.outputs.tools_ref }}
+  workflow_dispatch:
+    inputs:
+      source_json:
+        type: string
+        required: true
+      source_sha256:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+env:
+  ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
+  E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
+jobs:
+  build:
+    name: offline-assets-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      binary_index: ${{ steps.index.outputs.binary_index }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Read the original locked Go version
+      id: go
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        OFFLINE_SOURCE_JSON: ${{ inputs.source_json }}
+        OFFLINE_SOURCE_SHA256: ${{ inputs.source_sha256 }}
+      run: python3 hack/cnb-release/offline_asset_prepare.py field --root "$RUNNER_TEMP/cnb-offline-source-field"
+    - uses: actions/setup-go@v5
+      with:
+        go-version: ${{ steps.go.outputs.go_version }}
+    - name: Compile or reuse actual source assets and create code/tool metadata
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        OFFLINE_SOURCE_JSON: ${{ inputs.source_json }}
+        OFFLINE_SOURCE_SHA256: ${{ inputs.source_sha256 }}
+        PREPARATION_ROOT: ${{ runner.temp }}/cnb-offline-source-preparation
+      run: python3 hack/cnb-release/offline_asset_prepare.py build --root "$PREPARATION_ROOT"
+    - name: Store actual immutable public ELF files
+      id: binaries
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-offline-source-binaries-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-offline-source-preparation/binaries/*
+        compression-level: 0
+        retention-days: 7
+        if-no-files-found: error
+    - name: Store actual source build metadata
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-offline-source-build-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-offline-source-preparation/asset-build.json
+        retention-days: 7
+        if-no-files-found: error
+    - name: Emit the actual binary artifact identity
+      id: index
+      env:
+        PREPARATION_ROOT: ${{ runner.temp }}/cnb-offline-source-preparation
+        ARTIFACT_ID: ${{ steps.binaries.outputs.artifact-id }}
+        ARTIFACT_NAME: cnb-offline-source-binaries-${{ github.run_id }}.${{ github.run_attempt }}
+      run: python3 hack/cnb-release/offline_asset_prepare.py binary-index --root "$PREPARATION_ROOT" --artifact-id "$ARTIFACT_ID"
+        --artifact-name "$ARTIFACT_NAME"
+  metadata:
+    name: offline-assets-metadata
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      prepared_refs: ${{ steps.refs.outputs.prepared_refs }}
+      preparation_ref: ${{ steps.ref.outputs.preparation_ref }}
+      runtime_kit_ref: ${{ steps.refs.outputs.runtime_kit_ref }}
+      tools_ref: ${{ steps.refs.outputs.tools_ref }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/download-artifact@v4
+      with:
+        name: cnb-offline-source-build-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-offline-source-preparation
+    - name: Bind source metadata to the actual completed upstream build job
+      env:
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        GH_TOKEN: ${{ github.token }}
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        PREPARATION_ROOT: ${{ runner.temp }}/cnb-offline-source-preparation
+        BINARY_INDEX: ${{ needs.build.outputs.binary_index }}
+      run: python3 hack/cnb-release/offline_asset_prepare.py metadata --root "$PREPARATION_ROOT" --binary-index "$BINARY_INDEX"
+    - name: Store real ROI, runtime-kit, tool and producer records
+      id: metadata
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-offline-source-metadata-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-offline-source-preparation/metadata/*
+        retention-days: 7
+        if-no-files-found: error
+    - name: Create typed references from the actual stored metadata
+      id: refs
+      env:
+        PREPARATION_ROOT: ${{ runner.temp }}/cnb-offline-source-preparation
+        ARTIFACT_ID: ${{ steps.metadata.outputs.artifact-id }}
+        ARTIFACT_NAME: cnb-offline-source-metadata-${{ github.run_id }}.${{ github.run_attempt }}
+      run: python3 hack/cnb-release/offline_asset_prepare.py references --root "$PREPARATION_ROOT" --artifact-id "$ARTIFACT_ID"
+        --artifact-name "$ARTIFACT_NAME"
+    - name: Store the complete machine-readable preparation references
+      id: prepared
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-offline-preparation-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-offline-source-preparation/preparation.json
+        retention-days: 7
+        if-no-files-found: error
+    - name: Emit the immutable preparation file reference
+      id: ref
+      env:
+        ARTIFACT_ID: ${{ steps.prepared.outputs.artifact-id }}
+        ARTIFACT_NAME: cnb-offline-preparation-${{ github.run_id }}.${{ github.run_attempt }}
+        PREPARATION_ROOT: ${{ runner.temp }}/cnb-offline-source-preparation
+      run: python3 hack/cnb-release/offline_workflow.py artifact-ref --file "$PREPARATION_ROOT/preparation.json" --name "$ARTIFACT_NAME"
+        --artifact-id "$ARTIFACT_ID" --field preparation_ref

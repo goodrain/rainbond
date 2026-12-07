@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "scope": "strict-clean-python-smoke-functional-runtime",
+  "minimum_versions": {
+    "pip": "26.3",
+    "ensurepip": "26.3",
+    "msgpack": "1.2.4",
+    "urllib3": "2.8.0"
+  },
+  "optional_vendored_components": ["msgpack", "urllib3"],
+  "baseline": {
+    "kind": "conservative-floor-from-existing-reviewed-fixed-runtime",
+    "normal_contract_sha256": "6f7d72c815f065c4d708a84c3d414c0b2a3edde4f9c8ef07cc24851805832d1a",
+    "reason": "Retain the already reviewed fixed implementation lower bounds while permitting newer stable implementations; every new image also requires a fresh strict scan without dispositions."
+  }
+}

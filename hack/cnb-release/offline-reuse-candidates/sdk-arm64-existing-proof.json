@@ -1,0 +1,3717 @@
+{
+  "part": {
+    "artifacts": [
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/yarn@2.6.0",
+        "checksum": "sha256:f6729593ad4c17784e3d4ade53b3ed684e3dba3af5adb9bebe21bb854fe0b153",
+        "id": "berry",
+        "path": "@yarnpkg/cli-dist/-/cli-dist-4.18.1.tgz",
+        "sha256": "f6729593ad4c17784e3d4ade53b3ed684e3dba3af5adb9bebe21bb854fe0b153",
+        "uri": "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.18.1.tgz",
+        "version": "4.18.1"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/yarn@2.6.0",
+        "checksum": "sha256:96a5c3ec72472c44e16042caded154ad4c5cf267ab42ed337a9aa1f501a4f735",
+        "id": "berry",
+        "path": "@yarnpkg/cli-dist/-/cli-dist-4.19.0.tgz",
+        "sha256": "96a5c3ec72472c44e16042caded154ad4c5cf267ab42ed337a9aa1f501a4f735",
+        "uri": "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.19.0.tgz",
+        "version": "4.19.0"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/syft@2.44.2",
+        "checksum": "sha256:410cbfa0ae0f63246bc0057843760b1de2833cd23919e025e368fd7681308cdb",
+        "id": "syft",
+        "path": "anchore/syft/releases/download/v1.57.0/syft_1.57.0_linux_arm64.tar.gz",
+        "sha256": "410cbfa0ae0f63246bc0057843760b1de2833cd23919e025e368fd7681308cdb",
+        "uri": "https://github.com/anchore/syft/releases/download/v1.57.0/syft_1.57.0_linux_arm64.tar.gz",
+        "version": "1.57.0"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/syft@2.44.2",
+        "checksum": "sha256:aa3d3e07344f590bcce8d31043b752daa76c8a56c2aa34ceeee63c6168152582",
+        "id": "syft",
+        "path": "anchore/syft/releases/download/v1.57.1/syft_1.57.1_linux_arm64.tar.gz",
+        "sha256": "aa3d3e07344f590bcce8d31043b752daa76c8a56c2aa34ceeee63c6168152582",
+        "uri": "https://github.com/anchore/syft/releases/download/v1.57.1/syft_1.57.1_linux_arm64.tar.gz",
+        "version": "1.57.1"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/maven@6.26.0",
+        "checksum": "sha256:f23c319112f9f1ac50082eed2768f24551420fd2f31773045679de1e831588b7",
+        "id": "mvnd",
+        "path": "apache/maven-mvnd/releases/download/1.0.6/maven-mvnd-1.0.6-linux-aarch64.zip",
+        "sha256": "f23c319112f9f1ac50082eed2768f24551420fd2f31773045679de1e831588b7",
+        "uri": "https://github.com/apache/maven-mvnd/releases/download/1.0.6/maven-mvnd-1.0.6-linux-aarch64.zip",
+        "version": "1.0.6"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:74f2f5c6024d397481db228db8fc25eed420db192243f88438c118e7e013e585",
+        "id": "uv",
+        "path": "astral-sh/uv/releases/download/0.13.8/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "74f2f5c6024d397481db228db8fc25eed420db192243f88438c118e7e013e585",
+        "uri": "https://github.com/astral-sh/uv/releases/download/0.13.8/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "version": "0.13.8"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:0797542018e541a9288855df555c8077eed06f7a47d206362030480e8ecc9f3d",
+        "id": "uv",
+        "path": "astral-sh/uv/releases/download/0.13.9/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "0797542018e541a9288855df555c8077eed06f7a47d206362030480e8ecc9f3d",
+        "uri": "https://github.com/astral-sh/uv/releases/download/0.13.9/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "version": "0.13.9"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:ae2f6d6181be1e3f47396f9a0dc0cf8845de901442bec6a9a6c17a2c5e909a64",
+        "id": "jdk",
+        "path": "bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jdk11.0.33.1+5-linux-aarch64.tar.gz",
+        "sha256": "ae2f6d6181be1e3f47396f9a0dc0cf8845de901442bec6a9a6c17a2c5e909a64",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jdk11.0.33.1+5-linux-aarch64.tar.gz",
+        "version": "11.0.33"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:3a4aec02c3c17bdf3e7083d42a4513fe023a8ee2fb3b43d64f4d8bf78b34ceeb",
+        "id": "jre",
+        "path": "bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jre11.0.33.1+5-linux-aarch64.tar.gz",
+        "sha256": "3a4aec02c3c17bdf3e7083d42a4513fe023a8ee2fb3b43d64f4d8bf78b34ceeb",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jre11.0.33.1+5-linux-aarch64.tar.gz",
+        "version": "11.0.33"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:4b6e5d4971b6e27499afd3fe2e3f5c44bd01dcc5611c131ef404ed7716971085",
+        "id": "jdk",
+        "path": "bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jdk17.0.21.1+5-linux-aarch64.tar.gz",
+        "sha256": "4b6e5d4971b6e27499afd3fe2e3f5c44bd01dcc5611c131ef404ed7716971085",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jdk17.0.21.1+5-linux-aarch64.tar.gz",
+        "version": "17.0.21"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:9896a18ed0fd5eade8c28fff04b411d6cff289f9f622bc32b4f892bdef4ce88a",
+        "id": "jre",
+        "path": "bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jre17.0.21.1+5-linux-aarch64.tar.gz",
+        "sha256": "9896a18ed0fd5eade8c28fff04b411d6cff289f9f622bc32b4f892bdef4ce88a",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jre17.0.21.1+5-linux-aarch64.tar.gz",
+        "version": "17.0.21"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:2eeaf417e191be0907bcc0fff7bf97830dd8085720887f2662b18a0b4978b2cc",
+        "id": "jdk",
+        "path": "bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jdk21.0.13.1+5-linux-aarch64.tar.gz",
+        "sha256": "2eeaf417e191be0907bcc0fff7bf97830dd8085720887f2662b18a0b4978b2cc",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jdk21.0.13.1+5-linux-aarch64.tar.gz",
+        "version": "21.0.13"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:2797e3f82f8a7016e5e38f3b88ac07912da672fdc9c93401665f7c4ce0a920ce",
+        "id": "jre",
+        "path": "bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jre21.0.13.1+5-linux-aarch64.tar.gz",
+        "sha256": "2797e3f82f8a7016e5e38f3b88ac07912da672fdc9c93401665f7c4ce0a920ce",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jre21.0.13.1+5-linux-aarch64.tar.gz",
+        "version": "21.0.13"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:76fcbe2eee1baa903f5711e48508fea2901063ccdcc714b327cc083fe08c6e87",
+        "id": "jdk",
+        "path": "bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jdk25.0.5.1+5-linux-aarch64.tar.gz",
+        "sha256": "76fcbe2eee1baa903f5711e48508fea2901063ccdcc714b327cc083fe08c6e87",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jdk25.0.5.1+5-linux-aarch64.tar.gz",
+        "version": "25.0.5"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:335eb057b9b9d7e2c2d62c86b3c042be3974808f9592af608542f949accdb3fa",
+        "id": "jre",
+        "path": "bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jre25.0.5.1+5-linux-aarch64.tar.gz",
+        "sha256": "335eb057b9b9d7e2c2d62c86b3c042be3974808f9592af608542f949accdb3fa",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jre25.0.5.1+5-linux-aarch64.tar.gz",
+        "version": "25.0.5"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:7bc51785ec3a4983f6540da2b20740ec2a1626b30667825d4771595694fc52c1",
+        "id": "jdk",
+        "path": "bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jdk27.0.1.1+5-linux-aarch64.tar.gz",
+        "sha256": "7bc51785ec3a4983f6540da2b20740ec2a1626b30667825d4771595694fc52c1",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jdk27.0.1.1+5-linux-aarch64.tar.gz",
+        "version": "27.0.1"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:00c341066ce09e94bc630d6c85020a56da9d26cb25d45748cbcb1143d322a052",
+        "id": "jre",
+        "path": "bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jre27.0.1.1+5-linux-aarch64.tar.gz",
+        "sha256": "00c341066ce09e94bc630d6c85020a56da9d26cb25d45748cbcb1143d322a052",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jre27.0.1.1+5-linux-aarch64.tar.gz",
+        "version": "27.0.1"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:9fe287f693c1a8248b61eed87b96cc0e74700821530ca06c91f10563a10f0743",
+        "id": "jdk",
+        "path": "bell-sw/Liberica/releases/download/8u514+5/bellsoft-jdk8u514+5-linux-aarch64.tar.gz",
+        "sha256": "9fe287f693c1a8248b61eed87b96cc0e74700821530ca06c91f10563a10f0743",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/8u514+5/bellsoft-jdk8u514+5-linux-aarch64.tar.gz",
+        "version": "8.0.514"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:016169611824d535db4790e250ceab7de74daf0adda6fed0e67fc02f94658246",
+        "id": "jre",
+        "path": "bell-sw/Liberica/releases/download/8u514+5/bellsoft-jre8u514+5-linux-aarch64.tar.gz",
+        "sha256": "016169611824d535db4790e250ceab7de74daf0adda6fed0e67fc02f94658246",
+        "uri": "https://github.com/bell-sw/Liberica/releases/download/8u514+5/bellsoft-jre8u514+5-linux-aarch64.tar.gz",
+        "version": "8.0.514"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:a53bf8563dcd062ad5c4fc4764a75f30b5623164155940b657a870d9aa68dfc5",
+        "id": "native-image-svm",
+        "path": "bell-sw/LibericaNIK/releases/download/22.3.5+1-11.0.22+12/bellsoft-liberica-vm-core-openjdk11.0.22+12-22.3.5+1-linux-aarch64.tar.gz",
+        "sha256": "a53bf8563dcd062ad5c4fc4764a75f30b5623164155940b657a870d9aa68dfc5",
+        "uri": "https://github.com/bell-sw/LibericaNIK/releases/download/22.3.5+1-11.0.22+12/bellsoft-liberica-vm-core-openjdk11.0.22+12-22.3.5+1-linux-aarch64.tar.gz",
+        "version": "11.0.22"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:2301529f3988073f144f48becc69e2f2383c5c87b2c60e6fee5f2d0b0b8acb37",
+        "id": "native-image-svm",
+        "path": "bell-sw/LibericaNIK/releases/download/23.0.14+1-17.0.21.0.3+6/bellsoft-liberica-vm-core-openjdk17.0.21.0.3+6-23.0.14+1-linux-aarch64.tar.gz",
+        "sha256": "2301529f3988073f144f48becc69e2f2383c5c87b2c60e6fee5f2d0b0b8acb37",
+        "uri": "https://github.com/bell-sw/LibericaNIK/releases/download/23.0.14+1-17.0.21.0.3+6/bellsoft-liberica-vm-core-openjdk17.0.21.0.3+6-23.0.14+1-linux-aarch64.tar.gz",
+        "version": "17.0.21"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:409a696c028176b54bea98e72ece99d042cc46f39a34f17f18c24e671af140b1",
+        "id": "native-image-svm",
+        "path": "bell-sw/LibericaNIK/releases/download/23.1.13+1-21.0.13.0.3+6/bellsoft-liberica-vm-core-openjdk21.0.13.0.3+6-23.1.13+1-linux-aarch64.tar.gz",
+        "sha256": "409a696c028176b54bea98e72ece99d042cc46f39a34f17f18c24e671af140b1",
+        "uri": "https://github.com/bell-sw/LibericaNIK/releases/download/23.1.13+1-21.0.13.0.3+6/bellsoft-liberica-vm-core-openjdk21.0.13.0.3+6-23.1.13+1-linux-aarch64.tar.gz",
+        "version": "21.0.13"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/bellsoft-liberica@11.10.6",
+        "checksum": "sha256:9ebc5f8b6fbd3a17b762e416ea267f3b239b0c91ff020572d1c6753aaaaa696b",
+        "id": "native-image-svm",
+        "path": "bell-sw/LibericaNIK/releases/download/25.0.4.1+1-25.0.4.1+2/bellsoft-liberica-vm-openjdk25.0.4.1+2-25.0.4.1+1-linux-aarch64.tar.gz",
+        "sha256": "9ebc5f8b6fbd3a17b762e416ea267f3b239b0c91ff020572d1c6753aaaaa696b",
+        "uri": "https://github.com/bell-sw/LibericaNIK/releases/download/25.0.4.1+1-25.0.4.1+2/bellsoft-liberica-vm-openjdk25.0.4.1+2-25.0.4.1+1-linux-aarch64.tar.gz",
+        "version": "25.0.4"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/google-stackdriver@10.3.5",
+        "checksum": "sha256:509b87c406b59424cb101d561567cadad97d3fd1c235224bca2a114d4a7bde0c",
+        "id": "google-stackdriver-profiler-java",
+        "path": "cloud-profiler/java/cloud-profiler-java-agent_20241028_RC00.tar.gz",
+        "sha256": "509b87c406b59424cb101d561567cadad97d3fd1c235224bca2a114d4a7bde0c",
+        "uri": "https://storage.googleapis.com/cloud-profiler/java/cloud-profiler-java-agent_20241028_RC00.tar.gz",
+        "version": "2024.10.2800"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomee@1.22.1",
+        "checksum": "sha256:66612cceb29f9bba4c7ef7a0c598462ae08afa0cf96bda2ea2cb9d92e7d3d783",
+        "id": "tomee-microprofile",
+        "path": "dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-microprofile.tar.gz",
+        "sha256": "66612cceb29f9bba4c7ef7a0c598462ae08afa0cf96bda2ea2cb9d92e7d3d783",
+        "uri": "https://archive.apache.org/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-microprofile.tar.gz",
+        "version": "10.2.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomee@1.22.1",
+        "checksum": "sha256:35a3debe0eb845b063f6f68c633bd14365a35f0c689d0780b1832c39bc83a78e",
+        "id": "tomee-plume",
+        "path": "dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plume.tar.gz",
+        "sha256": "35a3debe0eb845b063f6f68c633bd14365a35f0c689d0780b1832c39bc83a78e",
+        "uri": "https://archive.apache.org/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plume.tar.gz",
+        "version": "10.2.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomee@1.22.1",
+        "checksum": "sha256:57939efc1017d0c215c337e010a6df5013d159e1fc955443a4da687e93c9d0c2",
+        "id": "tomee-plus",
+        "path": "dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plus.tar.gz",
+        "sha256": "57939efc1017d0c215c337e010a6df5013d159e1fc955443a4da687e93c9d0c2",
+        "uri": "https://archive.apache.org/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plus.tar.gz",
+        "version": "10.2.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomee@1.22.1",
+        "checksum": "sha256:b1143cbf3647160e88ba925bf0de5668d089d96e4f563bf3eeba2a33daf005ec",
+        "id": "tomee-webprofile",
+        "path": "dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-webprofile.tar.gz",
+        "sha256": "b1143cbf3647160e88ba925bf0de5668d089d96e4f563bf3eeba2a33daf005ec",
+        "uri": "https://archive.apache.org/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-webprofile.tar.gz",
+        "version": "10.2.0"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:c788ad58ded0426a7fca9f3a7e005f57c14a348ebdb3a2977e19ef7b0c143439",
+        "id": "node",
+        "path": "dist/v18.20.7/node-v18.20.7-linux-arm64.tar.xz",
+        "sha256": "c788ad58ded0426a7fca9f3a7e005f57c14a348ebdb3a2977e19ef7b0c143439",
+        "uri": "https://nodejs.org/dist/v18.20.7/node-v18.20.7-linux-arm64.tar.xz",
+        "version": "18.20.7"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:224e569dbe7b0ea4628ce383d9d482494b57ee040566583f1c54072c86d1116b",
+        "id": "node",
+        "path": "dist/v18.20.8/node-v18.20.8-linux-arm64.tar.xz",
+        "sha256": "224e569dbe7b0ea4628ce383d9d482494b57ee040566583f1c54072c86d1116b",
+        "uri": "https://nodejs.org/dist/v18.20.8/node-v18.20.8-linux-arm64.tar.xz",
+        "version": "18.20.8"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:f9a7b07fafd1adaf2c375af2ede31f462395377a8a6c9427d32793a68135e774",
+        "id": "node",
+        "path": "dist/v20.20.1/node-v20.20.1-linux-arm64.tar.xz",
+        "sha256": "f9a7b07fafd1adaf2c375af2ede31f462395377a8a6c9427d32793a68135e774",
+        "uri": "https://nodejs.org/dist/v20.20.1/node-v20.20.1-linux-arm64.tar.xz",
+        "version": "20.20.1"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:73093db209e4e9e09dd7d15a47aeaab1b74833830df03efa5f942a1122c5fa71",
+        "id": "node",
+        "path": "dist/v20.20.2/node-v20.20.2-linux-arm64.tar.xz",
+        "sha256": "73093db209e4e9e09dd7d15a47aeaab1b74833830df03efa5f942a1122c5fa71",
+        "uri": "https://nodejs.org/dist/v20.20.2/node-v20.20.2-linux-arm64.tar.xz",
+        "version": "20.20.2"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:6287aa46b6c375d816e63ae66d024fbbfd70404825aabdfdf898a970871d2f4b",
+        "id": "node",
+        "path": "dist/v22.23.4/node-v22.23.4-linux-arm64.tar.xz",
+        "sha256": "6287aa46b6c375d816e63ae66d024fbbfd70404825aabdfdf898a970871d2f4b",
+        "uri": "https://nodejs.org/dist/v22.23.4/node-v22.23.4-linux-arm64.tar.xz",
+        "version": "22.23.4"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09",
+        "id": "node",
+        "path": "dist/v22.23.5/node-v22.23.5-linux-arm64.tar.xz",
+        "sha256": "2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09",
+        "uri": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-arm64.tar.xz",
+        "version": "22.23.5"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:eb187837a2230d4047161ac0be008584e16b46f726e9c9490ee35dc6b17d9ba8",
+        "id": "node",
+        "path": "dist/v24.22.2/node-v24.22.2-linux-arm64.tar.xz",
+        "sha256": "eb187837a2230d4047161ac0be008584e16b46f726e9c9490ee35dc6b17d9ba8",
+        "uri": "https://nodejs.org/dist/v24.22.2/node-v24.22.2-linux-arm64.tar.xz",
+        "version": "24.22.2"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c",
+        "id": "node",
+        "path": "dist/v24.22.3/node-v24.22.3-linux-arm64.tar.xz",
+        "sha256": "6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c",
+        "uri": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.xz",
+        "version": "24.22.3"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.13.0",
+        "checksum": "sha256:2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b",
+        "id": "node",
+        "path": "dist/v24.23.0/node-v24.23.0-linux-arm64.tar.xz",
+        "sha256": "2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b",
+        "uri": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-arm64.tar.xz",
+        "version": "24.23.0"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:406fe3fbde1c054adff8b297c16fdb5af6659db327c1ac8acd46b56ef1af9a92",
+        "id": "node",
+        "path": "dist/v26.13.0/node-v26.13.0-linux-arm64.tar.xz",
+        "sha256": "406fe3fbde1c054adff8b297c16fdb5af6659db327c1ac8acd46b56ef1af9a92",
+        "uri": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.xz",
+        "version": "26.13.0"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.12.3",
+        "checksum": "sha256:89e1853138db51e8b82d3e98ba9c0d3f2956a28e5e55ea1b7e12d25aae92d5dd",
+        "id": "node",
+        "path": "dist/v26.13.1/node-v26.13.1-linux-arm64.tar.xz",
+        "sha256": "89e1853138db51e8b82d3e98ba9c0d3f2956a28e5e55ea1b7e12d25aae92d5dd",
+        "uri": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-arm64.tar.xz",
+        "version": "26.13.1"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/node-engine@8.13.0",
+        "checksum": "sha256:99064162db575e6a4cf77a6c34ea278b41d535808078766ec6ebd833915e872b",
+        "id": "node",
+        "path": "dist/v26.14.0/node-v26.14.0-linux-arm64.tar.xz",
+        "sha256": "99064162db575e6a4cf77a6c34ea278b41d535808078766ec6ebd833915e872b",
+        "uri": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.xz",
+        "version": "26.14.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/gradle@8.10.0",
+        "checksum": "sha256:21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607",
+        "id": "gradle",
+        "path": "distributions/gradle-9.8.2-bin.zip",
+        "sha256": "21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607",
+        "uri": "https://downloads.gradle.org/distributions/gradle-9.8.2-bin.zip",
+        "version": "9.8.2"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/go-dist@2.11.5",
+        "checksum": "sha256:3f4227ce7b206a513e794f1393adb473a07b46e94d18bd15d1c684bbb7319797",
+        "id": "go",
+        "path": "dl/go1.26.10.linux-arm64.tar.gz",
+        "sha256": "3f4227ce7b206a513e794f1393adb473a07b46e94d18bd15d1c684bbb7319797",
+        "uri": "https://go.dev/dl/go1.26.10.linux-arm64.tar.gz",
+        "version": "1.26.10"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/go-dist@2.11.5",
+        "checksum": "sha256:6c2f29b458b5add0835f18b776f69c8881a6d88428f1484a6da55755e620757e",
+        "id": "go",
+        "path": "dl/go1.26.11.linux-arm64.tar.gz",
+        "sha256": "6c2f29b458b5add0835f18b776f69c8881a6d88428f1484a6da55755e620757e",
+        "uri": "https://go.dev/dl/go1.26.11.linux-arm64.tar.gz",
+        "version": "1.26.11"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/go-dist@2.11.5",
+        "checksum": "sha256:a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49",
+        "id": "go",
+        "path": "dl/go1.27.3.linux-arm64.tar.gz",
+        "sha256": "a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49",
+        "uri": "https://go.dev/dl/go1.27.3.linux-arm64.tar.gz",
+        "version": "1.27.3"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/go-dist@2.11.5",
+        "checksum": "sha256:3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92",
+        "id": "go",
+        "path": "dl/go1.27.4.linux-arm64.tar.gz",
+        "sha256": "3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92",
+        "uri": "https://go.dev/dl/go1.27.4.linux-arm64.tar.gz",
+        "version": "1.27.4"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-sdk@1.6.54",
+        "checksum": "sha512:3533a3869da219cac45c567aadac3d8e96cdf1c6a04fe1c1d5fdeefea5d45af8424488f0144730d11b4a751f7ad546fb11e4c2b2725cd8401efee726711f8f11",
+        "id": "dotnet-sdk",
+        "path": "dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-arm64.tar.gz",
+        "sha256": "dcc820a4277ab6bb3f648c609d86f2a7912ba9a3d166545e7b95dff419c12f0f",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-arm64.tar.gz",
+        "version": "10.0.404"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-sdk@1.6.54",
+        "checksum": "sha512:bcc10091e404baaec01d538be8bd7125a33a8338594a6a795b1036128ace747a450d3f1482f16210b6a7ee937b911488676109156ec2c905ce31030badb1b0f2",
+        "id": "dotnet-sdk",
+        "path": "dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-arm64.tar.gz",
+        "sha256": "37fc9f2c95e02162d11dd5c9994c9bb2a12c5317b1a1a129ee5968205cc94285",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-arm64.tar.gz",
+        "version": "8.0.428"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-sdk@1.6.54",
+        "checksum": "sha512:5b47e5f85c5841d1d189a264e133860d74307f48537232a03ac3bd39d2ba41413a87bf27d7a74579e175d7456932c0841718103d69e1ebcf6539cf463c0f14ef",
+        "id": "dotnet-sdk",
+        "path": "dotnet/Sdk/9.0.321/dotnet-sdk-9.0.321-linux-arm64.tar.gz",
+        "sha256": "e24ce106c1b72993be5800364852740af75ef85556b0cf5755e71ebb3f39223f",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/Sdk/9.0.321/dotnet-sdk-9.0.321-linux-arm64.tar.gz",
+        "version": "9.0.321"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53",
+        "checksum": "sha512:b5d5ef8eaee3a0ebd24a359be9a0a4cf67b80b8e2e39b55427778eabad62bf6390ab48100d3b134d152436baa1a3bbff14a576fea1a2f2f7a396707056361afb",
+        "id": "dotnet-core-aspnet-runtime",
+        "path": "dotnet/aspnetcore/Runtime/10.0.14/aspnetcore-runtime-10.0.14-linux-arm64.tar.gz",
+        "sha256": "3db4feb46bef41a39eea7cd7bd3f5e3e64039be978558dde4ce7f132f7745ebe",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.14/aspnetcore-runtime-10.0.14-linux-arm64.tar.gz",
+        "version": "10.0.14"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53",
+        "checksum": "sha512:1d82a6822871c0e750d2d3d3b9b27657d24a2083eb999c2f78b39b0cd10862178cb2c6d21f941579cd521baf5738a78d3378e5754c5895a93d7546135eb40ec6",
+        "id": "dotnet-core-aspnet-runtime",
+        "path": "dotnet/aspnetcore/Runtime/10.0.15/aspnetcore-runtime-10.0.15-linux-arm64.tar.gz",
+        "sha256": "ea7a65aa1c33efd3375564ac03bae3c413e9817252adc89d11978fd8509520ea",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.15/aspnetcore-runtime-10.0.15-linux-arm64.tar.gz",
+        "version": "10.0.15"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53",
+        "checksum": "sha512:d39d1b692f79d1a9acdfa21383826ee9d1f606f24693a4ffe495a10996bcbd4f337d092544da48de5a54eae6e5ee475bd12ab36e04516e91a5d6409212a8925b",
+        "id": "dotnet-core-aspnet-runtime",
+        "path": "dotnet/aspnetcore/Runtime/8.0.33/aspnetcore-runtime-8.0.33-linux-arm64.tar.gz",
+        "sha256": "ffe72be37ef4cc1fca2dcb352ec7764f31e80e9db269d7ef2765cf858a6bcbce",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/8.0.33/aspnetcore-runtime-8.0.33-linux-arm64.tar.gz",
+        "version": "8.0.33"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53",
+        "checksum": "sha512:347c0bf1e5c1e500c15a7e45bddd2f7a54aea1965b0aae187a5f0f21483e365d8dcadd1c6166916bcc88561ef59a808b09e0c0e8ca894e6f946df0ba668fb92e",
+        "id": "dotnet-core-aspnet-runtime",
+        "path": "dotnet/aspnetcore/Runtime/8.0.34/aspnetcore-runtime-8.0.34-linux-arm64.tar.gz",
+        "sha256": "c73f0f697cad06688ad38c6edc892112bd4f7e7049b2c084610f36a73e8cb0df",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/8.0.34/aspnetcore-runtime-8.0.34-linux-arm64.tar.gz",
+        "version": "8.0.34"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53",
+        "checksum": "sha512:ececd9705aa950aad7b72fa8995962df2c3cd90f5a1e59460eedde3199321e939d8851a5ea91682fcc3d02a30530e4bc39cd9241f407a01dc0a7c2606b0e4cae",
+        "id": "dotnet-core-aspnet-runtime",
+        "path": "dotnet/aspnetcore/Runtime/9.0.22/aspnetcore-runtime-9.0.22-linux-arm64.tar.gz",
+        "sha256": "44d498606b4d97d6f24c34889e6f85da48b180aa3ebb807d795e1ddf0d306077",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/9.0.22/aspnetcore-runtime-9.0.22-linux-arm64.tar.gz",
+        "version": "9.0.22"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/dotnet-core-aspnet-runtime@1.6.53",
+        "checksum": "sha512:eda0d6a5c58019f83284f428b2c0d15c7689fb141c452f58f30adcb04366ebe499a5996000c6cd1f7b4979989e8e2671eddcac0a90d86323a62848dd6c681b0b",
+        "id": "dotnet-core-aspnet-runtime",
+        "path": "dotnet/aspnetcore/Runtime/9.0.23/aspnetcore-runtime-9.0.23-linux-arm64.tar.gz",
+        "sha256": "39d0f6bd1c0b316233a3096d8989b506b40ca62052d098e7f0cb4bfad84fe545",
+        "uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/9.0.23/aspnetcore-runtime-9.0.23-linux-arm64.tar.gz",
+        "version": "9.0.23"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/vsdbg@0.6.52",
+        "checksum": "sha256:a30fc9926d62ee1fe04c7ccb103102d006ce5884babe3249f51eb77492770177",
+        "id": "vsdbg",
+        "path": "download/pr/c94b5ca1-bd33-4a0c-bfb4-9c9a44ef97d1/vsdbg-18-7-10521-2-linux-arm64.tar.gz",
+        "sha256": "a30fc9926d62ee1fe04c7ccb103102d006ce5884babe3249f51eb77492770177",
+        "uri": "https://download.visualstudio.microsoft.com/download/pr/c94b5ca1-bd33-4a0c-bfb4-9c9a44ef97d1/vsdbg-18-7-10521-2-linux-arm64.tar.gz",
+        "version": "18.7.10521+2"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:f276987f06270ae6c1fb4da620bd105edf78c31368c2f7e85e6c1d51c560b04b",
+        "id": "python",
+        "path": "ftp/python/3.10.21/Python-3.10.21.tgz",
+        "sha256": "f276987f06270ae6c1fb4da620bd105edf78c31368c2f7e85e6c1d51c560b04b",
+        "uri": "https://www.python.org/ftp/python/3.10.21/Python-3.10.21.tgz",
+        "version": "3.10.21"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:9448b34d16f8e3db0964ac3ed9fb283197747543c2c021f283ffd2c8b7287357",
+        "id": "python",
+        "path": "ftp/python/3.10.22/Python-3.10.22.tgz",
+        "sha256": "9448b34d16f8e3db0964ac3ed9fb283197747543c2c021f283ffd2c8b7287357",
+        "uri": "https://www.python.org/ftp/python/3.10.22/Python-3.10.22.tgz",
+        "version": "3.10.22"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:53cdee63ac4bf12387b7b33a53d3b1f8f4941cad73807a7b4fe91bb001ef004a",
+        "id": "python",
+        "path": "ftp/python/3.11.17/Python-3.11.17.tgz",
+        "sha256": "53cdee63ac4bf12387b7b33a53d3b1f8f4941cad73807a7b4fe91bb001ef004a",
+        "uri": "https://www.python.org/ftp/python/3.11.17/Python-3.11.17.tgz",
+        "version": "3.11.17"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:5f62711b12470fd435f83f1451c1b1ef4a179aebc715c716874b0967567d814e",
+        "id": "python",
+        "path": "ftp/python/3.11.18/Python-3.11.18.tgz",
+        "sha256": "5f62711b12470fd435f83f1451c1b1ef4a179aebc715c716874b0967567d814e",
+        "uri": "https://www.python.org/ftp/python/3.11.18/Python-3.11.18.tgz",
+        "version": "3.11.18"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:de1a241a519e0a3374fea98988d0b52c886743f9d953f23be8269cc7b59c5fab",
+        "id": "python",
+        "path": "ftp/python/3.12.15/Python-3.12.15.tgz",
+        "sha256": "de1a241a519e0a3374fea98988d0b52c886743f9d953f23be8269cc7b59c5fab",
+        "uri": "https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tgz",
+        "version": "3.12.15"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:710c3e75dac8b2f258d9cd0f76e5c4c2e9175fac9e249c98901552f7cf33b7dd",
+        "id": "python",
+        "path": "ftp/python/3.12.16/Python-3.12.16.tgz",
+        "sha256": "710c3e75dac8b2f258d9cd0f76e5c4c2e9175fac9e249c98901552f7cf33b7dd",
+        "uri": "https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tgz",
+        "version": "3.12.16"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:9cb057caa588f122577a5054a22531cd9c23ab6706f1a19bc95a55380a895177",
+        "id": "python",
+        "path": "ftp/python/3.13.17/Python-3.13.17.tgz",
+        "sha256": "9cb057caa588f122577a5054a22531cd9c23ab6706f1a19bc95a55380a895177",
+        "uri": "https://www.python.org/ftp/python/3.13.17/Python-3.13.17.tgz",
+        "version": "3.13.17"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:99dbc847fb6a3fb26358370fb4c591215864116ebb584f2b89ab0b74c51dfa2a",
+        "id": "python",
+        "path": "ftp/python/3.13.18/Python-3.13.18.tgz",
+        "sha256": "99dbc847fb6a3fb26358370fb4c591215864116ebb584f2b89ab0b74c51dfa2a",
+        "uri": "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz",
+        "version": "3.13.18"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:9e4996c19ae5a3df31f10c37723661f71d3455d73bd005f79df7098e5cc13192",
+        "id": "python",
+        "path": "ftp/python/3.14.10/Python-3.14.10.tgz",
+        "sha256": "9e4996c19ae5a3df31f10c37723661f71d3455d73bd005f79df7098e5cc13192",
+        "uri": "https://www.python.org/ftp/python/3.14.10/Python-3.14.10.tgz",
+        "version": "3.14.10"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:8b47e85ee67e93945e93620a051a8f44bfc1e9735ed67075d166f4a74b7a060b",
+        "id": "python",
+        "path": "ftp/python/3.14.9/Python-3.14.9.tgz",
+        "sha256": "8b47e85ee67e93945e93620a051a8f44bfc1e9735ed67075d166f4a74b7a060b",
+        "uri": "https://www.python.org/ftp/python/3.14.9/Python-3.14.9.tgz",
+        "version": "3.14.9"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/icu@0.11.3",
+        "checksum": "sha256:dc6dd9c0bf0def78d29a3dfc63e5695f669acc1d73998f0695611598093e9456",
+        "id": "icu",
+        "path": "icu/icu_79.1_linux_arm64_noble_dc6dd9c0.tgz",
+        "sha256": "dc6dd9c0bf0def78d29a3dfc63e5695f669acc1d73998f0695611598093e9456",
+        "uri": "https://artifacts.paketo.io/icu/icu_79.1_linux_arm64_noble_dc6dd9c0.tgz",
+        "version": "79.1"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/jattach@1.13.10",
+        "checksum": "sha256:288ae5ed87ee7fe0e608c06db5a23a096a6217c9878ede53c4e33710bdcaab51",
+        "id": "jattach",
+        "path": "jattach/jattach/releases/download/v2.2/jattach-linux-arm64.tgz",
+        "sha256": "288ae5ed87ee7fe0e608c06db5a23a096a6217c9878ede53c4e33710bdcaab51",
+        "uri": "https://github.com/jattach/jattach/releases/download/v2.2/jattach-linux-arm64.tgz",
+        "version": "2.2.0"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/tini@0.5.1",
+        "checksum": "sha256:eae1d3aa50c48fb23b8cbdf4e369d0910dfc538566bfd09df89a774aa84a48b9",
+        "id": "tini",
+        "path": "krallin/tini/releases/download/v0.19.0/tini-static-arm64",
+        "sha256": "eae1d3aa50c48fb23b8cbdf4e369d0910dfc538566bfd09df89a774aa84a48b9",
+        "uri": "https://github.com/krallin/tini/releases/download/v0.19.0/tini-static-arm64",
+        "version": "0.19.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/datadog@6.15.5",
+        "checksum": "sha256:beb620dc2e4783fd328a1ae23f8fd4fcb757ac23e5bb05efb04c6aa3e51a5e43",
+        "id": "datadog-agent-java",
+        "path": "maven2/com/datadoghq/dd-java-agent/1.67.1/dd-java-agent-1.67.1.jar",
+        "sha256": "beb620dc2e4783fd328a1ae23f8fd4fcb757ac23e5bb05efb04c6aa3e51a5e43",
+        "uri": "https://repo1.maven.org/maven2/com/datadoghq/dd-java-agent/1.67.1/dd-java-agent-1.67.1.jar",
+        "version": "1.67.1"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:e11522f2af7f0ce8451fa9aa23e3ac91974694a101303544e758489c47a742e5",
+        "id": "websphere-liberty-runtime-jakartaee11",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-jakartaee11/26.0.0.11/wlp-jakartaee11-26.0.0.11.zip",
+        "sha256": "e11522f2af7f0ce8451fa9aa23e3ac91974694a101303544e758489c47a742e5",
+        "uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-jakartaee11/26.0.0.11/wlp-jakartaee11-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:150b07a40309fd9ba66706ccbca8293f75ae970ac2aaf169aac00a0021fe2a14",
+        "id": "websphere-liberty-runtime-javaee7",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-javaee7/26.0.0.11/wlp-javaee7-26.0.0.11.zip",
+        "sha256": "150b07a40309fd9ba66706ccbca8293f75ae970ac2aaf169aac00a0021fe2a14",
+        "uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-javaee7/26.0.0.11/wlp-javaee7-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:71ac6dbdb7fc56c4280bb9b5defdb0419d2ebc20ccc1df5f65d39b2ead57100d",
+        "id": "websphere-liberty-runtime-javaee8",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-javaee8/26.0.0.11/wlp-javaee8-26.0.0.11.zip",
+        "sha256": "71ac6dbdb7fc56c4280bb9b5defdb0419d2ebc20ccc1df5f65d39b2ead57100d",
+        "uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-javaee8/26.0.0.11/wlp-javaee8-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:5c201414ace12f79ae5bf8ade2ba3dc1d4f213d4b4a34d3ee854c6917729e595",
+        "id": "websphere-liberty-runtime-kernel",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-kernel/26.0.0.11/wlp-kernel-26.0.0.11.zip",
+        "sha256": "5c201414ace12f79ae5bf8ade2ba3dc1d4f213d4b4a34d3ee854c6917729e595",
+        "uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-kernel/26.0.0.11/wlp-kernel-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:c42caab46586fbf0d92612476d5c6d637b142d38366fa111f7d5001cf10a73a0",
+        "id": "websphere-liberty-runtime-webProfile11",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile11/26.0.0.11/wlp-webProfile11-26.0.0.11.zip",
+        "sha256": "c42caab46586fbf0d92612476d5c6d637b142d38366fa111f7d5001cf10a73a0",
+        "uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile11/26.0.0.11/wlp-webProfile11-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:bf3e14e19a930e08be11bff88c2b40da124548a32ab1ff1309306aaa99dc228d",
+        "id": "websphere-liberty-runtime-webProfile7",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile7/26.0.0.11/wlp-webProfile7-26.0.0.11.zip",
+        "sha256": "bf3e14e19a930e08be11bff88c2b40da124548a32ab1ff1309306aaa99dc228d",
+        "uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile7/26.0.0.11/wlp-webProfile7-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:0efc2b033eece976d39bba3c5074249fd6cce09157513e83f74741c70dc4883d",
+        "id": "websphere-liberty-runtime-webProfile8",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile8/26.0.0.11/wlp-webProfile8-26.0.0.11.zip",
+        "sha256": "0efc2b033eece976d39bba3c5074249fd6cce09157513e83f74741c70dc4883d",
+        "uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile8/26.0.0.11/wlp-webProfile8-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:7088d9ea4e2a6e0f54dec6f4c9c43df9de4f449ae0cb07914885510204683bbc",
+        "id": "open-liberty-runtime-jakartaee11",
+        "path": "maven2/io/openliberty/openliberty-jakartaee11/26.0.0.11/openliberty-jakartaee11-26.0.0.11.zip",
+        "sha256": "7088d9ea4e2a6e0f54dec6f4c9c43df9de4f449ae0cb07914885510204683bbc",
+        "uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-jakartaee11/26.0.0.11/openliberty-jakartaee11-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:b72def3e8ca202296ed9e4ba07e46e82c1c24d9a620128b150ff1fd594fc1342",
+        "id": "open-liberty-runtime-javaee8",
+        "path": "maven2/io/openliberty/openliberty-javaee8/26.0.0.11/openliberty-javaee8-26.0.0.11.zip",
+        "sha256": "b72def3e8ca202296ed9e4ba07e46e82c1c24d9a620128b150ff1fd594fc1342",
+        "uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-javaee8/26.0.0.11/openliberty-javaee8-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:dd2c811e970f2f184ef3ce33b53609a539d3d7edf3378da27c91148f0285e3ec",
+        "id": "open-liberty-runtime-kernel",
+        "path": "maven2/io/openliberty/openliberty-kernel/26.0.0.11/openliberty-kernel-26.0.0.11.zip",
+        "sha256": "dd2c811e970f2f184ef3ce33b53609a539d3d7edf3378da27c91148f0285e3ec",
+        "uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-kernel/26.0.0.11/openliberty-kernel-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:f1d54dd050f6234be59f36690558da230ac1e46733456dbc138e731faad401ab",
+        "id": "open-liberty-runtime-microProfile4",
+        "path": "maven2/io/openliberty/openliberty-microProfile4/26.0.0.11/openliberty-microProfile4-26.0.0.11.zip",
+        "sha256": "f1d54dd050f6234be59f36690558da230ac1e46733456dbc138e731faad401ab",
+        "uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-microProfile4/26.0.0.11/openliberty-microProfile4-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:5892bdaf6e0eaadb9d2f0ef4ee7260ede1906618ae761ac54132bbe5ee85010b",
+        "id": "open-liberty-runtime-microProfile7",
+        "path": "maven2/io/openliberty/openliberty-microProfile7/26.0.0.11/openliberty-microProfile7-26.0.0.11.zip",
+        "sha256": "5892bdaf6e0eaadb9d2f0ef4ee7260ede1906618ae761ac54132bbe5ee85010b",
+        "uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-microProfile7/26.0.0.11/openliberty-microProfile7-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:dba6f751e7875646ea103484d84194b6ace2dc66d01feb15db1a48aa66887766",
+        "id": "open-liberty-runtime-full",
+        "path": "maven2/io/openliberty/openliberty-runtime/26.0.0.11/openliberty-runtime-26.0.0.11.zip",
+        "sha256": "dba6f751e7875646ea103484d84194b6ace2dc66d01feb15db1a48aa66887766",
+        "uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-runtime/26.0.0.11/openliberty-runtime-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:530d1e9180839636b30ff688f41bd357a87713adfe2f32adf23e04109e4b4060",
+        "id": "open-liberty-runtime-webProfile11",
+        "path": "maven2/io/openliberty/openliberty-webProfile11/26.0.0.11/openliberty-webProfile11-26.0.0.11.zip",
+        "sha256": "530d1e9180839636b30ff688f41bd357a87713adfe2f32adf23e04109e4b4060",
+        "uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-webProfile11/26.0.0.11/openliberty-webProfile11-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/liberty@7.2.8",
+        "checksum": "sha256:b362fa27c9abe236a8a47a36818c1a4459dd43bd5d771466dd386af7123a7773",
+        "id": "open-liberty-runtime-webProfile8",
+        "path": "maven2/io/openliberty/openliberty-webProfile8/26.0.0.11/openliberty-webProfile8-26.0.0.11.zip",
+        "sha256": "b362fa27c9abe236a8a47a36818c1a4459dd43bd5d771466dd386af7123a7773",
+        "uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-webProfile8/26.0.0.11/openliberty-webProfile8-26.0.0.11.zip",
+        "version": "26.0.11"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/maven@6.26.0",
+        "checksum": "sha256:a46cc51bc74fa23fd267c7a0b9132b146dcf526da60d31aa5174e565632e9e0e",
+        "id": "maven",
+        "path": "maven2/org/apache/maven/apache-maven/3.10.0/apache-maven-3.10.0-bin.tar.gz",
+        "sha256": "a46cc51bc74fa23fd267c7a0b9132b146dcf526da60d31aa5174e565632e9e0e",
+        "uri": "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/3.10.0/apache-maven-3.10.0-bin.tar.gz",
+        "version": "3.10.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/maven@6.26.0",
+        "checksum": "sha256:951c63267687d418bb9c06c08e25544328583519919b96617aa722f813b19e6f",
+        "id": "maven",
+        "path": "maven2/org/apache/maven/apache-maven/4.0.0-rc-7/apache-maven-4.0.0-rc-7-bin.tar.gz",
+        "sha256": "951c63267687d418bb9c06c08e25544328583519919b96617aa722f813b19e6f",
+        "uri": "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/4.0.0-rc-7/apache-maven-4.0.0-rc-7-bin.tar.gz",
+        "version": "4.0.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:b3452d5ffbf0652e0f44958a5cb306a961906280102e5fa1a15840d2ddb6bcc1",
+        "id": "tomcat-access-logging-support",
+        "path": "maven2/org/cloudfoundry/tomcat-access-logging-support/3.4.0.RELEASE/tomcat-access-logging-support-3.4.0.RELEASE.jar",
+        "sha256": "b3452d5ffbf0652e0f44958a5cb306a961906280102e5fa1a15840d2ddb6bcc1",
+        "uri": "https://repo1.maven.org/maven2/org/cloudfoundry/tomcat-access-logging-support/3.4.0.RELEASE/tomcat-access-logging-support-3.4.0.RELEASE.jar",
+        "version": "3.4.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:3861d32a91b58302fa936d6f84354e1874f71e59dd97b003efcc992a5a6f3c47",
+        "id": "tomcat-lifecycle-support",
+        "path": "maven2/org/cloudfoundry/tomcat-lifecycle-support/3.4.0.RELEASE/tomcat-lifecycle-support-3.4.0.RELEASE.jar",
+        "sha256": "3861d32a91b58302fa936d6f84354e1874f71e59dd97b003efcc992a5a6f3c47",
+        "uri": "https://repo1.maven.org/maven2/org/cloudfoundry/tomcat-lifecycle-support/3.4.0.RELEASE/tomcat-lifecycle-support-3.4.0.RELEASE.jar",
+        "version": "3.4.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:07de9efe8dda4c67dec6183ec1d59953abf1372cd71fe276fc4598739bd70667",
+        "id": "tomcat-logging-support",
+        "path": "maven2/org/cloudfoundry/tomcat-logging-support/3.4.0.RELEASE/tomcat-logging-support-3.4.0.RELEASE.jar",
+        "sha256": "07de9efe8dda4c67dec6183ec1d59953abf1372cd71fe276fc4598739bd70667",
+        "uri": "https://repo1.maven.org/maven2/org/cloudfoundry/tomcat-logging-support/3.4.0.RELEASE/tomcat-logging-support-3.4.0.RELEASE.jar",
+        "version": "3.4.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/spring-boot@5.41.1",
+        "checksum": "sha256:70a448cd45d1dbc117770f934961cd9577c0c4404d34986824f8f593cae4aada",
+        "id": "spring-cloud-bindings",
+        "path": "maven2/org/springframework/cloud/spring-cloud-bindings/1.13.0/spring-cloud-bindings-1.13.0.jar",
+        "sha256": "70a448cd45d1dbc117770f934961cd9577c0c4404d34986824f8f593cae4aada",
+        "uri": "https://repo1.maven.org/maven2/org/springframework/cloud/spring-cloud-bindings/1.13.0/spring-cloud-bindings-1.13.0.jar",
+        "version": "1.13.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/spring-boot@5.41.1",
+        "checksum": "sha256:32e47c2139d6379836910f0d1cc253a019ac282f3aeea12237069f00046279ad",
+        "id": "spring-cloud-bindings",
+        "path": "maven2/org/springframework/cloud/spring-cloud-bindings/2.0.4/spring-cloud-bindings-2.0.4.jar",
+        "sha256": "32e47c2139d6379836910f0d1cc253a019ac282f3aeea12237069f00046279ad",
+        "uri": "https://repo1.maven.org/maven2/org/springframework/cloud/spring-cloud-bindings/2.0.4/spring-cloud-bindings-2.0.4.jar",
+        "version": "2.0.4"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/azure-application-insights@6.3.6",
+        "checksum": "sha256:93a70c8f5d364c7e777f6c4d1b235dba91aef8448bd3fa94359f1d7f3e2eb0ec",
+        "id": "azure-application-insights-java",
+        "path": "microsoft/ApplicationInsights-Java/releases/download/3.7.10/applicationinsights-agent-3.7.10.jar",
+        "sha256": "93a70c8f5d364c7e777f6c4d1b235dba91aef8448bd3fa94359f1d7f3e2eb0ec",
+        "uri": "https://github.com/microsoft/ApplicationInsights-Java/releases/download/3.7.10/applicationinsights-agent-3.7.10.jar",
+        "version": "3.7.10"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:d2988632a30ea71e158874b9c5386d016660908fec38ee58125af7783b1a0bf6",
+        "id": "miniconda3",
+        "path": "miniconda/Miniconda3-py310_26.5.3-1-Linux-aarch64.sh",
+        "sha256": "d2988632a30ea71e158874b9c5386d016660908fec38ee58125af7783b1a0bf6",
+        "uri": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.5.3-1-Linux-aarch64.sh",
+        "version": "26.5.3"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:caf3e9652f32f40d8755c22678c315f6305c04f68c47ff3e76e625d26f17f59b",
+        "id": "miniconda3",
+        "path": "miniconda/Miniconda3-py310_26.7.1-0-Linux-aarch64.sh",
+        "sha256": "caf3e9652f32f40d8755c22678c315f6305c04f68c47ff3e76e625d26f17f59b",
+        "uri": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.7.1-0-Linux-aarch64.sh",
+        "version": "26.7.1"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:8394897ad805ac8d4176c12e09cec37016b45c03b3952f025eb208ce9aa7602d",
+        "id": "miniconda3",
+        "path": "miniconda/Miniconda3-py310_26.9.3-0-Linux-aarch64.sh",
+        "sha256": "8394897ad805ac8d4176c12e09cec37016b45c03b3952f025eb208ce9aa7602d",
+        "uri": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.9.3-0-Linux-aarch64.sh",
+        "version": "26.9.3"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:fcbe104a99e0dcaee79748bf691b24bf6793daed397ac8eb49c064d57a394c1c",
+        "id": "miniconda3",
+        "path": "miniconda/Miniconda3-py310_26.9.4-0-Linux-aarch64.sh",
+        "sha256": "fcbe104a99e0dcaee79748bf691b24bf6793daed397ac8eb49c064d57a394c1c",
+        "uri": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.9.4-0-Linux-aarch64.sh",
+        "version": "26.9.4"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/miniconda@0.11.51",
+        "checksum": "sha256:b3e7d8ad4a4c9106594b268ab1cd9494ce982eaf7734bb2cd13a47e14e92a43e",
+        "id": "miniconda3",
+        "path": "miniconda/Miniconda3-py39_24.1.2-0-Linux-aarch64.sh",
+        "sha256": "b3e7d8ad4a4c9106594b268ab1cd9494ce982eaf7734bb2cd13a47e14e92a43e",
+        "uri": "https://repo.anaconda.com/miniconda/Miniconda3-py39_24.1.2-0-Linux-aarch64.sh",
+        "version": "24.1.2"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/nginx@1.3.10",
+        "checksum": "sha256:1cbf299c66c89780a88ef79e574236b98361b5e8d9bbb6c5ccd1799d3af97457",
+        "id": "nginx",
+        "path": "nginx/nginx_1.30.6_linux_arm64_noble_1cbf299c.tgz",
+        "sha256": "1cbf299c66c89780a88ef79e574236b98361b5e8d9bbb6c5ccd1799d3af97457",
+        "uri": "https://artifacts.paketo.io/nginx/nginx_1.30.6_linux_arm64_noble_1cbf299c.tgz",
+        "version": "1.30.6"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/nginx@1.3.10",
+        "checksum": "sha256:b33593242febdf9972eb525ecf3029c046a179157d3aedb2780863fcc507a405",
+        "id": "nginx",
+        "path": "nginx/nginx_1.30.7_linux_arm64_noble_b3359324.tgz",
+        "sha256": "b33593242febdf9972eb525ecf3029c046a179157d3aedb2780863fcc507a405",
+        "uri": "https://artifacts.paketo.io/nginx/nginx_1.30.7_linux_arm64_noble_b3359324.tgz",
+        "version": "1.30.7"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/nginx@1.3.10",
+        "checksum": "sha256:0d25f30261d960016b625d0cb50defb243a301eddbdcfa8efccb5a3ac347274b",
+        "id": "nginx",
+        "path": "nginx/nginx_1.31.8_linux_arm64_noble_0d25f302.tgz",
+        "sha256": "0d25f30261d960016b625d0cb50defb243a301eddbdcfa8efccb5a3ac347274b",
+        "uri": "https://artifacts.paketo.io/nginx/nginx_1.31.8_linux_arm64_noble_0d25f302.tgz",
+        "version": "1.31.8"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/nginx@1.3.10",
+        "checksum": "sha256:1f25476a27a9937cccf64612e7fddb1bacd1f3d8331edc9857c8e60745f0f6ae",
+        "id": "nginx",
+        "path": "nginx/nginx_1.31.9_linux_arm64_noble_1f25476a.tgz",
+        "sha256": "1f25476a27a9937cccf64612e7fddb1bacd1f3d8331edc9857c8e60745f0f6ae",
+        "uri": "https://artifacts.paketo.io/nginx/nginx_1.31.9_linux_arm64_noble_1f25476a.tgz",
+        "version": "1.31.9"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:eb2c88d224f58f36df8f7b36d6c380c07d1001bca28bde620f68fc086e881b70",
+        "id": "poetry",
+        "path": "packages/08/92/42ed153d5590484fc39a76003262d8e0f102ed8ce5d86c803b23b8d5cc9d/poetry-1.8.5.tar.gz",
+        "sha256": "eb2c88d224f58f36df8f7b36d6c380c07d1001bca28bde620f68fc086e881b70",
+        "uri": "https://files.pythonhosted.org/packages/08/92/42ed153d5590484fc39a76003262d8e0f102ed8ce5d86c803b23b8d5cc9d/poetry-1.8.5.tar.gz",
+        "version": "1.8.5"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:bef9aa4bb00ce4c10b28b25e7bac724094802d6958190762c45df6c12749b37c",
+        "id": "poetry",
+        "path": "packages/19/28/f790e21769afaaa1f326d9634f9a5c700c4cdb4c468a1707c6db0b350505/poetry-2.2.1.tar.gz",
+        "sha256": "bef9aa4bb00ce4c10b28b25e7bac724094802d6958190762c45df6c12749b37c",
+        "uri": "https://files.pythonhosted.org/packages/19/28/f790e21769afaaa1f326d9634f9a5c700c4cdb4c468a1707c6db0b350505/poetry-2.2.1.tar.gz",
+        "version": "2.2.1"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:5490f8da66d17eecd660e091281f8aaa5554381644540291817c249872c99202",
+        "id": "poetry",
+        "path": "packages/29/84/dbf6db6ecf3cbb2926c05a0b831bb03559c15b700d9836c8afc9022bcedb/poetry-1.8.4.tar.gz",
+        "sha256": "5490f8da66d17eecd660e091281f8aaa5554381644540291817c249872c99202",
+        "uri": "https://files.pythonhosted.org/packages/29/84/dbf6db6ecf3cbb2926c05a0b831bb03559c15b700d9836c8afc9022bcedb/poetry-1.8.4.tar.gz",
+        "version": "1.8.4"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:a2987c3162f6ded6db890701a6fc657d2cfcc702e9421ef4c345211c8bffc5d5",
+        "id": "poetry",
+        "path": "packages/3c/8b/5467e3301050055d365e602cc6ba574ee4fbc8163aeec213e5a75b3f219b/poetry-2.0.1.tar.gz",
+        "sha256": "a2987c3162f6ded6db890701a6fc657d2cfcc702e9421ef4c345211c8bffc5d5",
+        "uri": "https://files.pythonhosted.org/packages/3c/8b/5467e3301050055d365e602cc6ba574ee4fbc8163aeec213e5a75b3f219b/poetry-2.0.1.tar.gz",
+        "version": "2.0.1"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/pipenv@1.33.1",
+        "checksum": "sha256:4dc8cdba8403beef444afc5a5b404c31d413afdcbf2965ca891b52c308ec27d6",
+        "id": "pipenv",
+        "path": "packages/41/18/c99aa353425060d09f11636f60795853496b41d9f180e46cdc085430b39f/pipenv-2026.10.6.tar.gz",
+        "sha256": "4dc8cdba8403beef444afc5a5b404c31d413afdcbf2965ca891b52c308ec27d6",
+        "uri": "https://files.pythonhosted.org/packages/41/18/c99aa353425060d09f11636f60795853496b41d9f180e46cdc085430b39f/pipenv-2026.10.6.tar.gz",
+        "version": "2026.10.6"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:bed4af5fc87fb145258ac5b1dae77de2cd7082ec494e3b2f66bca0f477cbfc5c",
+        "id": "poetry",
+        "path": "packages/4e/f3/d7f0fcefd3577d01574bbc43b0e93b00fec529b9dc14f838dc4502670a08/poetry-2.1.4.tar.gz",
+        "sha256": "bed4af5fc87fb145258ac5b1dae77de2cd7082ec494e3b2f66bca0f477cbfc5c",
+        "uri": "https://files.pythonhosted.org/packages/4e/f3/d7f0fcefd3577d01574bbc43b0e93b00fec529b9dc14f838dc4502670a08/poetry-2.1.4.tar.gz",
+        "version": "2.1.4"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:c6bc7e9d2d5aad4f6818cc5eef1f85fcfb7ee49a1aab3b4ff66d0c6874e74769",
+        "id": "poetry",
+        "path": "packages/57/a6/28b83bb81911dc5b2a6a2be4006cceb29b0915b2f62d2e44192e315c2456/poetry-2.2.0.tar.gz",
+        "sha256": "c6bc7e9d2d5aad4f6818cc5eef1f85fcfb7ee49a1aab3b4ff66d0c6874e74769",
+        "uri": "https://files.pythonhosted.org/packages/57/a6/28b83bb81911dc5b2a6a2be4006cceb29b0915b2f62d2e44192e315c2456/poetry-2.2.0.tar.gz",
+        "version": "2.2.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:fbffbca25cec43218779b60a1f754916d2f3d54f9642d66cf12729646c36edb7",
+        "id": "poetry",
+        "path": "packages/76/7a/e564c8d30bd213a72e900afab302b939e05187a151974c8139b8b6dd1107/poetry-2.3.3.tar.gz",
+        "sha256": "fbffbca25cec43218779b60a1f754916d2f3d54f9642d66cf12729646c36edb7",
+        "uri": "https://files.pythonhosted.org/packages/76/7a/e564c8d30bd213a72e900afab302b939e05187a151974c8139b8b6dd1107/poetry-2.3.3.tar.gz",
+        "version": "2.3.3"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/pipenv@1.33.1",
+        "checksum": "sha256:87ae9e8315c8e1898d393b9eb21b4a799b2354c26e9aa81c4a1258cd2fd45f92",
+        "id": "pipenv",
+        "path": "packages/b6/5f/cf9ac85032829b81e454611e0488be17700157f8a3a26edcb24e57d88eae/pipenv-2026.11.0.tar.gz",
+        "sha256": "87ae9e8315c8e1898d393b9eb21b4a799b2354c26e9aa81c4a1258cd2fd45f92",
+        "uri": "https://files.pythonhosted.org/packages/b6/5f/cf9ac85032829b81e454611e0488be17700157f8a3a26edcb24e57d88eae/pipenv-2026.11.0.tar.gz",
+        "version": "2026.11.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:b348a70e7d67ad9c0bd3d0ea255bc6df84c24cf4b16f8d104adb30b425d6ff32",
+        "id": "poetry",
+        "path": "packages/bb/cf/cfdd5ab997bdb51a29c5f1d1925c409c58d5e504062c105dc0d82ec9e7c5/poetry-1.7.1.tar.gz",
+        "sha256": "b348a70e7d67ad9c0bd3d0ea255bc6df84c24cf4b16f8d104adb30b425d6ff32",
+        "uri": "https://files.pythonhosted.org/packages/bb/cf/cfdd5ab997bdb51a29c5f1d1925c409c58d5e504062c105dc0d82ec9e7c5/poetry-1.7.1.tar.gz",
+        "version": "1.7.1"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:796e2866f35cb57af36280a890f5a5b3f9ef1a2dcf780b945b02be2e82895391",
+        "id": "poetry",
+        "path": "packages/c5/ff/d37625b6d2fe7f3b5a784da4684b011cc56b599f4d9aa249dac7e96b271a/poetry-1.7.0.tar.gz",
+        "sha256": "796e2866f35cb57af36280a890f5a5b3f9ef1a2dcf780b945b02be2e82895391",
+        "uri": "https://files.pythonhosted.org/packages/c5/ff/d37625b6d2fe7f3b5a784da4684b011cc56b599f4d9aa249dac7e96b271a/poetry-1.7.0.tar.gz",
+        "version": "1.7.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:9416b1e3657ed02cda9599ae73b604bd68f187adaa2d8d1bcc804dacfa9bcd1f",
+        "id": "poetry",
+        "path": "packages/d4/ff/02f870cb68af7cf46a112c804920fbeea36b25d538e309e0ffc51238ed0b/poetry-2.0.0.tar.gz",
+        "sha256": "9416b1e3657ed02cda9599ae73b604bd68f187adaa2d8d1bcc804dacfa9bcd1f",
+        "uri": "https://files.pythonhosted.org/packages/d4/ff/02f870cb68af7cf46a112c804920fbeea36b25d538e309e0ffc51238ed0b/poetry-2.0.0.tar.gz",
+        "version": "2.0.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:b293572d366569360c79d7caa6980c9b404d2b89530ed451a5b4570d248de3af",
+        "id": "poetry",
+        "path": "packages/d7/11/34c5b78fd2074f2a62dc76370d6a40cf91f26af9220a5e6725dba9db62b6/poetry-2.3.4.tar.gz",
+        "sha256": "b293572d366569360c79d7caa6980c9b404d2b89530ed451a5b4570d248de3af",
+        "uri": "https://files.pythonhosted.org/packages/d7/11/34c5b78fd2074f2a62dc76370d6a40cf91f26af9220a5e6725dba9db62b6/poetry-2.3.4.tar.gz",
+        "version": "2.3.4"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/poetry@0.17.31",
+        "checksum": "sha256:f2c9bd6790b19475976d88ea4553bcc3533c0dc73f740edc4fffe9e2add50594",
+        "id": "poetry",
+        "path": "packages/db/12/1c8d8b2c6017a33a9c9c708c6d2bb883af7f447520a466dc21d2c74ecfe1/poetry-2.1.3.tar.gz",
+        "sha256": "f2c9bd6790b19475976d88ea4553bcc3533c0dc73f740edc4fffe9e2add50594",
+        "uri": "https://files.pythonhosted.org/packages/db/12/1c8d8b2c6017a33a9c9c708c6d2bb883af7f447520a466dc21d2c74ecfe1/poetry-2.1.3.tar.gz",
+        "version": "2.1.3"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/pip@0.30.3",
+        "checksum": "sha256:001c8d1d4d35952cc0345538d1d2e4b53f33cfc2cacf27938e3ecb3629451a00",
+        "id": "pip",
+        "path": "pip/pip_26.2.2_noarch_001c8d1d.tgz",
+        "sha256": "001c8d1d4d35952cc0345538d1d2e4b53f33cfc2cacf27938e3ecb3629451a00",
+        "uri": "https://artifacts.paketo.io/pip/pip_26.2.2_noarch_001c8d1d.tgz",
+        "version": "26.2.2"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:6a50d3e27d7fc89e25bd2a3032b158f274ce820511b172af0f406992d14bb888",
+        "id": "pip",
+        "path": "pip/pip_26.2.2_noarch_6a50d3e2.tgz",
+        "sha256": "6a50d3e27d7fc89e25bd2a3032b158f274ce820511b172af0f406992d14bb888",
+        "uri": "https://artifacts.paketo.io/pip/pip_26.2.2_noarch_6a50d3e2.tgz",
+        "version": "26.2.2"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/pip@0.30.3",
+        "checksum": "sha256:448466b9f1d3ba8e2351f4b79ed9a111dff09467e3b9adac009cb2c5e8012d7a",
+        "id": "pip",
+        "path": "pip/pip_26.3.0_noarch_448466b9.tgz",
+        "sha256": "448466b9f1d3ba8e2351f4b79ed9a111dff09467e3b9adac009cb2c5e8012d7a",
+        "uri": "https://artifacts.paketo.io/pip/pip_26.3.0_noarch_448466b9.tgz",
+        "version": "26.3.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:61e88d7d9e819499cc7ace84c7b5febe90259cbfd89fec561f6155f389b71fd1",
+        "id": "pip",
+        "path": "pixi/pip_26.3.0_noarch_61e88d7d.tgz",
+        "sha256": "61e88d7d9e819499cc7ace84c7b5febe90259cbfd89fec561f6155f389b71fd1",
+        "uri": "https://artifacts.paketo.io/pixi/pip_26.3.0_noarch_61e88d7d.tgz",
+        "version": "26.3.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "goodrain/pnpm-install@2.3.3-rainbond.6d76cd1fd77dcac7",
+        "checksum": "sha512:f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32",
+        "id": "pnpm",
+        "path": "pnpm/-/pnpm-10.34.9.tgz",
+        "sha256": "7e8a946108e7baab119e51d27c24d6178b46545422643dbc91e34e2f1ee32e0f",
+        "uri": "https://registry.npmjs.org/pnpm/-/pnpm-10.34.9.tgz",
+        "version": "10.34.9"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:0595613aedd95f84f90a55ba4b51fc1e4b86afb4eaa3e34ca3f3454d8f22c2e6",
+        "id": "pixi",
+        "path": "prefix-dev/pixi/releases/download/v0.84.1/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "0595613aedd95f84f90a55ba4b51fc1e4b86afb4eaa3e34ca3f3454d8f22c2e6",
+        "uri": "https://github.com/prefix-dev/pixi/releases/download/v0.84.1/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "version": "0.84.1"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/python-package-managers-install@0.31.2",
+        "checksum": "sha256:0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110",
+        "id": "pixi",
+        "path": "prefix-dev/pixi/releases/download/v0.84.2/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110",
+        "uri": "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "version": "0.84.2"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:9a0355a027aacc4d60b9bf9bf0d7e623213c4fde0a127255e8f6be6318228fc7",
+        "id": "python",
+        "path": "python/python_3.10.21_linux_arm64_noble_9a0355a0.tgz",
+        "sha256": "9a0355a027aacc4d60b9bf9bf0d7e623213c4fde0a127255e8f6be6318228fc7",
+        "uri": "https://artifacts.paketo.io/python/python_3.10.21_linux_arm64_noble_9a0355a0.tgz",
+        "version": "3.10.21"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:3de44c5bb33c91cd7a351cba5ea6b900e2540354a241d279f3f5924c48a304e0",
+        "id": "python",
+        "path": "python/python_3.10.22_linux_arm64_noble_3de44c5b.tgz",
+        "sha256": "3de44c5bb33c91cd7a351cba5ea6b900e2540354a241d279f3f5924c48a304e0",
+        "uri": "https://artifacts.paketo.io/python/python_3.10.22_linux_arm64_noble_3de44c5b.tgz",
+        "version": "3.10.22"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:54964f8da7f30d428cc6e2a05d9d99fb2b3539a3766560f2bae5da9980972955",
+        "id": "python",
+        "path": "python/python_3.11.17_linux_arm64_noble_54964f8d.tgz",
+        "sha256": "54964f8da7f30d428cc6e2a05d9d99fb2b3539a3766560f2bae5da9980972955",
+        "uri": "https://artifacts.paketo.io/python/python_3.11.17_linux_arm64_noble_54964f8d.tgz",
+        "version": "3.11.17"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:c4c47bc202dd62f0a665b85e6de43b6f3a4815c2d6d966037741312aa406f51a",
+        "id": "python",
+        "path": "python/python_3.11.18_linux_arm64_noble_c4c47bc2.tgz",
+        "sha256": "c4c47bc202dd62f0a665b85e6de43b6f3a4815c2d6d966037741312aa406f51a",
+        "uri": "https://artifacts.paketo.io/python/python_3.11.18_linux_arm64_noble_c4c47bc2.tgz",
+        "version": "3.11.18"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:1607b2f34c13c430b6bc623a999ac6feab200df1a0cf721b3e8467e68c7b544b",
+        "id": "python",
+        "path": "python/python_3.12.15_linux_arm64_noble_1607b2f3.tgz",
+        "sha256": "1607b2f34c13c430b6bc623a999ac6feab200df1a0cf721b3e8467e68c7b544b",
+        "uri": "https://artifacts.paketo.io/python/python_3.12.15_linux_arm64_noble_1607b2f3.tgz",
+        "version": "3.12.15"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:5eddcbf74e1238afb047f230e35ccb4509303334f21713d5332e074365c8924a",
+        "id": "python",
+        "path": "python/python_3.12.16_linux_arm64_noble_5eddcbf7.tgz",
+        "sha256": "5eddcbf74e1238afb047f230e35ccb4509303334f21713d5332e074365c8924a",
+        "uri": "https://artifacts.paketo.io/python/python_3.12.16_linux_arm64_noble_5eddcbf7.tgz",
+        "version": "3.12.16"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:26983688076d3cf66000e6fd230693572a68f38e947000c882eb2578a95d1959",
+        "id": "python",
+        "path": "python/python_3.13.17_linux_arm64_noble_26983688.tgz",
+        "sha256": "26983688076d3cf66000e6fd230693572a68f38e947000c882eb2578a95d1959",
+        "uri": "https://artifacts.paketo.io/python/python_3.13.17_linux_arm64_noble_26983688.tgz",
+        "version": "3.13.17"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:82fd6984e2a7a6a80cc08a1ef85ba4a2b77810d56aa82598ec0788cb62224a06",
+        "id": "python",
+        "path": "python/python_3.13.18_linux_arm64_noble_82fd6984.tgz",
+        "sha256": "82fd6984e2a7a6a80cc08a1ef85ba4a2b77810d56aa82598ec0788cb62224a06",
+        "uri": "https://artifacts.paketo.io/python/python_3.13.18_linux_arm64_noble_82fd6984.tgz",
+        "version": "3.13.18"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:23987da8b80e6afd878f6acf48d14e61836085262303395443f3ca5ef70a0425",
+        "id": "python",
+        "path": "python/python_3.14.10_linux_arm64_noble_23987da8.tgz",
+        "sha256": "23987da8b80e6afd878f6acf48d14e61836085262303395443f3ca5ef70a0425",
+        "uri": "https://artifacts.paketo.io/python/python_3.14.10_linux_arm64_noble_23987da8.tgz",
+        "version": "3.14.10"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/cpython@1.19.1",
+        "checksum": "sha256:0c686fcd20d8668ffc7b3e2ae446a250338c105cf3eaa9eeed8d327c69c2f74c",
+        "id": "python",
+        "path": "python/python_3.14.9_linux_arm64_noble_0c686fcd.tgz",
+        "sha256": "0c686fcd20d8668ffc7b3e2ae446a250338c105cf3eaa9eeed8d327c69c2f74c",
+        "uri": "https://artifacts.paketo.io/python/python_3.14.9_linux_arm64_noble_0c686fcd.tgz",
+        "version": "3.14.9"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/sbt@6.25.4",
+        "checksum": "sha256:4a20e36c1642b6d5be34ef641d2ed6c8c0d464e6145283730d5566716e4083be",
+        "id": "sbt",
+        "path": "sbt/sbt/releases/download/v1.13.1/sbt-1.13.1.tgz",
+        "sha256": "4a20e36c1642b6d5be34ef641d2ed6c8c0d464e6145283730d5566716e4083be",
+        "uri": "https://github.com/sbt/sbt/releases/download/v1.13.1/sbt-1.13.1.tgz",
+        "version": "1.13.1"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/sbt@6.25.4",
+        "checksum": "sha256:a797e1d940260c9d6e8a0a434ff8fc3247c1b711d2cf302bae62ae243293fe55",
+        "id": "sbt",
+        "path": "sbt/sbt/releases/download/v2.0.12/sbt-2.0.12.tgz",
+        "sha256": "a797e1d940260c9d6e8a0a434ff8fc3247c1b711d2cf302bae62ae243293fe55",
+        "uri": "https://github.com/sbt/sbt/releases/download/v2.0.12/sbt-2.0.12.tgz",
+        "version": "2.0.12"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/leiningen@4.17.10",
+        "checksum": "sha256:61cf3a0786748238bc7d78e24b77a875d8c4c0704c3bc11f7180e979b46bcc2c",
+        "id": "lein",
+        "path": "technomancy/leiningen/2.13.0/bin/lein",
+        "sha256": "61cf3a0786748238bc7d78e24b77a875d8c4c0704c3bc11f7180e979b46bcc2c",
+        "uri": "https://raw.githubusercontent.com/technomancy/leiningen/2.13.0/bin/lein",
+        "version": "2.13.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:ba8998cb41b3695f3c2d47224c70f44035e9c6385652fdafdb64ac31c354efbd",
+        "id": "tomcat",
+        "path": "tomcat/tomcat-10/v10.1.60/bin/apache-tomcat-10.1.60.tar.gz",
+        "sha256": "ba8998cb41b3695f3c2d47224c70f44035e9c6385652fdafdb64ac31c354efbd",
+        "uri": "https://downloads.apache.org/tomcat/tomcat-10/v10.1.60/bin/apache-tomcat-10.1.60.tar.gz",
+        "version": "10.1.60"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:a9341c2ed0639896eb0760320c42430a303bef917f83ff3e6f16046f3ae2af79",
+        "id": "tomcat",
+        "path": "tomcat/tomcat-10/v10.1.61/bin/apache-tomcat-10.1.61.tar.gz",
+        "sha256": "a9341c2ed0639896eb0760320c42430a303bef917f83ff3e6f16046f3ae2af79",
+        "uri": "https://downloads.apache.org/tomcat/tomcat-10/v10.1.61/bin/apache-tomcat-10.1.61.tar.gz",
+        "version": "10.1.61"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:6b6ac79c15707d1d2bf54c698b1a19c046c21a56fc8ddf82a0845cc54df68324",
+        "id": "tomcat",
+        "path": "tomcat/tomcat-11/v11.0.26/bin/apache-tomcat-11.0.26.tar.gz",
+        "sha256": "6b6ac79c15707d1d2bf54c698b1a19c046c21a56fc8ddf82a0845cc54df68324",
+        "uri": "https://downloads.apache.org/tomcat/tomcat-11/v11.0.26/bin/apache-tomcat-11.0.26.tar.gz",
+        "version": "11.0.26"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:6eafcfd623de7582857027872421495d6a464a1537168d0758a1991ce7a54367",
+        "id": "tomcat",
+        "path": "tomcat/tomcat-11/v11.0.27/bin/apache-tomcat-11.0.27.tar.gz",
+        "sha256": "6eafcfd623de7582857027872421495d6a464a1537168d0758a1991ce7a54367",
+        "uri": "https://downloads.apache.org/tomcat/tomcat-11/v11.0.27/bin/apache-tomcat-11.0.27.tar.gz",
+        "version": "11.0.27"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:d8ec7e512e1450d23bceb14e93ac647ad20524ae8457a6eef529c077f8829890",
+        "id": "tomcat",
+        "path": "tomcat/tomcat-9/v9.0.122/bin/apache-tomcat-9.0.122.tar.gz",
+        "sha256": "d8ec7e512e1450d23bceb14e93ac647ad20524ae8457a6eef529c077f8829890",
+        "uri": "https://downloads.apache.org/tomcat/tomcat-9/v9.0.122/bin/apache-tomcat-9.0.122.tar.gz",
+        "version": "9.0.122"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomcat@8.12.9",
+        "checksum": "sha256:fc780a68520ff3af3f20f972bc03a39384c766ed686dd68593fa06d098eda437",
+        "id": "tomcat",
+        "path": "tomcat/tomcat-9/v9.0.123/bin/apache-tomcat-9.0.123.tar.gz",
+        "sha256": "fc780a68520ff3af3f20f972bc03a39384c766ed686dd68593fa06d098eda437",
+        "uri": "https://downloads.apache.org/tomcat/tomcat-9/v9.0.123/bin/apache-tomcat-9.0.123.tar.gz",
+        "version": "9.0.123"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomee@1.22.1",
+        "checksum": "sha256:2a15d6d4bb7462f134d15201c54405b78c5ad1cee91f050bbf719aeaebe07ac5",
+        "id": "tomee-microprofile",
+        "path": "tomee/tomee-10.3.0/apache-tomee-10.3.0-microprofile.tar.gz",
+        "sha256": "2a15d6d4bb7462f134d15201c54405b78c5ad1cee91f050bbf719aeaebe07ac5",
+        "uri": "https://downloads.apache.org/tomee/tomee-10.3.0/apache-tomee-10.3.0-microprofile.tar.gz",
+        "version": "10.3.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomee@1.22.1",
+        "checksum": "sha256:8aee5cb91fd2f952ceee9d189c9c3930f1838e4f07b1ecc85c1af3a38c66d81d",
+        "id": "tomee-plume",
+        "path": "tomee/tomee-10.3.0/apache-tomee-10.3.0-plume.tar.gz",
+        "sha256": "8aee5cb91fd2f952ceee9d189c9c3930f1838e4f07b1ecc85c1af3a38c66d81d",
+        "uri": "https://downloads.apache.org/tomee/tomee-10.3.0/apache-tomee-10.3.0-plume.tar.gz",
+        "version": "10.3.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomee@1.22.1",
+        "checksum": "sha256:d9d8295302d2c2ddedec073c4b4b013fecdc502d272a41a9836ba0ed35ded4f7",
+        "id": "tomee-plus",
+        "path": "tomee/tomee-10.3.0/apache-tomee-10.3.0-plus.tar.gz",
+        "sha256": "d9d8295302d2c2ddedec073c4b4b013fecdc502d272a41a9836ba0ed35ded4f7",
+        "uri": "https://downloads.apache.org/tomee/tomee-10.3.0/apache-tomee-10.3.0-plus.tar.gz",
+        "version": "10.3.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/apache-tomee@1.22.1",
+        "checksum": "sha256:66735d3ae0c48deb41d44d2c8f3c6c475a929eed9bfc96eaf7b1c89ff8ddef43",
+        "id": "tomee-webprofile",
+        "path": "tomee/tomee-10.3.0/apache-tomee-10.3.0-webprofile.tar.gz",
+        "sha256": "66735d3ae0c48deb41d44d2c8f3c6c475a929eed9bfc96eaf7b1c89ff8ddef43",
+        "uri": "https://downloads.apache.org/tomee/tomee-10.3.0/apache-tomee-10.3.0-webprofile.tar.gz",
+        "version": "10.3.0"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/upx@4.3.14",
+        "checksum": "sha256:55d48a61e8ffd17152db871c855376cba7f08e830b37799d0947a16dff8ec36c",
+        "id": "upx",
+        "path": "upx/upx/releases/download/v5.2.0/upx-5.2.0-arm64_linux.tar.xz",
+        "sha256": "55d48a61e8ffd17152db871c855376cba7f08e830b37799d0947a16dff8ec36c",
+        "uri": "https://github.com/upx/upx/releases/download/v5.2.0/upx-5.2.0-arm64_linux.tar.xz",
+        "version": "5.2.0"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/watchexec@3.11.10",
+        "checksum": "sha256:8596e3082e7116d4438f71f3e8eb1ad25d39dc4fe8560d2b1240af86e0c56df8",
+        "id": "watchexec",
+        "path": "watchexec/watchexec/releases/download/v2.7.4/watchexec-2.7.4-aarch64-unknown-linux-musl.tar.xz",
+        "sha256": "8596e3082e7116d4438f71f3e8eb1ad25d39dc4fe8560d2b1240af86e0c56df8",
+        "uri": "https://github.com/watchexec/watchexec/releases/download/v2.7.4/watchexec-2.7.4-aarch64-unknown-linux-musl.tar.xz",
+        "version": "2.7.4"
+      },
+      {
+        "architectures": [
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/watchexec@3.11.10",
+        "checksum": "sha256:3961878b21e3c1729279322f4007dd5bbf0032110fbcb5e7b983946a9ceb3bf6",
+        "id": "watchexec",
+        "path": "watchexec/watchexec/releases/download/v2.8.0/watchexec-2.8.0-aarch64-unknown-linux-musl.tar.xz",
+        "sha256": "3961878b21e3c1729279322f4007dd5bbf0032110fbcb5e7b983946a9ceb3bf6",
+        "uri": "https://github.com/watchexec/watchexec/releases/download/v2.8.0/watchexec-2.8.0-aarch64-unknown-linux-musl.tar.xz",
+        "version": "2.8.0"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/yarn@2.6.0",
+        "checksum": "sha256:732620bac8b1690d507274f025f3c6cfdc3627a84d9642e38a07452cc00e0f2e",
+        "id": "yarn",
+        "path": "yarnpkg/yarn/releases/download/v1.22.19/yarn-v1.22.19.tar.gz",
+        "sha256": "732620bac8b1690d507274f025f3c6cfdc3627a84d9642e38a07452cc00e0f2e",
+        "uri": "https://github.com/yarnpkg/yarn/releases/download/v1.22.19/yarn-v1.22.19.tar.gz",
+        "version": "1.22.19"
+      },
+      {
+        "architectures": [
+          "amd64",
+          "arm64"
+        ],
+        "buildpack": "paketo-buildpacks/yarn@2.6.0",
+        "checksum": "sha256:88268464199d1611fcf73ce9c0a6c4d44c7d5363682720d8506f6508addf36a0",
+        "id": "yarn",
+        "path": "yarnpkg/yarn/releases/download/v1.22.22/yarn-v1.22.22.tar.gz",
+        "sha256": "88268464199d1611fcf73ce9c0a6c4d44c7d5363682720d8506f6508addf36a0",
+        "uri": "https://github.com/yarnpkg/yarn/releases/download/v1.22.22/yarn-v1.22.22.tar.gz",
+        "version": "1.22.22"
+      }
+    ],
+    "base_manifest_sha256": "d2598c48ec7deee85b6e314735af5c0ca5934dc95f921830235e3d07d61dc7ba",
+    "package": {
+      "architecture": "arm64",
+      "kind": "dependencies",
+      "name": "cnb-packages-arm64.tar.gz",
+      "sha256": "bd6549b6cbd672ef78addcf8ae2da67c31b106269b6c32d10a784f80cf6d0177",
+      "size": 9484040120,
+      "url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/packages/bd6549b6cbd672ef78addcf8ae2da67c31b106269b6c32d10a784f80cf6d0177/cnb-packages-arm64.tar.gz"
+    }
+  },
+  "proof": {
+    "apache_archive_fallbacks": 4,
+    "architecture": "arm64",
+    "backup_only": true,
+    "base_manifest_sha256": "d2598c48ec7deee85b6e314735af5c0ca5934dc95f921830235e3d07d61dc7ba",
+    "cache_hits": 135,
+    "complete": true,
+    "downloaded_bytes": 9540559464,
+    "helper_sha256": "4e77c562b2eafabeb2e6cc384cd672d839bb193a8d5fec32eb80495aeac1c1df",
+    "lock_sha256": "e48d72b379722df7ab9bdc3f2ef0576e6d5f0112b92b727fff71c5feffc219d0",
+    "resources": [
+      {
+        "archive_uri": null,
+        "bytes": 1335683,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/@yarnpkg/cli-dist/-/cli-dist-4.18.1.tgz",
+        "path": "@yarnpkg/cli-dist/-/cli-dist-4.18.1.tgz",
+        "sha256": "f6729593ad4c17784e3d4ade53b3ed684e3dba3af5adb9bebe21bb854fe0b153",
+        "upstream_404": false,
+        "upstream_uri": "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.18.1.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 1311947,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/@yarnpkg/cli-dist/-/cli-dist-4.19.0.tgz",
+        "path": "@yarnpkg/cli-dist/-/cli-dist-4.19.0.tgz",
+        "sha256": "96a5c3ec72472c44e16042caded154ad4c5cf267ab42ed337a9aa1f501a4f735",
+        "upstream_404": false,
+        "upstream_uri": "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.19.0.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 28650676,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/anchore/syft/releases/download/v1.57.0/syft_1.57.0_linux_arm64.tar.gz",
+        "path": "anchore/syft/releases/download/v1.57.0/syft_1.57.0_linux_arm64.tar.gz",
+        "sha256": "410cbfa0ae0f63246bc0057843760b1de2833cd23919e025e368fd7681308cdb",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/anchore/syft/releases/download/v1.57.0/syft_1.57.0_linux_arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 28655908,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/anchore/syft/releases/download/v1.57.1/syft_1.57.1_linux_arm64.tar.gz",
+        "path": "anchore/syft/releases/download/v1.57.1/syft_1.57.1_linux_arm64.tar.gz",
+        "sha256": "aa3d3e07344f590bcce8d31043b752daa76c8a56c2aa34ceeee63c6168152582",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/anchore/syft/releases/download/v1.57.1/syft_1.57.1_linux_arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 24145143,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/apache/maven-mvnd/releases/download/1.0.6/maven-mvnd-1.0.6-linux-aarch64.zip",
+        "path": "apache/maven-mvnd/releases/download/1.0.6/maven-mvnd-1.0.6-linux-aarch64.zip",
+        "sha256": "f23c319112f9f1ac50082eed2768f24551420fd2f31773045679de1e831588b7",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/apache/maven-mvnd/releases/download/1.0.6/maven-mvnd-1.0.6-linux-aarch64.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 16065638,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/astral-sh/uv/releases/download/0.13.8/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "path": "astral-sh/uv/releases/download/0.13.8/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "74f2f5c6024d397481db228db8fc25eed420db192243f88438c118e7e013e585",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/astral-sh/uv/releases/download/0.13.8/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 16120245,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/astral-sh/uv/releases/download/0.13.9/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "path": "astral-sh/uv/releases/download/0.13.9/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "0797542018e541a9288855df555c8077eed06f7a47d206362030480e8ecc9f3d",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/astral-sh/uv/releases/download/0.13.9/uv-aarch64-unknown-linux-gnu.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 209751493,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jdk11.0.33.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jdk11.0.33.1+5-linux-aarch64.tar.gz",
+        "sha256": "ae2f6d6181be1e3f47396f9a0dc0cf8845de901442bec6a9a6c17a2c5e909a64",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jdk11.0.33.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 52330247,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jre11.0.33.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jre11.0.33.1+5-linux-aarch64.tar.gz",
+        "sha256": "3a4aec02c3c17bdf3e7083d42a4513fe023a8ee2fb3b43d64f4d8bf78b34ceeb",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/11.0.33.1+5/bellsoft-jre11.0.33.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 210026930,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jdk17.0.21.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jdk17.0.21.1+5-linux-aarch64.tar.gz",
+        "sha256": "4b6e5d4971b6e27499afd3fe2e3f5c44bd01dcc5611c131ef404ed7716971085",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jdk17.0.21.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 56538177,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jre17.0.21.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jre17.0.21.1+5-linux-aarch64.tar.gz",
+        "sha256": "9896a18ed0fd5eade8c28fff04b411d6cff289f9f622bc32b4f892bdef4ce88a",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/17.0.21.1+5/bellsoft-jre17.0.21.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 226025968,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jdk21.0.13.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jdk21.0.13.1+5-linux-aarch64.tar.gz",
+        "sha256": "2eeaf417e191be0907bcc0fff7bf97830dd8085720887f2662b18a0b4978b2cc",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jdk21.0.13.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 63426808,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jre21.0.13.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jre21.0.13.1+5-linux-aarch64.tar.gz",
+        "sha256": "2797e3f82f8a7016e5e38f3b88ac07912da672fdc9c93401665f7c4ce0a920ce",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/21.0.13.1+5/bellsoft-jre21.0.13.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 256959164,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jdk25.0.5.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jdk25.0.5.1+5-linux-aarch64.tar.gz",
+        "sha256": "76fcbe2eee1baa903f5711e48508fea2901063ccdcc714b327cc083fe08c6e87",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jdk25.0.5.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 82449040,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jre25.0.5.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jre25.0.5.1+5-linux-aarch64.tar.gz",
+        "sha256": "335eb057b9b9d7e2c2d62c86b3c042be3974808f9592af608542f949accdb3fa",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/25.0.5.1+5/bellsoft-jre25.0.5.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 259946065,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jdk27.0.1.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jdk27.0.1.1+5-linux-aarch64.tar.gz",
+        "sha256": "7bc51785ec3a4983f6540da2b20740ec2a1626b30667825d4771595694fc52c1",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jdk27.0.1.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 83470809,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jre27.0.1.1+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jre27.0.1.1+5-linux-aarch64.tar.gz",
+        "sha256": "00c341066ce09e94bc630d6c85020a56da9d26cb25d45748cbcb1143d322a052",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/27.0.1.1+5/bellsoft-jre27.0.1.1+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 105438331,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/8u514+5/bellsoft-jdk8u514+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/8u514+5/bellsoft-jdk8u514+5-linux-aarch64.tar.gz",
+        "sha256": "9fe287f693c1a8248b61eed87b96cc0e74700821530ca06c91f10563a10f0743",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/8u514+5/bellsoft-jdk8u514+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 40927685,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/Liberica/releases/download/8u514+5/bellsoft-jre8u514+5-linux-aarch64.tar.gz",
+        "path": "bell-sw/Liberica/releases/download/8u514+5/bellsoft-jre8u514+5-linux-aarch64.tar.gz",
+        "sha256": "016169611824d535db4790e250ceab7de74daf0adda6fed0e67fc02f94658246",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/Liberica/releases/download/8u514+5/bellsoft-jre8u514+5-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 256689521,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/LibericaNIK/releases/download/22.3.5+1-11.0.22+12/bellsoft-liberica-vm-core-openjdk11.0.22+12-22.3.5+1-linux-aarch64.tar.gz",
+        "path": "bell-sw/LibericaNIK/releases/download/22.3.5+1-11.0.22+12/bellsoft-liberica-vm-core-openjdk11.0.22+12-22.3.5+1-linux-aarch64.tar.gz",
+        "sha256": "a53bf8563dcd062ad5c4fc4764a75f30b5623164155940b657a870d9aa68dfc5",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/LibericaNIK/releases/download/22.3.5+1-11.0.22+12/bellsoft-liberica-vm-core-openjdk11.0.22+12-22.3.5+1-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 270482337,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/LibericaNIK/releases/download/23.0.14+1-17.0.21.0.3+6/bellsoft-liberica-vm-core-openjdk17.0.21.0.3+6-23.0.14+1-linux-aarch64.tar.gz",
+        "path": "bell-sw/LibericaNIK/releases/download/23.0.14+1-17.0.21.0.3+6/bellsoft-liberica-vm-core-openjdk17.0.21.0.3+6-23.0.14+1-linux-aarch64.tar.gz",
+        "sha256": "2301529f3988073f144f48becc69e2f2383c5c87b2c60e6fee5f2d0b0b8acb37",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/LibericaNIK/releases/download/23.0.14+1-17.0.21.0.3+6/bellsoft-liberica-vm-core-openjdk17.0.21.0.3+6-23.0.14+1-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 262021263,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/LibericaNIK/releases/download/23.1.13+1-21.0.13.0.3+6/bellsoft-liberica-vm-core-openjdk21.0.13.0.3+6-23.1.13+1-linux-aarch64.tar.gz",
+        "path": "bell-sw/LibericaNIK/releases/download/23.1.13+1-21.0.13.0.3+6/bellsoft-liberica-vm-core-openjdk21.0.13.0.3+6-23.1.13+1-linux-aarch64.tar.gz",
+        "sha256": "409a696c028176b54bea98e72ece99d042cc46f39a34f17f18c24e671af140b1",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/LibericaNIK/releases/download/23.1.13+1-21.0.13.0.3+6/bellsoft-liberica-vm-core-openjdk21.0.13.0.3+6-23.1.13+1-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 343453054,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/bell-sw/LibericaNIK/releases/download/25.0.4.1+1-25.0.4.1+2/bellsoft-liberica-vm-openjdk25.0.4.1+2-25.0.4.1+1-linux-aarch64.tar.gz",
+        "path": "bell-sw/LibericaNIK/releases/download/25.0.4.1+1-25.0.4.1+2/bellsoft-liberica-vm-openjdk25.0.4.1+2-25.0.4.1+1-linux-aarch64.tar.gz",
+        "sha256": "9ebc5f8b6fbd3a17b762e416ea267f3b239b0c91ff020572d1c6753aaaaa696b",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/bell-sw/LibericaNIK/releases/download/25.0.4.1+1-25.0.4.1+2/bellsoft-liberica-vm-openjdk25.0.4.1+2-25.0.4.1+1-linux-aarch64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 6211922,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/cloud-profiler/java/cloud-profiler-java-agent_20241028_RC00.tar.gz",
+        "path": "cloud-profiler/java/cloud-profiler-java-agent_20241028_RC00.tar.gz",
+        "sha256": "509b87c406b59424cb101d561567cadad97d3fd1c235224bca2a114d4a7bde0c",
+        "upstream_404": false,
+        "upstream_uri": "https://storage.googleapis.com/cloud-profiler/java/cloud-profiler-java-agent_20241028_RC00.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 74562583,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-microprofile.tar.gz",
+        "path": "dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-microprofile.tar.gz",
+        "sha256": "66612cceb29f9bba4c7ef7a0c598462ae08afa0cf96bda2ea2cb9d92e7d3d783",
+        "upstream_404": false,
+        "upstream_uri": "https://archive.apache.org/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-microprofile.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 87167832,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plume.tar.gz",
+        "path": "dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plume.tar.gz",
+        "sha256": "35a3debe0eb845b063f6f68c633bd14365a35f0c689d0780b1832c39bc83a78e",
+        "upstream_404": false,
+        "upstream_uri": "https://archive.apache.org/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plume.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 79047231,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plus.tar.gz",
+        "path": "dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plus.tar.gz",
+        "sha256": "57939efc1017d0c215c337e010a6df5013d159e1fc955443a4da687e93c9d0c2",
+        "upstream_404": false,
+        "upstream_uri": "https://archive.apache.org/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-plus.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 63864627,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-webprofile.tar.gz",
+        "path": "dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-webprofile.tar.gz",
+        "sha256": "b1143cbf3647160e88ba925bf0de5668d089d96e4f563bf3eeba2a33daf005ec",
+        "upstream_404": false,
+        "upstream_uri": "https://archive.apache.org/dist/tomee/tomee-10.2.0/apache-tomee-10.2.0-webprofile.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 23270180,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v18.20.7/node-v18.20.7-linux-arm64.tar.xz",
+        "path": "dist/v18.20.7/node-v18.20.7-linux-arm64.tar.xz",
+        "sha256": "c788ad58ded0426a7fca9f3a7e005f57c14a348ebdb3a2977e19ef7b0c143439",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v18.20.7/node-v18.20.7-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 23271188,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v18.20.8/node-v18.20.8-linux-arm64.tar.xz",
+        "path": "dist/v18.20.8/node-v18.20.8-linux-arm64.tar.xz",
+        "sha256": "224e569dbe7b0ea4628ce383d9d482494b57ee040566583f1c54072c86d1116b",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v18.20.8/node-v18.20.8-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 25276024,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v20.20.1/node-v20.20.1-linux-arm64.tar.xz",
+        "path": "dist/v20.20.1/node-v20.20.1-linux-arm64.tar.xz",
+        "sha256": "f9a7b07fafd1adaf2c375af2ede31f462395377a8a6c9427d32793a68135e774",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v20.20.1/node-v20.20.1-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 25271160,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v20.20.2/node-v20.20.2-linux-arm64.tar.xz",
+        "path": "dist/v20.20.2/node-v20.20.2-linux-arm64.tar.xz",
+        "sha256": "73093db209e4e9e09dd7d15a47aeaab1b74833830df03efa5f942a1122c5fa71",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v20.20.2/node-v20.20.2-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 30201396,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v22.23.4/node-v22.23.4-linux-arm64.tar.xz",
+        "path": "dist/v22.23.4/node-v22.23.4-linux-arm64.tar.xz",
+        "sha256": "6287aa46b6c375d816e63ae66d024fbbfd70404825aabdfdf898a970871d2f4b",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v22.23.4/node-v22.23.4-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 30222232,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v22.23.5/node-v22.23.5-linux-arm64.tar.xz",
+        "path": "dist/v22.23.5/node-v22.23.5-linux-arm64.tar.xz",
+        "sha256": "2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 30968168,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v24.22.2/node-v24.22.2-linux-arm64.tar.xz",
+        "path": "dist/v24.22.2/node-v24.22.2-linux-arm64.tar.xz",
+        "sha256": "eb187837a2230d4047161ac0be008584e16b46f726e9c9490ee35dc6b17d9ba8",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v24.22.2/node-v24.22.2-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 30991864,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.xz",
+        "path": "dist/v24.22.3/node-v24.22.3-linux-arm64.tar.xz",
+        "sha256": "6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 31143308,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v24.23.0/node-v24.23.0-linux-arm64.tar.xz",
+        "path": "dist/v24.23.0/node-v24.23.0-linux-arm64.tar.xz",
+        "sha256": "2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 33049732,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.xz",
+        "path": "dist/v26.13.0/node-v26.13.0-linux-arm64.tar.xz",
+        "sha256": "406fe3fbde1c054adff8b297c16fdb5af6659db327c1ac8acd46b56ef1af9a92",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 33053848,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v26.13.1/node-v26.13.1-linux-arm64.tar.xz",
+        "path": "dist/v26.13.1/node-v26.13.1-linux-arm64.tar.xz",
+        "sha256": "89e1853138db51e8b82d3e98ba9c0d3f2956a28e5e55ea1b7e12d25aae92d5dd",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 33346980,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.xz",
+        "path": "dist/v26.14.0/node-v26.14.0-linux-arm64.tar.xz",
+        "sha256": "99064162db575e6a4cf77a6c34ea278b41d535808078766ec6ebd833915e872b",
+        "upstream_404": false,
+        "upstream_uri": "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 151620138,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/distributions/gradle-9.8.2-bin.zip",
+        "path": "distributions/gradle-9.8.2-bin.zip",
+        "sha256": "21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607",
+        "upstream_404": false,
+        "upstream_uri": "https://downloads.gradle.org/distributions/gradle-9.8.2-bin.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 63827526,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dl/go1.26.10.linux-arm64.tar.gz",
+        "path": "dl/go1.26.10.linux-arm64.tar.gz",
+        "sha256": "3f4227ce7b206a513e794f1393adb473a07b46e94d18bd15d1c684bbb7319797",
+        "upstream_404": false,
+        "upstream_uri": "https://go.dev/dl/go1.26.10.linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 63895190,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dl/go1.26.11.linux-arm64.tar.gz",
+        "path": "dl/go1.26.11.linux-arm64.tar.gz",
+        "sha256": "6c2f29b458b5add0835f18b776f69c8881a6d88428f1484a6da55755e620757e",
+        "upstream_404": false,
+        "upstream_uri": "https://go.dev/dl/go1.26.11.linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 67076044,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dl/go1.27.3.linux-arm64.tar.gz",
+        "path": "dl/go1.27.3.linux-arm64.tar.gz",
+        "sha256": "a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49",
+        "upstream_404": false,
+        "upstream_uri": "https://go.dev/dl/go1.27.3.linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 67129258,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dl/go1.27.4.linux-arm64.tar.gz",
+        "path": "dl/go1.27.4.linux-arm64.tar.gz",
+        "sha256": "3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92",
+        "upstream_404": false,
+        "upstream_uri": "https://go.dev/dl/go1.27.4.linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 235410674,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-arm64.tar.gz",
+        "path": "dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-arm64.tar.gz",
+        "sha256": "dcc820a4277ab6bb3f648c609d86f2a7912ba9a3d166545e7b95dff419c12f0f",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 212282533,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-arm64.tar.gz",
+        "path": "dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-arm64.tar.gz",
+        "sha256": "37fc9f2c95e02162d11dd5c9994c9bb2a12c5317b1a1a129ee5968205cc94285",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 213649458,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/Sdk/9.0.321/dotnet-sdk-9.0.321-linux-arm64.tar.gz",
+        "path": "dotnet/Sdk/9.0.321/dotnet-sdk-9.0.321-linux-arm64.tar.gz",
+        "sha256": "e24ce106c1b72993be5800364852740af75ef85556b0cf5755e71ebb3f39223f",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/Sdk/9.0.321/dotnet-sdk-9.0.321-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 46643881,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/aspnetcore/Runtime/10.0.14/aspnetcore-runtime-10.0.14-linux-arm64.tar.gz",
+        "path": "dotnet/aspnetcore/Runtime/10.0.14/aspnetcore-runtime-10.0.14-linux-arm64.tar.gz",
+        "sha256": "3db4feb46bef41a39eea7cd7bd3f5e3e64039be978558dde4ce7f132f7745ebe",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.14/aspnetcore-runtime-10.0.14-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 46684339,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/aspnetcore/Runtime/10.0.15/aspnetcore-runtime-10.0.15-linux-arm64.tar.gz",
+        "path": "dotnet/aspnetcore/Runtime/10.0.15/aspnetcore-runtime-10.0.15-linux-arm64.tar.gz",
+        "sha256": "ea7a65aa1c33efd3375564ac03bae3c413e9817252adc89d11978fd8509520ea",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.15/aspnetcore-runtime-10.0.15-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 40390434,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/aspnetcore/Runtime/8.0.33/aspnetcore-runtime-8.0.33-linux-arm64.tar.gz",
+        "path": "dotnet/aspnetcore/Runtime/8.0.33/aspnetcore-runtime-8.0.33-linux-arm64.tar.gz",
+        "sha256": "ffe72be37ef4cc1fca2dcb352ec7764f31e80e9db269d7ef2765cf858a6bcbce",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/8.0.33/aspnetcore-runtime-8.0.33-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 40410798,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/aspnetcore/Runtime/8.0.34/aspnetcore-runtime-8.0.34-linux-arm64.tar.gz",
+        "path": "dotnet/aspnetcore/Runtime/8.0.34/aspnetcore-runtime-8.0.34-linux-arm64.tar.gz",
+        "sha256": "c73f0f697cad06688ad38c6edc892112bd4f7e7049b2c084610f36a73e8cb0df",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/8.0.34/aspnetcore-runtime-8.0.34-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 42487848,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/aspnetcore/Runtime/9.0.22/aspnetcore-runtime-9.0.22-linux-arm64.tar.gz",
+        "path": "dotnet/aspnetcore/Runtime/9.0.22/aspnetcore-runtime-9.0.22-linux-arm64.tar.gz",
+        "sha256": "44d498606b4d97d6f24c34889e6f85da48b180aa3ebb807d795e1ddf0d306077",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/9.0.22/aspnetcore-runtime-9.0.22-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 42515018,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/dotnet/aspnetcore/Runtime/9.0.23/aspnetcore-runtime-9.0.23-linux-arm64.tar.gz",
+        "path": "dotnet/aspnetcore/Runtime/9.0.23/aspnetcore-runtime-9.0.23-linux-arm64.tar.gz",
+        "sha256": "39d0f6bd1c0b316233a3096d8989b506b40ca62052d098e7f0cb4bfad84fe545",
+        "upstream_404": false,
+        "upstream_uri": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/9.0.23/aspnetcore-runtime-9.0.23-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 70368043,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/download/pr/c94b5ca1-bd33-4a0c-bfb4-9c9a44ef97d1/vsdbg-18-7-10521-2-linux-arm64.tar.gz",
+        "path": "download/pr/c94b5ca1-bd33-4a0c-bfb4-9c9a44ef97d1/vsdbg-18-7-10521-2-linux-arm64.tar.gz",
+        "sha256": "a30fc9926d62ee1fe04c7ccb103102d006ce5884babe3249f51eb77492770177",
+        "upstream_404": false,
+        "upstream_uri": "https://download.visualstudio.microsoft.com/download/pr/c94b5ca1-bd33-4a0c-bfb4-9c9a44ef97d1/vsdbg-18-7-10521-2-linux-arm64.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 25951184,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.10.21/Python-3.10.21.tgz",
+        "path": "ftp/python/3.10.21/Python-3.10.21.tgz",
+        "sha256": "f276987f06270ae6c1fb4da620bd105edf78c31368c2f7e85e6c1d51c560b04b",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.10.21/Python-3.10.21.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 25970247,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.10.22/Python-3.10.22.tgz",
+        "path": "ftp/python/3.10.22/Python-3.10.22.tgz",
+        "sha256": "9448b34d16f8e3db0964ac3ed9fb283197747543c2c021f283ffd2c8b7287357",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.10.22/Python-3.10.22.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 26607139,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.11.17/Python-3.11.17.tgz",
+        "path": "ftp/python/3.11.17/Python-3.11.17.tgz",
+        "sha256": "53cdee63ac4bf12387b7b33a53d3b1f8f4941cad73807a7b4fe91bb001ef004a",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.11.17/Python-3.11.17.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 26617062,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.11.18/Python-3.11.18.tgz",
+        "path": "ftp/python/3.11.18/Python-3.11.18.tgz",
+        "sha256": "5f62711b12470fd435f83f1451c1b1ef4a179aebc715c716874b0967567d814e",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.11.18/Python-3.11.18.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 27303440,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.12.15/Python-3.12.15.tgz",
+        "path": "ftp/python/3.12.15/Python-3.12.15.tgz",
+        "sha256": "de1a241a519e0a3374fea98988d0b52c886743f9d953f23be8269cc7b59c5fab",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 27310261,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.12.16/Python-3.12.16.tgz",
+        "path": "ftp/python/3.12.16/Python-3.12.16.tgz",
+        "sha256": "710c3e75dac8b2f258d9cd0f76e5c4c2e9175fac9e249c98901552f7cf33b7dd",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 30201125,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.13.17/Python-3.13.17.tgz",
+        "path": "ftp/python/3.13.17/Python-3.13.17.tgz",
+        "sha256": "9cb057caa588f122577a5054a22531cd9c23ab6706f1a19bc95a55380a895177",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.13.17/Python-3.13.17.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 30215821,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.13.18/Python-3.13.18.tgz",
+        "path": "ftp/python/3.13.18/Python-3.13.18.tgz",
+        "sha256": "99dbc847fb6a3fb26358370fb4c591215864116ebb584f2b89ab0b74c51dfa2a",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 31671453,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.14.10/Python-3.14.10.tgz",
+        "path": "ftp/python/3.14.10/Python-3.14.10.tgz",
+        "sha256": "9e4996c19ae5a3df31f10c37723661f71d3455d73bd005f79df7098e5cc13192",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.14.10/Python-3.14.10.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 31587333,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/ftp/python/3.14.9/Python-3.14.9.tgz",
+        "path": "ftp/python/3.14.9/Python-3.14.9.tgz",
+        "sha256": "8b47e85ee67e93945e93620a051a8f44bfc1e9735ed67075d166f4a74b7a060b",
+        "upstream_404": false,
+        "upstream_uri": "https://www.python.org/ftp/python/3.14.9/Python-3.14.9.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 17240498,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/icu/icu_79.1_linux_arm64_noble_dc6dd9c0.tgz",
+        "path": "icu/icu_79.1_linux_arm64_noble_dc6dd9c0.tgz",
+        "sha256": "dc6dd9c0bf0def78d29a3dfc63e5695f669acc1d73998f0695611598093e9456",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/icu/icu_79.1_linux_arm64_noble_dc6dd9c0.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 35562,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/jattach/jattach/releases/download/v2.2/jattach-linux-arm64.tgz",
+        "path": "jattach/jattach/releases/download/v2.2/jattach-linux-arm64.tgz",
+        "sha256": "288ae5ed87ee7fe0e608c06db5a23a096a6217c9878ede53c4e33710bdcaab51",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/jattach/jattach/releases/download/v2.2/jattach-linux-arm64.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 546456,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/krallin/tini/releases/download/v0.19.0/tini-static-arm64",
+        "path": "krallin/tini/releases/download/v0.19.0/tini-static-arm64",
+        "sha256": "eae1d3aa50c48fb23b8cbdf4e369d0910dfc538566bfd09df89a774aa84a48b9",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/krallin/tini/releases/download/v0.19.0/tini-static-arm64",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 35409263,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/com/datadoghq/dd-java-agent/1.67.1/dd-java-agent-1.67.1.jar",
+        "path": "maven2/com/datadoghq/dd-java-agent/1.67.1/dd-java-agent-1.67.1.jar",
+        "sha256": "beb620dc2e4783fd328a1ae23f8fd4fcb757ac23e5bb05efb04c6aa3e51a5e43",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/com/datadoghq/dd-java-agent/1.67.1/dd-java-agent-1.67.1.jar",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 144347302,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/com/ibm/websphere/appserver/runtime/wlp-jakartaee11/26.0.0.11/wlp-jakartaee11-26.0.0.11.zip",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-jakartaee11/26.0.0.11/wlp-jakartaee11-26.0.0.11.zip",
+        "sha256": "e11522f2af7f0ce8451fa9aa23e3ac91974694a101303544e758489c47a742e5",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-jakartaee11/26.0.0.11/wlp-jakartaee11-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 140336381,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/com/ibm/websphere/appserver/runtime/wlp-javaee7/26.0.0.11/wlp-javaee7-26.0.0.11.zip",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-javaee7/26.0.0.11/wlp-javaee7-26.0.0.11.zip",
+        "sha256": "150b07a40309fd9ba66706ccbca8293f75ae970ac2aaf169aac00a0021fe2a14",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-javaee7/26.0.0.11/wlp-javaee7-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 158441621,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/com/ibm/websphere/appserver/runtime/wlp-javaee8/26.0.0.11/wlp-javaee8-26.0.0.11.zip",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-javaee8/26.0.0.11/wlp-javaee8-26.0.0.11.zip",
+        "sha256": "71ac6dbdb7fc56c4280bb9b5defdb0419d2ebc20ccc1df5f65d39b2ead57100d",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-javaee8/26.0.0.11/wlp-javaee8-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 17878946,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/com/ibm/websphere/appserver/runtime/wlp-kernel/26.0.0.11/wlp-kernel-26.0.0.11.zip",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-kernel/26.0.0.11/wlp-kernel-26.0.0.11.zip",
+        "sha256": "5c201414ace12f79ae5bf8ade2ba3dc1d4f213d4b4a34d3ee854c6917729e595",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-kernel/26.0.0.11/wlp-kernel-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 116860152,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile11/26.0.0.11/wlp-webProfile11-26.0.0.11.zip",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile11/26.0.0.11/wlp-webProfile11-26.0.0.11.zip",
+        "sha256": "c42caab46586fbf0d92612476d5c6d637b142d38366fa111f7d5001cf10a73a0",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile11/26.0.0.11/wlp-webProfile11-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 115097718,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile7/26.0.0.11/wlp-webProfile7-26.0.0.11.zip",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile7/26.0.0.11/wlp-webProfile7-26.0.0.11.zip",
+        "sha256": "bf3e14e19a930e08be11bff88c2b40da124548a32ab1ff1309306aaa99dc228d",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile7/26.0.0.11/wlp-webProfile7-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 125161813,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile8/26.0.0.11/wlp-webProfile8-26.0.0.11.zip",
+        "path": "maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile8/26.0.0.11/wlp-webProfile8-26.0.0.11.zip",
+        "sha256": "0efc2b033eece976d39bba3c5074249fd6cce09157513e83f74741c70dc4883d",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/com/ibm/websphere/appserver/runtime/wlp-webProfile8/26.0.0.11/wlp-webProfile8-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 137591085,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/io/openliberty/openliberty-jakartaee11/26.0.0.11/openliberty-jakartaee11-26.0.0.11.zip",
+        "path": "maven2/io/openliberty/openliberty-jakartaee11/26.0.0.11/openliberty-jakartaee11-26.0.0.11.zip",
+        "sha256": "7088d9ea4e2a6e0f54dec6f4c9c43df9de4f449ae0cb07914885510204683bbc",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-jakartaee11/26.0.0.11/openliberty-jakartaee11-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 148994952,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/io/openliberty/openliberty-javaee8/26.0.0.11/openliberty-javaee8-26.0.0.11.zip",
+        "path": "maven2/io/openliberty/openliberty-javaee8/26.0.0.11/openliberty-javaee8-26.0.0.11.zip",
+        "sha256": "b72def3e8ca202296ed9e4ba07e46e82c1c24d9a620128b150ff1fd594fc1342",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-javaee8/26.0.0.11/openliberty-javaee8-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 15362457,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/io/openliberty/openliberty-kernel/26.0.0.11/openliberty-kernel-26.0.0.11.zip",
+        "path": "maven2/io/openliberty/openliberty-kernel/26.0.0.11/openliberty-kernel-26.0.0.11.zip",
+        "sha256": "dd2c811e970f2f184ef3ce33b53609a539d3d7edf3378da27c91148f0285e3ec",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-kernel/26.0.0.11/openliberty-kernel-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 70535480,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/io/openliberty/openliberty-microProfile4/26.0.0.11/openliberty-microProfile4-26.0.0.11.zip",
+        "path": "maven2/io/openliberty/openliberty-microProfile4/26.0.0.11/openliberty-microProfile4-26.0.0.11.zip",
+        "sha256": "f1d54dd050f6234be59f36690558da230ac1e46733456dbc138e731faad401ab",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-microProfile4/26.0.0.11/openliberty-microProfile4-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 65893206,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/io/openliberty/openliberty-microProfile7/26.0.0.11/openliberty-microProfile7-26.0.0.11.zip",
+        "path": "maven2/io/openliberty/openliberty-microProfile7/26.0.0.11/openliberty-microProfile7-26.0.0.11.zip",
+        "sha256": "5892bdaf6e0eaadb9d2f0ef4ee7260ede1906618ae761ac54132bbe5ee85010b",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-microProfile7/26.0.0.11/openliberty-microProfile7-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 375751344,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/io/openliberty/openliberty-runtime/26.0.0.11/openliberty-runtime-26.0.0.11.zip",
+        "path": "maven2/io/openliberty/openliberty-runtime/26.0.0.11/openliberty-runtime-26.0.0.11.zip",
+        "sha256": "dba6f751e7875646ea103484d84194b6ace2dc66d01feb15db1a48aa66887766",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-runtime/26.0.0.11/openliberty-runtime-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 110142987,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/io/openliberty/openliberty-webProfile11/26.0.0.11/openliberty-webProfile11-26.0.0.11.zip",
+        "path": "maven2/io/openliberty/openliberty-webProfile11/26.0.0.11/openliberty-webProfile11-26.0.0.11.zip",
+        "sha256": "530d1e9180839636b30ff688f41bd357a87713adfe2f32adf23e04109e4b4060",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-webProfile11/26.0.0.11/openliberty-webProfile11-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 117368360,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/io/openliberty/openliberty-webProfile8/26.0.0.11/openliberty-webProfile8-26.0.0.11.zip",
+        "path": "maven2/io/openliberty/openliberty-webProfile8/26.0.0.11/openliberty-webProfile8-26.0.0.11.zip",
+        "sha256": "b362fa27c9abe236a8a47a36818c1a4459dd43bd5d771466dd386af7123a7773",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/io/openliberty/openliberty-webProfile8/26.0.0.11/openliberty-webProfile8-26.0.0.11.zip",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 9979885,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/org/apache/maven/apache-maven/3.10.0/apache-maven-3.10.0-bin.tar.gz",
+        "path": "maven2/org/apache/maven/apache-maven/3.10.0/apache-maven-3.10.0-bin.tar.gz",
+        "sha256": "a46cc51bc74fa23fd267c7a0b9132b146dcf526da60d31aa5174e565632e9e0e",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/3.10.0/apache-maven-3.10.0-bin.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 15513653,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/org/apache/maven/apache-maven/4.0.0-rc-7/apache-maven-4.0.0-rc-7-bin.tar.gz",
+        "path": "maven2/org/apache/maven/apache-maven/4.0.0-rc-7/apache-maven-4.0.0-rc-7-bin.tar.gz",
+        "sha256": "951c63267687d418bb9c06c08e25544328583519919b96617aa722f813b19e6f",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/4.0.0-rc-7/apache-maven-4.0.0-rc-7-bin.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3394,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/org/cloudfoundry/tomcat-access-logging-support/3.4.0.RELEASE/tomcat-access-logging-support-3.4.0.RELEASE.jar",
+        "path": "maven2/org/cloudfoundry/tomcat-access-logging-support/3.4.0.RELEASE/tomcat-access-logging-support-3.4.0.RELEASE.jar",
+        "sha256": "b3452d5ffbf0652e0f44958a5cb306a961906280102e5fa1a15840d2ddb6bcc1",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/org/cloudfoundry/tomcat-access-logging-support/3.4.0.RELEASE/tomcat-access-logging-support-3.4.0.RELEASE.jar",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 5598,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/org/cloudfoundry/tomcat-lifecycle-support/3.4.0.RELEASE/tomcat-lifecycle-support-3.4.0.RELEASE.jar",
+        "path": "maven2/org/cloudfoundry/tomcat-lifecycle-support/3.4.0.RELEASE/tomcat-lifecycle-support-3.4.0.RELEASE.jar",
+        "sha256": "3861d32a91b58302fa936d6f84354e1874f71e59dd97b003efcc992a5a6f3c47",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/org/cloudfoundry/tomcat-lifecycle-support/3.4.0.RELEASE/tomcat-lifecycle-support-3.4.0.RELEASE.jar",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 4429,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/org/cloudfoundry/tomcat-logging-support/3.4.0.RELEASE/tomcat-logging-support-3.4.0.RELEASE.jar",
+        "path": "maven2/org/cloudfoundry/tomcat-logging-support/3.4.0.RELEASE/tomcat-logging-support-3.4.0.RELEASE.jar",
+        "sha256": "07de9efe8dda4c67dec6183ec1d59953abf1372cd71fe276fc4598739bd70667",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/org/cloudfoundry/tomcat-logging-support/3.4.0.RELEASE/tomcat-logging-support-3.4.0.RELEASE.jar",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 74939,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/org/springframework/cloud/spring-cloud-bindings/1.13.0/spring-cloud-bindings-1.13.0.jar",
+        "path": "maven2/org/springframework/cloud/spring-cloud-bindings/1.13.0/spring-cloud-bindings-1.13.0.jar",
+        "sha256": "70a448cd45d1dbc117770f934961cd9577c0c4404d34986824f8f593cae4aada",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/org/springframework/cloud/spring-cloud-bindings/1.13.0/spring-cloud-bindings-1.13.0.jar",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 77441,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/maven2/org/springframework/cloud/spring-cloud-bindings/2.0.4/spring-cloud-bindings-2.0.4.jar",
+        "path": "maven2/org/springframework/cloud/spring-cloud-bindings/2.0.4/spring-cloud-bindings-2.0.4.jar",
+        "sha256": "32e47c2139d6379836910f0d1cc253a019ac282f3aeea12237069f00046279ad",
+        "upstream_404": false,
+        "upstream_uri": "https://repo1.maven.org/maven2/org/springframework/cloud/spring-cloud-bindings/2.0.4/spring-cloud-bindings-2.0.4.jar",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 47680213,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/microsoft/ApplicationInsights-Java/releases/download/3.7.10/applicationinsights-agent-3.7.10.jar",
+        "path": "microsoft/ApplicationInsights-Java/releases/download/3.7.10/applicationinsights-agent-3.7.10.jar",
+        "sha256": "93a70c8f5d364c7e777f6c4d1b235dba91aef8448bd3fa94359f1d7f3e2eb0ec",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/microsoft/ApplicationInsights-Java/releases/download/3.7.10/applicationinsights-agent-3.7.10.jar",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 170013555,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/miniconda/Miniconda3-py310_26.5.3-1-Linux-aarch64.sh",
+        "path": "miniconda/Miniconda3-py310_26.5.3-1-Linux-aarch64.sh",
+        "sha256": "d2988632a30ea71e158874b9c5386d016660908fec38ee58125af7783b1a0bf6",
+        "upstream_404": false,
+        "upstream_uri": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.5.3-1-Linux-aarch64.sh",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 169989523,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/miniconda/Miniconda3-py310_26.7.1-0-Linux-aarch64.sh",
+        "path": "miniconda/Miniconda3-py310_26.7.1-0-Linux-aarch64.sh",
+        "sha256": "caf3e9652f32f40d8755c22678c315f6305c04f68c47ff3e76e625d26f17f59b",
+        "upstream_404": false,
+        "upstream_uri": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.7.1-0-Linux-aarch64.sh",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 186967476,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/miniconda/Miniconda3-py310_26.9.3-0-Linux-aarch64.sh",
+        "path": "miniconda/Miniconda3-py310_26.9.3-0-Linux-aarch64.sh",
+        "sha256": "8394897ad805ac8d4176c12e09cec37016b45c03b3952f025eb208ce9aa7602d",
+        "upstream_404": false,
+        "upstream_uri": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.9.3-0-Linux-aarch64.sh",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 187284156,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/miniconda/Miniconda3-py310_26.9.4-0-Linux-aarch64.sh",
+        "path": "miniconda/Miniconda3-py310_26.9.4-0-Linux-aarch64.sh",
+        "sha256": "fcbe104a99e0dcaee79748bf691b24bf6793daed397ac8eb49c064d57a394c1c",
+        "upstream_404": false,
+        "upstream_uri": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.9.4-0-Linux-aarch64.sh",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 126222708,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/miniconda/Miniconda3-py39_24.1.2-0-Linux-aarch64.sh",
+        "path": "miniconda/Miniconda3-py39_24.1.2-0-Linux-aarch64.sh",
+        "sha256": "b3e7d8ad4a4c9106594b268ab1cd9494ce982eaf7734bb2cd13a47e14e92a43e",
+        "upstream_404": false,
+        "upstream_uri": "https://repo.anaconda.com/miniconda/Miniconda3-py39_24.1.2-0-Linux-aarch64.sh",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3335639,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/nginx/nginx_1.30.6_linux_arm64_noble_1cbf299c.tgz",
+        "path": "nginx/nginx_1.30.6_linux_arm64_noble_1cbf299c.tgz",
+        "sha256": "1cbf299c66c89780a88ef79e574236b98361b5e8d9bbb6c5ccd1799d3af97457",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/nginx/nginx_1.30.6_linux_arm64_noble_1cbf299c.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3337363,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/nginx/nginx_1.30.7_linux_arm64_noble_b3359324.tgz",
+        "path": "nginx/nginx_1.30.7_linux_arm64_noble_b3359324.tgz",
+        "sha256": "b33593242febdf9972eb525ecf3029c046a179157d3aedb2780863fcc507a405",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/nginx/nginx_1.30.7_linux_arm64_noble_b3359324.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3434336,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/nginx/nginx_1.31.8_linux_arm64_noble_0d25f302.tgz",
+        "path": "nginx/nginx_1.31.8_linux_arm64_noble_0d25f302.tgz",
+        "sha256": "0d25f30261d960016b625d0cb50defb243a301eddbdcfa8efccb5a3ac347274b",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/nginx/nginx_1.31.8_linux_arm64_noble_0d25f302.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3440088,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/nginx/nginx_1.31.9_linux_arm64_noble_1f25476a.tgz",
+        "path": "nginx/nginx_1.31.9_linux_arm64_noble_1f25476a.tgz",
+        "sha256": "1f25476a27a9937cccf64612e7fddb1bacd1f3d8331edc9857c8e60745f0f6ae",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/nginx/nginx_1.31.9_linux_arm64_noble_1f25476a.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 1519790,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/08/92/42ed153d5590484fc39a76003262d8e0f102ed8ce5d86c803b23b8d5cc9d/poetry-1.8.5.tar.gz",
+        "path": "packages/08/92/42ed153d5590484fc39a76003262d8e0f102ed8ce5d86c803b23b8d5cc9d/poetry-1.8.5.tar.gz",
+        "sha256": "eb2c88d224f58f36df8f7b36d6c380c07d1001bca28bde620f68fc086e881b70",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/08/92/42ed153d5590484fc39a76003262d8e0f102ed8ce5d86c803b23b8d5cc9d/poetry-1.8.5.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3441978,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/19/28/f790e21769afaaa1f326d9634f9a5c700c4cdb4c468a1707c6db0b350505/poetry-2.2.1.tar.gz",
+        "path": "packages/19/28/f790e21769afaaa1f326d9634f9a5c700c4cdb4c468a1707c6db0b350505/poetry-2.2.1.tar.gz",
+        "sha256": "bef9aa4bb00ce4c10b28b25e7bac724094802d6958190762c45df6c12749b37c",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/19/28/f790e21769afaaa1f326d9634f9a5c700c4cdb4c468a1707c6db0b350505/poetry-2.2.1.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 1519163,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/29/84/dbf6db6ecf3cbb2926c05a0b831bb03559c15b700d9836c8afc9022bcedb/poetry-1.8.4.tar.gz",
+        "path": "packages/29/84/dbf6db6ecf3cbb2926c05a0b831bb03559c15b700d9836c8afc9022bcedb/poetry-1.8.4.tar.gz",
+        "sha256": "5490f8da66d17eecd660e091281f8aaa5554381644540291817c249872c99202",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/29/84/dbf6db6ecf3cbb2926c05a0b831bb03559c15b700d9836c8afc9022bcedb/poetry-1.8.4.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 2846041,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/3c/8b/5467e3301050055d365e602cc6ba574ee4fbc8163aeec213e5a75b3f219b/poetry-2.0.1.tar.gz",
+        "path": "packages/3c/8b/5467e3301050055d365e602cc6ba574ee4fbc8163aeec213e5a75b3f219b/poetry-2.0.1.tar.gz",
+        "sha256": "a2987c3162f6ded6db890701a6fc657d2cfcc702e9421ef4c345211c8bffc5d5",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/3c/8b/5467e3301050055d365e602cc6ba574ee4fbc8163aeec213e5a75b3f219b/poetry-2.0.1.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 5020670,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/41/18/c99aa353425060d09f11636f60795853496b41d9f180e46cdc085430b39f/pipenv-2026.10.6.tar.gz",
+        "path": "packages/41/18/c99aa353425060d09f11636f60795853496b41d9f180e46cdc085430b39f/pipenv-2026.10.6.tar.gz",
+        "sha256": "4dc8cdba8403beef444afc5a5b404c31d413afdcbf2965ca891b52c308ec27d6",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/41/18/c99aa353425060d09f11636f60795853496b41d9f180e46cdc085430b39f/pipenv-2026.10.6.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3435981,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/4e/f3/d7f0fcefd3577d01574bbc43b0e93b00fec529b9dc14f838dc4502670a08/poetry-2.1.4.tar.gz",
+        "path": "packages/4e/f3/d7f0fcefd3577d01574bbc43b0e93b00fec529b9dc14f838dc4502670a08/poetry-2.1.4.tar.gz",
+        "sha256": "bed4af5fc87fb145258ac5b1dae77de2cd7082ec494e3b2f66bca0f477cbfc5c",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/4e/f3/d7f0fcefd3577d01574bbc43b0e93b00fec529b9dc14f838dc4502670a08/poetry-2.1.4.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3441561,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/57/a6/28b83bb81911dc5b2a6a2be4006cceb29b0915b2f62d2e44192e315c2456/poetry-2.2.0.tar.gz",
+        "path": "packages/57/a6/28b83bb81911dc5b2a6a2be4006cceb29b0915b2f62d2e44192e315c2456/poetry-2.2.0.tar.gz",
+        "sha256": "c6bc7e9d2d5aad4f6818cc5eef1f85fcfb7ee49a1aab3b4ff66d0c6874e74769",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/57/a6/28b83bb81911dc5b2a6a2be4006cceb29b0915b2f62d2e44192e315c2456/poetry-2.2.0.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3465814,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/76/7a/e564c8d30bd213a72e900afab302b939e05187a151974c8139b8b6dd1107/poetry-2.3.3.tar.gz",
+        "path": "packages/76/7a/e564c8d30bd213a72e900afab302b939e05187a151974c8139b8b6dd1107/poetry-2.3.3.tar.gz",
+        "sha256": "fbffbca25cec43218779b60a1f754916d2f3d54f9642d66cf12729646c36edb7",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/76/7a/e564c8d30bd213a72e900afab302b939e05187a151974c8139b8b6dd1107/poetry-2.3.3.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 5103968,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/b6/5f/cf9ac85032829b81e454611e0488be17700157f8a3a26edcb24e57d88eae/pipenv-2026.11.0.tar.gz",
+        "path": "packages/b6/5f/cf9ac85032829b81e454611e0488be17700157f8a3a26edcb24e57d88eae/pipenv-2026.11.0.tar.gz",
+        "sha256": "87ae9e8315c8e1898d393b9eb21b4a799b2354c26e9aa81c4a1258cd2fd45f92",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/b6/5f/cf9ac85032829b81e454611e0488be17700157f8a3a26edcb24e57d88eae/pipenv-2026.11.0.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 1483927,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/bb/cf/cfdd5ab997bdb51a29c5f1d1925c409c58d5e504062c105dc0d82ec9e7c5/poetry-1.7.1.tar.gz",
+        "path": "packages/bb/cf/cfdd5ab997bdb51a29c5f1d1925c409c58d5e504062c105dc0d82ec9e7c5/poetry-1.7.1.tar.gz",
+        "sha256": "b348a70e7d67ad9c0bd3d0ea255bc6df84c24cf4b16f8d104adb30b425d6ff32",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/bb/cf/cfdd5ab997bdb51a29c5f1d1925c409c58d5e504062c105dc0d82ec9e7c5/poetry-1.7.1.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 1482460,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/c5/ff/d37625b6d2fe7f3b5a784da4684b011cc56b599f4d9aa249dac7e96b271a/poetry-1.7.0.tar.gz",
+        "path": "packages/c5/ff/d37625b6d2fe7f3b5a784da4684b011cc56b599f4d9aa249dac7e96b271a/poetry-1.7.0.tar.gz",
+        "sha256": "796e2866f35cb57af36280a890f5a5b3f9ef1a2dcf780b945b02be2e82895391",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/c5/ff/d37625b6d2fe7f3b5a784da4684b011cc56b599f4d9aa249dac7e96b271a/poetry-1.7.0.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 2844621,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/d4/ff/02f870cb68af7cf46a112c804920fbeea36b25d538e309e0ffc51238ed0b/poetry-2.0.0.tar.gz",
+        "path": "packages/d4/ff/02f870cb68af7cf46a112c804920fbeea36b25d538e309e0ffc51238ed0b/poetry-2.0.0.tar.gz",
+        "sha256": "9416b1e3657ed02cda9599ae73b604bd68f187adaa2d8d1bcc804dacfa9bcd1f",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/d4/ff/02f870cb68af7cf46a112c804920fbeea36b25d538e309e0ffc51238ed0b/poetry-2.0.0.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3467967,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/d7/11/34c5b78fd2074f2a62dc76370d6a40cf91f26af9220a5e6725dba9db62b6/poetry-2.3.4.tar.gz",
+        "path": "packages/d7/11/34c5b78fd2074f2a62dc76370d6a40cf91f26af9220a5e6725dba9db62b6/poetry-2.3.4.tar.gz",
+        "sha256": "b293572d366569360c79d7caa6980c9b404d2b89530ed451a5b4570d248de3af",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/d7/11/34c5b78fd2074f2a62dc76370d6a40cf91f26af9220a5e6725dba9db62b6/poetry-2.3.4.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 3435640,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/packages/db/12/1c8d8b2c6017a33a9c9c708c6d2bb883af7f447520a466dc21d2c74ecfe1/poetry-2.1.3.tar.gz",
+        "path": "packages/db/12/1c8d8b2c6017a33a9c9c708c6d2bb883af7f447520a466dc21d2c74ecfe1/poetry-2.1.3.tar.gz",
+        "sha256": "f2c9bd6790b19475976d88ea4553bcc3533c0dc73f740edc4fffe9e2add50594",
+        "upstream_404": false,
+        "upstream_uri": "https://files.pythonhosted.org/packages/db/12/1c8d8b2c6017a33a9c9c708c6d2bb883af7f447520a466dc21d2c74ecfe1/poetry-2.1.3.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 5396834,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/pip/pip_26.2.2_noarch_001c8d1d.tgz",
+        "path": "pip/pip_26.2.2_noarch_001c8d1d.tgz",
+        "sha256": "001c8d1d4d35952cc0345538d1d2e4b53f33cfc2cacf27938e3ecb3629451a00",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/pip/pip_26.2.2_noarch_001c8d1d.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 5400368,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/pip/pip_26.2.2_noarch_6a50d3e2.tgz",
+        "path": "pip/pip_26.2.2_noarch_6a50d3e2.tgz",
+        "sha256": "6a50d3e27d7fc89e25bd2a3032b158f274ce820511b172af0f406992d14bb888",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/pip/pip_26.2.2_noarch_6a50d3e2.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 5552141,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/pip/pip_26.3.0_noarch_448466b9.tgz",
+        "path": "pip/pip_26.3.0_noarch_448466b9.tgz",
+        "sha256": "448466b9f1d3ba8e2351f4b79ed9a111dff09467e3b9adac009cb2c5e8012d7a",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/pip/pip_26.3.0_noarch_448466b9.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 5552131,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/pixi/pip_26.3.0_noarch_61e88d7d.tgz",
+        "path": "pixi/pip_26.3.0_noarch_61e88d7d.tgz",
+        "sha256": "61e88d7d9e819499cc7ace84c7b5febe90259cbfd89fec561f6155f389b71fd1",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/pixi/pip_26.3.0_noarch_61e88d7d.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 4895615,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/pnpm/-/pnpm-10.34.9.tgz",
+        "path": "pnpm/-/pnpm-10.34.9.tgz",
+        "sha256": "7e8a946108e7baab119e51d27c24d6178b46545422643dbc91e34e2f1ee32e0f",
+        "upstream_404": false,
+        "upstream_uri": "https://registry.npmjs.org/pnpm/-/pnpm-10.34.9.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 35840846,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/prefix-dev/pixi/releases/download/v0.84.1/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "path": "prefix-dev/pixi/releases/download/v0.84.1/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "0595613aedd95f84f90a55ba4b51fc1e4b86afb4eaa3e34ca3f3454d8f22c2e6",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/prefix-dev/pixi/releases/download/v0.84.1/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 35891547,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/prefix-dev/pixi/releases/download/v0.84.2/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "path": "prefix-dev/pixi/releases/download/v0.84.2/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-aarch64-unknown-linux-musl.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 55818845,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.10.21_linux_arm64_noble_9a0355a0.tgz",
+        "path": "python/python_3.10.21_linux_arm64_noble_9a0355a0.tgz",
+        "sha256": "9a0355a027aacc4d60b9bf9bf0d7e623213c4fde0a127255e8f6be6318228fc7",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.10.21_linux_arm64_noble_9a0355a0.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 55875455,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.10.22_linux_arm64_noble_3de44c5b.tgz",
+        "path": "python/python_3.10.22_linux_arm64_noble_3de44c5b.tgz",
+        "sha256": "3de44c5bb33c91cd7a351cba5ea6b900e2540354a241d279f3f5924c48a304e0",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.10.22_linux_arm64_noble_3de44c5b.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 80979781,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.11.17_linux_arm64_noble_54964f8d.tgz",
+        "path": "python/python_3.11.17_linux_arm64_noble_54964f8d.tgz",
+        "sha256": "54964f8da7f30d428cc6e2a05d9d99fb2b3539a3766560f2bae5da9980972955",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.11.17_linux_arm64_noble_54964f8d.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 81154101,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.11.18_linux_arm64_noble_c4c47bc2.tgz",
+        "path": "python/python_3.11.18_linux_arm64_noble_c4c47bc2.tgz",
+        "sha256": "c4c47bc202dd62f0a665b85e6de43b6f3a4815c2d6d966037741312aa406f51a",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.11.18_linux_arm64_noble_c4c47bc2.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 83805793,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.12.15_linux_arm64_noble_1607b2f3.tgz",
+        "path": "python/python_3.12.15_linux_arm64_noble_1607b2f3.tgz",
+        "sha256": "1607b2f34c13c430b6bc623a999ac6feab200df1a0cf721b3e8467e68c7b544b",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.12.15_linux_arm64_noble_1607b2f3.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 83979730,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.12.16_linux_arm64_noble_5eddcbf7.tgz",
+        "path": "python/python_3.12.16_linux_arm64_noble_5eddcbf7.tgz",
+        "sha256": "5eddcbf74e1238afb047f230e35ccb4509303334f21713d5332e074365c8924a",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.12.16_linux_arm64_noble_5eddcbf7.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 89445566,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.13.17_linux_arm64_noble_26983688.tgz",
+        "path": "python/python_3.13.17_linux_arm64_noble_26983688.tgz",
+        "sha256": "26983688076d3cf66000e6fd230693572a68f38e947000c882eb2578a95d1959",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.13.17_linux_arm64_noble_26983688.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 89489565,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.13.18_linux_arm64_noble_82fd6984.tgz",
+        "path": "python/python_3.13.18_linux_arm64_noble_82fd6984.tgz",
+        "sha256": "82fd6984e2a7a6a80cc08a1ef85ba4a2b77810d56aa82598ec0788cb62224a06",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.13.18_linux_arm64_noble_82fd6984.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 96274755,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.14.10_linux_arm64_noble_23987da8.tgz",
+        "path": "python/python_3.14.10_linux_arm64_noble_23987da8.tgz",
+        "sha256": "23987da8b80e6afd878f6acf48d14e61836085262303395443f3ca5ef70a0425",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.14.10_linux_arm64_noble_23987da8.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 95980918,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/python/python_3.14.9_linux_arm64_noble_0c686fcd.tgz",
+        "path": "python/python_3.14.9_linux_arm64_noble_0c686fcd.tgz",
+        "sha256": "0c686fcd20d8668ffc7b3e2ae446a250338c105cf3eaa9eeed8d327c69c2f74c",
+        "upstream_404": false,
+        "upstream_uri": "https://artifacts.paketo.io/python/python_3.14.9_linux_arm64_noble_0c686fcd.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 56518365,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/sbt/sbt/releases/download/v1.13.1/sbt-1.13.1.tgz",
+        "path": "sbt/sbt/releases/download/v1.13.1/sbt-1.13.1.tgz",
+        "sha256": "4a20e36c1642b6d5be34ef641d2ed6c8c0d464e6145283730d5566716e4083be",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/sbt/sbt/releases/download/v1.13.1/sbt-1.13.1.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 56524873,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/sbt/sbt/releases/download/v2.0.12/sbt-2.0.12.tgz",
+        "path": "sbt/sbt/releases/download/v2.0.12/sbt-2.0.12.tgz",
+        "sha256": "a797e1d940260c9d6e8a0a434ff8fc3247c1b711d2cf302bae62ae243293fe55",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/sbt/sbt/releases/download/v2.0.12/sbt-2.0.12.tgz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 14102,
+        "cache_404": false,
+        "cache_hit": true,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/technomancy/leiningen/2.13.0/bin/lein",
+        "path": "technomancy/leiningen/2.13.0/bin/lein",
+        "sha256": "61cf3a0786748238bc7d78e24b77a875d8c4c0704c3bc11f7180e979b46bcc2c",
+        "upstream_404": false,
+        "upstream_uri": "https://raw.githubusercontent.com/technomancy/leiningen/2.13.0/bin/lein",
+        "verified": true
+      },
+      {
+        "archive_uri": "https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.60/bin/apache-tomcat-10.1.60.tar.gz",
+        "bytes": 14435753,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomcat/tomcat-10/v10.1.60/bin/apache-tomcat-10.1.60.tar.gz",
+        "path": "tomcat/tomcat-10/v10.1.60/bin/apache-tomcat-10.1.60.tar.gz",
+        "sha256": "ba8998cb41b3695f3c2d47224c70f44035e9c6385652fdafdb64ac31c354efbd",
+        "upstream_404": true,
+        "upstream_uri": "https://downloads.apache.org/tomcat/tomcat-10/v10.1.60/bin/apache-tomcat-10.1.60.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 14488199,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomcat/tomcat-10/v10.1.61/bin/apache-tomcat-10.1.61.tar.gz",
+        "path": "tomcat/tomcat-10/v10.1.61/bin/apache-tomcat-10.1.61.tar.gz",
+        "sha256": "a9341c2ed0639896eb0760320c42430a303bef917f83ff3e6f16046f3ae2af79",
+        "upstream_404": false,
+        "upstream_uri": "https://downloads.apache.org/tomcat/tomcat-10/v10.1.61/bin/apache-tomcat-10.1.61.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": "https://archive.apache.org/dist/tomcat/tomcat-11/v11.0.26/bin/apache-tomcat-11.0.26.tar.gz",
+        "bytes": 14482233,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomcat/tomcat-11/v11.0.26/bin/apache-tomcat-11.0.26.tar.gz",
+        "path": "tomcat/tomcat-11/v11.0.26/bin/apache-tomcat-11.0.26.tar.gz",
+        "sha256": "6b6ac79c15707d1d2bf54c698b1a19c046c21a56fc8ddf82a0845cc54df68324",
+        "upstream_404": true,
+        "upstream_uri": "https://downloads.apache.org/tomcat/tomcat-11/v11.0.26/bin/apache-tomcat-11.0.26.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": "https://archive.apache.org/dist/tomcat/tomcat-11/v11.0.27/bin/apache-tomcat-11.0.27.tar.gz",
+        "bytes": 14545574,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomcat/tomcat-11/v11.0.27/bin/apache-tomcat-11.0.27.tar.gz",
+        "path": "tomcat/tomcat-11/v11.0.27/bin/apache-tomcat-11.0.27.tar.gz",
+        "sha256": "6eafcfd623de7582857027872421495d6a464a1537168d0758a1991ce7a54367",
+        "upstream_404": true,
+        "upstream_uri": "https://downloads.apache.org/tomcat/tomcat-11/v11.0.27/bin/apache-tomcat-11.0.27.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": "https://archive.apache.org/dist/tomcat/tomcat-9/v9.0.122/bin/apache-tomcat-9.0.122.tar.gz",
+        "bytes": 13198582,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomcat/tomcat-9/v9.0.122/bin/apache-tomcat-9.0.122.tar.gz",
+        "path": "tomcat/tomcat-9/v9.0.122/bin/apache-tomcat-9.0.122.tar.gz",
+        "sha256": "d8ec7e512e1450d23bceb14e93ac647ad20524ae8457a6eef529c077f8829890",
+        "upstream_404": true,
+        "upstream_uri": "https://downloads.apache.org/tomcat/tomcat-9/v9.0.122/bin/apache-tomcat-9.0.122.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 13233352,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomcat/tomcat-9/v9.0.123/bin/apache-tomcat-9.0.123.tar.gz",
+        "path": "tomcat/tomcat-9/v9.0.123/bin/apache-tomcat-9.0.123.tar.gz",
+        "sha256": "fc780a68520ff3af3f20f972bc03a39384c766ed686dd68593fa06d098eda437",
+        "upstream_404": false,
+        "upstream_uri": "https://downloads.apache.org/tomcat/tomcat-9/v9.0.123/bin/apache-tomcat-9.0.123.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 72289791,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomee/tomee-10.3.0/apache-tomee-10.3.0-microprofile.tar.gz",
+        "path": "tomee/tomee-10.3.0/apache-tomee-10.3.0-microprofile.tar.gz",
+        "sha256": "2a15d6d4bb7462f134d15201c54405b78c5ad1cee91f050bbf719aeaebe07ac5",
+        "upstream_404": false,
+        "upstream_uri": "https://downloads.apache.org/tomee/tomee-10.3.0/apache-tomee-10.3.0-microprofile.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 84941598,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomee/tomee-10.3.0/apache-tomee-10.3.0-plume.tar.gz",
+        "path": "tomee/tomee-10.3.0/apache-tomee-10.3.0-plume.tar.gz",
+        "sha256": "8aee5cb91fd2f952ceee9d189c9c3930f1838e4f07b1ecc85c1af3a38c66d81d",
+        "upstream_404": false,
+        "upstream_uri": "https://downloads.apache.org/tomee/tomee-10.3.0/apache-tomee-10.3.0-plume.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 76818966,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomee/tomee-10.3.0/apache-tomee-10.3.0-plus.tar.gz",
+        "path": "tomee/tomee-10.3.0/apache-tomee-10.3.0-plus.tar.gz",
+        "sha256": "d9d8295302d2c2ddedec073c4b4b013fecdc502d272a41a9836ba0ed35ded4f7",
+        "upstream_404": false,
+        "upstream_uri": "https://downloads.apache.org/tomee/tomee-10.3.0/apache-tomee-10.3.0-plus.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 61531967,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/tomee/tomee-10.3.0/apache-tomee-10.3.0-webprofile.tar.gz",
+        "path": "tomee/tomee-10.3.0/apache-tomee-10.3.0-webprofile.tar.gz",
+        "sha256": "66735d3ae0c48deb41d44d2c8f3c6c475a929eed9bfc96eaf7b1c89ff8ddef43",
+        "upstream_404": false,
+        "upstream_uri": "https://downloads.apache.org/tomee/tomee-10.3.0/apache-tomee-10.3.0-webprofile.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 668552,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/upx/upx/releases/download/v5.2.0/upx-5.2.0-arm64_linux.tar.xz",
+        "path": "upx/upx/releases/download/v5.2.0/upx-5.2.0-arm64_linux.tar.xz",
+        "sha256": "55d48a61e8ffd17152db871c855376cba7f08e830b37799d0947a16dff8ec36c",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/upx/upx/releases/download/v5.2.0/upx-5.2.0-arm64_linux.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 2595488,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/watchexec/watchexec/releases/download/v2.7.4/watchexec-2.7.4-aarch64-unknown-linux-musl.tar.xz",
+        "path": "watchexec/watchexec/releases/download/v2.7.4/watchexec-2.7.4-aarch64-unknown-linux-musl.tar.xz",
+        "sha256": "8596e3082e7116d4438f71f3e8eb1ad25d39dc4fe8560d2b1240af86e0c56df8",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/watchexec/watchexec/releases/download/v2.7.4/watchexec-2.7.4-aarch64-unknown-linux-musl.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 2608148,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/watchexec/watchexec/releases/download/v2.8.0/watchexec-2.8.0-aarch64-unknown-linux-musl.tar.xz",
+        "path": "watchexec/watchexec/releases/download/v2.8.0/watchexec-2.8.0-aarch64-unknown-linux-musl.tar.xz",
+        "sha256": "3961878b21e3c1729279322f4007dd5bbf0032110fbcb5e7b983946a9ceb3bf6",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/watchexec/watchexec/releases/download/v2.8.0/watchexec-2.8.0-aarch64-unknown-linux-musl.tar.xz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 1244259,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/yarnpkg/yarn/releases/download/v1.22.19/yarn-v1.22.19.tar.gz",
+        "path": "yarnpkg/yarn/releases/download/v1.22.19/yarn-v1.22.19.tar.gz",
+        "sha256": "732620bac8b1690d507274f025f3c6cfdc3627a84d9642e38a07452cc00e0f2e",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/yarnpkg/yarn/releases/download/v1.22.19/yarn-v1.22.19.tar.gz",
+        "verified": true
+      },
+      {
+        "archive_uri": null,
+        "bytes": 1247457,
+        "cache_404": true,
+        "cache_hit": false,
+        "cache_url": "https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies/yarnpkg/yarn/releases/download/v1.22.22/yarn-v1.22.22.tar.gz",
+        "path": "yarnpkg/yarn/releases/download/v1.22.22/yarn-v1.22.22.tar.gz",
+        "sha256": "88268464199d1611fcf73ce9c0a6c4d44c7d5363682720d8506f6508addf36a0",
+        "upstream_404": false,
+        "upstream_uri": "https://github.com/yarnpkg/yarn/releases/download/v1.22.22/yarn-v1.22.22.tar.gz",
+        "verified": true
+      }
+    ],
+    "schema_version": 1,
+    "snapshot": "6d76cd1fd77dcac7",
+    "source_sha": "855448ecffc73d47a2e16964a130894e784cf172",
+    "test_only": true,
+    "upstream_404_fallbacks": 15
+  },
+  "source": {
+    "job": 144551595370,
+    "part_sha256": "17bcf437b66b772895e23fb2986f28a58acd286f52597ca5d69ca57d57f4da58",
+    "proof_sha256": "6bec55252af55f203a3ef97abb3972eefe685170793f510b52d5d6fd59c02dc4",
+    "source_attempt": 1,
+    "source_run": 47189740341,
+    "source_sha": "3f555d968d878d0c52c81a7a4637be1ce349c6f0"
+  }
+}

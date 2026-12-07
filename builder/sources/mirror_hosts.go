@@ -25,8 +25,8 @@ import (
 	"strings"
 	"time"
 
-	refdocker "github.com/containerd/containerd/reference/docker"
 	"github.com/containerd/containerd/remotes/docker"
+	refdocker "github.com/distribution/reference"
 )
 
 // mirrorRegistryHosts wraps a containerd RegistryHosts resolver so docker.io
