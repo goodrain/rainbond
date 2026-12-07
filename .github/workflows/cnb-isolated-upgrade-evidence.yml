@@ -11,56 +11,11 @@ jobs:
   inspect:
     if: github.repository == 'goodrain/rainbond'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: hack/upgrade-validation/package.json
-      - name: Install only the original frozen loader
-        working-directory: hack/upgrade-validation
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Prepare only the same fixed five-helper runner allowlist
-        working-directory: hack/upgrade-validation
-        env:
-          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
-        run: python3 harness/prepare_private.py prepare
-      - name: Inspect runCheck failure contract with synthetic responses only
-        working-directory: hack/upgrade-validation
-        shell: python3 {0}
-        run: |
-          import json, os, re, sys
-          from pathlib import Path
-          sys.path.insert(0,str(Path('../release').resolve()))
-          from private_source_command import protected_call
-          lines=Path('harness/api/components.api.ts').read_text().splitlines()
-          around='\n'.join(lines[110:140])
-          metadata={'fixed_function':'ComponentsApi.runCheck','actual_failure_line':129,
-                    'throw_constructor':re.findall(r'throw new ([A-Za-z]+)',lines[128]),
-                    'response_field_paths':sorted(set(re.findall(r'\b(?:bean|data|response|result|checkData|checkResult)\.[A-Za-z_][A-Za-z0-9_.]*',around))),
-                    'compared_state_literals':sorted(set(re.findall(r"['\"](success|failure|checking|complete|unfinished|finished)['\"]",around))),
-                    'private_source_body_exported':False}
-          Path(os.environ['RUNNER_TEMP'],'runcheck-static-contract.json').write_text(json.dumps(metadata))
-          test=Path('harness/runcheck-probe.spec.mjs');config=Path('harness/runcheck-probe.config.mjs')
-          test.write_text("""import {test} from '@playwright/test';import fs from 'node:fs';import path from 'node:path';import {ComponentsApi}from './api/components.api.ts';
-          test('synthetic runCheck failure contract without network',async()=>{
-            const calls=[];const bean={event_id:'fixture-event',check_uuid:'fixture-check',check_status:'failure',error_infos:[{error_type:'fixture-detection-failure',error_info:'fixture-detail'}],service_info:[]};
-            const api=new Proxy({},{get:(_,method)=>async(...args)=>{calls.push({method:String(method),path:args[0],option_keys:args[1]?Object.keys(args[1]):[],selection_fields:Object.fromEntries(['code_version','version_type','git_branch','check_uuid','event_id'].filter(k=>Object.hasOwn(args[1]?.json??{},k)).map(k=>[k,args[1].json[k]]))});return{bean,data:{bean},code:200};}});
-            let error;try{await new ComponentsApi(api,'fixture-team','fixture-region').runCheck('fixture-alias',1000);}catch(e){error={name:e.name,fixture_only_message:String(e.message).slice(0,400)};}
-            fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'runcheck-fixture-contract.json'),JSON.stringify({calls,error,network_calls:0,fixture_only:true}));
-          });""")
-          config.write_text("export default {testDir:'.',testMatch:'runcheck-probe.spec.mjs',workers:1,retries:0,timeout:10000,reporter:[['./compact-reporter.mjs']]};\n")
-          try:
-              protected_call(['pnpm','exec','playwright','test','--config',str(config)],Path.cwd(),dict(os.environ),60)
-              fixture=json.loads(Path(os.environ['RUNNER_TEMP'],'runcheck-fixture-contract.json').read_bytes())
-              print('::notice title=RunCheck fixed failure contract::'+json.dumps({'metadata':metadata,'synthetic':fixture},separators=(',',':')))
-          finally:
-              test.unlink(missing_ok=True);config.unlink(missing_ok=True)
       - name: Read and summarize the exact previous same-repository artifact
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -159,14 +114,60 @@ jobs:
           output = Path(os.environ['RUNNER_TEMP']) / 'bounded-upgrade-diagnosis.json'
           output.write_text(json.dumps(result, indent=2) + '\n')
           print('::notice title=Bounded original upgrade evidence::' + json.dumps(result, separators=(',', ':')))
+      - name: Probe only a generated public Git fixture from host and inert official612 container
+        working-directory: hack/upgrade-validation
+        shell: python3 {0}
+        run: |
+          import hashlib,json,os,subprocess,sys,time,urllib.request
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'public-git-fixture';root.mkdir()
+          work=root/'work';work.mkdir();repo=root/'java-existing.git'
+          env={k:v for k,v in os.environ.items()if 'TOKEN'not in k and not k.startswith(('GIT_CONFIG_','GIT_TRACE'))}
+          env.update(GIT_CONFIG_GLOBAL='/dev/null',GIT_CONFIG_NOSYSTEM='1',GIT_TERMINAL_PROMPT='0',GIT_AUTHOR_NAME='fixture',GIT_COMMITTER_NAME='fixture',GIT_AUTHOR_EMAIL='fixture@example.invalid',GIT_COMMITTER_EMAIL='fixture@example.invalid')
+          def call(argv,cwd=work,timeout=60):
+              return subprocess.run(argv,cwd=cwd,env=env,capture_output=True,text=True,timeout=timeout)
+          for args in (['git','init','--initial-branch=main'],):
+              if call(args).returncode:raise SystemExit('public fixture init failed')
+          (work/'README').write_text('public generated Git transport fixture\n')
+          for args in (['git','add','.'],['git','commit','-m','test: generated public transport fixture']):
+              if call(args).returncode:raise SystemExit('public fixture commit failed')
+          commit=call(['git','rev-parse','HEAD']).stdout.strip();tag='upgrade-'+commit[:16]
+          for args in (['git','tag',tag],['git','clone','--bare',str(work),str(repo)]):
+              if call(args).returncode:raise SystemExit('public fixture tag or bare clone failed')
+          gateway=call(['docker','network','inspect','bridge','--format','{{(index .IPAM.Config 0).Gateway}}']).stdout.strip()
+          url='http://'+gateway+':9080/java-existing.git';ref='refs/tags/'+tag
+          server=subprocess.Popen([sys.executable,'harness/git_fixture_server.py','--root',str(root),'--bind','0.0.0.0','--port','9080'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env)
+          name='cnb-public-git-probe-'+os.environ['GITHUB_RUN_ID']
+          image='docker.io/rainbond/rainbond:v6.12.0-release-k3s@sha256:9fabaab5f3d8dbf11df049d96b346c12530dbaf3e39ce219d809b520a6c6f433'
+          value={'fixture_host':gateway,'fixture_port':9080,'fixture_path':'/java-existing.git','actual_commit':commit,'actual_tag_ref':ref,'diagnostic_only':True,'platform_installed':False,'nested_rbd_chaos_namespace_proven':False,'commands':[]}
+          try:
+              for _ in range(30):
+                  try:
+                      with urllib.request.urlopen('http://127.0.0.1:9080/java-existing.git/info/refs?service=git-upload-pack',timeout=2)as response:
+                          value['host_smart_HTTP_status']=response.status
+                      break
+                  except OSError:time.sleep(.2)
+              def observe(location,args,timeout=45):
+                  result=call(args,timeout=timeout)
+                  match=any(line.split()==[commit,ref]for line in result.stdout.splitlines())
+                  categories=[('connection_refused','connection refused'),('timeout','timed out'),('HTTP403','403'),('HTTP404','404'),('ref_missing','remote ref'),('tool_missing','not found')]
+                  reason=next((k for k,v in categories if v in result.stderr.lower()),'other'if result.returncode else'none')
+                  value['commands'].append({'location':location,'exit_code':result.returncode,'tag_and_commit_match':match,'reason':reason})
+              observe('host',['git','-c','credential.helper=','ls-remote','--exit-code',url,ref])
+              pull=call(['docker','pull',image],timeout=300);value['official612_pull_exit']=pull.returncode
+              if pull.returncode==0:
+                  run=call(['docker','run','--rm','-d','--name',name,'--entrypoint','/bin/sh',image,'-c','sleep 300']);value['inert_container_start_exit']=run.returncode
+                  if run.returncode==0:observe('inert-official612-container',['docker','exec','-e','GIT_TERMINAL_PROMPT=0',name,'git','-c','credential.helper=','ls-remote','--exit-code',url,ref])
+          finally:
+              call(['docker','rm','-f',name]);server.terminate();server.wait(timeout=10)
+          Path(os.environ['RUNNER_TEMP'],'public-git-transport.json').write_text(json.dumps(value,indent=2)+'\n')
+          print('::notice title=Public fixture Git transport::'+json.dumps(value,separators=(',',':')))
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bounded-original-upgrade-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/bounded-upgrade-diagnosis.json
+          path: |
+            ${{ runner.temp }}/bounded-upgrade-diagnosis.json
+            ${{ runner.temp }}/public-git-transport.json
           if-no-files-found: error
           retention-days: 3
-      - name: Remove only the original private helper temporary checkout
-        if: always()
-        working-directory: hack/upgrade-validation
-        run: python3 harness/prepare_private.py cleanup
