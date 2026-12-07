@@ -48,6 +48,14 @@ test('failure panel evidence excludes arbitrary labels, source values and respon
   assert.deepEqual(value.radios.map(r=>r.label),['17','1.8']);assert.deepEqual(value.component,{create_status:'checked',build_strategy:'cnb'});
   assert.deepEqual(value.build_envs_http,[{method:'GET',status:200}]);assert.equal(value.route_kind,'create-check');
 });
+test('build settings initializes the target page and opens the build-source tab before checking the saved version',async()=>{
+  const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('  async function ui('),end=source.indexOf('  async function blocked(');const calls=[];
+  const radio={locator:()=>({})};
+  const page={on:()=>{},off:()=>{},goto:async()=>calls.push('navigate'),reload:async()=>calls.push('initialize'),getByRole:(role,options)=>role==='tab'?{click:async()=>{assert.match('构建源',options.name);calls.push('open-build-source');}}:radio,screenshot:async()=>{}};
+  await vm.runInNewContext(source.slice(start,end)+"\nui({alias:'fixture-component',name:'fixture',phase:'before'},'17',false,false);",{page,baseURL:'http://127.0.0.1:7070',team:'fixture-team',region:'rainbond',groupId:123,save:()=>{},expect:value=>({toBeChecked:async()=>{assert.equal(value,radio);calls.push('assert-saved-version');}}),path:{join:()=>'/tmp/fixture.png'},out:'/tmp'});
+  assert.deepEqual(calls,['navigate','initialize','open-build-source','assert-saved-version']);
+});
 test('normal registration completes checked source components without deploying or substituting a build',async()=>{
   const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
   const start=source.indexOf('  async function finishCreation('),end=source.indexOf('  for(const def of definitions)',start);assert(start>=0&&end>start);

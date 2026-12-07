@@ -77,6 +77,8 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   const catalogPath='/console/enterprise/'+account.enterprise_id+'/regions/'+regionRow.region_id+'/lang_version';
   const apps=new AppsApi(api,team,region), components=new ComponentsApi(api,team,region), sources=new SourceBuildApi(api,team,region), lifecycle=new LifecycleApi(api,team,region);
   const appName='upgrade-accept';await apps.createAppGroup(appName);const group=await apps.findAppGroupByName(appName);const groupId=group.group_id??group.app_id;
+  save('route-target.json',{app_id_present:groupId!==undefined,app_id_positive_integer:Number.isInteger(Number(groupId))&&Number(groupId)>0});
+  expect(Number.isInteger(Number(groupId))&&Number(groupId)>0,'UI must target the actual created application ID').toBe(true);
   await page.goto(baseURL);await page.locator('#nick_name').fill(username);await page.locator('#password').fill(secret);await page.locator('button[type="submit"]').click();await page.waitForURL('**/#/**',{timeout:60000});
   async function envs(c){return (await api.get(`/console/teams/${team}/apps/${c.alias}/build_envs`,{params:{region_name:region}})).bean;}
   function runtime(c,env){const p=env.cnb_version_policy?.[c.language]?.[c.runtime];if(!p)throw Error('actual runtime policy missing for '+c.language);return p;}
@@ -101,6 +103,10 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     page.on('response',observe);
     try{
     await page.goto(`${baseURL}/#/team/${team}/region/${region}/apps/${groupId}/overview?type=components&componentID=${c.alias}&tab=resource`);
+    // A hash-only navigation can reuse the old 6.12 layout; initialize its target
+    // application directly, then open the real build-source tab as a user does.
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('tab',{name:/^(?:构建源|Build Source)$/i}).click({timeout:60000});
     const radio=page.getByRole('radio',{name:new RegExp('^'+selected.replaceAll('.','\\.')+'(?:\\s|$)')});await expect(radio).toBeChecked({timeout:60000});
     const card=radio.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ant-card ")][1]');
     if(warning){
@@ -184,7 +190,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     save(c.name+'-creation-state.json',{before:buildPanelSummary({component:before}).component});
     if(before.create_status!=='complete'){
       expect(before.create_status,'source detection must finish before normal component registration').toBe('checked');
-      await boundary({phase:'before',component:c.name,operation:'finalize-source-component',endpoint_pattern:'POST /console/teams/{team}/apps/{component}/build'},()=>api.post(`/console/teams/${team}/apps/${c.alias}/build`,{params:{region_name:region},json:{is_deploy:false}}));
+      await boundary({phase:c.phase??'before',component:c.name,operation:'finalize-source-component',endpoint_pattern:'POST /console/teams/{team}/apps/{component}/build'},()=>api.post(`/console/teams/${team}/apps/${c.alias}/build`,{params:{region_name:region},json:{is_deploy:false}}));
     }
     const after=await sources.getComponentDetail(c.alias);
     save(c.name+'-creation-state.json',{before:buildPanelSummary({component:before}).component,after:buildPanelSummary({component:after}).component,deployment_requested:false});
@@ -273,6 +279,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   fresh.saved=freshPolicy.default_version;expect(typeof fresh.saved).toBe('string');expect(fresh.saved).not.toBe('');
   expect(freshPolicy.available_versions).toContain(fresh.saved);expect(freshPolicy.allowed_versions).toContain(fresh.saved);
   expect(String(freshSettings[freshKey]),'new creation must start with the actual allowed default before any settings PUT').toBe(fresh.saved);
+  await finishCreation(fresh);
   fresh.service_id=(await sources.getComponentDetail(freshAlias)).service_id;expect(fresh.service_id).toBeTruthy();
   save(freshName+'-initial-settings.json',{...fresh,envs:freshSettings});
   await ui(fresh,fresh.saved);
