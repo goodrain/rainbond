@@ -1,0 +1,49 @@
+name: Native reviewed ACL v2 three-artifact compile
+'on':
+  push:
+    branches:
+    - codex/acl-native-v2-compile-20261207
+    paths:
+    - .github/workflows/cnb-acl-native-v2-compile.yml
+permissions:
+  contents: read
+concurrency:
+  group: acl-native-v2-three-artifact-compile
+  cancel-in-progress: false
+jobs:
+  native-compile:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    env:
+      ARCHITECTURE: ${{ matrix.architecture }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: control
+        sparse-checkout: .github/cnb-test-data/acl-native-v2-compile.json.gz
+        sparse-checkout-cone-mode: false
+    - name: Restore only exact reviewed production ACL target and public build helpers
+      shell: python3 {0}
+      env:
+        BLOB_SHA256: 0b05b0f0e559118e8d4109c304e90509acfcb8ce560234e26ae4431101f0ff1e
+        RAW_SHA256: 9a35557a89149fc75eceace700d95b86f92f6432689c422e45ca7a9149f0b063
+      run: "import base64,gzip,hashlib,json,os,platform\nfrom pathlib import Path,PurePosixPath\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'and os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-v2-compile-20261207'\nassert platform.system()=='Linux'and platform.machine()=={'amd64':'x86_64','arm64':'aarch64'}[os.environ['ARCHITECTURE']]\np=Path('control/.github/cnb-test-data/acl-native-v2-compile.json.gz');blob=p.read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['BLOB_SHA256'];raw=gzip.decompress(blob);assert hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256'];value=json.loads(raw)\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-native-compile';root.mkdir();context=root/'context';context.mkdir();evidence=root/'evidence';evidence.mkdir()\nfor name,row in value['files'].items():\n relative=PurePosixPath(name);assert not relative.is_absolute()and '..'not in relative.parts\n body=base64.b64decode(row['base64'],validate=True);assert hashlib.sha256(body).hexdigest()==row['sha256'];dest=context/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(body)\nvalue['files']={n:r['sha256']for n,r in value['files'].items()};value.update(actual_control_source=os.environ['GITHUB_SHA'],original_run=int(os.environ['GITHUB_RUN_ID']),original_attempt=int(os.environ['GITHUB_RUN_ATTEMPT']),architecture=os.environ['ARCHITECTURE'],test_only=True,native_runtime_installation_or_old_profile_accepted=False,formal_security_pass=False)\n(evidence/'source-identity.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Compile only original native libacl tar cp and inspect static ELF source ABI record
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-native-compile';evidence=root/'evidence';image='acl-native-v2:'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['ARCHITECTURE'];log=evidence/'native-build.log'\nwith log.open('w')as out:result=subprocess.run(['docker','build','--platform','linux/'+os.environ['ARCHITECTURE'],'--target','acl-build','--progress','plain','--tag',image,str(root/'context')],stdout=out,stderr=subprocess.STDOUT,timeout=3000)\nrecord={'original_run':int(os.environ['GITHUB_RUN_ID']),'original_attempt':int(os.environ['GITHUB_RUN_ATTEMPT']),'controller_source':os.environ['GITHUB_SHA'],'architecture':os.environ['ARCHITECTURE'],'target':'acl-build','exit_code':result.returncode,'build_log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),'full_UI_or_Console_built':False,'installer_run_or_old_profile_validated':False,'formal_CVE_or_release_pass':False}\nif result.returncode==0:\n cid=subprocess.check_output(['docker','create','--entrypoint','/bin/true',image],text=True).strip()\n try:subprocess.run(['docker','cp',cid+':/out/static-build-record.json',str(evidence/'actual-acl-build-record.json')],check=True)\n finally:subprocess.run(['docker','rm','--volumes',cid],check=True,stdout=subprocess.DEVNULL)\n raw=(evidence/'actual-acl-build-record.json').read_bytes();value=json.loads(raw);assert value['architecture']==os.environ['ARCHITECTURE'];assert len(value['actual_libacl_files'])==1 and 'tar'in value['files']and'cp'in value['files'];assert value['candidate_main_or_library_executed_by_recorder']is False\n record.update(actual_build_record_sha256=hashlib.sha256(raw).hexdigest(),actual_static_source_ABI_output_record_verified=True,native_functional_validation_pending=True)\n(evidence/'result.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\\n');print(json.dumps(record));print(log.read_text()[-24000:]);raise SystemExit(result.returncode)\n"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: acl-native-v2-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/acl-native-compile/evidence
+        retention-days: 5
+        if-no-files-found: error
