@@ -3,7 +3,7 @@ run-name: isolated functional ${{ inputs.stage || 'full-upgrade' }} ${{ github.r
 on:
   push:
     branches: [codex/upgrade-acceptance-d-20261207]
-    paths: ['hack/upgrade-validation/harness/**']
+    paths: ['hack/upgrade-validation/harness/**', '.github/workflows/cnb-isolated-upgrade-functional.yml']
   workflow_dispatch:
     inputs:
       stage:
