@@ -1,0 +1,91 @@
+name: isolated-upgrade-bounded-evidence
+run-name: inspect original upgrade 47853990640.1
+on:
+  push:
+    branches: [codex/upgrade-acceptance-d-20261207]
+    paths: [.github/workflows/cnb-isolated-upgrade-evidence.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    if: github.repository == 'goodrain/rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Read and summarize the exact previous same-repository artifact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: python3 {0}
+        run: |
+          import hashlib, io, json, os, re, urllib.error, urllib.parse, urllib.request, zipfile
+          from pathlib import Path, PurePosixPath
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+          base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/16075437273'
+          headers = {'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
+                     'Accept': 'application/vnd.github+json', 'User-Agent': 'isolated-upgrade-bounded-evidence'}
+          opener = urllib.request.build_opener(NoRedirect())
+          with opener.open(urllib.request.Request(base, headers=headers), timeout=30) as response:
+              item = json.load(response)
+          expected = '7449a3b41022e18bf66f16a96c525c4722bcde25d3818a4cfa4e4b67b7b39406'
+          if (item['id'] != 16075437273 or item['name'] != 'isolated-functional-full-upgrade-47853990640-1'
+              or item['expired'] is not False or item['workflow_run']['id'] != 47853990640
+              or item['workflow_run']['head_sha'] != 'e3a898c2df142214fa3fb3909352e33da6ebba40'
+              or item['digest'] != 'sha256:' + expected):
+              raise SystemExit('original producer artifact identity differs')
+          try:
+              opener.open(urllib.request.Request(base + '/zip', headers=headers), timeout=30)
+              raise SystemExit('expected the original artifact download redirect')
+          except urllib.error.HTTPError as failure:
+              if failure.code != 302:
+                  raise SystemExit('same-repository artifact access failed with HTTP ' + str(failure.code))
+              location = failure.headers['Location']
+          target = urllib.parse.urlsplit(location)
+          if (target.scheme != 'https' or target.username or target.password
+              or not (target.hostname.endswith('.blob.core.windows.net') or target.hostname.endswith('.actions.githubusercontent.com'))):
+              raise SystemExit('unexpected artifact storage provider')
+          # The repository token is never forwarded to storage, printed or saved.
+          with urllib.request.urlopen(location, timeout=30) as response:
+              raw = response.read(1024 * 1024 + 1)
+          if len(raw) > 1024 * 1024 or hashlib.sha256(raw).hexdigest() != expected:
+              raise SystemExit('original artifact bytes differ')
+          selected = {}; names = []; total = 0
+          allowed = {
+              'run-status.json': {'status', 'expected_status', 'actual_test_body_executed', 'upgrade_request_acknowledged', 'candidate_pods_verified'},
+              'progress.json': {'phase', 'operation', 'component'},
+              'result.json': {'actual_upgrade_executed', 'complete', 'architecture'},
+              'failure-types.json': {'status', 'error_count', 'error_type', 'code', 'category'},
+              'harness-load-error.json': {'error_type', 'code', 'category'},
+              'baseline-install.json': {'version', 'architecture'},
+          }
+          with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+              for member in archive.infolist():
+                  path = PurePosixPath(member.filename); total += member.file_size
+                  if path.is_absolute() or '..' in path.parts or total > 4 * 1024 * 1024 or member.file_size > 1024 * 1024:
+                      raise SystemExit('bounded original evidence paths required')
+                  names.append(member.filename)
+                  if path.name not in allowed:
+                      continue
+                  if path.name in selected:
+                      raise SystemExit('ambiguous duplicate evidence basename')
+                  value = json.loads(archive.read(member))
+                  selected[path.name] = {key: field for key, field in value.items() if key in allowed[path.name]
+                      and (isinstance(field, (bool, int)) or field is None
+                           or isinstance(field, str) and re.fullmatch(r'[A-Za-z0-9 _.:+/-]{0,160}', field))}
+          result = {'original_run': 47853990640, 'attempt': 1, 'original_artifact': 16075437273,
+                    'sha256': expected, 'test_only': True, 'actual_upgrade_passed': False,
+                    'presence': {name: any(PurePosixPath(p).name == name for p in names)
+                                 for name in ('upgrade-response.json', 'candidate-pods.json', 'run-status.json', 'progress.json', 'result.json', 'failure-types.json')},
+                    'summaries': selected, 'artifact_member_basenames': sorted({PurePosixPath(p).name for p in names})}
+          output = Path(os.environ['RUNNER_TEMP']) / 'bounded-upgrade-diagnosis.json'
+          output.write_text(json.dumps(result, indent=2) + '\n')
+          print('::notice title=Bounded original upgrade evidence::' + json.dumps(result, separators=(',', ':')))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bounded-original-upgrade-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bounded-upgrade-diagnosis.json
+          if-no-files-found: error
+          retention-days: 3
