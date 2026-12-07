@@ -102,11 +102,11 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     const observe=response=>{if(new URL(response.url()).pathname.endsWith('/build_envs')&&['GET','PUT'].includes(response.request().method()))responses.push({method:response.request().method(),status:response.status()});};
     page.on('response',observe);
     try{
-    await page.goto(`${baseURL}/#/team/${team}/region/${region}/apps/${groupId}/overview?type=components&componentID=${c.alias}&tab=resource`);
-    // A hash-only navigation can reuse the old 6.12 layout; initialize its target
-    // application directly, then open the real build-source tab as a user does.
-    await page.reload({waitUntil:'domcontentloaded'});
-    await page.getByRole('tab',{name:/^(?:构建源|Build Source)$/i}).click({timeout:60000});
+    await page.goto(`${baseURL}/#/team/${team}/region/${region}/apps/${groupId}/overview?type=components&componentID=${c.alias}&tab=advancedSettings&subTab=resource`);
+    // The component drawer groups build source under Advanced. Older 6.12
+    // assets ignore subTab, so use its real menu before checking the form.
+    await page.getByRole('tab',{name:/^(?:高级|Advanced(?: Settings)?)$/i}).click({timeout:60000});
+    await page.getByRole('menuitem',{name:/^(?:构建源|Build Source)$/i}).click({timeout:60000});
     const radio=page.getByRole('radio',{name:new RegExp('^'+selected.replaceAll('.','\\.')+'(?:\\s|$)')});await expect(radio).toBeChecked({timeout:60000});
     const card=radio.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ant-card ")][1]');
     if(warning){
@@ -129,10 +129,11 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
         const hash=new URL(page.url()).hash;const query=new URLSearchParams(hash.split('?')[1]??'');
         const route_kind=/\/create\/create-check\//.test(hash)?'create-check':/\/create\/create-setting\//.test(hash)?'create-setting':/\/create\/create-configPort\//.test(hash)?'create-configPort':/\/apps\/[^/?]+\/overview/.test(hash)?'app-overview':/login/.test(hash)?'login':'other';
         const active_tabs=await page.locator('.ant-tabs-tab-active').allTextContents();
+        const active_menus=await page.locator('.ant-menu-item-selected').allTextContents();
         const source_heading_visible=await page.locator('.ant-card-head-title').filter({hasText:/构建参数|Build Parameters/i}).first().isVisible();
         const radios=await page.getByRole('radio').evaluateAll(items=>items.map(item=>({label:item.getAttribute('aria-label')||item.closest('label')?.textContent||'',checked:item.checked,disabled:item.disabled})));
         const component=await sources.getComponentDetail(c.alias);
-        save(c.name+'-'+c.phase+'-ui-panel.json',buildPanelSummary({active_tabs,source_heading_visible,radios,component,build_envs_http:responses,route_kind,tab:query.get('tab'),componentTab:query.get('componentTab')}));
+        save(c.name+'-'+c.phase+'-ui-panel.json',buildPanelSummary({active_tabs,active_menus,source_heading_visible,radios,component,build_envs_http:responses,route_kind,tab:query.get('tab'),componentTab:query.get('componentTab'),subTab:query.get('subTab')}));
       }catch(error){save(c.name+'-'+c.phase+'-ui-panel.json',{metadata_capture_failed:true,error_type:['Error','TypeError','TimeoutError','ApiError'].includes(error.name)?error.name:'unknown'});}
     }
   }

@@ -1,14 +1,15 @@
 export const roles = ['rbd-api', 'rbd-app-ui', 'rbd-chaos', 'rbd-mq', 'rbd-worker'];
 // Export only fixed UI labels and component-state enums; unknown text stays private.
 export function buildPanelSummary(value = {}) {
-  const fixed = new Set(['构建源','构建参数','构建源配置','总览','Overview','Build source','Build Source','Build Parameters','Source Code','源码构建','Dockerfile','CNB','Slug','Maven','Gradle','npm','yarn','pnpm','JDK','JRE','OpenJDK']);
+  const fixed = new Set(['构建源','构建参数','构建源配置','高级','Advanced','Advanced Settings','总览','Overview','Build source','Build Source','Build Parameters','Source Code','源码构建','Dockerfile','CNB','Slug','Maven','Gradle','npm','yarn','pnpm','JDK','JRE','OpenJDK']);
   const label = input => {
     if (typeof input !== 'string') return null;
     const text = input.trim().replace(/\s+/g,' ');
     return fixed.has(text) || /^(?:(?:OpenJDK|JDK|JRE|Node(?:\.js)?|Python|Go|PHP|\.NET)\s*)?(?:v|go)?[0-9]+(?:\.[0-9]+){0,3}(?:\s*(?:\(默认\)|（默认）|\(推荐\)|（推荐）|\(default\)))?$/.test(text) ? text : null;
   };
-  const result = {source_heading_visible:value.source_heading_visible === true,active_tabs:[],radios:[],unrecognized_radio_count:0,build_envs_http:[],component:{}};
-  for(const text of (Array.isArray(value.active_tabs)?value.active_tabs:[]).slice(0,12)) {const safe=label(text);if(safe)result.active_tabs.push(safe);}
+  const result = {source_heading_visible:value.source_heading_visible === true,active_tabs:[],active_menus:[],radios:[],unrecognized_radio_count:0,build_envs_http:[],component:{}};
+  for(const text of (Array.isArray(value.active_tabs)?value.active_tabs:[]).slice(0,12)) {const safe=typeof text==='string'?text.trim():'';if(fixed.has(safe))result.active_tabs.push(safe);}
+  for(const text of (Array.isArray(value.active_menus)?value.active_menus:[]).slice(0,12)) {const safe=typeof text==='string'?text.trim():'';if(fixed.has(safe))result.active_menus.push(safe);}
   for(const radio of (Array.isArray(value.radios)?value.radios:[]).slice(0,48)) {
     const safe=label(radio?.label);
     if(safe)result.radios.push({label:safe,checked:radio.checked===true,disabled:radio.disabled===true});
@@ -19,7 +20,7 @@ export function buildPanelSummary(value = {}) {
   for(const [key,accepted]of Object.entries(enums))if(accepted.includes(component[key]))result.component[key]=component[key];
   for(const response of (Array.isArray(value.build_envs_http)?value.build_envs_http:[]).slice(0,24))if(['GET','PUT'].includes(response?.method)&&Number.isInteger(response.status)&&response.status>=100&&response.status<=599)result.build_envs_http.push({method:response.method,status:response.status});
   if(['app-overview','create-check','create-setting','create-configPort','login','other'].includes(value.route_kind))result.route_kind=value.route_kind;
-  for(const key of ['tab','componentTab'])if(['resource','overview'].includes(value[key]))result[key]=value[key];
+  for(const key of ['tab','componentTab','subTab'])if(['resource','overview','advancedSettings'].includes(value[key]))result[key]=value[key];
   return result;
 }
 export function validateImages(images) {
