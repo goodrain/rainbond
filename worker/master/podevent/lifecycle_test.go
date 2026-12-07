@@ -2,6 +2,7 @@ package podevent
 
 import (
 	"context"
+
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -27,9 +28,8 @@ func TestHandleStopsAcrossLeaderTerms(t *testing.T) {
 		return true, &corev1.PodList{}, nil
 	})
 	p := &PodEvent{
-		clientset:  client,
-		stopCh:     make(chan struct{}),
-		podEventCh: make(chan *corev1.Pod),
+		clientset: client,
+		stopCh:    make(chan struct{}),
 	}
 	defer close(p.stopCh)
 
@@ -40,7 +40,7 @@ func TestHandleStopsAcrossLeaderTerms(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			p.handle(ctx, ticks)
+			p.handle(ctx, ticks, newLifecycleListener())
 		}()
 
 		ticks <- time.Now()
@@ -51,7 +51,7 @@ func TestHandleStopsAcrossLeaderTerms(t *testing.T) {
 		// The old handler must not consume ticks after its leader term ends.
 		ticks <- time.Now()
 		// A queued tick must also be ignored if an already-canceled term starts.
-		p.handle(ctx, ticks)
+		p.handle(ctx, ticks, newLifecycleListener())
 		if got := len(client.Actions()); got != term+1 {
 			t.Fatalf("after leader term %d: got %d API calls, want %d", term, got, term+1)
 		}
@@ -94,9 +94,8 @@ func TestHandleCancelsInFlightProbeRequests(t *testing.T) {
 					t.Fatal(err)
 				}
 				p := &PodEvent{
-					clientset:  client,
-					stopCh:     make(chan struct{}),
-					podEventCh: make(chan *corev1.Pod),
+					clientset: client,
+					stopCh:    make(chan struct{}),
 				}
 				if operation == "get" {
 					p.recentPods.Store("default/example", &corev1.Pod{})
@@ -107,7 +106,7 @@ func TestHandleCancelsInFlightProbeRequests(t *testing.T) {
 				done := make(chan struct{})
 				go func() {
 					defer close(done)
-					p.handle(ctx, ticks)
+					p.handle(ctx, ticks, newLifecycleListener())
 				}()
 
 				ticks <- time.Now()
@@ -171,9 +170,8 @@ func TestHandleWaitsForPreviousLeaderTerm(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := &PodEvent{
-		clientset:  client,
-		stopCh:     make(chan struct{}),
-		podEventCh: make(chan *corev1.Pod),
+		clientset: client,
+		stopCh:    make(chan struct{}),
 	}
 	defer close(p.stopCh)
 	firstCtx, cancelFirst := context.WithCancel(context.Background())
@@ -186,14 +184,14 @@ func TestHandleWaitsForPreviousLeaderTerm(t *testing.T) {
 	secondDone := make(chan struct{})
 	go func() {
 		defer close(firstDone)
-		p.handle(firstCtx, firstTicks)
+		p.handle(firstCtx, firstTicks, newLifecycleListener())
 	}()
 	firstTicks <- time.Now()
 	waitForLifecycleSignal(t, firstRequest, "first leader request")
 	cancelFirst()
 	go func() {
 		defer close(secondDone)
-		p.handle(secondCtx, secondTicks)
+		p.handle(secondCtx, secondTicks, newLifecycleListener())
 	}()
 	secondTicks <- time.Now()
 	select {

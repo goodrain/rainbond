@@ -189,7 +189,6 @@ type PodEvent struct {
 	handleMu         sync.Mutex
 	clientset        kubernetes.Interface
 	stopCh           chan struct{}
-	podEventCh       chan *corev1.Pod
 	healthStateCache *HealthStateCache
 	recentPods       sync.Map // map[string]*corev1.Pod, key: namespace/name
 }
@@ -199,7 +198,6 @@ func New(stopCh chan struct{}) *PodEvent {
 	pe := &PodEvent{
 		clientset:        k8s.Default().Clientset,
 		stopCh:           stopCh,
-		podEventCh:       make(chan *corev1.Pod, 100),
 		healthStateCache: NewHealthStateCache(),
 	}
 
@@ -221,17 +219,23 @@ func New(stopCh chan struct{}) *PodEvent {
 	return pe
 }
 
+// PodUpdateListener registers and unregisters the active leader's pod updates.
+type PodUpdateListener interface {
+	RegistPodUpdateListener(string, chan<- *corev1.Pod)
+	UnRegistPodUpdateListener(string)
+}
+
 // Handle processes pod events and probe checks until leadership or the controller stops.
-func (p *PodEvent) Handle(ctx context.Context) {
+func (p *PodEvent) Handle(ctx context.Context, listener PodUpdateListener) {
 	// Add periodic check for probe issues (every 30 seconds)
 	// This ensures we detect issues even when pod state doesn't change
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 
-	p.handle(ctx, ticker.C)
+	p.handle(ctx, ticker.C, listener)
 }
 
-func (p *PodEvent) handle(ctx context.Context, ticks <-chan time.Time) {
+func (p *PodEvent) handle(ctx context.Context, ticks <-chan time.Time, listener PodUpdateListener) {
 	// A new leader term must not overlap a previous handler that is still exiting.
 	p.handleMu.Lock()
 	defer p.handleMu.Unlock()
@@ -246,6 +250,20 @@ func (p *PodEvent) handle(ctx context.Context, ticks <-chan time.Time) {
 		}
 	}()
 
+	// Each term owns its subscription and queue. Register only after the previous
+	// handler has finished, so its cleanup cannot remove the new subscription.
+	if ctx.Err() != nil {
+		return
+	}
+	select {
+	case <-p.stopCh:
+		return
+	default:
+	}
+	podEvents := make(chan *corev1.Pod, 100)
+	listener.RegistPodUpdateListener("podEvent", podEvents)
+	defer listener.UnRegistPodUpdateListener("podEvent")
+
 	for {
 		// Prefer cancellation over queued pod events or ticks.
 		if ctx.Err() != nil {
@@ -254,7 +272,7 @@ func (p *PodEvent) handle(ctx context.Context, ticks <-chan time.Time) {
 		select {
 		case <-ctx.Done():
 			return
-		case pod := <-p.podEventCh:
+		case pod := <-podEvents:
 			if ctx.Err() != nil {
 				return
 			}
@@ -265,10 +283,7 @@ func (p *PodEvent) handle(ctx context.Context, ticks <-chan time.Time) {
 				pod.Namespace, pod.Name, podAge.Seconds(), pod.Status.Phase)
 
 			if podAge < 30*time.Minute {
-				recordUpdateEvent(p.clientset, pod, defDetermineOptType)
-				AbnormalEvent(p.clientset, pod)
-				// Detect probe health issues (Readiness/Liveness/Startup)
-				p.detectProbeIssues(pod)
+				p.processPodUpdate(ctx, pod)
 			} else {
 				logrus.Debugf("Pod %s/%s outside monitoring window (age: %.1fs)",
 					pod.Namespace, pod.Name, podAge.Seconds())
@@ -282,13 +297,26 @@ func (p *PodEvent) handle(ctx context.Context, ticks <-chan time.Time) {
 	}
 }
 
-// GetChan get pod update chan
-func (p *PodEvent) GetChan() chan<- *corev1.Pod {
-	return p.podEventCh
+// processPodUpdate bounds all synchronous Kubernetes requests for an update.
+func (p *PodEvent) processPodUpdate(ctx context.Context, pod *corev1.Pod) {
+	if ctx.Err() != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	recordUpdateEvent(ctx, p.clientset, pod, defDetermineOptType)
+	if ctx.Err() != nil {
+		return
+	}
+	AbnormalEvent(ctx, p.clientset, pod)
+	if ctx.Err() != nil {
+		return
+	}
+	p.detectProbeIssues(ctx, pod)
 }
 
 // recordUpdateEvent -
-func recordUpdateEvent(clientset kubernetes.Interface, pod *corev1.Pod, f determineOptType) {
+func recordUpdateEvent(ctx context.Context, clientset kubernetes.Interface, pod *corev1.Pod, f determineOptType) {
 	evt, err := db.GetManager().ServiceEventDao().LatestFailurePodEvent(pod.GetName())
 	if err != nil && err != gorm.ErrRecordNotFound {
 		logrus.Warningf("error fetching latest unfinished pod event: %v", err)
@@ -301,13 +329,19 @@ func recordUpdateEvent(clientset kubernetes.Interface, pod *corev1.Pod, f determ
 		logrus.Debugf("pod: %s; tenantID or serviceID is empty", pod.GetName())
 		return
 	}
-	wutil.DescribePodStatus(clientset, pod, podstatus, k8sutil.DefListEventsByPod)
+	listEvents := func(client kubernetes.Interface, pod *corev1.Pod) *corev1.EventList {
+		return k8sutil.ListEventsByPodWithContext(ctx, client, pod)
+	}
+	wutil.DescribePodStatus(clientset, pod, podstatus, listEvents)
+	if ctx.Err() != nil {
+		return
+	}
 	// the pod in the pending status has no start time and container statuses
 	if podstatus.Type == pb.PodStatus_ABNORMAL || podstatus.Type == pb.PodStatus_NOTREADY || podstatus.Type == pb.PodStatus_UNHEALTHY {
 		var eventID string
 		// determine the type of exception event that occurs by the state of multiple containers
-		optType := f(clientset, pod, k8sutil.DefListEventsByPod)
-		if optType == nil {
+		optType := f(clientset, pod, listEvents)
+		if ctx.Err() != nil || optType == nil {
 			return
 		}
 
@@ -375,7 +409,7 @@ func recordUpdateEvent(clientset kubernetes.Interface, pod *corev1.Pod, f determ
 }
 
 // AbnormalEvent -
-func AbnormalEvent(clientset kubernetes.Interface, pod *corev1.Pod) {
+func AbnormalEvent(ctx context.Context, clientset kubernetes.Interface, pod *corev1.Pod) {
 	// Non-platform created components do not log events
 	tenantID, serviceID, _, _ := k8sutil.ExtractLabels(pod.GetLabels())
 	if tenantID == "" || serviceID == "" {
@@ -475,7 +509,7 @@ func AbnormalEvent(clientset kubernetes.Interface, pod *corev1.Pod) {
 					if err != nil {
 						logrus.Warningf("get service event tenant info error: %v", err)
 					}
-					servicePods, err := clientset.CoreV1().Pods(tenant.Namespace).List(context.Background(), metav1.ListOptions{
+					servicePods, err := clientset.CoreV1().Pods(tenant.Namespace).List(ctx, metav1.ListOptions{
 						LabelSelector: fields.SelectorFromSet(map[string]string{
 							"service_id": service.ServiceID,
 						}).String(),
@@ -517,7 +551,7 @@ func AbnormalEvent(clientset kubernetes.Interface, pod *corev1.Pod) {
 	}
 	// Handle Pod Running phase - clean up resolved events
 	if pod != nil && pod.Status.Phase == corev1.PodRunning {
-		servicePods, err := clientset.CoreV1().Pods(pod.GetNamespace()).List(context.Background(), metav1.ListOptions{
+		servicePods, err := clientset.CoreV1().Pods(pod.GetNamespace()).List(ctx, metav1.ListOptions{
 			FieldSelector: "metadata.namespace!=" + utils.GetenvDefault("RBD_NAMESPACE", constants.Namespace),
 			LabelSelector: fields.SelectorFromSet(map[string]string{
 				"service_id": serviceID,
@@ -1108,9 +1142,9 @@ func getContainerSpec(pod *corev1.Pod, containerName string) *corev1.Container {
 }
 
 // hasProbeFailureEvent checks if there's a probe failure event in recent pod events
-func hasProbeFailureEvent(clientset kubernetes.Interface, pod *corev1.Pod, containerName, probeType string) bool {
-	events := k8sutil.DefListEventsByPod(clientset, pod)
-	if events == nil {
+func hasProbeFailureEvent(ctx context.Context, clientset kubernetes.Interface, pod *corev1.Pod, containerName, probeType string) bool {
+	events := k8sutil.ListEventsByPodWithContext(ctx, clientset, pod)
+	if ctx.Err() != nil || events == nil {
 		return false
 	}
 
@@ -1130,18 +1164,18 @@ func hasProbeFailureEvent(clientset kubernetes.Interface, pod *corev1.Pod, conta
 }
 
 // hasLivenessFailureEvent checks specifically for liveness probe failures
-func hasLivenessFailureEvent(clientset kubernetes.Interface, pod *corev1.Pod, containerName string) bool {
-	return hasProbeFailureEvent(clientset, pod, containerName, "Liveness")
+func hasLivenessFailureEvent(ctx context.Context, clientset kubernetes.Interface, pod *corev1.Pod, containerName string) bool {
+	return hasProbeFailureEvent(ctx, clientset, pod, containerName, "Liveness")
 }
 
 // hasReadinessFailureEvent checks specifically for readiness probe failures
-func hasReadinessFailureEvent(clientset kubernetes.Interface, pod *corev1.Pod, containerName string) bool {
-	return hasProbeFailureEvent(clientset, pod, containerName, "Readiness")
+func hasReadinessFailureEvent(ctx context.Context, clientset kubernetes.Interface, pod *corev1.Pod, containerName string) bool {
+	return hasProbeFailureEvent(ctx, clientset, pod, containerName, "Readiness")
 }
 
 // hasStartupProbeFailureEvent checks specifically for startup probe failures
-func hasStartupProbeFailureEvent(clientset kubernetes.Interface, pod *corev1.Pod, containerName string) bool {
-	return hasProbeFailureEvent(clientset, pod, containerName, "Startup")
+func hasStartupProbeFailureEvent(ctx context.Context, clientset kubernetes.Interface, pod *corev1.Pod, containerName string) bool {
+	return hasProbeFailureEvent(ctx, clientset, pod, containerName, "Startup")
 }
 
 // Constants for probe health check thresholds
@@ -1152,7 +1186,7 @@ const (
 )
 
 // checkReadinessHealth detects containers running but not ready for extended periods
-func (p *PodEvent) checkReadinessHealth(pod *corev1.Pod, cs corev1.ContainerStatus, container *corev1.Container, lastState *ContainerHealthState, tenantID, serviceID string) {
+func (p *PodEvent) checkReadinessHealth(ctx context.Context, pod *corev1.Pod, cs corev1.ContainerStatus, container *corev1.Container, lastState *ContainerHealthState, tenantID, serviceID string) {
 	// Only check if container has ReadinessProbe configured
 	if container.ReadinessProbe == nil {
 		return
@@ -1232,7 +1266,7 @@ func (p *PodEvent) checkReadinessHealth(pod *corev1.Pod, cs corev1.ContainerStat
 				map[string]string{"step": "probe-check", "status": "info"})
 
 			// Check K8s events for additional context
-			if hasReadinessFailureEvent(p.clientset, pod, cs.Name) {
+			if hasReadinessFailureEvent(ctx, p.clientset, pod, cs.Name) {
 				logger.Info("Kubernetes events confirmed readiness probe failures",
 					map[string]string{"step": "probe-check", "status": "info"})
 			}
@@ -1283,7 +1317,7 @@ func shouldReportContainerExit(pod *corev1.Pod, terminated *corev1.ContainerStat
 }
 
 // checkLivenessRestart detects container restarts caused by liveness probe failures
-func (p *PodEvent) checkLivenessRestart(pod *corev1.Pod, cs corev1.ContainerStatus, container *corev1.Container, lastState *ContainerHealthState, tenantID, serviceID string) {
+func (p *PodEvent) checkLivenessRestart(ctx context.Context, pod *corev1.Pod, cs corev1.ContainerStatus, container *corev1.Container, lastState *ContainerHealthState, tenantID, serviceID string) {
 	// Only check if container has LivenessProbe configured
 	if container.LivenessProbe == nil {
 		return
@@ -1297,7 +1331,7 @@ func (p *PodEvent) checkLivenessRestart(pod *corev1.Pod, cs corev1.ContainerStat
 			// K8s kills containers with SIGKILL (exit code 137) when liveness probe fails
 			if terminated.Reason == "Error" && terminated.ExitCode == 137 {
 				// Verify with K8s events
-				if hasLivenessFailureEvent(p.clientset, pod, cs.Name) {
+				if hasLivenessFailureEvent(ctx, p.clientset, pod, cs.Name) {
 					// Check restart count threshold
 					if cs.RestartCount >= LivenessRestartThreshold {
 						// Check if we already created an event recently
@@ -1377,7 +1411,7 @@ func (p *PodEvent) checkLivenessRestart(pod *corev1.Pod, cs corev1.ContainerStat
 }
 
 // checkStartupProbeFailure detects startup probe failures in CrashLoopBackOff
-func (p *PodEvent) checkStartupProbeFailure(pod *corev1.Pod, cs corev1.ContainerStatus, container *corev1.Container, lastState *ContainerHealthState, tenantID, serviceID string) {
+func (p *PodEvent) checkStartupProbeFailure(ctx context.Context, pod *corev1.Pod, cs corev1.ContainerStatus, container *corev1.Container, lastState *ContainerHealthState, tenantID, serviceID string) {
 	// Only check if container has StartupProbe configured
 	if container.StartupProbe == nil {
 		return
@@ -1413,7 +1447,10 @@ func (p *PodEvent) checkStartupProbeFailure(pod *corev1.Pod, cs corev1.Container
 			}
 
 			// Check K8s events to confirm (optional, not required)
-			hasK8sEvent := hasStartupProbeFailureEvent(p.clientset, pod, cs.Name)
+			hasK8sEvent := hasStartupProbeFailureEvent(ctx, p.clientset, pod, cs.Name)
+			if ctx.Err() != nil {
+				return
+			}
 
 			// Calculate backoff time (kubernetes uses exponential backoff)
 			backoffSeconds := calculateBackoffDelay(cs.RestartCount)
@@ -1508,7 +1545,12 @@ func calculateBackoffDelay(restartCount int32) int {
 }
 
 // detectProbeIssues performs comprehensive probe health detection
-func (p *PodEvent) detectProbeIssues(pod *corev1.Pod) {
+func (p *PodEvent) detectProbeIssues(ctx context.Context, pod *corev1.Pod) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if ctx.Err() != nil {
+		return
+	}
 	// Non-platform created components do not log events
 	tenantID, serviceID, _, _ := k8sutil.ExtractLabels(pod.GetLabels())
 	if tenantID == "" || serviceID == "" {
@@ -1536,17 +1578,29 @@ func (p *PodEvent) detectProbeIssues(pod *corev1.Pod) {
 
 		// Check readiness health
 		if container.ReadinessProbe != nil {
-			p.checkReadinessHealth(pod, cs, container, lastState, tenantID, serviceID)
+			p.checkReadinessHealth(ctx, pod, cs, container, lastState, tenantID, serviceID)
+		}
+
+		if ctx.Err() != nil {
+			return
 		}
 
 		// Check liveness restart
 		if container.LivenessProbe != nil {
-			p.checkLivenessRestart(pod, cs, container, lastState, tenantID, serviceID)
+			p.checkLivenessRestart(ctx, pod, cs, container, lastState, tenantID, serviceID)
+		}
+
+		if ctx.Err() != nil {
+			return
 		}
 
 		// Check startup probe failure
 		if container.StartupProbe != nil {
-			p.checkStartupProbeFailure(pod, cs, container, lastState, tenantID, serviceID)
+			p.checkStartupProbeFailure(ctx, pod, cs, container, lastState, tenantID, serviceID)
+		}
+
+		if ctx.Err() != nil {
+			return
 		}
 
 		// Update cache after checking
@@ -1594,7 +1648,7 @@ func (p *PodEvent) periodicProbeCheck(ctx context.Context) {
 		}
 
 		// Run probe detection
-		p.detectProbeIssues(latestPod)
+		p.detectProbeIssues(ctx, latestPod)
 		checkedPods[podKey] = true
 		return true
 	})
@@ -1649,7 +1703,7 @@ func (p *PodEvent) periodicProbeCheck(ctx context.Context) {
 		}
 
 		if hasProbes {
-			p.detectProbeIssues(&pod)
+			p.detectProbeIssues(ctx, &pod)
 		}
 	}
 }

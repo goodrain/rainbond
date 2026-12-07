@@ -18271,13 +18271,14 @@
     },
     {
       "id": "rainbond.worker.pod-check-leader-lifecycle",
-      "title": "Stop pod probe checks when worker leadership ends",
-      "title_zh": "Stop pod probe checks when worker leadership ends",
+      "title": "Stop pod probe checks and subscriptions when worker leadership ends",
+      "title_zh": "Stop pod probe checks and subscriptions when worker leadership ends",
       "interface_type": "workflow",
       "interface": "worker/master/podevent.PodEvent.Handle",
       "code_paths": [
         "worker/master/master.go",
-        "worker/master/podevent/podevent.go"
+        "worker/master/podevent/podevent.go",
+        "util/k8s/k8s.go"
       ],
       "tests": [
         {
@@ -18291,6 +18292,32 @@
         {
           "path": "worker/master/podevent/lifecycle_test.go",
           "selector": "TestHandleWaitsForPreviousLeaderTerm"
+        },
+        {
+          "path": "worker/master/podevent/review_lifecycle_test.go",
+          "selector": "TestHandleCancelsUpdateRequestsAndReplacesListener"
+        },
+        {
+          "path": "worker/master/podevent/review_lifecycle_test.go",
+          "selector": "TestHandleCancelsNestedProbeEventsRequest"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.worker.pod-listener-handoff",
+      "title": "Synchronize pod listener delivery and leader handoff",
+      "title_zh": "Synchronize pod listener delivery and leader handoff",
+      "interface_type": "workflow",
+      "interface": "worker/appm/store.appRuntimeStore.notifyPodUpdateListeners",
+      "code_paths": [
+        "worker/appm/store/store.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/appm/store/pod_listener_test.go",
+          "selector": "TestPodListenerHandoff"
         }
       ],
       "test_type": "regression",

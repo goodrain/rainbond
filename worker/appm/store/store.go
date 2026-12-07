@@ -1894,12 +1894,7 @@ func (a *appRuntimeStore) podEventHandler() cache.ResourceEventHandlerFuncs {
 					appservice.SetPods(pod)
 				}
 			}
-			for _, pech := range a.podUpdateListeners {
-				select {
-				case pech <- pod:
-				default:
-				}
-			}
+			a.notifyPodUpdateListeners(pod)
 		},
 	}
 }
@@ -2083,6 +2078,17 @@ func (a *appRuntimeStore) scalingRecordServiceAndRuleID(evt *corev1.Event) (stri
 	}
 
 	return serviceID, ruleID
+}
+
+func (a *appRuntimeStore) notifyPodUpdateListeners(pod *corev1.Pod) {
+	a.podUpdateListenerLock.Lock()
+	defer a.podUpdateListenerLock.Unlock()
+	for _, ch := range a.podUpdateListeners {
+		select {
+		case ch <- pod:
+		default:
+		}
+	}
 }
 
 func (a *appRuntimeStore) RegistPodUpdateListener(name string, ch chan<- *corev1.Pod) {
