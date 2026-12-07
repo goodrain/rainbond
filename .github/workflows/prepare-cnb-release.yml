@@ -228,6 +228,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 hack/cnb-release/payload.py restore --file hack/cnb-release/lock.json
+          mkdir -m 700 -p "$RUNNER_TEMP/cnb-docker"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/cnb-docker/config.json"
+          cp "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
+          chmod 600 "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
           echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-docker" >> "$GITHUB_ENV"
           echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/cnb-registry.json" >> "$GITHUB_ENV"
           echo "CNB_WORK_DIR=$RUNNER_TEMP/cnb-images" >> "$GITHUB_ENV"
