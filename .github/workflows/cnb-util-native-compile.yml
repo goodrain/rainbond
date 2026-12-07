@@ -1,0 +1,47 @@
+name: Native util-linux reviewed include fix compile
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-util-native-compile.yml
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    env:
+      ARCHITECTURE: ${{ matrix.architecture }}
+    timeout-minutes: 35
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+        persist-credentials: false
+        path: source
+        sparse-checkout: .github/cnb-test-data/util-native-compile.json.gz
+        sparse-checkout-cone-mode: false
+    - name: Restore exact reviewed production util target inputs
+      shell: python3 {0}
+      env:
+        BLOB_SHA256: a8bc0e6dffb940268ed4032b4a790a3009bdb340b6074fa612d726d3fdd4bdd4
+        RAW_SHA256: 55ad9acadf23eaf26d0686ca1a7539dc9d266dacb76446b57fbc0341ea75f8ad
+      run: "import base64,gzip,hashlib,json,os,pathlib,platform\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'and os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\nassert platform.machine()=={'amd64':'x86_64','arm64':'aarch64'}[os.environ['ARCHITECTURE']]\nblob=pathlib.Path('source/.github/cnb-test-data/util-native-compile.json.gz').read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['BLOB_SHA256'];raw=gzip.decompress(blob);assert hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256'];value=json.loads(raw)\nroot=pathlib.Path(os.environ['RUNNER_TEMP'])/'util-native-compile';root.mkdir();context=root/'context';context.mkdir();(root/'evidence').mkdir()\nfor name,record in value['files'].items():\n p=pathlib.PurePosixPath(name);assert not p.is_absolute()and '..'not in p.parts;body=base64.b64decode(record['base64'],validate=True);assert hashlib.sha256(body).hexdigest()==record['sha256'];target=context/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(body)\nvalue['files']={name:record['sha256']for name,record in value['files'].items()};value.update(actual_workflow_source=os.environ['GITHUB_SHA'],architecture=os.environ['ARCHITECTURE'],final_Console_built=False,scope='native util compilation only; not a final image receipt');(root/'evidence/source-identity.json').write_text(json.dumps(value,indent=2)+'\\n')\n"
+    - name: Compile only native libmount nsenter unshare and copy metadata from stopped build container
+      shell: python3 {0}
+      run: "import hashlib,json,os,pathlib,subprocess\nroot=pathlib.Path(os.environ['RUNNER_TEMP'])/'util-native-compile';evidence=root/'evidence';image='util-native-compile:'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['ARCHITECTURE']\nlog=evidence/'native-build.log'\nwith log.open('w')as stream:result=subprocess.run(['docker','build','--platform','linux/'+os.environ['ARCHITECTURE'],'--target','util-linux-build','--progress','plain','--tag',image,str(root/'context')],stdout=stream,stderr=subprocess.STDOUT,timeout=1800)\nrecord={'architecture':os.environ['ARCHITECTURE'],'target':'util-linux-build','exit_code':result.returncode,'build_log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),'full_UI_or_Console_built':False,'candidate_mount_or_namespace_command_executed':False,'final_image_or_release_receipt':False}\nif result.returncode==0:\n cid=subprocess.check_output(['docker','create','--entrypoint','/bin/true',image],text=True).strip()\n try:\n  subprocess.run(['docker','cp',cid+':/out/build-record.json',str(evidence/'actual-util-build-record.json')],check=True)\n  record['actual_build_record_sha256']=hashlib.sha256((evidence/'actual-util-build-record.json').read_bytes()).hexdigest()\n finally:subprocess.run(['docker','rm','--volumes',cid],check=True,stdout=subprocess.DEVNULL)\n(evidence/'result.json').write_text(json.dumps(record,indent=2)+'\\n');print(json.dumps(record));print(log.read_text()[-32768:])\nraise SystemExit(result.returncode)\n"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: util-native-compile-${{ matrix.architecture }}-${{ github.run_id }}
+        path: ${{ runner.temp }}/util-native-compile/evidence
+        retention-days: 5
+        if-no-files-found: warn
