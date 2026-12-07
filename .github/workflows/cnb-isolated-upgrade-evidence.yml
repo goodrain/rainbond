@@ -1,5 +1,5 @@
 name: isolated-upgrade-bounded-evidence
-run-name: inspect original upgrade 47897711157.1
+run-name: inspect original upgrade 47912220322.1
 on:
   push:
     branches: [codex/upgrade-acceptance-d-20261207]
@@ -23,16 +23,16 @@ jobs:
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args):
                   return None
-          base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/16096205408'
+          base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/16102026853'
           headers = {'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
                      'Accept': 'application/vnd.github+json', 'User-Agent': 'isolated-upgrade-bounded-evidence'}
           opener = urllib.request.build_opener(NoRedirect())
           with opener.open(urllib.request.Request(base, headers=headers), timeout=30) as response:
               item = json.load(response)
-          expected = 'a0e0dfdc3d76d51208550d72f18975fb47b7031b82ace3986aaf5aa35a292b59'
-          if (item['id'] != 16096205408 or item['name'] != 'isolated-functional-full-upgrade-47897711157-1'
-              or item['expired'] is not False or item['workflow_run']['id'] != 47897711157
-              or item['workflow_run']['head_sha'] != '88661e4105a3c1dcc859607a35e47caffa5b3569'
+          expected = 'd8e8e84783fffb0a6fa3b309d0641f3a81aa7df4b68fd5156bc87a5f6b6f7351'
+          if (item['id'] != 16102026853 or item['name'] != 'isolated-functional-full-upgrade-47912220322-1'
+              or item['expired'] is not False or item['workflow_run']['id'] != 47912220322
+              or item['workflow_run']['head_sha'] != '73327ecbe30a6bb77e17f590064ff3145d5441a4'
               or item['digest'] != 'sha256:' + expected):
               raise SystemExit('original producer artifact identity differs')
           try:
@@ -112,17 +112,18 @@ jobs:
               enums={'status':{'undeploy','closed','stopped','starting','running','stopping','failure','failed','unknown','unKnow','checking'},'create_status':{'creating','checking','checked','complete'},'build_strategy':{'cnb','slug','dockerfile'}}
               return {key:value[key] for key,accepted in enums.items() if value.get(key) in accepted}
           def safe_panel(value):
-              fixed={'构建源','构建参数','构建源配置','总览','Overview','Build source','Build Source','Build Parameters','Source Code','源码构建','Dockerfile','CNB','Slug','Maven','Gradle','npm','yarn','pnpm','JDK','JRE','OpenJDK'}
+              fixed={'高级','Advanced','Advanced Settings','构建源','构建参数','构建源配置','总览','Overview','Build source','Build Source','Build Parameters','Source Code','源码构建','Dockerfile','CNB','Slug','Maven','Gradle','npm','yarn','pnpm','JDK','JRE','OpenJDK'}
               def label(text):
                   return isinstance(text,str)and(text in fixed or re.fullmatch(r'(?:(?:OpenJDK|JDK|JRE|Node(?:\.js)?|Python|Go|PHP|\.NET)\s*)?(?:v|go)?[0-9]+(?:\.[0-9]+){0,3}(?:\s*(?:\(默认\)|（默认）|\(推荐\)|（推荐）|\(default\)))?',text))
               result={'source_heading_visible':value.get('source_heading_visible')is True,'component':safe_component(value.get('component',{}))}
-              result['active_tabs']=[s for s in value.get('active_tabs',[])[:12]if label(s)]
+              result['active_tabs']=[s for s in value.get('active_tabs',[])[:12]if s in fixed]
+              result['active_menus']=[s for s in value.get('active_menus',[])[:12]if s in fixed]
               result['radios']=[{'label':r['label'],'checked':r.get('checked')is True,'disabled':r.get('disabled')is True}for r in value.get('radios',[])[:48]if isinstance(r,dict)and label(r.get('label'))]
               result['build_envs_http']=[{'method':r['method'],'status':r['status']}for r in value.get('build_envs_http',[])[:24]if isinstance(r,dict)and r.get('method')in('GET','PUT')and type(r.get('status'))is int and 100<=r['status']<=599]
               if type(value.get('unrecognized_radio_count'))is int:result['unrecognized_radio_count']=value['unrecognized_radio_count']
               if value.get('route_kind')in('app-overview','create-check','create-setting','create-configPort','login','other'):result['route_kind']=value['route_kind']
-              for key in('tab','componentTab'):
-                  if value.get(key)in('resource','overview'):result[key]=value[key]
+              for key in('tab','componentTab','subTab'):
+                  if value.get(key)in('resource','overview','advancedSettings'):result[key]=value[key]
               if value.get('metadata_capture_failed')is True:result['metadata_capture_failed']=True
               return result
           selected = {}; names = []; total = 0
@@ -163,7 +164,7 @@ jobs:
                       selected[path.name] = safe_error(value)
                   if path.name == 'failure-types.json':
                       selected[path.name]['errors'] = [safe_error(error) for error in value.get('errors',[]) if isinstance(error,dict)]
-          result = {'original_run': 47897711157, 'attempt': 1, 'original_artifact': 16096205408,
+          result = {'original_run': 47912220322, 'attempt': 1, 'original_artifact': 16102026853,
                     'sha256': expected, 'test_only': True, 'actual_upgrade_passed': False,
                     'presence': {name: any(PurePosixPath(p).name == name for p in names)
                                  for name in ('upgrade-response.json', 'candidate-pods.json', 'run-status.json', 'progress.json', 'result.json', 'failure-types.json', 'failure-summary.json', 'detector-status.json', 'java-existing-git-transport.json')},
