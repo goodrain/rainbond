@@ -1,0 +1,43 @@
+name: F ACL native isolated work
+'on':
+  push:
+    branches:
+    - codex/acl-native-f-20261207
+    paths:
+    - .github/workflows/cnb-acl-native-f.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-failure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        repository: goodrain/rainbond
+        run-id: 47850062377
+        github-token: ${{ github.token }}
+        pattern: acl-native-v2-*
+        path: ${{ runner.temp }}/original-acl-artifacts
+    - name: Expose bounded original public compile failure metadata only
+      shell: python3 {0}
+      run: "import hashlib,json,os,re\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\n\
+        assert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\nroot=Path(os.environ['RUNNER_TEMP'])/'original-acl-artifacts'\n\
+        output=Path(os.environ['RUNNER_TEMP'])/'acl-f-diagnostic';output.mkdir()\nrows=[]\nfor log in sorted(root.rglob('native-build.log')):\n\
+        \ assert log.is_file()and not log.is_symlink()and log.stat().st_size<=8*1024*1024\n body=log.read_bytes();lines=body.decode(errors='replace').splitlines();selected=set()\n\
+        \ for i,line in enumerate(lines):\n  if re.search(r'(?i)error:|fatal:|not found|failed|Traceback|Exception',line):selected.update(range(max(0,i-2),min(len(lines),i+3)))\n\
+        \ text='\\n'.join(lines[i]for i in sorted(selected))[-16000:]or'\\n'.join(lines[-60:])[-16000:]\n def read_json(name):\n\
+        \  p=log.parent/name\n  if not p.is_file():return None\n  data=p.read_text();value,end=json.JSONDecoder().raw_decode(data)\n\
+        \  assert data[end:]in('', '\\n', '\\\\n')\n  return value\n source=read_json('source-identity.json');result=read_json('result.json')\n\
+        \ row={'artifact_directory':log.parent.name,'original_run':47850062377,'log_sha256':hashlib.sha256(body).hexdigest(),'source':source,'result':result,'failure_excerpt':text}\n\
+        \ rows.append(row)\n safe=text.replace('%','%25').replace('\\r','%0D').replace('\\n','%0A')\n print('::notice title=Original\
+        \ ACL '+log.parent.name+'::'+safe)\nassert len(rows)==2,'Expected the original two native architecture artifacts'\n\
+        (output/'diagnostic.json').write_text(json.dumps({'original_run':47850062377,'original_source':'e870c1536c440a8207026f217d2ac1878b6f8482','reader_control_source':os.environ['GITHUB_SHA'],'rows':rows,'new_compilation':False,'formal_CVE_pass':False},indent=2)+'\\\
+        n')\n"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: acl-native-F-original-failure-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/acl-f-diagnostic/diagnostic.json
+        retention-days: 5
+        if-no-files-found: error
