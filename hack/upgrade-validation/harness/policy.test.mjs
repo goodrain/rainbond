@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs';import vm from 'node:vm';
+import crypto from 'node:crypto';
 import {expectedVersion,validateImages,roles,buildEnvs,changedParameters,changedCatalogPolicy,businessReasonMatches} from './policy.mjs';
 const p = {available_versions:['22','24'], allowed_versions:['22','24'], default_version:'24', supported_architectures:['amd64'], runtime_state:'verified', runtime_identity:'measured-identity'};
 test('Java fixture declares the launch command required by the actual 6.12 Maven specification',()=>{
@@ -8,10 +9,37 @@ test('Java fixture declares the launch command required by the actual 6.12 Maven
   assert(start>=0&&end>start);
   for(const version of ['8','17']){
     const files=vm.runInNewContext(source.slice(start,end)+`\nfixture('java','${version}',false);`);
-    assert.equal(files.Procfile,'web: java -cp .:target/classes Main\n');
+    assert.equal(files.Procfile,'web: java -jar target/accept-1.jar\n');
     assert.match(files['pom.xml'],/<mainClass>Main<\/mainClass>/);
     assert.match(files['src/main/java/Main.java'],/HttpServer/);
   }
+});
+test('PHP fixture reuses the reviewed original empty composer lock and exact content hash',()=>{
+  const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
+  const files=vm.runInNewContext(source.slice(source.indexOf('function fixture('),source.indexOf('function gitFixture('))+"\nfixture('php','8.3',false);");
+  const pkg=JSON.parse(files['composer.json']),lock=JSON.parse(files['composer.lock']);
+  assert.equal(pkg.name,'rainbond/php-security-smoke');assert.deepEqual(pkg.require,{});
+  const canonical=JSON.stringify({name:pkg.name,require:[]}).replaceAll('/','\\/');
+  assert.equal(crypto.createHash('md5').update(canonical).digest('hex'),lock['content-hash']);
+  assert.equal(lock['content-hash'],'934bde2136ff0ae1a6a72874c13ea61c');assert.deepEqual(lock.packages,[]);
+});
+test('Node empty dependency lock preserves the same explicit project constraint',()=>{
+  const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
+  for(const hard of [false,true]){
+    const files=vm.runInNewContext(source.slice(source.indexOf('function fixture('),source.indexOf('function gitFixture('))+`\nfixture('nodejs','22.23.5',${hard});`);
+    const pkg=JSON.parse(files['package.json']),lock=JSON.parse(files['package-lock.json']);
+    assert.equal(lock.lockfileVersion,3);assert.equal(lock.name,pkg.name);assert.equal(lock.version,pkg.version);
+    assert.deepEqual(lock.packages[''].engines,pkg.engines);assert.equal(pkg.scripts.start,'node index.js');
+  }
+});
+test('build settings opens the actual declared application overview route',async()=>{
+  const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('  async function ui('),end=source.indexOf('  async function blocked(');
+  assert(start>=0&&end>start);let observed;const stop=new Error('stop after real navigation');
+  const result=vm.runInNewContext(source.slice(start,end)+"\nui({alias:'fixture-component',name:'fixture',phase:'before'},'17');",
+    {baseURL:'http://127.0.0.1:7070',team:'fixture-team',region:'rainbond',groupId:123,save:()=>{},page:{goto:async url=>{observed=url;throw stop;}}});
+  await assert.rejects(result,error=>error===stop);
+  assert.equal(observed,'http://127.0.0.1:7070/#/team/fixture-team/region/rainbond/apps/123/overview?type=components&componentID=fixture-component&tab=resource');
 });
 test('valid existing selection survives a changed default regardless of source marker',()=>assert.deepEqual(expectedVersion('22',p,'amd64'),{kind:'retained',version:'22'}));
 test('removed unconstrained version uses only a verified allowed default',()=>{ assert.equal(expectedVersion('20',p,'amd64').version,'24'); assert.equal(expectedVersion('20',{...p,runtime_state:'unknown'},'amd64').kind,'blocked'); assert.equal(expectedVersion('20',{...p,runtime_identity:''},'amd64').kind,'blocked'); });
