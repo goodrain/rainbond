@@ -13,6 +13,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: hack/upgrade-validation/package.json
+      - name: Install only the existing frozen test loader
+        working-directory: hack/upgrade-validation
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Prepare the exact existing private five-helper allowlist only in runner temporary storage
+        working-directory: hack/upgrade-validation
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: python3 harness/prepare_private.py prepare
       - name: Read and summarize the exact previous same-repository artifact
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -82,10 +100,54 @@ jobs:
           output = Path(os.environ['RUNNER_TEMP']) / 'bounded-upgrade-diagnosis.json'
           output.write_text(json.dumps(result, indent=2) + '\n')
           print('::notice title=Bounded original upgrade evidence::' + json.dumps(result, separators=(',', ':')))
+      - name: Report helper callable names without copying bodies or contacting a platform
+        working-directory: hack/upgrade-validation
+        shell: python3 {0}
+        run: |
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path('../release').resolve()))
+          from private_source_command import protected_call
+          test = Path('harness/contract-probe.spec.mjs')
+          test.write_text('''import {test} from '@playwright/test';
+          import fs from 'node:fs';import path from 'node:path';
+          import {SourceBuildApi} from './api/source-build.api.ts';
+          import {ComponentsApi} from './api/components.api.ts';
+          import {AppsApi} from './api/apps.api.ts';
+          import {LifecycleApi} from './api/lifecycle.api.ts';
+          test('fixed helper callable contract without network',()=>{
+            const classes={sources:SourceBuildApi,components:ComponentsApi,apps:AppsApi,lifecycle:LifecycleApi};
+            const methods={};
+            for(const [name,Class]of Object.entries(classes)){
+              const instance=new Class({},'fixture-team','fixture-region');
+              const names=new Set();
+              for(let p=instance;p&&p!==Object.prototype;p=Object.getPrototypeOf(p))
+                for(const key of Object.getOwnPropertyNames(p))
+                  if(key!=='constructor'&&/^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(key)&&typeof instance[key]==='function')names.add(key);
+              methods[name]=[...names].sort();
+            }
+            const required={sources:['createSourceComponent','getComponentDetail'],components:['runCheck','build','applyLowResources','waitComponentStatus'],apps:['createAppGroup','findAppGroupByName'],lifecycle:['stop']};
+            const missing=Object.fromEntries(Object.entries(required).map(([k,v])=>[k,v.filter(x=>!methods[k].includes(x))]));
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'fixed-helper-callable-contract.json'),JSON.stringify({methods,missing,private_helper_commit:'64a5ed668df78fc027fe71fc5e0d21c2bf9baf46',network_calls:0,private_bodies_exported:false}));
+          });''')
+          config = Path('harness/contract-probe.config.mjs')
+          config.write_text("export default {testDir:'.',testMatch:'contract-probe.spec.mjs',workers:1,retries:0,timeout:30000,reporter:[['./compact-reporter.mjs']]};\n")
+          try:
+              protected_call(['pnpm','exec','playwright','test','--config',str(config)],Path.cwd(),dict(os.environ),120)
+              value = json.loads((Path(os.environ['RUNNER_TEMP'])/'fixed-helper-callable-contract.json').read_bytes())
+              print('::notice title=Fixed helper callable contract::'+json.dumps(value,separators=(',',':')))
+          finally:
+              test.unlink(missing_ok=True);config.unlink(missing_ok=True)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bounded-original-upgrade-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/bounded-upgrade-diagnosis.json
+          path: |
+            ${{ runner.temp }}/bounded-upgrade-diagnosis.json
+            ${{ runner.temp }}/fixed-helper-callable-contract.json
           if-no-files-found: error
           retention-days: 3
+      - name: Remove only the original private temporary helper checkout
+        if: always()
+        working-directory: hack/upgrade-validation
+        run: python3 harness/prepare_private.py cleanup
