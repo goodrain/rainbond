@@ -18,11 +18,15 @@ def call(args):
  return result.stdout.strip()
 
 
-def matrix_inputs(lock,manifest,architecture):
+def matrix_inputs(lock,manifest,architecture,*,all_versions=False):
  if not lock.get('runtime_inputs'):return []
  rows=lock['runtime_inputs']['roles'].get('node-engine',{}).get(architecture,{}).get('sdk_inputs',[])
  defaults=[r['version'] for r in manifest['languages']['nodejs'] if r.get('default')]
  generation.require(len(defaults)==1 and any(r['version']==defaults[0] for r in rows),'native Node default is outside generated SDK inputs')
+ if all_versions:
+  versions={r['version'] for r in manifest['languages']['nodejs']}
+  generation.require(versions <= {r['version'] for r in rows},'a selectable Node version is absent from native generated SDK inputs')
+  return [(version,manager) for version in sorted(versions,key=lambda v:tuple(map(int,v.split('.')))) for manager in ('npm','pnpm')]
  old=json.loads((HERE/'runtime-vendor/node-port3/runtime-profile.json').read_text())['sdks'];versions={defaults[0]}
  for row in rows:
   known=old.get(architecture+'/'+row['version'])
@@ -45,9 +49,9 @@ def profiles(lock,manifest,architecture,output,execute):
  return result
 
 
-def accept(lock,manifest,architecture,scanner,output,execute=call,scan=None):
+def accept(lock,manifest,architecture,scanner,output,execute=call,scan=None,*,all_versions=False):
  from smoke import scan_image
- scan=scan or scan_image;matrix=matrix_inputs(lock,manifest,architecture)
+ scan=scan or scan_image;matrix=matrix_inputs(lock,manifest,architecture,all_versions=all_versions)
  if not matrix:return {'complete':True,'cases':[],'kind':'no-generated-runtime-inputs'}
  output=Path(output);output.mkdir(parents=True,exist_ok=False);profile_files=profiles(lock,manifest,architecture,output,execute);cases=[]
  script=HERE/'runtime_matrix_check.js';generation.require(script.is_file() and not script.is_symlink(),'fixed runtime verifier missing')

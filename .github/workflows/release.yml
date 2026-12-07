@@ -82,6 +82,40 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
+      - name: Preflight fixed E2E source access before creating or advancing the release intent
+        id: e2e-source-preflight
+        if: github.repository == 'goodrain/rainbond'
+        timeout-minutes: 1
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        shell: python3 {0}
+        run: |
+          import json, os, signal, sys
+          sys.path.insert(0, 'hack/release')
+          from private_e2e_access import probe
+          if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted' or os.environ.get('GITHUB_REPOSITORY') != 'goodrain/rainbond':
+              raise SystemExit('::error::Fixed E2E source preflight requires the official ephemeral runner')
+          def timed_out(*args):
+              raise SystemExit('::error::E2E_READ_TOKEN fixed-source preflight exceeded 10 seconds; no release intent advanced')
+          previous = signal.signal(signal.SIGALRM, timed_out)
+          signal.alarm(10)
+          try:
+              report = probe(os.environ)
+          except ValueError:
+              raise SystemExit('::error::E2E_READ_TOKEN configuration is invalid; no release intent advanced') from None
+          finally:
+              signal.alarm(0)
+              signal.signal(signal.SIGALRM, previous)
+          row = next(iter(report['capabilities']), {})
+          statuses = row.get('http_statuses', {})
+          if not (report['configured'] and row.get('credential_reference') == 'E2E_READ_TOKEN'
+                  and row.get('classification') == 'contents_and_fixed_refs_readable'
+                  and statuses.get('repository') == 200 and statuses.get('git_contents') == 200):
+              diagnostic = {'credential_reference': 'E2E_READ_TOKEN',
+                            'classification': row.get('classification', 'credential_missing'), 'http_statuses': statuses}
+              print('::error::E2E_READ_TOKEN fixed-source configuration preflight failed: ' + json.dumps(diagnostic, sort_keys=True))
+              raise SystemExit(1)
+          print('Fixed E2E source read preflight passed')
       - name: Persist the original request or restore the same version
         id: intent
         env:
@@ -283,6 +317,7 @@ jobs:
       - name: Continue after normal source review, without repicking dependencies
         env:
           GH_TOKEN: ${{ github.token }}
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
           CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
         run: python3 hack/cnb-release/release_entry.py scan
 

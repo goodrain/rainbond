@@ -100,14 +100,37 @@ def relative(name):
     return name
 
 
+class DataOnlyTar(tarfile.TarFile):
+    def chown(self,*args,**kwargs):
+        # Never apply archive ownership, including internal hardlink fallbacks.
+        return
+
+    def chmod(self,member,path):
+        # Hardlink fallback extraction can use an original TarInfo internally.
+        # Strip special bits here as well as in the explicit extraction copy.
+        safe=copy.copy(member)
+        if safe.mode is not None:safe.mode&=0o777
+        return super().chmod(safe,path)
+
+
+def archive_entry(member,name):
+    require(type(member.mode)is int and member.mode>=0 and type(member.uid)is int and member.uid>=0
+        and type(member.gid)is int and member.gid>=0,'unknown original archive permission or ownership')
+    row={'path':name,'archive_mode':format(member.mode&0o7777,'04o'),'uid':member.uid,'gid':member.gid,
+        'type':'file'if member.isfile()else'directory'if member.isdir()else'symlink'if member.issym()else'hardlink'}
+    if member.issym()or member.islnk():row['link_target']=member.linkname
+    return row
+
+
 def materialize(archive,destination):
     """Materialize a flattened export as data, with container-root links bounded."""
-    destination=Path(destination);destination.mkdir(mode=0o700);records=[];seen=set();total=0
-    with tarfile.open(archive,'r:*')as tf:
+    destination=Path(destination);destination.mkdir(mode=0o700);records=[];seen=set();total=0;metadata=[];root_seen=False
+    with DataOnlyTar.open(archive,'r:*')as tf:
         members=[]
         for original in tf:
             if original.name.rstrip('/')in ('','.'):
-                require(original.isdir(),'invalid rootfs root entry');continue
+                require(original.isdir()and not root_seen,'invalid or duplicate rootfs root entry');root_seen=True
+                metadata.append(archive_entry(original,'.'));continue
             member=copy.copy(original);name=relative(member.name)
             require(name not in seen and len(seen)<250000,'duplicate rootfs path or file bound');seen.add(name)
             require(not any(p.startswith('.wh.')for p in PurePosixPath(name).parts),'rootfs is not a complete merged export')
@@ -115,21 +138,55 @@ def materialize(archive,destination):
             require(0<=member.size<=MAX_FILE,'rootfs file bound');total+=member.size;require(total<=MAX_ROOT,'rootfs expanded bound')
             member.name=name
             row={'path':name,'mode':member.mode&0o777,'type':'file'if member.isfile()else'directory'if member.isdir()else'link'}
+            original_metadata=archive_entry(original,name)
             if member.isfile():
                 data=tf.extractfile(original);h=hashlib.sha256();count=0
                 for part in iter(lambda:data.read(1024**2),b''):count+=len(part);h.update(part)
                 require(count==member.size,'truncated physical file');row.update(sha256=h.hexdigest(),bytes=count)
+                original_metadata.update(sha256=h.hexdigest(),bytes=count)
             elif member.issym():
                 row['target']=original.linkname
                 target=posixpath.normpath(original.linkname.lstrip('/')if original.linkname.startswith('/')else posixpath.join(posixpath.dirname(name),original.linkname))
                 target=relative(target);member.linkname=posixpath.relpath(target,posixpath.dirname(name)or'.')
             elif member.islnk():row['target']=original.linkname;member.linkname=relative(original.linkname)
+            metadata.append(original_metadata)
+            # The separate original header record is authoritative metadata.
+            # The host copy remains data-only and may not gain special bits or
+            # ownership from an untrusted image, even when the scanner is root.
+            member.mode&=0o777;member.uid=None;member.gid=None;member.uname=None;member.gname=None
             members.append(member);records.append(row)
         tf.extractall(destination,members=members,filter='data')
     files={row['path']:row for row in records if row['type']=='file'}
     for name,row in files.items():require(file_sha(destination/name)==row['sha256'],'physical extraction changed source bytes')
     return {'tree_sha256':sha(canonical(sorted(records,key=lambda x:x['path']))),'file_count':len(records),
-            'bytes':total,'files':files}
+            'bytes':total,'files':files,'archive_metadata_entries':sorted(metadata,key=lambda x:x['path'])}
+
+
+def verify_archive_metadata(value,subject,merged_tar_sha256,merged_tree_sha256,file_count):
+    exportable(value);entries=value.get('entries',[])
+    require(value.get('schema_version')==1 and value.get('kind')=='rainbond-original-rootfs-tar-metadata'and value.get('subject')==subject
+        and value.get('merged_tar_sha256')==merged_tar_sha256 and value.get('merged_tree_sha256')==merged_tree_sha256
+        and SHA256.fullmatch(merged_tar_sha256 or'')and SHA256.fullmatch(merged_tree_sha256 or'')
+        and isinstance(entries,list)and 0<len(entries)<=250001 and value.get('entries_sha256')==sha(canonical(entries)),
+        'original archive metadata binding differs')
+    seen=set();legacy=[]
+    for row in entries:
+        name=row.get('path');kind=row.get('type');mode=row.get('archive_mode','')
+        require(isinstance(name,str)and name not in seen and(name=='.'or relative(name)==name)
+            and kind in('file','directory','symlink','hardlink')and isinstance(mode,str)and re.fullmatch('[0-7]{4}',mode)
+            and type(row.get('uid'))is int and row['uid']>=0 and type(row.get('gid'))is int and row['gid']>=0,
+            'invalid original archive metadata entry');seen.add(name)
+        if name=='.':require(kind=='directory','invalid archive root metadata');continue
+        old={'path':name,'mode':int(mode,8)&0o777,'type':'link'if kind in('symlink','hardlink')else kind}
+        if kind=='file':
+            require(SHA256.fullmatch(row.get('sha256',''))and type(row.get('bytes'))is int and 0<=row['bytes']<=MAX_FILE,'original archive file metadata incomplete')
+            old.update(sha256=row['sha256'],bytes=row['bytes'])
+        elif kind in('symlink','hardlink'):
+            require(isinstance(row.get('link_target'),str),'original archive link target missing');old['target']=row['link_target']
+        legacy.append(old)
+    require(len(legacy)==file_count and sha(canonical(sorted(legacy,key=lambda x:x['path'])))==merged_tree_sha256,
+        'original archive metadata does not match the verified physical tree')
+    return True
 
 
 def packages(raw,types=None):

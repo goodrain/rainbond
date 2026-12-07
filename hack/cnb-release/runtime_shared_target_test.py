@@ -16,12 +16,12 @@ class SharedRuntimeTargetTests(unittest.TestCase):
   for target in (first,second):
    target['sha256']=hashlib.sha256(old).hexdigest();buf=io.BytesIO()
    with tarfile.open(fileobj=buf,mode='w') as tf:
-    for name,body in [(base['image_path'].lstrip('/'),old),(prefix+'/buildpack.toml',raw_meta)]:
+    for name,body in [('/'+base['image_path'].lstrip('/'),old),('/'+prefix+'/buildpack.toml',raw_meta)]:
      member=tarfile.TarInfo(name);member.size=len(body);member.mode=0o755 if name.endswith('/run') else 0o644;tf.addfile(member,io.BytesIO(body))
    original=fixture.root/(target['role']+'-original.tgz');original.write_bytes(gzip.compress(buf.getvalue(),mtime=0));destination=fixture.root/(target['role']+'-new.tgz');files={base['image_path'].lstrip('/'):str(new),**runtime_vendor.node_package_files([target],output)}
    runtime_vendor.replace_layer(original,[target],files,destination)
    with tarfile.open(destination) as tf:
-    profile=json.loads(tf.extractfile(prefix+'/npm-security/runtime-profile.json').read());self.assertEqual(set(profile['sdks']),{'amd64/24.24.0','arm64/24.24.0'})
-    self.assertEqual(tf.extractfile(prefix+'/npm-security/payload.tgz').read(),(output/'runtime-assets/payload.tgz').read_bytes())
+    profile=json.loads(tf.extractfile('/'+prefix+'/npm-security/runtime-profile.json').read());self.assertEqual(set(profile['sdks']),{'amd64/24.24.0','arm64/24.24.0'})
+    self.assertEqual(tf.extractfile('/'+prefix+'/npm-security/payload.tgz').read(),(output/'runtime-assets/payload.tgz').read_bytes())
 
 if __name__=='__main__':unittest.main()

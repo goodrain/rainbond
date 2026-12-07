@@ -84,8 +84,9 @@ def verify_http(image, architecture, timeout=60):
         while time.monotonic() < deadline:
             try:
                 with urllib.request.urlopen('http://' + address, timeout=5) as response:
-                    if response.status == 200 and b'cnb-smoke' in response.read(1024 * 1024):
-                        return
+                    body = response.read(1024 * 1024)
+                    if response.status == 200 and b'cnb-smoke' in body:
+                        return body
             except (urllib.error.URLError, OSError):
                 pass
             time.sleep(1)
@@ -155,9 +156,19 @@ def main():
     parser.add_argument('--lock', help='immutable source lock required for controlled Python runtime acceptance')
     parser.add_argument('--architecture', choices=['amd64', 'arm64'], required=True)
     parser.add_argument('--scanner', required=True, help='digest-pinned scanner from the dependency lock')
+    parser.add_argument('--all-versions', action='store_true', help='test every manifest UI choice on its declared native architectures')
     args = parser.parse_args()
-    manifest = json.loads(Path(args.manifest).read_text())
-    for name, (files, env) in select_fixtures(manifest, args.architecture).items():
+    manifest_raw = Path(args.manifest).read_bytes()
+    manifest = json.loads(manifest_raw)
+    all_result = None
+    if args.all_versions:
+        import selectable_smoke
+        if not args.lock:
+            raise ValueError('all-version acceptance requires its immutable source lock')
+        evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
+        all_result = selectable_smoke.accept(manifest, args.architecture, args.scanner, args.lock,
+                                             evidence / ('all-selectable-' + args.architecture))
+    for name, (files, env) in ({} if args.all_versions else select_fixtures(manifest, args.architecture)).items():
         with tempfile.TemporaryDirectory() as tmp:
             for relative, contents in files.items():
                 path = Path(tmp) / relative
@@ -199,7 +210,7 @@ def main():
     generated=manifest.get('noble_repair',{}).get('selection_kind')=='controlled-runtime-data'
     if args.lock and Path(args.lock).is_file():
         raw_lock=Path(args.lock).read_bytes();lock=json.loads(raw_lock);generated=generated or bool(lock.get('runtime_inputs'))
-    if generated:
+    if generated and not args.all_versions:
         import runtime_matrix,release
         if not args.lock:raise ValueError('generated runtime acceptance requires its immutable lock')
         raw_lock=Path(args.lock).read_bytes();lock=json.loads(raw_lock)
@@ -207,6 +218,18 @@ def main():
         release.verify_preparers(lock.get('preparer_sha256'));release.verify_noble_repair(lock,manifest)
         evidence=Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR',str(Path(args.manifest).resolve().parent/'cnb-scan-evidence')))
         runtime_matrix.accept(lock,manifest,args.architecture,args.scanner,evidence/('generated-runtime-'+args.architecture))
+    if all_result is not None:
+        if all_result.get('complete') is not True:
+            raise ValueError('all-version runtime acceptance is incomplete')
+        manifest['all_version_smoke'] = {args.architecture: {
+            'complete': True,
+            'manifest_identity_sha256': selectable_smoke.manifest_identity(manifest),
+            'plan_sha256': hashlib.sha256(selectable_smoke.canonical(selectable_smoke.matrix(manifest, args.architecture))).hexdigest(),
+            'input_manifest_sha256': hashlib.sha256(manifest_raw).hexdigest(),
+            'supported_ui_choices': all_result['supported_ui_choices'],
+            'cases': len(all_result['cases']), 'unsupported': all_result['unsupported'],
+            'result_sha256': hashlib.sha256((evidence / ('all-selectable-' + args.architecture) / 'result.json').read_bytes()).hexdigest()}}
+        selectable_smoke.validate_receipt(manifest, args.architecture, manifest['all_version_smoke'][args.architecture])
     manifest['smoke_architectures'] = sorted(set(manifest.get('smoke_architectures', [])) | {args.architecture})
     Path(args.manifest).write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
 

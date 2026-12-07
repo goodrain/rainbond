@@ -93,6 +93,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
       if(saveForm)await expect(alert).toContainText(selected);
       else await expect(alert).toContainText(/禁止|not allowed|not permitted/i);
     }
+    if(c.marker==='new-default')await expect(card.getByText(/当前构建环境不支持已保存的版本|系统不会自动升级语言版本|\(不可用\)/)).toHaveCount(0);
     await page.screenshot({path:path.join(out,c.name+'-'+c.phase+'.png'),fullPage:true});
     if(saveForm){
       const response=page.waitForResponse(r=>r.url().includes('/build_envs')&&r.request().method()==='PUT');
@@ -211,6 +212,29 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     expect(changedParameters(c.beforeSettings,persisted,c.language),'read/edit/save lost baseline parameters').toEqual([]);
     await build(c);results.push({...c,expected});
   }
+  // Reproduce the original regression without pre-writing a language version:
+  // detection, the first build-settings response and the first UI render must
+  // all use the candidate's actual allowed default for a newly created app.
+  const freshDefinition=definitions.find(def=>def[0]==='nodejs');
+  const [freshLanguage,freshLang,freshRuntime,freshKey]=freshDefinition;
+  const freshName='node-after-upgrade', freshGit=gitFixture(freshName,freshLanguage,'',false);
+  const freshAlias=await sources.createSourceComponent({groupId,appName,componentName:freshName,gitUrl:freshGit.url,codeVersion:freshGit.ref,arch:architecture});
+  await components.runCheck(freshAlias,10*60*1000);
+  const fresh={language:freshLanguage,lang:freshLang,runtime:freshRuntime,key:freshKey,name:freshName,alias:freshAlias,commit:freshGit.commit,marker:'new-default',hard:false,phase:'after-new'};
+  const freshSettings=await envs(fresh), freshPolicy=runtime(fresh,freshSettings);
+  expect(freshSettings.build_strategy).toBe('cnb');
+  expect(freshPolicy.runtime_state).toBe('verified');expect(freshPolicy.runtime_identity).toBeTruthy();
+  expect(freshPolicy.supported_architectures).toContain(architecture);
+  fresh.saved=freshPolicy.default_version;expect(typeof fresh.saved).toBe('string');expect(fresh.saved).not.toBe('');
+  expect(freshPolicy.available_versions).toContain(fresh.saved);expect(freshPolicy.allowed_versions).toContain(fresh.saved);
+  expect(String(freshSettings[freshKey]),'new creation must start with the actual allowed default before any settings PUT').toBe(fresh.saved);
+  fresh.service_id=(await sources.getComponentDetail(freshAlias)).service_id;expect(fresh.service_id).toBeTruthy();
+  save(freshName+'-initial-settings.json',{...fresh,envs:freshSettings});
+  await ui(fresh,fresh.saved);
+  const freshPersisted=await envs(fresh);expect(String(freshPersisted[freshKey])).toBe(fresh.saved);
+  expect(changedParameters(freshSettings,freshPersisted,fresh.language),'first UI save changed new-app build parameters').toEqual([]);
+  save(freshName+'-saved-settings.json',{...fresh,envs:freshPersisted});
+  await build(fresh);results.push({...fresh,expected:{kind:'fresh-default',version:fresh.saved}});
   // Disable the exact saved Node version through the existing administrator API.
   const node=cases.find(c=>c.name==='nodejs-existing'), current=await envs(node), policy=runtime(node,current), selected=String(current[node.key]);
   const rows=(await api.get(catalogPath,{params:{language:node.lang,build_strategy:'cnb'}})).list;

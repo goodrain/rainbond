@@ -300,10 +300,11 @@ def merge_smoke(args):
     paths = _json_files(args.results_dir)
     if len(paths) != 2:
         raise ValueError('both architecture smoke results are required')
-    native_fields = {'smoke_architectures', 'buildkit_smoke'}
+    native_fields = {'smoke_architectures', 'buildkit_smoke', 'all_version_smoke'}
     expected = {key: value for key, value in base.items() if key not in native_fields}
     architectures = set()
     proofs = {}
+    version_proofs = {}
     for path in paths:
         result = _load(path)
         if not isinstance(result, dict) or {key: value for key, value in result.items() if key not in native_fields} != expected:
@@ -317,12 +318,25 @@ def merge_smoke(args):
             raise ValueError('smoke result must contain exactly its own architecture BuildKit proof')
         buildkit_proof.validate_result(base, supplied[arch], arch)
         proofs[arch] = copy.deepcopy(supplied[arch])
+        if 'all_version_smoke' in result:
+            import selectable_smoke
+            versioned = result['all_version_smoke']
+            if not isinstance(versioned, dict) or set(versioned) != {arch}:
+                raise ValueError('all-version receipt must contain exactly its native architecture')
+            selectable_smoke.validate_receipt(base, arch, versioned[arch])
+            version_proofs[arch] = copy.deepcopy(versioned[arch])
         architectures.add(arch)
     if architectures != {'amd64', 'arm64'}:
         raise ValueError('both smoke architectures must pass')
+    if version_proofs and set(version_proofs) != architectures:
+        raise ValueError('both all-version architecture receipts must pass')
     result = copy.deepcopy(base)
     result['smoke_architectures'] = sorted(architectures)
     result['buildkit_smoke'] = proofs
+    if version_proofs:
+        result['all_version_smoke'] = version_proofs
+    else:
+        result.pop('all_version_smoke', None)
     buildkit_proof.verify_ready(result)
     if result.get('online_readiness'):
         result['online_readiness']['state'] = 'native_verified'

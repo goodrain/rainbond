@@ -34,6 +34,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install release test dependencies
+        run: python3 -m pip install PyYAML==6.0.2
+
       - name: Test release automation
         run: python3 -m unittest discover -s hack/release -p '*_test.py'
 

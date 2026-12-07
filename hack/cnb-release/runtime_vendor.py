@@ -231,14 +231,16 @@ def replace_layer(original, targets, binaries, destination):
                 header = copy.copy(entry);body = Path(binaries[name]).read_bytes();header.size = len(body)
                 header.pax_headers = {k: v for k, v in header.pax_headers.items() if k != 'size'}
                 out.addfile(header, io.BytesIO(body));found.add(name)
+                # Keep assets in this module's segment of a flattened CNB tar.
+                prefix = name.rsplit('/', 1)[0] + '/'
+                for asset, (asset_kind, _) in sorted(files.items()):
+                    if asset_kind == 'asset' and asset.startswith(prefix):
+                        body = Path(binaries[asset]).read_bytes();header = tarfile.TarInfo('/' + asset);header.mode = 0o644;header.size = len(body)
+                        out.addfile(header, io.BytesIO(body))
             else:
                 out.addfile(copy.copy(entry), src.extractfile(entry) if entry.isreg() else None)
         if found != {n for n, (kind, _) in files.items() if kind == 'metadata'}:
             raise ValueError('original Node buildpack metadata is missing')
-        for name, (kind, _) in sorted(files.items()):
-            if kind == 'asset':
-                body = Path(binaries[name]).read_bytes();header = tarfile.TarInfo(name);header.mode = 0o644;header.size = len(body)
-                out.addfile(header, io.BytesIO(body))
     payload = raw.getvalue()
     Path(destination).write_bytes(gzip.compress(payload, mtime=0))
     return {'diff_id': php_repair.digest(payload), 'digest': 'sha256:' + digest(destination), 'size': Path(destination).stat().st_size}

@@ -528,6 +528,16 @@ jobs:
           path: ${{ inputs.producer_context != '' && 'source' || '.' }}
           persist-credentials: false
 
+      - name: Install trusted OS metadata verification dependencies
+        if: inputs.producer_context != ''
+        run: sudo apt-get update -qq && sudo apt-get install -y gpgv
+      - name: Verify merged Console signed metadata before native production
+        if: inputs.producer_context != ''
+        working-directory: source
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 "$GITHUB_WORKSPACE/.release-control/hack/cnb-release/console_os_metadata.py" --console . --check-current --debian-keyring "$GITHUB_WORKSPACE/.release-control/hack/cnb-release/os-metadata-trust/debian-archive-keyring.gpg"
+
       - uses: actions/download-artifact@v4
         if: inputs.producer_context != ''
         with:
