@@ -1,0 +1,296 @@
+package cpython
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/csv"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func fixturePipWheel(t *testing.T, version string) []byte {
+	t.Helper()
+	files := map[string][]byte{"pip/__init__.py": []byte("__version__ = \"" + version + "\"\n"), "pip-" + version + ".dist-info/METADATA": []byte("Metadata-Version: 2.4\nName: pip\nVersion: " + version + "\n\n")}
+	record := "pip-" + version + ".dist-info/RECORD"
+	var csvBytes bytes.Buffer
+	writer := csv.NewWriter(&csvBytes)
+	for _, name := range []string{"pip/__init__.py", "pip-" + version + ".dist-info/METADATA"} {
+		sum := sha256.Sum256(files[name])
+		if err := writer.Write([]string{name, "sha256=" + base64.RawURLEncoding.EncodeToString(sum[:]), fmt.Sprint(len(files[name]))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = writer.Write([]string{record, "", ""})
+	writer.Flush()
+	files[record] = csvBytes.Bytes()
+	var output bytes.Buffer
+	archive := zip.NewWriter(&output)
+	for _, name := range []string{"pip/__init__.py", "pip-" + version + ".dist-info/METADATA", record} {
+		f, err := archive.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.Write(files[name]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return output.Bytes()
+}
+
+func fixtureSDK(t *testing.T) string {
+	t.Helper()
+	prefix := t.TempDir()
+	site := filepath.Join(prefix, "lib/python3.14/site-packages")
+	bundle := filepath.Join(prefix, "lib/python3.14/ensurepip/_bundled")
+	if err := os.MkdirAll(bundle, 0755); err != nil {
+		t.Fatal(err)
+	}
+	old := fixturePipWheel(t, "26.2.2")
+	z, err := zip.NewReader(bytes.NewReader(old), int64(len(old)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range z.File {
+		body := make([]byte, f.UncompressedSize64)
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if _, err = buf.ReadFrom(r); err != nil {
+			t.Fatal(err)
+		}
+		r.Close()
+		body = buf.Bytes()
+		p := filepath.Join(site, filepath.FromSlash(f.Name))
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, body, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(bundle, "pip-26.2.2-py3-none-any.whl"), old, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prefix, "lib/python3.14/ensurepip/__init__.py"), []byte("# original module\n_PIP_VERSION = \"26.2.2\"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prefix, "unrelated-sdk-file"), []byte("keep exact bytes"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	return prefix
+}
+
+func TestRuntimePipRepairUsesRealPinnedWheelAndPreservesOtherSDKBytes(t *testing.T) {
+	prefix := fixtureSDK(t)
+	needs, err := runtimePipNeedsRepair(prefix, "3.14.10")
+	if err != nil || !needs {
+		t.Fatalf("old runtime must need repair: %v %v", needs, err)
+	}
+	changed, err := repairRuntimePip(prefix, "3.14.10")
+	if err != nil || !changed {
+		t.Fatalf("repair: %v %v", changed, err)
+	}
+	for _, old := range []string{"lib/python3.14/site-packages/pip-26.2.2.dist-info", "lib/python3.14/ensurepip/_bundled/pip-26.2.2-py3-none-any.whl"} {
+		if _, err := os.Lstat(filepath.Join(prefix, old)); !os.IsNotExist(err) {
+			t.Fatalf("old pip path remains: %s", old)
+		}
+	}
+	wheel, err := os.ReadFile(filepath.Join(prefix, "lib/python3.14/ensurepip/_bundled/pip-26.3-py3-none-any.whl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(wheel)
+	if fmt.Sprintf("%x", sum) != "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13" {
+		t.Fatal("not exact official wheel")
+	}
+	constant, _ := os.ReadFile(filepath.Join(prefix, "lib/python3.14/ensurepip/__init__.py"))
+	if !strings.Contains(string(constant), "_PIP_VERSION = \"26.3\"") {
+		t.Fatal("ensurepip selector was not updated")
+	}
+	other, _ := os.ReadFile(filepath.Join(prefix, "unrelated-sdk-file"))
+	if string(other) != "keep exact bytes" {
+		t.Fatal("other SDK data changed")
+	}
+	needs, err = runtimePipNeedsRepair(prefix, "3.14.10")
+	if err != nil || needs {
+		t.Fatalf("repaired runtime must be a verified no-op: %v %v", needs, err)
+	}
+	changed, err = repairRuntimePip(prefix, "3.14.10")
+	if err != nil || changed {
+		t.Fatalf("second repair not a no-op: %v %v", changed, err)
+	}
+}
+
+func TestRuntimePipRepairRejectsIncompleteWrongOwnershipRecordAndEscapesBeforeMutation(t *testing.T) {
+	for _, mode := range []string{"partial", "wrong-name", "bad-record", "record-unhashed-escape", "constant-mismatch", "constant-expression", "pip-link", "bundle-link", "parent-link"} {
+		t.Run(mode, func(t *testing.T) {
+			prefix := fixtureSDK(t)
+			site := filepath.Join(prefix, "lib/python3.14/site-packages")
+			before, _ := os.ReadFile(filepath.Join(site, "pip/__init__.py"))
+			switch mode {
+			case "partial":
+				os.RemoveAll(filepath.Join(site, "pip-26.2.2.dist-info"))
+			case "wrong-name":
+				os.WriteFile(filepath.Join(site, "pip-26.2.2.dist-info/METADATA"), []byte("Name: unrelated\nVersion: 26.2.2\n\n"), 0644)
+			case "bad-record":
+				os.WriteFile(filepath.Join(site, "pip-26.2.2.dist-info/RECORD"), []byte("../../../../escape,sha256=bad,3\n"), 0644)
+			case "record-unhashed-escape":
+				p := filepath.Join(site, "pip-26.2.2.dist-info/RECORD")
+				body, _ := os.ReadFile(p)
+				os.WriteFile(p, append(body, []byte("../../../../outside/__pycache__/evil.pyc,,\n")...), 0644)
+			case "constant-mismatch":
+				os.WriteFile(filepath.Join(prefix, "lib/python3.14/ensurepip/__init__.py"), []byte("_PIP_VERSION = '25.0'\n"), 0644)
+			case "constant-expression":
+				os.WriteFile(filepath.Join(prefix, "lib/python3.14/ensurepip/__init__.py"), []byte("_PIP_VERSION = ('26.2.2')\n"), 0644)
+			case "pip-link":
+				os.RemoveAll(filepath.Join(site, "pip"))
+				os.Symlink(t.TempDir(), filepath.Join(site, "pip"))
+			case "bundle-link":
+				os.Remove(filepath.Join(prefix, "lib/python3.14/ensurepip/_bundled/pip-26.2.2-py3-none-any.whl"))
+				os.Symlink(filepath.Join(prefix, "unrelated-sdk-file"), filepath.Join(prefix, "lib/python3.14/ensurepip/_bundled/pip-26.2.2-py3-none-any.whl"))
+			case "parent-link":
+				link := filepath.Join(t.TempDir(), "linked-prefix")
+				os.Symlink(prefix, link)
+				prefix = link
+			}
+			if _, err := repairRuntimePip(prefix, "3.14.10"); err == nil {
+				t.Fatal("unsafe or partial SDK accepted")
+			}
+			if mode != "pip-link" {
+				after, _ := os.ReadFile(filepath.Join(site, "pip/__init__.py"))
+				if !bytes.Equal(before, after) {
+					t.Fatal("validation failure mutated old pip")
+				}
+			}
+		})
+	}
+}
+
+func TestRuntimePipAbsentIsNoOpAndUnsafeVersionIsRejected(t *testing.T) {
+	prefix := t.TempDir()
+	changed, err := repairRuntimePip(prefix, "3.14.10")
+	if err != nil || changed {
+		t.Fatalf("absent pip must be no-op: %v %v", changed, err)
+	}
+	for _, version := range []string{"../escape", "3.9.1", "3.14/else"} {
+		if _, err := repairRuntimePip(prefix, version); err == nil {
+			t.Fatal("unsafe/unsupported Python version accepted")
+		}
+	}
+	if _, err := repairRuntimePip("", "3.14.10"); err == nil {
+		t.Fatal("empty SDK prefix silently selected the working directory")
+	}
+}
+
+func TestRuntimePipWheelChecksEveryFileAndRejectsBadRecordNamespaceLinksAndBounds(t *testing.T) {
+	files, err := runtimePipWheelFiles(runtimePipWheel, "26.3", runtimePipWheelSHA)
+	if err != nil || len(files) != 513 {
+		t.Fatalf("real official wheel: files=%d err=%v", len(files), err)
+	}
+	hashed, err := runtimePipRecord(files["pip-26.3.dist-info/RECORD"], func(name string) ([]byte, error) {
+		data, ok := files[name]
+		if !ok {
+			return nil, fmt.Errorf("absent")
+		}
+		return data, nil
+	}, "pip-26.3.dist-info/RECORD", false)
+	if err != nil || hashed != 512 {
+		t.Fatalf("all actual 512 original RECORD hashes must verify: %d %v", hashed, err)
+	}
+	if _, err := runtimePipWheelFiles(append(append([]byte{}, runtimePipWheel...), 0), "26.3", runtimePipWheelSHA); err == nil {
+		t.Fatal("whole wheel SHA mismatch accepted")
+	}
+	for _, mode := range []string{"bad-hash", "bad-size", "uncovered", "escape", "absolute", "duplicate", "symlink", "oversized"} {
+		t.Run(mode, func(t *testing.T) {
+			original := fixturePipWheel(t, "26.2.2")
+			source, err := zip.NewReader(bytes.NewReader(original), int64(len(original)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var output bytes.Buffer
+			target := zip.NewWriter(&output)
+			for _, f := range source.File {
+				reader, err := f.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				body, err := io.ReadAll(reader)
+				reader.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if mode == "bad-hash" && f.Name == "pip/__init__.py" {
+					body = append(body, 'x')
+				}
+				if mode == "bad-size" && strings.HasSuffix(f.Name, "/RECORD") {
+					rows, err := csv.NewReader(bytes.NewReader(body)).ReadAll()
+					if err != nil {
+						t.Fatal(err)
+					}
+					rows[0][2] = "99999"
+					var rewritten bytes.Buffer
+					writer := csv.NewWriter(&rewritten)
+					if err := writer.WriteAll(rows); err != nil {
+						t.Fatal(err)
+					}
+					body = rewritten.Bytes()
+				}
+				header := &zip.FileHeader{Name: f.Name, Method: zip.Store}
+				header.SetMode(0644)
+				if mode == "symlink" && f.Name == "pip/__init__.py" {
+					header.SetMode(os.ModeSymlink | 0777)
+				}
+				dest, err := target.CreateHeader(header)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err = dest.Write(body); err != nil {
+					t.Fatal(err)
+				}
+			}
+			extra := ""
+			switch mode {
+			case "uncovered":
+				extra = "pip/uncovered.py"
+			case "escape":
+				extra = "../escape"
+			case "absolute":
+				extra = "/escape"
+			case "duplicate":
+				extra = "pip/__init__.py"
+			}
+			if extra != "" {
+				dest, err := target.Create(extra)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, _ = dest.Write([]byte("extra"))
+			}
+			if mode == "oversized" {
+				header := &zip.FileHeader{Name: "pip/bomb.py", Method: zip.Store, UncompressedSize64: runtimePipMaxFile + 1}
+				dest, err := target.CreateRaw(header)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, _ = dest.Write(nil)
+			}
+			if err := target.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := runtimePipWheelFiles(output.Bytes(), "26.2.2", ""); err == nil {
+				t.Fatal("malformed wheel accepted")
+			}
+		})
+	}
+}

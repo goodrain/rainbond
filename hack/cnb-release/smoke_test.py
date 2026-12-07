@@ -18,6 +18,12 @@ PHP_SCAN = {'blocking': [], 'dispositions': [], 'child_digest': 'sha256:' + 'b' 
 
 # capability_id: rainbond.release.cnb-smoke
 class SmokeTests(unittest.TestCase):
+    def setUp(self):
+        # Individual Python profile/source/runtime gates have dedicated tests.
+        gate = patch('smoke.python_smoke_scan.scan_application', return_value={'blocking_count': 0})
+        self.python_gate = gate.start()
+        self.addCleanup(gate.stop)
+
     def test_loopback_leaf_scan_reads_the_real_registry_from_the_host_network(self):
         image = '127.0.0.1:45001/rainbond/noble/go:fixed@sha256:' + 'b' * 64
         with patch('smoke.subprocess.run') as execute:
@@ -99,11 +105,20 @@ class SmokeTests(unittest.TestCase):
             self.assertEqual(updated['smoke_architectures'], ['arm64'])
             self.assertEqual(len([c for c in calls if c[:2] == ['pack', 'build']]), 8)
             scans = [c for c in calls if SCANNER in c]
-            self.assertEqual(len(scans), 8)
+            self.assertEqual(len(scans), 7)
+            self.assertEqual(self.python_gate.call_count, 1)
             self.assertTrue(all('--ignore-unfixed' not in c and c[c.index('--exit-code') + 1] == '1'
                                 and c[c.index('--severity') + 1] == 'HIGH,CRITICAL' for c in scans))
             self.assertFalse(any(c[:2] == ['pack', 'build'] and 'php:' in c[2] for c in calls))
             self.assertEqual({key: value for key, value in updated.items() if key != 'smoke_architectures'}, self.manifest())
+
+    def test_python_profile_or_runtime_failure_cannot_record_smoke_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'release.json'; original = json.dumps(self.manifest()); path.write_text(original)
+            self.python_gate.side_effect = ValueError('actual Python source/profile/scan/runtime gate failed')
+            with patch('sys.argv', ['smoke.py', '--manifest', str(path), '--architecture', 'amd64', '--scanner', SCANNER]), patch('smoke.subprocess.run', return_value=SimpleNamespace(stdout='cnb-smoke')):
+                with self.assertRaises(ValueError): smoke.main()
+            self.assertEqual(path.read_text(), original)
 
     def test_amd64_actually_builds_scans_and_runs_php(self):
         with tempfile.TemporaryDirectory() as tmp:

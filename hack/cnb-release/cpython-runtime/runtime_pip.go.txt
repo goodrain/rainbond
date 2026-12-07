@@ -1,0 +1,603 @@
+package cpython
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/base64"
+	"encoding/csv"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+const runtimePipVersion = "26.3"
+const runtimePipWheelName = "pip-26.3-py3-none-any.whl"
+const runtimePipWheelSHA = "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13"
+const runtimePipMaxFile = 8 * 1024 * 1024
+
+//go:embed runtime_pip.whl
+var runtimePipWheel []byte
+
+var runtimePipOnce sync.Once
+var runtimePipFiles map[string][]byte
+var runtimePipWheelError error
+var runtimePipVersionPattern = regexp.MustCompile(`^[0-9]+(?:[.][0-9]+)*$`)
+var runtimePipBundlePattern = regexp.MustCompile(`^pip-([0-9]+(?:[.][0-9]+)*)-py3-none-any[.]whl$`)
+var runtimePipSelectorPattern = regexp.MustCompile(`(?m)^([ \t]*_PIP_VERSION[ \t]*=[ \t]*)(['"])([^'"\r\n]+)(['"])([^\r\n]*)$`)
+
+type runtimePipState struct {
+	prefix, site, pip, info, installedVersion, bundle, wheel, wheelVersion, init string
+	initReplacement                                                              []byte
+	fixed                                                                        bool
+}
+
+func runtimePipSum(data []byte) string { value := sha256.Sum256(data); return fmt.Sprintf("%x", value) }
+
+func runtimePipMetadata(data []byte) (string, string, error) {
+	name, version := "", ""
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		if line == "" {
+			break
+		}
+		if strings.HasPrefix(line, "Name:") {
+			if name != "" {
+				return "", "", fmt.Errorf("duplicate pip distribution name")
+			}
+			name = strings.TrimSpace(strings.TrimPrefix(line, "Name:"))
+		}
+		if strings.HasPrefix(line, "Version:") {
+			if version != "" {
+				return "", "", fmt.Errorf("duplicate pip distribution version")
+			}
+			version = strings.TrimSpace(strings.TrimPrefix(line, "Version:"))
+		}
+	}
+	if !strings.EqualFold(name, "pip") || !runtimePipVersionPattern.MatchString(version) {
+		return "", "", fmt.Errorf("only a verified pip distribution may be replaced")
+	}
+	return name, version, nil
+}
+
+func runtimePipWheelFiles(data []byte, version, expected string) (map[string][]byte, error) {
+	if len(data) > runtimePipMaxFile || expected != "" && runtimePipSum(data) != expected {
+		return nil, fmt.Errorf("runtime pip wheel whole SHA256 differs")
+	}
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, fmt.Errorf("invalid runtime pip wheel: %w", err)
+	}
+	if len(archive.File) > 4096 {
+		return nil, fmt.Errorf("runtime pip wheel entry bound exceeded")
+	}
+	files := map[string][]byte{}
+	names := map[string]bool{}
+	total := uint64(0)
+	info := "pip-" + version + ".dist-info"
+	record := info + "/RECORD"
+	for _, file := range archive.File {
+		name := strings.TrimSuffix(file.Name, "/")
+		if name == "" || path.Clean(name) != name || path.IsAbs(name) || strings.ContainsAny(name, "\\\x00") || strings.HasPrefix(name, "../") || name == ".." || names[name] {
+			return nil, fmt.Errorf("unsafe or duplicate runtime pip wheel member")
+		}
+		if name != "pip" && !strings.HasPrefix(name, "pip/") && name != info && !strings.HasPrefix(name, info+"/") {
+			return nil, fmt.Errorf("wheel member is outside pip's own namespaces")
+		}
+		names[name] = true
+		if file.Mode()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("linked runtime pip wheel member")
+		}
+		if file.FileInfo().IsDir() {
+			if file.UncompressedSize64 != 0 {
+				return nil, fmt.Errorf("nonempty wheel directory")
+			}
+			continue
+		}
+		if file.Mode()&os.ModeType != 0 || file.UncompressedSize64 > runtimePipMaxFile {
+			return nil, fmt.Errorf("linked, special or oversized runtime pip wheel member")
+		}
+		total += file.UncompressedSize64
+		if total > 32*1024*1024 {
+			return nil, fmt.Errorf("runtime pip wheel expansion bound exceeded")
+		}
+		reader, err := file.Open()
+		if err != nil {
+			return nil, err
+		}
+		body, readErr := io.ReadAll(io.LimitReader(reader, runtimePipMaxFile+1))
+		closeErr := reader.Close()
+		if readErr != nil || closeErr != nil || uint64(len(body)) != file.UncompressedSize64 {
+			return nil, fmt.Errorf("incomplete or corrupt runtime pip wheel member")
+		}
+		files[name] = body
+	}
+	for name := range files {
+		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
+			if _, regularParent := files[parent]; regularParent {
+				return nil, fmt.Errorf("wheel file conflicts with a required parent directory")
+			}
+		}
+	}
+	if _, err := runtimePipRecord(files[record], func(name string) ([]byte, error) {
+		body, ok := files[name]
+		if !ok {
+			return nil, fmt.Errorf("RECORD refers to a missing wheel member")
+		}
+		return body, nil
+	}, record, false); err != nil {
+		return nil, err
+	}
+	rows, err := runtimePipRecordNames(files[record])
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) != len(files) {
+		return nil, fmt.Errorf("wheel RECORD does not cover every member")
+	}
+	for name := range files {
+		if !rows[name] {
+			return nil, fmt.Errorf("wheel file is absent from RECORD")
+		}
+	}
+	_, metadataVersion, err := runtimePipMetadata(files[info+"/METADATA"])
+	if err != nil || metadataVersion != version {
+		return nil, fmt.Errorf("runtime pip wheel metadata identity differs")
+	}
+	if expected != "" && (len(files) != 513 || len(rows) != 513) {
+		return nil, fmt.Errorf("fixed official wheel must retain all 512 hashed files plus RECORD")
+	}
+	return files, nil
+}
+
+func runtimePipRecordNames(data []byte) (map[string]bool, error) {
+	if len(data) == 0 || len(data) > 4*1024*1024 {
+		return nil, fmt.Errorf("bounded nonempty pip RECORD required")
+	}
+	reader := csv.NewReader(bytes.NewReader(data))
+	reader.FieldsPerRecord = 3
+	rows, err := reader.ReadAll()
+	if err != nil || len(rows) > 4096 {
+		return nil, fmt.Errorf("invalid or excessive pip RECORD")
+	}
+	names := map[string]bool{}
+	for _, row := range rows {
+		name := row[0]
+		if name == "" || path.Clean(name) != name || path.IsAbs(name) || strings.ContainsAny(name, "\\\x00") || names[name] {
+			return nil, fmt.Errorf("unsafe or duplicate pip RECORD path")
+		}
+		names[name] = true
+	}
+	return names, nil
+}
+
+func runtimePipBytecode(name string) bool {
+	return strings.Contains("/"+name, "/__pycache__/") && strings.HasSuffix(name, ".pyc")
+}
+
+func runtimePipRecord(data []byte, read func(string) ([]byte, error), self string, installed bool) (int, error) {
+	if _, err := runtimePipRecordNames(data); err != nil {
+		return 0, err
+	}
+	reader := csv.NewReader(bytes.NewReader(data))
+	reader.FieldsPerRecord = 3
+	rows, err := reader.ReadAll()
+	if err != nil {
+		return 0, err
+	}
+	verified := 0
+	for _, row := range rows {
+		name, hash, size := row[0], row[1], row[2]
+		if hash == "" && size == "" && (name == self || installed && runtimePipBytecode(name)) {
+			if _, err := read(name); err != nil {
+				return 0, err
+			}
+			continue
+		}
+		if !strings.HasPrefix(hash, "sha256=") {
+			return 0, fmt.Errorf("pip RECORD requires original SHA256 and size")
+		}
+		expected, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(hash, "sha256="))
+		if err != nil || len(expected) != sha256.Size {
+			return 0, fmt.Errorf("invalid pip RECORD SHA256")
+		}
+		length, err := strconv.ParseUint(size, 10, 64)
+		if err != nil || length > runtimePipMaxFile {
+			return 0, fmt.Errorf("invalid pip RECORD size")
+		}
+		body, err := read(name)
+		if err != nil {
+			return 0, err
+		}
+		sum := sha256.Sum256(body)
+		if uint64(len(body)) != length || !bytes.Equal(sum[:], expected) {
+			return 0, fmt.Errorf("pip RECORD bytes differ")
+		}
+		verified++
+	}
+	return verified, nil
+}
+
+func runtimePipFixedFiles() (map[string][]byte, error) {
+	runtimePipOnce.Do(func() {
+		runtimePipFiles, runtimePipWheelError = runtimePipWheelFiles(runtimePipWheel, runtimePipVersion, runtimePipWheelSHA)
+	})
+	return runtimePipFiles, runtimePipWheelError
+}
+
+func runtimePipWithin(prefix, target string) bool {
+	rel, err := filepath.Rel(prefix, target)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+func runtimePipNoLinks(target string, missing bool) error {
+	current := filepath.Clean(target)
+	for {
+		info, err := os.Lstat(current)
+		if os.IsNotExist(err) && missing {
+		} else if err != nil {
+			return err
+		} else if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("runtime pip paths must not contain symlinks")
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			break
+		}
+		current = parent
+	}
+	return nil
+}
+
+func runtimePipRead(name string, limit int64) ([]byte, error) {
+	if err := runtimePipNoLinks(name, false); err != nil {
+		return nil, err
+	}
+	info, err := os.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, fmt.Errorf("runtime pip evidence must be a bounded regular file")
+	}
+	return os.ReadFile(name)
+}
+
+func runtimePipInspect(prefix, pythonVersion string) (*runtimePipState, error) {
+	files, err := runtimePipFixedFiles()
+	if err != nil {
+		return nil, err
+	}
+	if prefix == "" {
+		return nil, fmt.Errorf("explicit SDK prefix required")
+	}
+	version := strings.Split(pythonVersion, ".")
+	if len(version) < 2 || len(version) > 3 {
+		return nil, fmt.Errorf("explicit supported Python version required")
+	}
+	for _, part := range version {
+		if part == "" || strings.Trim(part, "0123456789") != "" {
+			return nil, fmt.Errorf("unsafe Python version")
+		}
+	}
+	major, err := strconv.Atoi(version[0])
+	if err != nil {
+		return nil, err
+	}
+	minor, err := strconv.Atoi(version[1])
+	if err != nil || major != 3 || minor < 10 {
+		return nil, fmt.Errorf("fixed pip requires Python 3.10 or newer")
+	}
+	absolute, err := filepath.Abs(prefix)
+	if err != nil {
+		return nil, err
+	}
+	if err = runtimePipNoLinks(absolute, false); err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(absolute)
+	if err != nil || !info.IsDir() {
+		return nil, fmt.Errorf("real SDK prefix directory required")
+	}
+	library := filepath.Join(absolute, "lib", fmt.Sprintf("python%d.%d", major, minor))
+	state := &runtimePipState{prefix: absolute, site: filepath.Join(library, "site-packages"), bundle: filepath.Join(library, "ensurepip/_bundled"), init: filepath.Join(library, "ensurepip/__init__.py")}
+	state.pip = filepath.Join(state.site, "pip")
+	if err := runtimePipNoLinks(state.site, true); err != nil {
+		return nil, err
+	}
+	if err := runtimePipNoLinks(state.bundle, true); err != nil {
+		return nil, err
+	}
+	infos := []string{}
+	entries, err := os.ReadDir(state.site)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), "pip-") && strings.HasSuffix(entry.Name(), ".dist-info") {
+			infos = append(infos, filepath.Join(state.site, entry.Name()))
+		}
+	}
+	bundles := []string{}
+	entries, err = os.ReadDir(state.bundle)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), "pip-") && strings.HasSuffix(entry.Name(), ".whl") {
+			bundles = append(bundles, filepath.Join(state.bundle, entry.Name()))
+		}
+	}
+	pipInfo, pipErr := os.Lstat(state.pip)
+	hasPip := pipErr == nil
+	if pipErr != nil && !os.IsNotExist(pipErr) {
+		return nil, pipErr
+	}
+	if !hasPip && len(infos) == 0 && len(bundles) == 0 {
+		return nil, nil
+	}
+	if !hasPip || !pipInfo.IsDir() || len(infos) != 1 || len(bundles) != 1 {
+		return nil, fmt.Errorf("partial or ambiguous SDK pip installation")
+	}
+	if err := runtimePipNoLinks(state.pip, false); err != nil {
+		return nil, err
+	}
+	state.info = infos[0]
+	state.wheel = bundles[0]
+	if err := runtimePipNoLinks(state.info, false); err != nil {
+		return nil, err
+	}
+	metadata, err := runtimePipRead(filepath.Join(state.info, "METADATA"), 1024*1024)
+	if err != nil {
+		return nil, err
+	}
+	_, state.installedVersion, err = runtimePipMetadata(metadata)
+	if err != nil {
+		return nil, err
+	}
+	if filepath.Base(state.info) != "pip-"+state.installedVersion+".dist-info" {
+		return nil, fmt.Errorf("old pip metadata and directory identity differ")
+	}
+	recordPath := filepath.Join(state.info, "RECORD")
+	record, err := runtimePipRead(recordPath, 4*1024*1024)
+	if err != nil {
+		return nil, err
+	}
+	self := filepath.ToSlash(filepath.Join(filepath.Base(state.info), "RECORD"))
+	read := func(name string) ([]byte, error) {
+		target := filepath.Clean(filepath.Join(state.site, filepath.FromSlash(name)))
+		allowed := runtimePipWithin(state.pip, target) || runtimePipWithin(state.info, target)
+		for _, script := range []string{"pip", "pip3", fmt.Sprintf("pip%d.%d", major, minor)} {
+			if target == filepath.Join(state.prefix, "bin", script) {
+				allowed = true
+			}
+		}
+		if !allowed || !runtimePipWithin(state.prefix, target) {
+			return nil, fmt.Errorf("old pip RECORD escaped its owned SDK paths")
+		}
+		return runtimePipRead(target, runtimePipMaxFile)
+	}
+	if _, err := runtimePipRecord(record, read, self, true); err != nil {
+		return nil, err
+	}
+	recordNames, err := runtimePipRecordNames(record)
+	if err != nil {
+		return nil, err
+	}
+	for _, directory := range []string{state.pip, state.info} {
+		if err := filepath.WalkDir(directory, func(name string, entry os.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			if entry.Type()&os.ModeSymlink != 0 {
+				return fmt.Errorf("linked old pip member")
+			}
+			if entry.IsDir() {
+				return nil
+			}
+			if !entry.Type().IsRegular() {
+				return fmt.Errorf("special old pip member")
+			}
+			relative, err := filepath.Rel(state.site, name)
+			if err != nil {
+				return err
+			}
+			relative = filepath.ToSlash(relative)
+			if !recordNames[relative] && !runtimePipBytecode(relative) {
+				return fmt.Errorf("old pip file is not owned by its original RECORD")
+			}
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	match := runtimePipBundlePattern.FindStringSubmatch(filepath.Base(state.wheel))
+	if len(match) != 2 {
+		return nil, fmt.Errorf("unrecognized bundled pip wheel name")
+	}
+	state.wheelVersion = match[1]
+	oldWheel, err := runtimePipRead(state.wheel, runtimePipMaxFile)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := runtimePipWheelFiles(oldWheel, state.wheelVersion, ""); err != nil {
+		return nil, err
+	}
+	init, err := runtimePipRead(state.init, 1024*1024)
+	if err != nil {
+		return nil, err
+	}
+	matches := runtimePipSelectorPattern.FindAllSubmatchIndex(init, -1)
+	if len(matches) == 0 && regexp.MustCompile(`\b_PIP_VERSION\b`).Match(init) {
+		return nil, fmt.Errorf("unrecognized ensurepip version selector")
+	}
+	if len(matches) > 1 {
+		return nil, fmt.Errorf("ambiguous ensurepip version selector")
+	}
+	if len(matches) == 1 {
+		m := matches[0]
+		if string(init[m[4]:m[5]]) != string(init[m[8]:m[9]]) || string(init[m[6]:m[7]]) != state.wheelVersion {
+			return nil, fmt.Errorf("ensurepip selector does not match original bundled wheel")
+		}
+		tail := strings.TrimSpace(string(init[m[10]:m[11]]))
+		if tail != "" && !strings.HasPrefix(tail, "#") {
+			return nil, fmt.Errorf("unrecognized ensurepip selector expression")
+		}
+		if state.wheelVersion != runtimePipVersion {
+			state.initReplacement = append(append(append([]byte{}, init[:m[6]]...), []byte(runtimePipVersion)...), init[m[7]:]...)
+		}
+	}
+	state.fixed = state.installedVersion == runtimePipVersion && runtimePipSum(oldWheel) == runtimePipWheelSHA
+	if state.fixed {
+		for relative, expected := range files {
+			if strings.HasSuffix(relative, "/RECORD") {
+				continue
+			}
+			actual, err := runtimePipRead(filepath.Join(state.site, filepath.FromSlash(relative)), runtimePipMaxFile)
+			if err != nil || !bytes.Equal(actual, expected) {
+				state.fixed = false
+				break
+			}
+		}
+		if state.fixed {
+			err := filepath.WalkDir(state.pip, func(name string, entry os.DirEntry, walkErr error) error {
+				if walkErr != nil {
+					return walkErr
+				}
+				if entry.IsDir() {
+					return nil
+				}
+				rel, _ := filepath.Rel(state.site, name)
+				rel = filepath.ToSlash(rel)
+				if _, known := files[rel]; !known && !runtimePipBytecode(rel) {
+					state.fixed = false
+				}
+				return nil
+			})
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return state, nil
+}
+
+func runtimePipNeedsRepair(prefix, pythonVersion string) (bool, error) {
+	state, err := runtimePipInspect(prefix, pythonVersion)
+	return state != nil && !state.fixed, err
+}
+
+func repairRuntimePip(prefix, pythonVersion string) (bool, error) {
+	state, err := runtimePipInspect(prefix, pythonVersion)
+	if err != nil {
+		return false, err
+	}
+	if state == nil || state.fixed {
+		return false, nil
+	}
+	files, err := runtimePipFixedFiles()
+	if err != nil {
+		return false, err
+	}
+	transaction, err := os.MkdirTemp(state.site, ".rainbond-runtime-pip-")
+	if err != nil {
+		return false, err
+	}
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.RemoveAll(transaction)
+		}
+	}()
+	stage := filepath.Join(transaction, "new")
+	if err = os.Mkdir(stage, 0755); err != nil {
+		return false, err
+	}
+	for name, body := range files {
+		target := filepath.Join(stage, filepath.FromSlash(name))
+		if err = os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			return false, err
+		}
+		if err = os.WriteFile(target, body, 0644); err != nil {
+			return false, err
+		}
+	}
+	stagedWheel := filepath.Join(transaction, runtimePipWheelName)
+	if err = os.WriteFile(stagedWheel, runtimePipWheel, 0644); err != nil {
+		return false, err
+	}
+	old := []string{state.pip, state.info, state.wheel}
+	type activation struct{ source, target string }
+	next := []activation{{filepath.Join(stage, "pip"), state.pip}, {filepath.Join(stage, "pip-"+runtimePipVersion+".dist-info"), filepath.Join(state.site, "pip-"+runtimePipVersion+".dist-info")}, {stagedWheel, filepath.Join(state.bundle, runtimePipWheelName)}}
+	if state.initReplacement != nil {
+		stagedInit := filepath.Join(transaction, "ensurepip-init.py")
+		if err = os.WriteFile(stagedInit, state.initReplacement, 0644); err != nil {
+			return false, err
+		}
+		old = append(old, state.init)
+		next = append(next, activation{stagedInit, state.init})
+	}
+	for _, entry := range next {
+		if err = runtimePipNoLinks(entry.target, true); err != nil {
+			return false, err
+		}
+		exists := false
+		for _, name := range old {
+			if name == entry.target {
+				exists = true
+			}
+		}
+		if !exists {
+			if _, err = os.Lstat(entry.target); !os.IsNotExist(err) {
+				return false, fmt.Errorf("new pip destination already exists or is inaccessible")
+			}
+		}
+	}
+	backups := []activation{}
+	activated := []string{}
+	rollback := func(cause error) (bool, error) {
+		failures := []error{}
+		for i := len(activated) - 1; i >= 0; i-- {
+			if err := os.RemoveAll(activated[i]); err != nil {
+				failures = append(failures, err)
+			}
+		}
+		for i := len(backups) - 1; i >= 0; i-- {
+			if err := os.Rename(backups[i].source, backups[i].target); err != nil {
+				failures = append(failures, err)
+			}
+		}
+		if len(failures) > 0 {
+			cleanup = false
+			return false, fmt.Errorf("runtime pip replacement failed and rollback requires retained backup %s: %v; cause %w", transaction, failures, cause)
+		}
+		return false, cause
+	}
+	for i, name := range old {
+		if err = runtimePipNoLinks(name, false); err != nil {
+			return rollback(err)
+		}
+		backup := filepath.Join(transaction, fmt.Sprintf("old-%d", i))
+		if err = os.Rename(name, backup); err != nil {
+			return rollback(err)
+		}
+		backups = append(backups, activation{backup, name})
+	}
+	for _, entry := range next {
+		if err = runtimePipNoLinks(filepath.Dir(entry.target), false); err != nil {
+			return rollback(err)
+		}
+		if err = os.Rename(entry.source, entry.target); err != nil {
+			return rollback(err)
+		}
+		activated = append(activated, entry.target)
+	}
+	return true, nil
+}
