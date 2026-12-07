@@ -34,8 +34,8 @@ jobs:
     - name: Restore only exact reviewed production ACL target and public build helpers
       shell: python3 {0}
       env:
-        BLOB_SHA256: 8974c2f7d3cf7062895c050fe570e35aabd05b02b5ea19b30a183a21a3f43de4
-        RAW_SHA256: 0239c18b9737107b994070b26e8cbed6d77a727e77cd22bc321bca1fc6ac78b5
+        BLOB_SHA256: 8af05b154a9f0e32a15576e3f915d425c10c421da0b5cf5520541e9bea6095a5
+        RAW_SHA256: cf94838b6742dd21f290c72a484cb7f1f98f864601d98f0c9548a21d34401a34
       run: "import base64,gzip,hashlib,json,os,platform\nfrom pathlib import Path,PurePosixPath\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'and\
         \ os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
         assert platform.system()=='Linux'and platform.machine()=={'amd64':'x86_64','arm64':'aarch64'}[os.environ['ARCHITECTURE']]\n\
