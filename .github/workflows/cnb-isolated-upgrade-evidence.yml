@@ -1,5 +1,5 @@
 name: isolated-upgrade-bounded-evidence
-run-name: inspect original upgrade 47853990640.1
+run-name: inspect original upgrade 47866495041.1
 on:
   push:
     branches: [codex/upgrade-acceptance-d-20261207]
@@ -13,24 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: hack/upgrade-validation/package.json
-      - name: Install only the existing frozen test loader
-        working-directory: hack/upgrade-validation
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Prepare the exact existing private five-helper allowlist only in runner temporary storage
-        working-directory: hack/upgrade-validation
-        env:
-          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
-        run: python3 harness/prepare_private.py prepare
       - name: Read and summarize the exact previous same-repository artifact
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -41,16 +23,16 @@ jobs:
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args):
                   return None
-          base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/16075437273'
+          base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/16080991991'
           headers = {'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
                      'Accept': 'application/vnd.github+json', 'User-Agent': 'isolated-upgrade-bounded-evidence'}
           opener = urllib.request.build_opener(NoRedirect())
           with opener.open(urllib.request.Request(base, headers=headers), timeout=30) as response:
               item = json.load(response)
-          expected = '7449a3b41022e18bf66f16a96c525c4722bcde25d3818a4cfa4e4b67b7b39406'
-          if (item['id'] != 16075437273 or item['name'] != 'isolated-functional-full-upgrade-47853990640-1'
-              or item['expired'] is not False or item['workflow_run']['id'] != 47853990640
-              or item['workflow_run']['head_sha'] != 'e3a898c2df142214fa3fb3909352e33da6ebba40'
+          expected = 'fba29d31698c5614c1898e707c1b43a6c7422484ef539e2d65a14cb3b3bbe811'
+          if (item['id'] != 16080991991 or item['name'] != 'isolated-functional-full-upgrade-47866495041-1'
+              or item['expired'] is not False or item['workflow_run']['id'] != 47866495041
+              or item['workflow_run']['head_sha'] != 'b094c0a7dd74226926e5018c1a4163d8d254dbcc'
               or item['digest'] != 'sha256:' + expected):
               raise SystemExit('original producer artifact identity differs')
           try:
@@ -69,11 +51,36 @@ jobs:
               raw = response.read(1024 * 1024 + 1)
           if len(raw) > 1024 * 1024 or hashlib.sha256(raw).hexdigest() != expected:
               raise SystemExit('original artifact bytes differ')
+          def safe_error(value):
+              result = {}
+              for key in ('error_type','phase','operation','component','endpoint_pattern','category','missing_fixed_method'):
+                  field = value.get(key)
+                  if isinstance(field,str) and re.fullmatch(r'[A-Za-z0-9_ /{}.+:-]{1,160}',field):
+                      result[key] = field
+              for key in ('http_status','business_code'):
+                  if type(value.get(key)) is int: result[key] = value[key]
+              result['frames'] = [{k: f[k] for k in ('function','file','line','column') if k in f}
+                  for f in value.get('frames',[]) if isinstance(f,dict) and f.get('file') in
+                  ('upgrade.spec.mjs','client.ts','source-build.api.ts','components.api.ts','apps.api.ts','lifecycle.api.ts')][:6]
+              assertion = value.get('assertion')
+              if isinstance(assertion,dict):
+                  accepted = {}
+                  for key in ('expected','actual','matcher'):
+                      field = assertion.get(key)
+                      if field is None or isinstance(field,(bool,int,float)):
+                          accepted[key] = field
+                      elif isinstance(field,str) and (re.fullmatch(r'(?:amd64|arm64|verified|unknown|updating|cnb|slug|passed|failed|to[A-Za-z]{1,40})',field) or re.fullmatch(r'(?:go|v)?[0-9]+(?:\.[0-9]+){0,3}(?:[-+][0-9]+)?',field)):
+                          accepted[key] = field
+                      elif isinstance(field,dict) and field.get('redacted') is True:
+                          accepted[key] = {'type':str(field.get('type',''))[:20],'redacted':True}
+                  result['assertion'] = accepted
+              return result
           selected = {}; names = []; total = 0
           allowed = {
               'run-status.json': {'status', 'expected_status', 'actual_test_body_executed', 'upgrade_request_acknowledged', 'candidate_pods_verified'},
               'progress.json': {'phase', 'operation', 'component'},
               'result.json': {'actual_upgrade_executed', 'complete', 'architecture'},
+              'failure-summary.json': set(),
               'failure-types.json': {'status', 'error_count', 'error_type', 'code', 'category'},
               'harness-load-error.json': {'error_type', 'code', 'category'},
               'baseline-install.json': {'version', 'architecture'},
@@ -92,78 +99,22 @@ jobs:
                   selected[path.name] = {key: field for key, field in value.items() if key in allowed[path.name]
                       and (isinstance(field, (bool, int)) or field is None
                            or isinstance(field, str) and re.fullmatch(r'[A-Za-z0-9 _.:+/-]{0,160}', field))}
-          result = {'original_run': 47853990640, 'attempt': 1, 'original_artifact': 16075437273,
+                  if path.name == 'failure-summary.json':
+                      selected[path.name] = safe_error(value)
+                  if path.name == 'failure-types.json':
+                      selected[path.name]['errors'] = [safe_error(error) for error in value.get('errors',[]) if isinstance(error,dict)]
+          result = {'original_run': 47866495041, 'attempt': 1, 'original_artifact': 16080991991,
                     'sha256': expected, 'test_only': True, 'actual_upgrade_passed': False,
                     'presence': {name: any(PurePosixPath(p).name == name for p in names)
-                                 for name in ('upgrade-response.json', 'candidate-pods.json', 'run-status.json', 'progress.json', 'result.json', 'failure-types.json')},
+                                 for name in ('upgrade-response.json', 'candidate-pods.json', 'run-status.json', 'progress.json', 'result.json', 'failure-types.json', 'failure-summary.json')},
                     'summaries': selected, 'artifact_member_basenames': sorted({PurePosixPath(p).name for p in names})}
           output = Path(os.environ['RUNNER_TEMP']) / 'bounded-upgrade-diagnosis.json'
           output.write_text(json.dumps(result, indent=2) + '\n')
           print('::notice title=Bounded original upgrade evidence::' + json.dumps(result, separators=(',', ':')))
-      - name: Report helper callable names without copying bodies or contacting a platform
-        working-directory: hack/upgrade-validation
-        shell: python3 {0}
-        run: |
-          import json, os, sys
-          from pathlib import Path
-          sys.path.insert(0, str(Path('../release').resolve()))
-          from private_source_command import protected_call
-          test = Path('harness/contract-probe.spec.mjs')
-          test.write_text('''import {test} from '@playwright/test';
-          import fs from 'node:fs';import path from 'node:path';
-          import {SourceBuildApi} from './api/source-build.api.ts';
-          import {ComponentsApi} from './api/components.api.ts';
-          import {AppsApi} from './api/apps.api.ts';
-          import {LifecycleApi} from './api/lifecycle.api.ts';
-          test('fixed helper callable contract without network',async()=>{
-            const classes={sources:SourceBuildApi,components:ComponentsApi,apps:AppsApi,lifecycle:LifecycleApi};
-            const methods={};
-            for(const [name,Class]of Object.entries(classes)){
-              const instance=new Class({},'fixture-team','fixture-region');
-              const names=new Set();
-              for(let p=instance;p&&p!==Object.prototype;p=Object.getPrototypeOf(p))
-                for(const key of Object.getOwnPropertyNames(p))
-                  if(key!=='constructor'&&/^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(key)&&typeof instance[key]==='function')names.add(key);
-              methods[name]=[...names].sort();
-            }
-            const required={sources:['createSourceComponent','getComponentDetail'],components:['runCheck','build','applyLowResources','waitComponentStatus'],apps:['createAppGroup','findAppGroupByName'],lifecycle:['stop']};
-            const missing=Object.fromEntries(Object.entries(required).map(([k,v])=>[k,v.filter(x=>!methods[k].includes(x))]));
-            const calls=[];
-            const api=new Proxy({}, {get:(_,method)=>(...args)=>{
-              const shape=value=>Array.isArray(value)?value.map(shape):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,shape(v)])):value;
-              calls.push({method:String(method),path:args[0],fixture_only_arguments:shape(args.slice(1))});
-              const error=new Error('stop before any network');error.code='CONTRACT_STOP';throw error;
-            }});
-            let stopped;
-            try{await new SourceBuildApi(api,'fixture-team','fixture-region').createSourceComponent({groupId:123,appName:'fixture-app',componentName:'fixture-component',gitUrl:'http://fixture.invalid/source.git',codeVersion:'tag:fixture-tag',arch:'amd64'});}
-            catch(error){stopped={name:error.name,code:error.code??null};}
-            const namesOf=fn=>{const signature=Function.prototype.toString.call(fn).match(/^[^(]*\(([^)]*)\)/)?.[1]??'';return signature.split(',').map(x=>x.trim().split('=')[0].trim()).filter(x=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(x));};
-            const parameter_names={createSourceComponent:namesOf(SourceBuildApi.prototype.createSourceComponent),runCheck:namesOf(ComponentsApi.prototype.runCheck)};
-            const bean={service_alias:'fixture-alias',service_id:'fixture-id'};
-            const fakeApi={post:async()=>({...bean,bean,data:{bean},code:200}),get:async()=>({...bean,bean,data:{bean},code:200})};
-            const created=await new SourceBuildApi(fakeApi,'fixture-team','fixture-region').createSourceComponent({groupId:123,appName:'fixture-app',componentName:'fixture-component',gitUrl:'http://fixture.invalid/source.git',codeVersion:'tag:fixture-tag',arch:'amd64'});
-            const create_return={type:typeof created,keys:created&&typeof created==='object'?Object.keys(created):[],fixture_scalar:created==='fixture-alias'?created:null};
-            const start=calls.length;try{await new ComponentsApi(api,'fixture-team','fixture-region').runCheck('fixture-alias',1);}catch{}
-            fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'fixed-helper-callable-contract.json'),JSON.stringify({methods,missing,parameter_names,create_return,create_fixture_request:calls.slice(0,start),runCheck_fixture_request:calls.slice(start),stopped,private_helper_commit:'64a5ed668df78fc027fe71fc5e0d21c2bf9baf46',network_calls:0,private_bodies_exported:false}));
-          });''')
-          config = Path('harness/contract-probe.config.mjs')
-          config.write_text("export default {testDir:'.',testMatch:'contract-probe.spec.mjs',workers:1,retries:0,timeout:30000,reporter:[['./compact-reporter.mjs']]};\n")
-          try:
-              protected_call(['pnpm','exec','playwright','test','--config',str(config)],Path.cwd(),dict(os.environ),120)
-              value = json.loads((Path(os.environ['RUNNER_TEMP'])/'fixed-helper-callable-contract.json').read_bytes())
-              print('::notice title=Fixed helper callable contract::'+json.dumps(value,separators=(',',':')))
-          finally:
-              test.unlink(missing_ok=True);config.unlink(missing_ok=True)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bounded-original-upgrade-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/bounded-upgrade-diagnosis.json
-            ${{ runner.temp }}/fixed-helper-callable-contract.json
+          path: ${{ runner.temp }}/bounded-upgrade-diagnosis.json
           if-no-files-found: error
           retention-days: 3
-      - name: Remove only the original private temporary helper checkout
-        if: always()
-        working-directory: hack/upgrade-validation
-        run: python3 harness/prepare_private.py cleanup
