@@ -1,0 +1,27 @@
+name: Fixed public receipt original reserve replay
+on:
+  push:
+    branches: [codex/cnb-reserve-replay-a-20261208]
+    paths: [.github/workflows/cnb-fixed-reserve-replay.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay only the fixed original receipt with recorded capacity
+        env:
+          TASK_REPLAY_TOKEN: ${{ github.token }}
+        run: python3 .github/diagnostics/reserve_recorded_replay.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fixed-reserve-replay-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fixed-reserve-replay-result.json
+          if-no-files-found: error
+          retention-days: 7
