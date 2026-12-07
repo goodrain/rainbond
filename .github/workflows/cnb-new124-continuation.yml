@@ -1,0 +1,1059 @@
+name: CNB new124 immutable native continuation
+'on':
+  push:
+    branches:
+    - codex/cnb-new124-continuation-20261207
+    paths:
+    - .github/workflows/cnb-new124-continuation.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cnb-new124-continuation
+  cancel-in-progress: false
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      lock: ${{ steps.payload.outputs.payload }}
+      go: ${{ steps.restore.outputs.go }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47767758334'
+        github-token: ${{ github.token }}
+        name: new124-lock-47767758334-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source and unmodified native receipt bytes
+      id: restore
+      shell: python3 {0}
+      env:
+        FROZEN_INPUT: '{"architecture":"lock","cohort":"47767758334.1","file":"new-lock.json","files":{"new-lock.json":"570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed","new-source-identity.json":"d7e20222e6448c7289c8e6638dab3171c09eb6d6944d069b603fed830c745e5e"},"lock_sha256":"570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed","snapshot":"94e531e9867fa7fb","source":"b15796504c515cbbfa5c78e2f299923fbab3f3a8","tree":"4e191be06d9109d4c9c7d3577088a56b907e34e9"}'
+      run: "import hashlib,json,os,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);folder=root/'frozen-native'\nassert set(p.name for p in folder.iterdir())==set(spec['files'])\nfor name,digest in spec['files'].items():\n p=folder/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((folder/'new-source-identity.json').read_bytes())\nassert identity['source_commit']==spec['source'] and identity['source_tree']==spec['tree'] and identity['actual_cohort']==spec['cohort']\nassert identity['preparer_count']==124\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(folder/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='new-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256'] and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n Path('hack/cnb-release/lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot'] and record['build_id']==spec['cohort'] and record['architecture']==spec['architecture']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n (root/spec['file']).write_bytes(raw)\n"
+    - name: Pass the unchanged original payload
+      id: payload
+      run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-lock-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/frozen-native/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+  buildkit-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47767758334'
+        github-token: ${{ github.token }}
+        name: new124-buildkit-amd64-47767758334-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source and unmodified native receipt bytes
+      id: restore
+      shell: python3 {0}
+      env:
+        FROZEN_INPUT: '{"architecture":"amd64","cohort":"47767758334.1","file":"cnb-engine-result.json","files":{"cnb-engine-evidence.json":"bfb62128f88b17b729ad546cf2429c9e98a71c2c206bb7f8f69726f5fef25b10","cnb-engine-result.json":"eeafeadf84eb4aefed1a26b2d6a6aea4e99b3709bd75f4b6dd71932d695a57bd","new-source-identity.json":"d7e20222e6448c7289c8e6638dab3171c09eb6d6944d069b603fed830c745e5e"},"lock_sha256":"570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed","snapshot":"94e531e9867fa7fb","source":"b15796504c515cbbfa5c78e2f299923fbab3f3a8","tree":"4e191be06d9109d4c9c7d3577088a56b907e34e9"}'
+      run: "import hashlib,json,os,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);folder=root/'frozen-native'\nassert set(p.name for p in folder.iterdir())==set(spec['files'])\nfor name,digest in spec['files'].items():\n p=folder/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((folder/'new-source-identity.json').read_bytes())\nassert identity['source_commit']==spec['source'] and identity['source_tree']==spec['tree'] and identity['actual_cohort']==spec['cohort']\nassert identity['preparer_count']==124\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(folder/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='new-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256'] and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n Path('hack/cnb-release/lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot'] and record['build_id']==spec['cohort'] and record['architecture']==spec['architecture']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n (root/spec['file']).write_bytes(raw)\n"
+    - name: Pass the unchanged original payload
+      id: payload
+      run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/cnb-engine-result.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-buildkit-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/frozen-native/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+  buildkit-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47767758334'
+        github-token: ${{ github.token }}
+        name: new124-buildkit-arm64-47767758334-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source and unmodified native receipt bytes
+      id: restore
+      shell: python3 {0}
+      env:
+        FROZEN_INPUT: '{"architecture":"arm64","cohort":"47767758334.1","file":"cnb-engine-result.json","files":{"cnb-engine-evidence.json":"35ad6600ef3832188169ec6750337897d9120f2e536fa90b824252cb2b580101","cnb-engine-result.json":"1d25c12121343b5788a8c80baa95b3b53495d5da070cba242a5554323f1f10fb","new-source-identity.json":"d7e20222e6448c7289c8e6638dab3171c09eb6d6944d069b603fed830c745e5e"},"lock_sha256":"570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed","snapshot":"94e531e9867fa7fb","source":"b15796504c515cbbfa5c78e2f299923fbab3f3a8","tree":"4e191be06d9109d4c9c7d3577088a56b907e34e9"}'
+      run: "import hashlib,json,os,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);folder=root/'frozen-native'\nassert set(p.name for p in folder.iterdir())==set(spec['files'])\nfor name,digest in spec['files'].items():\n p=folder/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((folder/'new-source-identity.json').read_bytes())\nassert identity['source_commit']==spec['source'] and identity['source_tree']==spec['tree'] and identity['actual_cohort']==spec['cohort']\nassert identity['preparer_count']==124\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(folder/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='new-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256'] and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n Path('hack/cnb-release/lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot'] and record['build_id']==spec['cohort'] and record['architecture']==spec['architecture']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n (root/spec['file']).write_bytes(raw)\n"
+    - name: Pass the unchanged original payload
+      id: payload
+      run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/cnb-engine-result.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-buildkit-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/frozen-native/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+  noble-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47767758334'
+        github-token: ${{ github.token }}
+        name: new124-noble-amd64-47767758334-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source and unmodified native receipt bytes
+      id: restore
+      shell: python3 {0}
+      env:
+        FROZEN_INPUT: '{"architecture":"amd64","cohort":"47767758334.1","file":"cnb-noble-result.json","files":{"cnb-noble-evidence.json":"d1075062921cf0893debd6bf8ab30893158b203ff4b91765324d6bb651724236","cnb-noble-result.json":"e418c0fd40a9d02400a2e483799e7b486d3707932093f73ce20f0a4c697c1b17","new-source-identity.json":"d7e20222e6448c7289c8e6638dab3171c09eb6d6944d069b603fed830c745e5e"},"lock_sha256":"570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed","snapshot":"94e531e9867fa7fb","source":"b15796504c515cbbfa5c78e2f299923fbab3f3a8","tree":"4e191be06d9109d4c9c7d3577088a56b907e34e9"}'
+      run: "import hashlib,json,os,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);folder=root/'frozen-native'\nassert set(p.name for p in folder.iterdir())==set(spec['files'])\nfor name,digest in spec['files'].items():\n p=folder/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((folder/'new-source-identity.json').read_bytes())\nassert identity['source_commit']==spec['source'] and identity['source_tree']==spec['tree'] and identity['actual_cohort']==spec['cohort']\nassert identity['preparer_count']==124\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(folder/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='new-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256'] and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n Path('hack/cnb-release/lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot'] and record['build_id']==spec['cohort'] and record['architecture']==spec['architecture']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n (root/spec['file']).write_bytes(raw)\n"
+    - name: Pass the unchanged original payload
+      id: payload
+      run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/cnb-noble-result.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-noble-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/frozen-native/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+  noble-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47767758334'
+        github-token: ${{ github.token }}
+        name: new124-noble-arm64-47767758334-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source and unmodified native receipt bytes
+      id: restore
+      shell: python3 {0}
+      env:
+        FROZEN_INPUT: '{"architecture":"arm64","cohort":"47767758334.1","file":"cnb-noble-result.json","files":{"cnb-noble-evidence.json":"cdbbf9ff0093bc6751664a7adb445d0ceeae0962f5fc5acaec636d8a73d912af","cnb-noble-result.json":"a3e6ab479196c3035aa27bf81b21e7ce9f890825a51f16cf686dd9c3532833f0","new-source-identity.json":"d7e20222e6448c7289c8e6638dab3171c09eb6d6944d069b603fed830c745e5e"},"lock_sha256":"570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed","snapshot":"94e531e9867fa7fb","source":"b15796504c515cbbfa5c78e2f299923fbab3f3a8","tree":"4e191be06d9109d4c9c7d3577088a56b907e34e9"}'
+      run: "import hashlib,json,os,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);folder=root/'frozen-native'\nassert set(p.name for p in folder.iterdir())==set(spec['files'])\nfor name,digest in spec['files'].items():\n p=folder/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((folder/'new-source-identity.json').read_bytes())\nassert identity['source_commit']==spec['source'] and identity['source_tree']==spec['tree'] and identity['actual_cohort']==spec['cohort']\nassert identity['preparer_count']==124\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(folder/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='new-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256'] and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n Path('hack/cnb-release/lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot'] and record['build_id']==spec['cohort'] and record['architecture']==spec['architecture']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n (root/spec['file']).write_bytes(raw)\n"
+    - name: Pass the unchanged original payload
+      id: payload
+      run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/cnb-noble-result.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-noble-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/frozen-native/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+  images:
+    needs:
+    - lock
+    - buildkit-amd64
+    - buildkit-arm64
+    - noble-amd64
+    - noble-arm64
+    environment: release-v6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    outputs:
+      manifest: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Free unused hosted-runner SDKs
+      run: bash hack/cnb-release/free-space.sh
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.16
+    - name: Install the pinned Python workflow test dependency
+      run: python3 -m pip install PyYAML==6.0.2
+    - uses: actions/setup-go@v5
+      with:
+        go-version: ${{ needs.lock.outputs.go }}
+    - name: Restore lock and initialize temporary paths
+      env:
+        CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
+      run: 'set -euo pipefail
+
+        python3 hack/cnb-release/payload.py restore --file hack/cnb-release/lock.json
+
+        mkdir -m 700 -p "$RUNNER_TEMP/cnb-docker"
+
+        printf ''%s\n'' ''{"auths":{}}'' > "$RUNNER_TEMP/cnb-docker/config.json"
+
+        cp "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
+
+        chmod 600 "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
+
+        echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-docker" >> "$GITHUB_ENV"
+
+        echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/cnb-registry.json" >> "$GITHUB_ENV"
+
+        echo "CNB_WORK_DIR=$RUNNER_TEMP/cnb-images" >> "$GITHUB_ENV"
+
+        '
+    - name: Test preparation logic and install locked tools
+      run: 'set -euo pipefail
+
+        python3 -m unittest discover -s hack/cnb-release -p ''*_test.py''
+
+        python3 hack/cnb-release/release.py install-tools --lock hack/cnb-release/lock.json
+
+        sudo apt-get update -qq
+
+        sudo apt-get install -y skopeo
+
+        '
+    - name: Restore the two exact native BuildKit results
+      env:
+        AMD64: ${{ needs.buildkit-amd64.outputs.payload }}
+        ARM64: ${{ needs.buildkit-arm64.outputs.payload }}
+      run: 'CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/amd64.json"
+
+        CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/arm64.json"
+
+        '
+    - name: Rebuild and strictly scan the audited PHP source candidate without registry credentials
+      run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
+    - name: Restore the two exact native Noble source repair results
+      env:
+        AMD64: ${{ needs.noble-amd64.outputs.payload }}
+        ARM64: ${{ needs.noble-arm64.outputs.payload }}
+      run: 'CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/noble-results/amd64.json"
+
+        CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/noble-results/arm64.json"
+
+        '
+    - name: Authenticate the candidate registry
+      env:
+        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: python3 hack/cnb-release/registry_auth.py --lock hack/cnb-release/lock.json --clients docker skopeo --authfile "$REGISTRY_AUTH_FILE"
+    - name: Build immutable images and inventory only
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BUILD_ID: '47767758334.1'
+      run: 'set -euo pipefail
+
+        php_target=$(python3 - <<''PY''
+
+        import json, os
+
+        lock = json.load(open(''hack/cnb-release/lock.json''))
+
+        tag = lock[''release''].removeprefix(''v'').removesuffix(''-release'') + ''-cnb.'' + lock[''snapshot''] + ''.'' + os.environ[''BUILD_ID'']
+
+        print(lock[''registry''] + ''/builder-jammy-full:'' + tag)
+
+        PY
+
+        )
+
+        python3 hack/cnb-release/php_candidate.py publish --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --target "$php_target" --output "$RUNNER_TEMP/php-builder-result.json"
+
+        python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --buildkit-results-dir "$RUNNER_TEMP/buildkit-results" --noble-results-dir "$RUNNER_TEMP/noble-results" --php-builder-result "$RUNNER_TEMP/php-builder-result.json" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
+
+        '
+    - name: Pass the small image inventory
+      id: payload
+      run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/base-manifest.json"
+    - name: Remove temporary registry credentials
+      if: always()
+      run: rm -f "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-images-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/base-manifest.json
+
+          ${{ runner.temp }}/php-prepared.json
+
+          ${{ runner.temp }}/php-builder-result.json'
+        if-no-files-found: warn
+        retention-days: 7
+  dependencies-amd64:
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 360
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Free unused hosted-runner SDKs
+      run: bash hack/cnb-release/free-space.sh
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Restore fixed lock and image inventory
+      id: restore
+      env:
+        LOCK: ${{ needs.lock.outputs.lock }}
+        MANIFEST: ${{ needs.images.outputs.manifest }}
+        KIND: dependencies
+        ARCHITECTURE: amd64
+        DELIVERY: online
+      run: "set -euo pipefail\ncase \"$DELIVERY\" in online|offline) ;; *) exit 1 ;; esac\nif [ \"$DELIVERY\" = online ]; then [ \"$KIND\" = dependencies ]; fi\ncase \"$KIND/$ARCHITECTURE\" in dependencies/amd64|dependencies/arm64|images/all) ;; *) exit 1 ;; esac\nCNB_PAYLOAD=\"$LOCK\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\nCNB_PAYLOAD=\"$MANIFEST\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/base-manifest.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-package-docker\" >> \"$GITHUB_ENV\"\necho \"TOSUTIL_CONFIG=$RUNNER_TEMP/cnb-package-tos.config\" >> \"$GITHUB_ENV\"\ninstall -d -m700 \"$RUNNER_TEMP/cnb-package-docker\"\nprintf '%s\\n' '{\"auths\":{}}' > \"$RUNNER_TEMP/cnb-package-docker/config.json\"\nchmod 600 \"$RUNNER_TEMP/cnb-package-docker/config.json\"\npython3 - <<'PY'\nimport json, os, re\nlock = json.load(open(os.environ['RUNNER_TEMP'] + '/lock.json'))\nif not re.fullmatch(r'\\d+\\.\\d+\\.\\d+', lock['go_version']):\n    raise SystemExit('archive tools require the original stable locked Go version')\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go=' + lock['go_version'] + '\\n')\nPY\n"
+    - uses: actions/setup-go@v5
+      if: '''dependencies'' == ''images'''
+      with:
+        go-version: ${{ steps.restore.outputs.go }}
+    - name: Install OCI archive tooling
+      if: '''dependencies'' == ''images'''
+      run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane
+    - name: Authenticate OCI archive reads
+      if: '''dependencies'' == ''images'''
+      env:
+        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --clients docker --optional
+    - name: Install SSH transport without exposing connection secrets
+      run: "python3 - <<'PY'\nimport shutil, subprocess\nif not shutil.which('sshpass'):\n    result = subprocess.run(['sudo', 'apt-get', '-y', '-q', '--no-install-recommends', 'install', 'sshpass'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)\n    if result.returncode: raise SystemExit(2)\nPY\n"
+    - name: Install checksum-pinned TOS client
+      env:
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+      run: 'set -euo pipefail
+
+        : "${TOSUTIL_URL:?configure TOSUTIL_URL}"
+
+        : "${TOSUTIL_SHA256:?configure TOSUTIL_SHA256}"
+
+        [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+
+        curl --proto ''=https'' --proto-redir ''=https'' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+
+        printf ''%s  %s\n'' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+
+        chmod +x "$RUNNER_TEMP/tosutil"
+
+        '
+    - name: Checkout the immutable official Artifact uploader
+      uses: actions/checkout@v4
+      with:
+        repository: actions/upload-artifact
+        ref: ea165f8d65b6e75b540449e92b4886f43607fa02
+        path: .cnb-upload-artifact
+        persist-credentials: false
+    - name: Relay missing raw files for online use or build offline packages on the server
+      uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        CNB_TRANSFER_SSH_USER: ${{ secrets.CNB_TRANSFER_SSH_USER }}
+        CNB_TRANSFER_SSH_PASSWORD: ${{ secrets.CNB_TRANSFER_SSH_PASSWORD }}
+        CNB_TRANSFER_SSH_HOST_KEY: ${{ secrets.CNB_TRANSFER_SSH_HOST_KEY }}
+        TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+        TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+        TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+        TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+        TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        CNB_PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE }}
+        KIND: ${{ 'online' == 'online' && 'resources' || 'dependencies' }}
+        ARCHITECTURE: amd64
+      with:
+        script: "const dns = require('node:dns').promises;\nconst host = process.env.CNB_TRANSFER_SSH_HOST;\nif (!host || host.trim() !== host || host === '14.103.239.147') throw new Error('Unapproved transfer destination');\nconst addresses = await dns.lookup(host, {all:true});\nif (!addresses.length || addresses.some(a => a.address === '14.103.239.147' || a.address === '::ffff:14.103.239.147')) throw new Error('Unapproved transfer destination');\nconst cp = require('node:child_process');\nconst path = require('node:path');\nprocess.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;\nconst temp = process.env.RUNNER_TEMP;\ncp.execFileSync('python3', [\n  'hack/cnb-release/relay.py', 'package',\n  '--lock', path.join(temp, 'lock.json'),\n  '--manifest', path.join(temp, 'base-manifest.json'),\n  '--kind', process.env.KIND,\n  '--architecture', process.env.ARCHITECTURE,\n  '--work-dir', path.join(temp, 'cnb-server-package'),\n  '--output', path.join(temp, 'part.json'),\n  '--tos-prefix', process.env.TOS_PREFIX,\n  '--tosutil', path.join(temp, 'tosutil'),\n  '--mirror', process.env.CNB_PUBLIC_BASE,\n  '--artifact-upload-action', path.join(process.env.GITHUB_WORKSPACE, '.cnb-upload-artifact/dist/upload/index.js'),\n  '--handoff-max-artifacts', '64', '--handoff-timeout-seconds', '21600'\n], {env: process.env, stdio: 'inherit', timeout: 21600000});\n"
+    - name: Pass the small verified package part
+      id: payload
+      run: python3 hack/cnb-release/online.py emit-receipt --file "$RUNNER_TEMP/part.json"
+    - name: Remove temporary credentials
+      if: always()
+      run: rm -f "$RUNNER_TEMP/cnb-package-tos.config" "$RUNNER_TEMP/cnb-package-docker/config.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-dependencies-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/part.json
+
+          ${{ runner.temp }}/cnb-server-package/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+    - images
+  dependencies-arm64:
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 360
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Free unused hosted-runner SDKs
+      run: bash hack/cnb-release/free-space.sh
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Restore fixed lock and image inventory
+      id: restore
+      env:
+        LOCK: ${{ needs.lock.outputs.lock }}
+        MANIFEST: ${{ needs.images.outputs.manifest }}
+        KIND: dependencies
+        ARCHITECTURE: arm64
+        DELIVERY: online
+      run: "set -euo pipefail\ncase \"$DELIVERY\" in online|offline) ;; *) exit 1 ;; esac\nif [ \"$DELIVERY\" = online ]; then [ \"$KIND\" = dependencies ]; fi\ncase \"$KIND/$ARCHITECTURE\" in dependencies/amd64|dependencies/arm64|images/all) ;; *) exit 1 ;; esac\nCNB_PAYLOAD=\"$LOCK\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\nCNB_PAYLOAD=\"$MANIFEST\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/base-manifest.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-package-docker\" >> \"$GITHUB_ENV\"\necho \"TOSUTIL_CONFIG=$RUNNER_TEMP/cnb-package-tos.config\" >> \"$GITHUB_ENV\"\ninstall -d -m700 \"$RUNNER_TEMP/cnb-package-docker\"\nprintf '%s\\n' '{\"auths\":{}}' > \"$RUNNER_TEMP/cnb-package-docker/config.json\"\nchmod 600 \"$RUNNER_TEMP/cnb-package-docker/config.json\"\npython3 - <<'PY'\nimport json, os, re\nlock = json.load(open(os.environ['RUNNER_TEMP'] + '/lock.json'))\nif not re.fullmatch(r'\\d+\\.\\d+\\.\\d+', lock['go_version']):\n    raise SystemExit('archive tools require the original stable locked Go version')\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go=' + lock['go_version'] + '\\n')\nPY\n"
+    - uses: actions/setup-go@v5
+      if: '''dependencies'' == ''images'''
+      with:
+        go-version: ${{ steps.restore.outputs.go }}
+    - name: Install OCI archive tooling
+      if: '''dependencies'' == ''images'''
+      run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane
+    - name: Authenticate OCI archive reads
+      if: '''dependencies'' == ''images'''
+      env:
+        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --clients docker --optional
+    - name: Install SSH transport without exposing connection secrets
+      run: "python3 - <<'PY'\nimport shutil, subprocess\nif not shutil.which('sshpass'):\n    result = subprocess.run(['sudo', 'apt-get', '-y', '-q', '--no-install-recommends', 'install', 'sshpass'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)\n    if result.returncode: raise SystemExit(2)\nPY\n"
+    - name: Install checksum-pinned TOS client
+      env:
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+      run: 'set -euo pipefail
+
+        : "${TOSUTIL_URL:?configure TOSUTIL_URL}"
+
+        : "${TOSUTIL_SHA256:?configure TOSUTIL_SHA256}"
+
+        [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+
+        curl --proto ''=https'' --proto-redir ''=https'' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+
+        printf ''%s  %s\n'' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+
+        chmod +x "$RUNNER_TEMP/tosutil"
+
+        '
+    - name: Checkout the immutable official Artifact uploader
+      uses: actions/checkout@v4
+      with:
+        repository: actions/upload-artifact
+        ref: ea165f8d65b6e75b540449e92b4886f43607fa02
+        path: .cnb-upload-artifact
+        persist-credentials: false
+    - name: Relay missing raw files for online use or build offline packages on the server
+      uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        CNB_TRANSFER_SSH_USER: ${{ secrets.CNB_TRANSFER_SSH_USER }}
+        CNB_TRANSFER_SSH_PASSWORD: ${{ secrets.CNB_TRANSFER_SSH_PASSWORD }}
+        CNB_TRANSFER_SSH_HOST_KEY: ${{ secrets.CNB_TRANSFER_SSH_HOST_KEY }}
+        TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+        TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+        TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+        TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+        TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        CNB_PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE }}
+        KIND: ${{ 'online' == 'online' && 'resources' || 'dependencies' }}
+        ARCHITECTURE: arm64
+      with:
+        script: "const dns = require('node:dns').promises;\nconst host = process.env.CNB_TRANSFER_SSH_HOST;\nif (!host || host.trim() !== host || host === '14.103.239.147') throw new Error('Unapproved transfer destination');\nconst addresses = await dns.lookup(host, {all:true});\nif (!addresses.length || addresses.some(a => a.address === '14.103.239.147' || a.address === '::ffff:14.103.239.147')) throw new Error('Unapproved transfer destination');\nconst cp = require('node:child_process');\nconst path = require('node:path');\nprocess.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;\nconst temp = process.env.RUNNER_TEMP;\ncp.execFileSync('python3', [\n  'hack/cnb-release/relay.py', 'package',\n  '--lock', path.join(temp, 'lock.json'),\n  '--manifest', path.join(temp, 'base-manifest.json'),\n  '--kind', process.env.KIND,\n  '--architecture', process.env.ARCHITECTURE,\n  '--work-dir', path.join(temp, 'cnb-server-package'),\n  '--output', path.join(temp, 'part.json'),\n  '--tos-prefix', process.env.TOS_PREFIX,\n  '--tosutil', path.join(temp, 'tosutil'),\n  '--mirror', process.env.CNB_PUBLIC_BASE,\n  '--artifact-upload-action', path.join(process.env.GITHUB_WORKSPACE, '.cnb-upload-artifact/dist/upload/index.js'),\n  '--handoff-max-artifacts', '64', '--handoff-timeout-seconds', '21600'\n], {env: process.env, stdio: 'inherit', timeout: 21600000});\n"
+    - name: Pass the small verified package part
+      id: payload
+      run: python3 hack/cnb-release/online.py emit-receipt --file "$RUNNER_TEMP/part.json"
+    - name: Remove temporary credentials
+      if: always()
+      run: rm -f "$RUNNER_TEMP/cnb-package-tos.config" "$RUNNER_TEMP/cnb-package-docker/config.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-dependencies-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/part.json
+
+          ${{ runner.temp }}/cnb-server-package/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+    - images
+    - dependencies-amd64
+  image-package:
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 360
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Free unused hosted-runner SDKs
+      run: bash hack/cnb-release/free-space.sh
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Restore fixed lock and image inventory
+      id: restore
+      env:
+        LOCK: ${{ needs.lock.outputs.lock }}
+        MANIFEST: ${{ needs.images.outputs.manifest }}
+        KIND: images
+        ARCHITECTURE: all
+        DELIVERY: online
+      run: "set -euo pipefail\ncase \"$DELIVERY\" in online|offline) ;; *) exit 1 ;; esac\nif [ \"$DELIVERY\" = online ]; then [ \"$KIND\" = dependencies ]; fi\ncase \"$KIND/$ARCHITECTURE\" in dependencies/amd64|dependencies/arm64|images/all) ;; *) exit 1 ;; esac\nCNB_PAYLOAD=\"$LOCK\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\nCNB_PAYLOAD=\"$MANIFEST\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/base-manifest.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-package-docker\" >> \"$GITHUB_ENV\"\necho \"TOSUTIL_CONFIG=$RUNNER_TEMP/cnb-package-tos.config\" >> \"$GITHUB_ENV\"\ninstall -d -m700 \"$RUNNER_TEMP/cnb-package-docker\"\nprintf '%s\\n' '{\"auths\":{}}' > \"$RUNNER_TEMP/cnb-package-docker/config.json\"\nchmod 600 \"$RUNNER_TEMP/cnb-package-docker/config.json\"\npython3 - <<'PY'\nimport json, os, re\nlock = json.load(open(os.environ['RUNNER_TEMP'] + '/lock.json'))\nif not re.fullmatch(r'\\d+\\.\\d+\\.\\d+', lock['go_version']):\n    raise SystemExit('archive tools require the original stable locked Go version')\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go=' + lock['go_version'] + '\\n')\nPY\n"
+    - uses: actions/setup-go@v5
+      if: '''images'' == ''images'''
+      with:
+        go-version: ${{ steps.restore.outputs.go }}
+    - name: Install OCI archive tooling
+      if: '''images'' == ''images'''
+      run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane
+    - name: Authenticate OCI archive reads
+      if: '''images'' == ''images'''
+      env:
+        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --clients docker --optional
+    - name: Install SSH transport without exposing connection secrets
+      run: "python3 - <<'PY'\nimport shutil, subprocess\nif not shutil.which('sshpass'):\n    result = subprocess.run(['sudo', 'apt-get', '-y', '-q', '--no-install-recommends', 'install', 'sshpass'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)\n    if result.returncode: raise SystemExit(2)\nPY\n"
+    - name: Install checksum-pinned TOS client
+      env:
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+      run: 'set -euo pipefail
+
+        : "${TOSUTIL_URL:?configure TOSUTIL_URL}"
+
+        : "${TOSUTIL_SHA256:?configure TOSUTIL_SHA256}"
+
+        [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+
+        curl --proto ''=https'' --proto-redir ''=https'' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+
+        printf ''%s  %s\n'' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+
+        chmod +x "$RUNNER_TEMP/tosutil"
+
+        '
+    - name: Checkout the immutable official Artifact uploader
+      uses: actions/checkout@v4
+      with:
+        repository: actions/upload-artifact
+        ref: ea165f8d65b6e75b540449e92b4886f43607fa02
+        path: .cnb-upload-artifact
+        persist-credentials: false
+    - name: Relay missing raw files for online use or build offline packages on the server
+      uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CNB_TRANSFER_SSH_HOST: ${{ secrets.CNB_TRANSFER_SSH_HOST }}
+        CNB_TRANSFER_SSH_PORT: ${{ secrets.CNB_TRANSFER_SSH_PORT }}
+        CNB_TRANSFER_SSH_USER: ${{ secrets.CNB_TRANSFER_SSH_USER }}
+        CNB_TRANSFER_SSH_PASSWORD: ${{ secrets.CNB_TRANSFER_SSH_PASSWORD }}
+        CNB_TRANSFER_SSH_HOST_KEY: ${{ secrets.CNB_TRANSFER_SSH_HOST_KEY }}
+        TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+        TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+        TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+        TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+        TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+        TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+        TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        CNB_PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE }}
+        KIND: ${{ 'online' == 'online' && 'resources' || 'images' }}
+        ARCHITECTURE: all
+      with:
+        script: "const cp = require('node:child_process');\nconst path = require('node:path');\nprocess.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;\nconst temp = process.env.RUNNER_TEMP;\ncp.execFileSync('python3', [\n  'hack/cnb-release/relay.py', 'package',\n  '--lock', path.join(temp, 'lock.json'),\n  '--manifest', path.join(temp, 'base-manifest.json'),\n  '--kind', process.env.KIND,\n  '--architecture', process.env.ARCHITECTURE,\n  '--work-dir', path.join(temp, 'cnb-server-package'),\n  '--output', path.join(temp, 'part.json'),\n  '--tos-prefix', process.env.TOS_PREFIX,\n  '--tosutil', path.join(temp, 'tosutil'),\n  '--mirror', process.env.CNB_PUBLIC_BASE,\n  '--artifact-upload-action', path.join(process.env.GITHUB_WORKSPACE, '.cnb-upload-artifact/dist/upload/index.js'),\n  '--handoff-max-artifacts', '64', '--handoff-timeout-seconds', '21600'\n], {env: process.env, stdio: 'inherit', timeout: 21600000});\n"
+    - name: Pass the small verified package part
+      id: payload
+      run: python3 hack/cnb-release/online.py emit-receipt --file "$RUNNER_TEMP/part.json"
+    - name: Remove temporary credentials
+      if: always()
+      run: rm -f "$RUNNER_TEMP/cnb-package-tos.config" "$RUNNER_TEMP/cnb-package-docker/config.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-image-package-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/continuation-binding.json
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+    - images
+    - dependencies-amd64
+    - dependencies-arm64
+    if: 'false'
+  assemble:
+    if: always() && needs.images.result == 'success' && needs.dependencies-amd64.result == 'success' && needs.dependencies-arm64.result == 'success' && ('online' == 'online' || needs.image-package.result == 'success')
+    needs:
+    - lock
+    - images
+    - dependencies-amd64
+    - dependencies-arm64
+    - image-package
+    runs-on: ubuntu-24.04
+    outputs:
+      manifest: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Restore base image inventory
+      env:
+        CNB_PAYLOAD: ${{ needs.images.outputs.manifest }}
+      run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/base-manifest.json"
+    - name: Restore amd64 dependency result
+      env:
+        CNB_RECEIPT_AP: ${{ needs.dependencies-amd64.outputs.payload }}
+      run: python3 hack/cnb-release/online.py restore-receipt --file "$RUNNER_TEMP/parts/deps-amd64.json"
+    - name: Restore arm64 dependency result
+      env:
+        CNB_RECEIPT_AP: ${{ needs.dependencies-arm64.outputs.payload }}
+      run: python3 hack/cnb-release/online.py restore-receipt --file "$RUNNER_TEMP/parts/deps-arm64.json"
+    - name: Restore complete OCI archive result
+      if: '''online'' == ''offline'''
+      env:
+        CNB_RECEIPT_AP: ${{ needs.image-package.outputs.payload }}
+      run: python3 hack/cnb-release/online.py restore-receipt --file "$RUNNER_TEMP/parts/images-all.json"
+    - uses: actions/setup-go@v5
+      if: '''online'' == ''online'''
+      with:
+        go-version: ${{ needs.lock.outputs.go }}
+        cache: false
+    - name: Restore online metadata tool lock
+      if: '''online'' == ''online'''
+      env:
+        CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
+      run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/lock.json"
+    - name: Install locked public registry inspector
+      if: '''online'' == ''online'''
+      run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane
+    - name: Assemble only matching complete package parts
+      if: '''online'' == ''offline'''
+      run: python3 hack/cnb-release/hosted.py assemble --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
+    - name: Assemble and recheck whole online resources and original native image metadata
+      if: '''online'' == ''online'''
+      run: python3 hack/cnb-release/hosted.py assemble-online --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
+    - id: payload
+      run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-assemble-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/manifest.json'
+        if-no-files-found: warn
+        retention-days: 7
+  smoke-amd64:
+    environment: release-v6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Free unused hosted-runner SDKs
+      run: bash hack/cnb-release/free-space.sh
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Restore lock, manifest and native runner contract
+      id: lock
+      env:
+        LOCK: ${{ needs.lock.outputs.lock }}
+        MANIFEST: ${{ needs.assemble.outputs.manifest }}
+        ARCHITECTURE: amd64
+        RUNNER_LABEL: ubuntu-24.04
+      run: "set -euo pipefail\ncase \"$ARCHITECTURE/$RUNNER_LABEL/$(uname -m)\" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) echo '::error::smoke must run on its native standard hosted runner'; exit 1 ;; esac\nCNB_PAYLOAD=\"$LOCK\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\nCNB_PAYLOAD=\"$MANIFEST\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/manifest.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-smoke-docker\" >> \"$GITHUB_ENV\"\necho \"CNB_SCAN_EVIDENCE_DIR=$RUNNER_TEMP/cnb-scan-evidence\" >> \"$GITHUB_ENV\"\npython3 - <<'PY'\nimport json, os\nlock = json.load(open(os.environ['RUNNER_TEMP']+'/lock.json'))\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go='+lock['go_version']+'\\n')\nPY\n"
+    - uses: actions/setup-go@v5
+      with:
+        go-version: ${{ steps.lock.outputs.go }}
+    - name: Install locked build and inspection tools
+      run: 'python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools pack crane registry kind
+
+        '
+    - name: Verify the native BuildKit engine and Kubernetes compatibility
+      env:
+        ARCHITECTURE: amd64
+      run: "set -euo pipefail\ncommand -v kubectl\npython3 hack/cnb-release/buildkit_smoke.py --lock \"$RUNNER_TEMP/lock.json\" \\\n  --manifest \"$RUNNER_TEMP/manifest.json\" --architecture \"$ARCHITECTURE\" \\\n  --work-dir \"$RUNNER_TEMP/cnb-buildkit-engine\"\n"
+    - name: Authenticate candidate registry reads
+      env:
+        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --optional
+    - name: Scan environment images and build/run/scan the native applications
+      env:
+        ARCHITECTURE: amd64
+      run: "set -euo pipefail\npython3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nfrom smoke import scan_image\nlock = json.loads(Path(os.environ['RUNNER_TEMP'], 'lock.json').read_text())\nmanifest = json.loads(Path(os.environ['RUNNER_TEMP'], 'manifest.json').read_text())\narchitectures = manifest['image_architectures']\nif set(architectures) != set(manifest['images']):\n    raise SystemExit('every scanned image needs actual architecture inventory')\nfor role, image in manifest['images'].items():\n    if os.environ['ARCHITECTURE'] not in architectures[role]:\n        message = role + ' image scan skipped on ' + os.environ['ARCHITECTURE'] + ': this release image supports only ' + ', '.join(architectures[role])\n        print(message)\n        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:\n            summary.write(message + '\\n')\n        continue\n    if role == 'builder':\n        scan_image(lock['scanner'], image, os.environ['ARCHITECTURE'], header_profile='noble',\n                   header_evidence_dir=Path(os.environ['CNB_SCAN_EVIDENCE_DIR']) / ('environment-builder-' + os.environ['ARCHITECTURE']))\n    elif role in ('php_builder', 'php_run'):\n        scan_image(lock['scanner'], image, os.environ['ARCHITECTURE'],\n                   header_evidence_dir=Path(os.environ['CNB_SCAN_EVIDENCE_DIR']) / ('environment-' + role + '-' + os.environ['ARCHITECTURE']))\n    else:\n        scan_image(lock['scanner'], image, os.environ['ARCHITECTURE'])\nPY\nscanner=$(python3 -c 'import json,os;print(json.load(open(os.environ[\"RUNNER_TEMP\"]+\"/lock.json\"))[\"scanner\"])')\npython3 hack/cnb-release/smoke.py --all-versions --lock \"$RUNNER_TEMP/lock.json\" --manifest \"$RUNNER_TEMP/manifest.json\" --architecture \"$ARCHITECTURE\" --scanner \"$scanner\"\n"
+    - name: Pass the small native verification result
+      id: payload
+      run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+    - name: Retain the original findings and exact header applicability evidence
+      if: always()
+      continue-on-error: true
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-header-scan-amd64-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/cnb-scan-evidence/**/*.json
+
+          ${{ runner.temp }}/cnb-scan-evidence/**/*.log
+
+          !${{ runner.temp }}/cnb-scan-evidence/**/auth/**
+
+          '
+        if-no-files-found: ignore
+        retention-days: 3
+    - name: Remove temporary registry credentials
+      if: always()
+      run: rm -f "$RUNNER_TEMP/cnb-smoke-docker/config.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-smoke-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/manifest.json
+
+          ${{ runner.temp }}/cnb-scan-evidence/**/*.json
+
+          ${{ runner.temp }}/cnb-*-smoke/**/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+    - assemble
+  smoke-arm64:
+    environment: release-v6
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Free unused hosted-runner SDKs
+      run: bash hack/cnb-release/free-space.sh
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Restore lock, manifest and native runner contract
+      id: lock
+      env:
+        LOCK: ${{ needs.lock.outputs.lock }}
+        MANIFEST: ${{ needs.assemble.outputs.manifest }}
+        ARCHITECTURE: arm64
+        RUNNER_LABEL: ubuntu-24.04-arm
+      run: "set -euo pipefail\ncase \"$ARCHITECTURE/$RUNNER_LABEL/$(uname -m)\" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) echo '::error::smoke must run on its native standard hosted runner'; exit 1 ;; esac\nCNB_PAYLOAD=\"$LOCK\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\nCNB_PAYLOAD=\"$MANIFEST\" python3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/manifest.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-smoke-docker\" >> \"$GITHUB_ENV\"\necho \"CNB_SCAN_EVIDENCE_DIR=$RUNNER_TEMP/cnb-scan-evidence\" >> \"$GITHUB_ENV\"\npython3 - <<'PY'\nimport json, os\nlock = json.load(open(os.environ['RUNNER_TEMP']+'/lock.json'))\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go='+lock['go_version']+'\\n')\nPY\n"
+    - uses: actions/setup-go@v5
+      with:
+        go-version: ${{ steps.lock.outputs.go }}
+    - name: Install locked build and inspection tools
+      run: 'python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools pack crane registry kind
+
+        '
+    - name: Verify the native BuildKit engine and Kubernetes compatibility
+      env:
+        ARCHITECTURE: arm64
+      run: "set -euo pipefail\ncommand -v kubectl\npython3 hack/cnb-release/buildkit_smoke.py --lock \"$RUNNER_TEMP/lock.json\" \\\n  --manifest \"$RUNNER_TEMP/manifest.json\" --architecture \"$ARCHITECTURE\" \\\n  --work-dir \"$RUNNER_TEMP/cnb-buildkit-engine\"\n"
+    - name: Authenticate candidate registry reads
+      env:
+        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --optional
+    - name: Scan environment images and build/run/scan the native applications
+      env:
+        ARCHITECTURE: arm64
+      run: "set -euo pipefail\npython3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nfrom smoke import scan_image\nlock = json.loads(Path(os.environ['RUNNER_TEMP'], 'lock.json').read_text())\nmanifest = json.loads(Path(os.environ['RUNNER_TEMP'], 'manifest.json').read_text())\narchitectures = manifest['image_architectures']\nif set(architectures) != set(manifest['images']):\n    raise SystemExit('every scanned image needs actual architecture inventory')\nfor role, image in manifest['images'].items():\n    if os.environ['ARCHITECTURE'] not in architectures[role]:\n        message = role + ' image scan skipped on ' + os.environ['ARCHITECTURE'] + ': this release image supports only ' + ', '.join(architectures[role])\n        print(message)\n        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:\n            summary.write(message + '\\n')\n        continue\n    if role == 'builder':\n        scan_image(lock['scanner'], image, os.environ['ARCHITECTURE'], header_profile='noble',\n                   header_evidence_dir=Path(os.environ['CNB_SCAN_EVIDENCE_DIR']) / ('environment-builder-' + os.environ['ARCHITECTURE']))\n    elif role in ('php_builder', 'php_run'):\n        scan_image(lock['scanner'], image, os.environ['ARCHITECTURE'],\n                   header_evidence_dir=Path(os.environ['CNB_SCAN_EVIDENCE_DIR']) / ('environment-' + role + '-' + os.environ['ARCHITECTURE']))\n    else:\n        scan_image(lock['scanner'], image, os.environ['ARCHITECTURE'])\nPY\nscanner=$(python3 -c 'import json,os;print(json.load(open(os.environ[\"RUNNER_TEMP\"]+\"/lock.json\"))[\"scanner\"])')\npython3 hack/cnb-release/smoke.py --all-versions --lock \"$RUNNER_TEMP/lock.json\" --manifest \"$RUNNER_TEMP/manifest.json\" --architecture \"$ARCHITECTURE\" --scanner \"$scanner\"\n"
+    - name: Pass the small native verification result
+      id: payload
+      run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+    - name: Retain the original findings and exact header applicability evidence
+      if: always()
+      continue-on-error: true
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-header-scan-arm64-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/cnb-scan-evidence/**/*.json
+
+          ${{ runner.temp }}/cnb-scan-evidence/**/*.log
+
+          !${{ runner.temp }}/cnb-scan-evidence/**/auth/**
+
+          '
+        if-no-files-found: ignore
+        retention-days: 3
+    - name: Remove temporary registry credentials
+      if: always()
+      run: rm -f "$RUNNER_TEMP/cnb-smoke-docker/config.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-smoke-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/manifest.json
+
+          ${{ runner.temp }}/cnb-scan-evidence/**/*.json
+
+          ${{ runner.temp }}/cnb-*-smoke/**/*.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - lock
+    - assemble
+  finalize:
+    needs:
+    - lock
+    - assemble
+    - smoke-amd64
+    - smoke-arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: rainbond
+        persist-credentials: false
+        fetch-depth: 2
+    - name: Bind consumer source to original 124 preparers without relabeling receipts
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+      working-directory: rainbond
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond-console
+        ref: 3a41c4cbc0cb8336cbea87a6a2c274d283228271
+        path: console
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond
+        ref: d314168d478499bf74c7dbd16a09f6a71e9aba31
+        path: .console-input
+        persist-credentials: false
+        sparse-checkout: .github/cnb-test-data/console-fixed-native-kit.json.gz
+        sparse-checkout-cone-mode: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.16
+    - name: Restore complete reviewed Console source for explicit generated diff
+      shell: python3 {0}
+      run: 'import gzip,hashlib,json,subprocess
+
+        from pathlib import Path
+
+        p=Path(''.console-input/.github/cnb-test-data/console-fixed-native-kit.json.gz'');blob=p.read_bytes()
+
+        assert hashlib.sha256(blob).hexdigest()==''bff912f7e5a4bd6860436d61384faac0beced5ba090a53cef67ab573d687f4f3''
+
+        raw=gzip.decompress(blob);assert hashlib.sha256(raw).hexdigest()==''b4b86bbf01c266df3995c7937d881ba646d20d6974d0395163a289ea89c39838''
+
+        kit=json.loads(raw);spec=json.loads(kit[''source-spec.json''])[''repositories''][''console''];patch=kit[''console.patch''].encode()
+
+        assert hashlib.sha256(patch).hexdigest()==spec[''production_patch_sha256'']
+
+        subprocess.run([''git'',''-C'',''console'',''apply'',''--index'',''--binary'',''-''],input=patch,check=True)
+
+        assert subprocess.check_output([''git'',''-C'',''console'',''write-tree''],text=True).strip()==''c07318e86a65c6d142e6dafff9a82a27ecc3fb3c''
+
+        # Keep candidate source in the working tree; final diff contains source plus generated metadata.
+
+        subprocess.run([''git'',''-C'',''console'',''reset'',''--quiet''],check=True)
+
+        '
+    - uses: actions/setup-go@v5
+      with:
+        go-version: ${{ needs.lock.outputs.go }}
+        cache: false
+    - name: Install native Go and signed metadata verification dependencies
+      run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev gpgv
+    - name: Restore lock and assembled manifest
+      working-directory: rainbond
+      env:
+        LOCK: ${{ needs.lock.outputs.lock }}
+        MANIFEST: ${{ needs.assemble.outputs.manifest }}
+      run: 'CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file hack/cnb-release/lock.json
+
+        CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/manifest.json"
+
+        '
+    - name: Restore amd64 smoke result
+      working-directory: rainbond
+      env:
+        CNB_PAYLOAD: ${{ needs.smoke-amd64.outputs.payload }}
+      run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/smokes/amd64.json"
+    - name: Restore arm64 smoke result
+      working-directory: rainbond
+      env:
+        CNB_PAYLOAD: ${{ needs.smoke-arm64.outputs.payload }}
+      run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/smokes/arm64.json"
+    - name: Merge strictly verified smoke results and generate source changes
+      working-directory: rainbond
+      run: 'set -euo pipefail
+
+        if [ -f hack/cnb-release/cnb-release.json ]; then cp hack/cnb-release/cnb-release.json "$RUNNER_TEMP/previous-cnb-release.json"; fi
+
+        python3 hack/cnb-release/hosted.py merge-smoke --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
+
+        python3 hack/cnb-release/console_os_metadata.py --console ../console --work-dir "$RUNNER_TEMP/console-os-metadata" --receipt "$RUNNER_TEMP/console-os-metadata-receipt.json" --debian-keyring hack/cnb-release/os-metadata-trust/debian-archive-keyring.gpg
+
+        python3 hack/cnb-release/release.py finalize --manifest hack/cnb-release/cnb-release.json --repo . --console ../console --console-os-metadata "$RUNNER_TEMP/console-os-metadata-receipt.json"
+
+        python3 hack/cnb-release/release.py summary --manifest hack/cnb-release/cnb-release.json --previous "$RUNNER_TEMP/previous-cnb-release.json" --output "$RUNNER_TEMP/cnb-summary.md"
+
+        '
+    - name: Verify generated platform sources
+      working-directory: rainbond
+      run: 'set -euo pipefail
+
+        go test ./builder/parser/code ./builder/build/cnb ./db/mysql ./util/constants
+
+        go build ./...
+
+        go vet ./...
+
+        '
+    - name: Preserve exact generated candidate and source changes
+      working-directory: rainbond
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nout=Path(os.environ['RUNNER_TEMP'])/'generated-candidate';out.mkdir()\nfor name in ['cnb-release.json','lock.json']:\n raw=Path('hack/cnb-release',name).read_bytes();(out/name).write_bytes(raw)\nmanifest=json.loads((out/'cnb-release.json').read_bytes());assert manifest['ready']is True\nfor label,path in [('go','.'),('console','../console')]:\n # Include newly generated files in the review diff without creating any commit.\n subprocess.run(['git','-C',path,'add','-N','.'],check=True)\n (out/(label+'-generated.patch')).write_bytes(subprocess.check_output(['git','-C',path,'diff','--binary']))\nresult={'original_native_run':47767758334,'original_native_source':'b15796504c515cbbfa5c78e2f299923fbab3f3a8','cohort':'47767758334.1','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_source':os.environ['GITHUB_SHA'],'snapshot':manifest['snapshot'],'manifest_sha256':hashlib.sha256((out/'cnb-release.json').read_bytes()).hexdigest(),'native_all_choice_smoke_verified':True,'full_offline_verified':False,'full_E2E_verified':False,'real_upgrade_verified':False,'formal_release':False,'deployed':False,'Console_final_OS_gate_passed':False}\n(out/'candidate-result.json').write_text(json.dumps(result,indent=2)+'\\n')\n"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: new124-continuation-finalize-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/continuation-binding.json
+
+          ${{ runner.temp }}/generated-candidate/*
+
+          ${{ runner.temp }}/console-os-metadata-receipt.json
+
+          ${{ runner.temp }}/console-os-metadata/**/*.json
+
+          ${{ runner.temp }}/cnb-summary.md'
+        if-no-files-found: warn
+        retention-days: 7
