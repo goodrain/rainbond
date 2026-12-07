@@ -1,0 +1,27 @@
+name: Private E2E repository and exact ref HTTP status
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/e2e-fixed-source-http-diagnostic.yml
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 5
+    steps:
+    - name: Read only two fixed safe HTTP statuses without any response body
+      shell: python3 {0}
+      env:
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+      run: "import json,os,pathlib,urllib.request,urllib.error\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'and os.environ['GITHUB_REF']=='refs/heads/codex/cnb-online-test-6d76'and os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ntoken=os.environ.get('CROSS_REPO_RELEASE_TOKEN');assert token\nclass NoRedirect(urllib.request.HTTPRedirectHandler):\n def redirect_request(self,*args,**kwargs):return None\nopener=urllib.request.build_opener(NoRedirect());statuses={}\nfor name,path in [('repository','/repos/goodrain/rainbond-e2e-tests'),('fixed_ref','/repos/goodrain/rainbond-e2e-tests/commits/64a5ed668df78fc027fe71fc5e0d21c2bf9baf46')]:\n request=urllib.request.Request('https://api.github.com'+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','User-Agent':'fixed-source-authority-status'})\n try:\n  with opener.open(request,timeout=30)as response:statuses[name]={'HTTP_status':response.status}\n except urllib.error.HTTPError as error:statuses[name]={'HTTP_status':error.code}\n except urllib.error.URLError as error:statuses[name]={'transport_error_type':type(error).__name__}\nroot=pathlib.Path(os.environ['RUNNER_TEMP'])/'e2e-http-status';root.mkdir(mode=0o700)\nproof={'repository':'goodrain/rainbond-e2e-tests','fixed_commit':'64a5ed668df78fc027fe71fc5e0d21c2bf9baf46','requests':statuses,'response_bodies_read_or_exported':False,'headers_or_credential_values_exported':False,'private_source_fetched':False,'ROI_recompiled':False}\n(root/'status.json').write_text(json.dumps(proof,indent=2)+'\\n');print(json.dumps(proof))\nif any(row.get('HTTP_status')!=200 for row in statuses.values()):raise SystemExit('repository/ref access remains blocked; exact safe statuses retained')\n"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: e2e-fixed-http-status-${{ github.run_id }}
+        path: ${{ runner.temp }}/e2e-http-status/status.json
+        retention-days: 5
+        if-no-files-found: warn
