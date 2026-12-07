@@ -1,0 +1,141 @@
+{
+  "original_run": 47857815264,
+  "reader_control": "a399469f9edb3ba2a90e742839002b29c3b40706",
+  "rows": [
+    {
+      "artifact": "acl-native-f-amd64-47857815264-1",
+      "log_sha256": "09c3226b23385a68c9dfaa9f6e823e0c96c72b9e5d5f1b6440407b5ba8231e92",
+      "failure_excerpt": "#9 82.20 config.status: executing po-directories commands\n#9 82.20 config.status: creating po/POTFILES\n#9 82.21 config.status: creating po/Makefile\n#9 82.35 Traceback (most recent call last):\n#9 82.35   File \"<stdin>\", line 3, in <module>\n#9 82.35   File \"/usr/local/lib/python3.11/pathlib.py\", line 1058, in read_text\n#9 82.35     with self.open(mode='r', encoding=encoding, errors=errors) as f:\n#9 82.35   File \"/usr/local/lib/python3.11/pathlib.py\", line 1044, in open\n#9 82.35     return io.open(self, mode, buffering, encoding, errors, newline)\n#9 82.35            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n#9 82.35 FileNotFoundError: [Errno 2] No such file or directory: '/acl-security/native-build/work/coreutils/config.h'\n#9 ERROR: process \"/bin/sh -c apt-get update && apt-get install -y --no-install-recommends     gpgv binutils dpkg-dev gcc make patch libtool pkgconf gettext bison gperf     libattr1-dev libselinux1-dev libsystemd-dev libgmp-dev libssl-dev &&     rm -rf /var/lib/apt/lists/* &&     python helpers/fetch-inputs.py /acl-security/inputs &&     python helpers/prepare_source.py /acl-security/inputs /acl-security/source &&     useradd --system --uid 10001 --user-group --home-dir /acl-security/native-build --no-create-home aclbuild &&     mkdir /acl-security/native-build && chown 10001:10001 /acl-security/native-build &&     chown -R 10001:10001 /acl-security/source &&     runuser -u aclbuild -- sh -ec 'test \\\"$(id -u)\\\" -eq 10001; sh helpers/build-only.sh /acl-security/source /acl-security/native-build/work /acl-security/native-build/out' &&     mv /acl-security/native-build/out /out && chown -hR 0:0 /out\" did not complete successfully: exit code: 1\n------\n > [4/4] RUN apt-get update && apt-get install -y --no-install-recommends     gpgv binutils dpkg-dev gcc make patch libtool pkgconf gettext bison gperf     libattr1-dev libselinux1-dev libsystemd-dev libgmp-dev libssl-dev &&     rm -rf /var/lib/apt/lists/* &&     python helpers/fetch-inputs.py /acl-security/inputs &&     python helpers/prepare_source.py /acl-security/inputs /acl-security/source &&     useradd --system --uid 10001 --user-group --home-dir /acl-security/native-build --no-create-home aclbuild &&     mkdir /acl-security/native-build && chown 10001:10001 /acl-security/native-build &&     chown -R 10001:10001 /acl-security/source &&     runuser -u aclbuild -- sh -ec 'test \"$(id -u)\" -eq 10001; sh helpers/build-only.sh /acl-security/source /acl-security/native-build/work /acl-security/native-build/out' &&     mv /acl-security/native-build/out /out && chown -hR 0:0 /out:\n82.21 config.status: creating po/Makefile\n82.35 Traceback (most recent call last):\n82.35   File \"<stdin>\", line 3, in <module>\n82.35   File \"/usr/local/lib/python3.11/pathlib.py\", line 1058, in read_text\n82.35     with self.open(mode='r', encoding=encoding, errors=errors) as f:\n82.35   File \"/usr/local/lib/python3.11/pathlib.py\", line 1044, in open\n82.35     return io.open(self, mode, buffering, encoding, errors, newline)\n82.35            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n82.35 FileNotFoundError: [Errno 2] No such file or directory: '/acl-security/native-build/work/coreutils/config.h'\n------\nDockerfile:14\n--------------------\n  24 | >>>     mv /acl-security/native-build/out /out && chown -hR 0:0 /out\n  25 |     \n--------------------\nERROR: failed to build: failed to solve: process \"/bin/sh -c apt-get update && apt-get install -y --no-install-recommends     gpgv binutils dpkg-dev gcc make patch libtool pkgconf gettext bison gperf     libattr1-dev libselinux1-dev libsystemd-dev libgmp-dev libssl-dev &&     rm -rf /var/lib/apt/lists/* &&     python helpers/fetch-inputs.py /acl-security/inputs &&     python helpers/prepare_source.py /acl-security/inputs /acl-security/source &&     useradd --system --uid 10001 --user-group --home-dir /acl-security/native-build --no-create-home aclbuild &&     mkdir /acl-security/native-build && chown 10001:10001 /acl-security/native-build &&     chown -R 10001:10001 /acl-security/source &&     runuser -u aclbuild -- sh -ec 'test \\\"$(id -u)\\\" -eq 10001; sh helpers/build-only.sh /acl-security/source /acl-security/native-build/work /acl-security/native-build/out' &&     mv /acl-security/native-build/out /out && chown -hR 0:0 /out\" did not complete successfully: exit code: 1",
+      "metadata": {
+        "source-identity.json": {
+          "actual_control_source": "ea50936e127ff612497b028979634e0d0a59f2bf",
+          "architecture": "amd64",
+          "candidate_full_Dockerfile_sha256": "12955851a19bdf7be5d9aa939f5e80a2775eace3c48c25be7b93dd04e41bd16c",
+          "configure_UID": 10001,
+          "configure_feature_schema_fix": {
+            "C_patches_unchanged": true,
+            "changed_helpers": {
+              "build/acl-security/build-only.sh": "d77e0126d39f3e679271509fea2ca792dae965e8cf0c6e72eb6ed8b1062013aa",
+              "build/acl-security/install_fixed.py": "b2fbf90530f144bacfd700f19d25109654b90ca1fcfb297c3f5980f777915779"
+            },
+            "functional_ACL_disabled": false,
+            "origin": "signed tar1.35 configure emits HAVE_POSIX_ACLS /**/; USE_ACL and header stay numeric1"
+          },
+          "files": {
+            "Dockerfile": "d46e5acfc22f5a21eb7b173b4038bad71cbd66c80283fff2d9390504c270035a",
+            "build/acl-security/acl-upstream-signing-key.asc": "07c44a23e3c501d79b94609f99175a7c797ad8e42b4e6bcb56aff4e74f185e9e",
+            "build/acl-security/acl240-existing-procfd-compat.patch.b64": "0dda30080965423c394f22700508c0b268c84887ab3425a71743f3ec5a339c67",
+            "build/acl-security/acl240-normal-fd-fchmod-compat.patch.b64": "91c30b126e2f93f70190329809805f7a4939ba8d86e782dc50c6961eb4ae3b92",
+            "build/acl-security/build-only.sh": "d77e0126d39f3e679271509fea2ca792dae965e8cf0c6e72eb6ed8b1062013aa",
+            "build/acl-security/check_normal.py": "8851687ef3c9d79346f927c340b35e6c3b45deacb319958baebb97ef94911951",
+            "build/acl-security/coreutils-cp-prerequisites.mk": "9adc74413f95cab345a91837dd10abf132ec9e50be4224641cc4a705011611b7",
+            "build/acl-security/coreutils97-cp-pinned-acl.patch.b64": "cd71ccd0d5f903e2f7af2c2b0a282f71954acabb125edcfd723ad81884cdaaa9",
+            "build/acl-security/elf_identity.py": "406ceb136148ff14175a8099c7061fbe6e9ff08e058d32af3276adf6b3a14f1d",
+            "build/acl-security/fetch-inputs.py": "13a7636fa221968556117f611ac19b3161e48e8bee514e92ab2b8d85193ad4e6",
+            "build/acl-security/install_fixed.py": "b2fbf90530f144bacfd700f19d25109654b90ca1fcfb297c3f5980f777915779",
+            "build/acl-security/prepare_source.py": "14be8d07d4538d5367c811f047b1b438f92c3f29d82ef5c1fd057fae53a5a2dd",
+            "build/acl-security/record-build.py": "922299e9b31164b3b0603251662a215c3dd225938995a1a8b3bebd0deb1ea785",
+            "build/acl-security/runtime-policy.json": "d3a2f6568d36be86f1aba19334edff69801be1a134101f4fd6b5b019888417da",
+            "build/acl-security/source-lock.json": "c6d39aca69e3d1cdbd6f90f634c3077655685febd1466cb8004619753488b72f",
+            "build/acl-security/tar135-acl-pinned-fd-conditional.patch.b64": "3e01cca9e90dd5e65bb99065d868f2461cbd085da06bad08636db24af1c348d4"
+          },
+          "formal_security_pass": false,
+          "full_UI_or_Console_built": false,
+          "kind": "reviewed-native-ACL-compile-with-unprivileged-configure",
+          "micro_Dockerfile_sha256": "d46e5acfc22f5a21eb7b173b4038bad71cbd66c80283fff2d9390504c270035a",
+          "native_runtime_installation_or_old_profile_accepted": false,
+          "original_attempt": 1,
+          "original_failed_run": 47850062377,
+          "original_run": 47857815264,
+          "reviewed_product_Dockerfile_sha256": "1e8d69a6eb48fa24880af26ebaa8b4d3cade15127154d1bbf25c500e9f625965",
+          "reviewed_product_delta_sha256": "5742cecdbc0b1456ccc498760f18d9e5ce13233a9752a92a33cd391905538495",
+          "root_configure_bypass": false,
+          "target": "acl-build",
+          "test_only": true
+        },
+        "result.json": {
+          "architecture": "amd64",
+          "build_log_sha256": "09c3226b23385a68c9dfaa9f6e823e0c96c72b9e5d5f1b6440407b5ba8231e92",
+          "configure_UID": 10001,
+          "controller_source": "ea50936e127ff612497b028979634e0d0a59f2bf",
+          "exit_code": 1,
+          "formal_CVE_or_release_pass": false,
+          "full_UI_or_Console_built": false,
+          "installer_run_or_old_profile_validated": false,
+          "original_attempt": 1,
+          "original_run": 47857815264,
+          "root_configure_bypass": false,
+          "target": "acl-build"
+        }
+      }
+    },
+    {
+      "artifact": "acl-native-f-arm64-47857815264-1",
+      "log_sha256": "aa57a8b3a5f65f2cf20ca942dbff78165ab0891b0de85727b454bb128f46c4e8",
+      "failure_excerpt": "#9 81.90 config.status: executing po-directories commands\n#9 81.90 config.status: creating po/POTFILES\n#9 81.91 config.status: creating po/Makefile\n#9 82.02 Traceback (most recent call last):\n#9 82.02   File \"<stdin>\", line 3, in <module>\n#9 82.02   File \"/usr/local/lib/python3.11/pathlib.py\", line 1058, in read_text\n#9 82.02     with self.open(mode='r', encoding=encoding, errors=errors) as f:\n#9 82.02   File \"/usr/local/lib/python3.11/pathlib.py\", line 1044, in open\n#9 82.02     return io.open(self, mode, buffering, encoding, errors, newline)\n#9 82.02            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n#9 82.02 FileNotFoundError: [Errno 2] No such file or directory: '/acl-security/native-build/work/coreutils/config.h'\n#9 ERROR: process \"/bin/sh -c apt-get update && apt-get install -y --no-install-recommends     gpgv binutils dpkg-dev gcc make patch libtool pkgconf gettext bison gperf     libattr1-dev libselinux1-dev libsystemd-dev libgmp-dev libssl-dev &&     rm -rf /var/lib/apt/lists/* &&     python helpers/fetch-inputs.py /acl-security/inputs &&     python helpers/prepare_source.py /acl-security/inputs /acl-security/source &&     useradd --system --uid 10001 --user-group --home-dir /acl-security/native-build --no-create-home aclbuild &&     mkdir /acl-security/native-build && chown 10001:10001 /acl-security/native-build &&     chown -R 10001:10001 /acl-security/source &&     runuser -u aclbuild -- sh -ec 'test \\\"$(id -u)\\\" -eq 10001; sh helpers/build-only.sh /acl-security/source /acl-security/native-build/work /acl-security/native-build/out' &&     mv /acl-security/native-build/out /out && chown -hR 0:0 /out\" did not complete successfully: exit code: 1\n------\n > [4/4] RUN apt-get update && apt-get install -y --no-install-recommends     gpgv binutils dpkg-dev gcc make patch libtool pkgconf gettext bison gperf     libattr1-dev libselinux1-dev libsystemd-dev libgmp-dev libssl-dev &&     rm -rf /var/lib/apt/lists/* &&     python helpers/fetch-inputs.py /acl-security/inputs &&     python helpers/prepare_source.py /acl-security/inputs /acl-security/source &&     useradd --system --uid 10001 --user-group --home-dir /acl-security/native-build --no-create-home aclbuild &&     mkdir /acl-security/native-build && chown 10001:10001 /acl-security/native-build &&     chown -R 10001:10001 /acl-security/source &&     runuser -u aclbuild -- sh -ec 'test \"$(id -u)\" -eq 10001; sh helpers/build-only.sh /acl-security/source /acl-security/native-build/work /acl-security/native-build/out' &&     mv /acl-security/native-build/out /out && chown -hR 0:0 /out:\n81.91 config.status: creating po/Makefile\n82.02 Traceback (most recent call last):\n82.02   File \"<stdin>\", line 3, in <module>\n82.02   File \"/usr/local/lib/python3.11/pathlib.py\", line 1058, in read_text\n82.02     with self.open(mode='r', encoding=encoding, errors=errors) as f:\n82.02   File \"/usr/local/lib/python3.11/pathlib.py\", line 1044, in open\n82.02     return io.open(self, mode, buffering, encoding, errors, newline)\n82.02            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n82.02 FileNotFoundError: [Errno 2] No such file or directory: '/acl-security/native-build/work/coreutils/config.h'\n------\nDockerfile:14\n--------------------\n  24 | >>>     mv /acl-security/native-build/out /out && chown -hR 0:0 /out\n  25 |     \n--------------------\nERROR: failed to build: failed to solve: process \"/bin/sh -c apt-get update && apt-get install -y --no-install-recommends     gpgv binutils dpkg-dev gcc make patch libtool pkgconf gettext bison gperf     libattr1-dev libselinux1-dev libsystemd-dev libgmp-dev libssl-dev &&     rm -rf /var/lib/apt/lists/* &&     python helpers/fetch-inputs.py /acl-security/inputs &&     python helpers/prepare_source.py /acl-security/inputs /acl-security/source &&     useradd --system --uid 10001 --user-group --home-dir /acl-security/native-build --no-create-home aclbuild &&     mkdir /acl-security/native-build && chown 10001:10001 /acl-security/native-build &&     chown -R 10001:10001 /acl-security/source &&     runuser -u aclbuild -- sh -ec 'test \\\"$(id -u)\\\" -eq 10001; sh helpers/build-only.sh /acl-security/source /acl-security/native-build/work /acl-security/native-build/out' &&     mv /acl-security/native-build/out /out && chown -hR 0:0 /out\" did not complete successfully: exit code: 1",
+      "metadata": {
+        "source-identity.json": {
+          "actual_control_source": "ea50936e127ff612497b028979634e0d0a59f2bf",
+          "architecture": "arm64",
+          "candidate_full_Dockerfile_sha256": "12955851a19bdf7be5d9aa939f5e80a2775eace3c48c25be7b93dd04e41bd16c",
+          "configure_UID": 10001,
+          "configure_feature_schema_fix": {
+            "C_patches_unchanged": true,
+            "changed_helpers": {
+              "build/acl-security/build-only.sh": "d77e0126d39f3e679271509fea2ca792dae965e8cf0c6e72eb6ed8b1062013aa",
+              "build/acl-security/install_fixed.py": "b2fbf90530f144bacfd700f19d25109654b90ca1fcfb297c3f5980f777915779"
+            },
+            "functional_ACL_disabled": false,
+            "origin": "signed tar1.35 configure emits HAVE_POSIX_ACLS /**/; USE_ACL and header stay numeric1"
+          },
+          "files": {
+            "Dockerfile": "d46e5acfc22f5a21eb7b173b4038bad71cbd66c80283fff2d9390504c270035a",
+            "build/acl-security/acl-upstream-signing-key.asc": "07c44a23e3c501d79b94609f99175a7c797ad8e42b4e6bcb56aff4e74f185e9e",
+            "build/acl-security/acl240-existing-procfd-compat.patch.b64": "0dda30080965423c394f22700508c0b268c84887ab3425a71743f3ec5a339c67",
+            "build/acl-security/acl240-normal-fd-fchmod-compat.patch.b64": "91c30b126e2f93f70190329809805f7a4939ba8d86e782dc50c6961eb4ae3b92",
+            "build/acl-security/build-only.sh": "d77e0126d39f3e679271509fea2ca792dae965e8cf0c6e72eb6ed8b1062013aa",
+            "build/acl-security/check_normal.py": "8851687ef3c9d79346f927c340b35e6c3b45deacb319958baebb97ef94911951",
+            "build/acl-security/coreutils-cp-prerequisites.mk": "9adc74413f95cab345a91837dd10abf132ec9e50be4224641cc4a705011611b7",
+            "build/acl-security/coreutils97-cp-pinned-acl.patch.b64": "cd71ccd0d5f903e2f7af2c2b0a282f71954acabb125edcfd723ad81884cdaaa9",
+            "build/acl-security/elf_identity.py": "406ceb136148ff14175a8099c7061fbe6e9ff08e058d32af3276adf6b3a14f1d",
+            "build/acl-security/fetch-inputs.py": "13a7636fa221968556117f611ac19b3161e48e8bee514e92ab2b8d85193ad4e6",
+            "build/acl-security/install_fixed.py": "b2fbf90530f144bacfd700f19d25109654b90ca1fcfb297c3f5980f777915779",
+            "build/acl-security/prepare_source.py": "14be8d07d4538d5367c811f047b1b438f92c3f29d82ef5c1fd057fae53a5a2dd",
+            "build/acl-security/record-build.py": "922299e9b31164b3b0603251662a215c3dd225938995a1a8b3bebd0deb1ea785",
+            "build/acl-security/runtime-policy.json": "d3a2f6568d36be86f1aba19334edff69801be1a134101f4fd6b5b019888417da",
+            "build/acl-security/source-lock.json": "c6d39aca69e3d1cdbd6f90f634c3077655685febd1466cb8004619753488b72f",
+            "build/acl-security/tar135-acl-pinned-fd-conditional.patch.b64": "3e01cca9e90dd5e65bb99065d868f2461cbd085da06bad08636db24af1c348d4"
+          },
+          "formal_security_pass": false,
+          "full_UI_or_Console_built": false,
+          "kind": "reviewed-native-ACL-compile-with-unprivileged-configure",
+          "micro_Dockerfile_sha256": "d46e5acfc22f5a21eb7b173b4038bad71cbd66c80283fff2d9390504c270035a",
+          "native_runtime_installation_or_old_profile_accepted": false,
+          "original_attempt": 1,
+          "original_failed_run": 47850062377,
+          "original_run": 47857815264,
+          "reviewed_product_Dockerfile_sha256": "1e8d69a6eb48fa24880af26ebaa8b4d3cade15127154d1bbf25c500e9f625965",
+          "reviewed_product_delta_sha256": "5742cecdbc0b1456ccc498760f18d9e5ce13233a9752a92a33cd391905538495",
+          "root_configure_bypass": false,
+          "target": "acl-build",
+          "test_only": true
+        },
+        "result.json": {
+          "architecture": "arm64",
+          "build_log_sha256": "aa57a8b3a5f65f2cf20ca942dbff78165ab0891b0de85727b454bb128f46c4e8",
+          "configure_UID": 10001,
+          "controller_source": "ea50936e127ff612497b028979634e0d0a59f2bf",
+          "exit_code": 1,
+          "formal_CVE_or_release_pass": false,
+          "full_UI_or_Console_built": false,
+          "installer_run_or_old_profile_validated": false,
+          "original_attempt": 1,
+          "original_run": 47857815264,
+          "root_configure_bypass": false,
+          "target": "acl-build"
+        }
+      }
+    }
+  ],
+  "formal_CVE_pass": false
+}
