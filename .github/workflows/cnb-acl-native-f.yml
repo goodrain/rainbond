@@ -66,7 +66,7 @@ jobs:
     - name: Restore exact proposed normal predicate source
       shell: python3 {0}
       env:
-        BLOB_SHA256: b984f48897a7d255d61e23173b423d3431184f1de0ef35508ab1c34bfb46e20c
+        BLOB_SHA256: 22b78a6433bdeed60eee9da161ba408f36cc031ecb29b526baf982f82e174bf5
       run: "import os,gzip,json,hashlib,base64\nfrom pathlib import Path\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
         raw=Path('control/.github/cnb-test-data/acl-normal-predicate-f.json.gz').read_bytes();assert hashlib.sha256(raw).hexdigest()==os.environ['BLOB_SHA256']\n\
         root=Path(os.environ['RUNNER_TEMP'])/'acl-normal-static';root.mkdir(mode=0o700);(root/'evidence').mkdir()\n\
@@ -81,7 +81,7 @@ jobs:
 
         git -C review apply --index "$RUNNER_TEMP/acl-normal-static/normal.patch"
 
-        [ "$(git -C review write-tree)" = 42e79fbb2d97473c1aca0f6dccf24ec3cc8855fd ]
+        [ "$(git -C review write-tree)" = bc9212edf2b7580572c55be6f0535fd13183815f ]
 
         '
     - name: Traverse full stopped-export data and exercise exact proposed ACL predicate
