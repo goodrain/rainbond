@@ -1,0 +1,47 @@
+name: Isolated upgrade entry Linux fixtures
+on:
+  push:
+    branches: [codex/cnb-online-test-6d76]
+    paths: [.github/workflows/cnb-upgrade-entry-fixtures.yml]
+permissions:
+  contents: read
+jobs:
+  public-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: hack/upgrade-validation
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Guard public fixtures without private source or deployment
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = goodrain/rainbond
+          test "$GITHUB_REF" = refs/heads/codex/cnb-online-test-6d76
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test ! -e harness/api
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: hack/upgrade-validation/package.json
+      - name: Install the exact public frozen dependency closure
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright --version
+          git diff --exit-code -- package.json pnpm-lock.yaml
+      - name: Existing upgrade policy fixtures
+        run: node --test harness/policy.test.mjs
+      - name: Existing source and disposable runner boundary fixtures
+        run: python3 -m unittest discover -s harness -p 'test_*.py' -v

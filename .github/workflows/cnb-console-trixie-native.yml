@@ -1,0 +1,142 @@
+name: Console UI paired Trixie scratch native validation
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-console-trixie-native.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cnb-console-trixie-native
+  cancel-in-progress: false
+jobs:
+  native-security:
+    runs-on: ${{ matrix.runner }}
+    environment: release-v6
+    timeout-minutes: 150
+    steps:
+    - name: Guard the isolated hosted native security scope
+      shell: bash
+      run: 'set -euo pipefail
+
+        [ "$GITHUB_REPOSITORY" = goodrain/rainbond ]
+
+        [ "$GITHUB_REF" = refs/heads/codex/cnb-online-test-6d76 ]
+
+        [ "$RUNNER_ENVIRONMENT" = github-hosted ]
+
+        case "$MATRIX_ARCH:$(uname -m)" in amd64:x86_64|arm64:aarch64) ;; *) exit 1 ;; esac
+
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+
+        '
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+        path: .source-data
+        persist-credentials: false
+        sparse-checkout: '.github/cnb-test-data/gitee-openapi-client-e559a630.tar.gz
+
+          .github/cnb-test-data/console-fixed-native-kit.json.gz'
+        sparse-checkout-cone-mode: false
+    - name: Restore exact D-v6 and complete Console security source contracts
+      shell: python3 {0}
+      env:
+        COMPAT_KIT_SHA256: a8a893f5b316ad95a3fef190f9c56f12886a4f54de454a27eb664d973e8fd4f3
+        COMPAT_KIT_GZIP_SHA256: 26f65a20a905baa123e7c91ea9ac8ad162d1aebc630eb5f02a4e9d1431b3cc53
+      run: "import base64,gzip,hashlib,json,os\nfrom pathlib import Path,PurePosixPath\nkit=Path(os.environ['GITHUB_WORKSPACE'])/'.source-data/.github/cnb-test-data/console-fixed-native-kit.json.gz'\nassert kit.is_file()and not kit.is_symlink()\nblob=kit.read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['COMPAT_KIT_GZIP_SHA256']\nraw=gzip.decompress(blob)\nassert hashlib.sha256(raw).hexdigest()==os.environ['COMPAT_KIT_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'environment-compat'\nroot.mkdir(mode=0o700);(root/'code').mkdir();(root/'evidence').mkdir()\nfor name,text in json.loads(raw).items():\n path=PurePosixPath(name);assert len(path.parts)==1 and not path.is_absolute()\n (root/'code'/name).write_text(text)\nwith open(os.environ['GITHUB_ENV'],'a')as f:f.write('COMPAT_ROOT='+str(root)+'\\n')\n"
+    - name: Stage the unchanged real Gitee SDK archive
+      shell: python3 {0}
+      run: 'import hashlib,os
+
+        from pathlib import Path
+
+        p=Path(os.environ[''GITHUB_WORKSPACE''])/''.source-data/.github/cnb-test-data/gitee-openapi-client-e559a630.tar.gz''
+
+        assert p.is_file()and not any(x.is_symlink()for x in(p,*p.parents))
+
+        raw=p.read_bytes();assert len(raw)==480415 and hashlib.sha256(raw).hexdigest()==''e559a63078ec4837e5a85cec9ddd771f764a9fa746ef4ce7fde1ca08b3bf8dd2''
+
+        target=Path(os.environ[''COMPAT_ROOT''])/''source-assets'';target.mkdir();(target/''openapi-client.tar.gz'').write_bytes(raw)
+
+        '
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - name: Install fixed public OCI tools before registry credentials
+      run: 'set -euo pipefail
+
+        go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+
+        go install github.com/google/go-containerregistry/cmd/registry@v0.22.1
+
+        '
+    - name: Reproduce exact D-v6 reviewed Trixie scratch sources and policy tests
+      run: python3 -B "$COMPAT_ROOT/code/compat_images.py" source
+      id: native_source
+    - name: Verify native scanner binding strict rejection and failure evidence regressions
+      run: 'python3 -B "$COMPAT_ROOT/code/test_native_verification.py"
+
+        python3 -B "$COMPAT_ROOT/code/test_os_scope.py"'
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47693439842'
+        github-token: ${{ github.token }}
+        name: cnb-console-security-${{ matrix.architecture }}-47693439842-1
+        path: ${{ runner.temp }}/green-tools
+    - name: Reuse only exact previously green Go tool bytes
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" stage
+    - name: Build fresh Node22 UI and paired Python3.11 Trixie Console
+      run: python3 -B "$COMPAT_ROOT/code/compat_images.py" build
+      id: native_build
+    - name: Preserve unapproved native OCI bytes for exact diagnostic continuation
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: console-unapproved-native-oci-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/environment-compat/oci
+
+          ${{ runner.temp }}/environment-compat/prepared.json
+
+          ${{ runner.temp }}/environment-compat/evidence/source-provenance.json'
+        compression-level: 0
+        if-no-files-found: error
+        retention-days: 1
+    - name: Bind actual fixed digest scope RECORD and native ELF dependencies
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" collect
+    - name: Verify new native libraries SQLite old Fernet SSH HTTP SSE and WebSocket
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" capabilities
+    - name: Require actual MariaDB client TLS positive and hostname-negative compatibility
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" mysql_tls
+    - name: Require fixed SQLite SONAME loaded bytes full SQL session and old346 concurrent WAL
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/sqlite_native_acceptance.py"
+    - name: Verify exact fixed infocmp native loader and normal i termcap terminfo samples
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" native_os_cli
+    - name: Preserve new whole image raw reports and strict unresolved finding gate
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_scan.py"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: console-trixie-native-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/environment-compat/evidence
+        if-no-files-found: warn
+        retention-days: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    env:
+      MATRIX_ARCH: ${{ matrix.architecture }}

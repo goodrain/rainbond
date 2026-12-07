@@ -1,0 +1,309 @@
+name: cnb-node-pnpm-port2-finalize
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-node-pnpm-port2-finalize.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  finalize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    env:
+      CONSOLE_REPO: goodrain/rainbond-console
+    steps:
+    - name: Require authentic original successful17 jobs and original merged artifact
+      shell: python3 {0}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: "import json,os,time,urllib.error,urllib.request\nbase='https://api.github.com/repos/goodrain/rainbond/'\ndef api(path):\n for attempt in range(4):\n  request=urllib.request.Request(base+path,headers={'Authorization':'Bearer '+os.environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json'})\n  try:\n   with urllib.request.urlopen(request,timeout=60)as response:return json.load(response)\n  except urllib.error.HTTPError as error:\n   if error.code not in (502,503,504)or attempt==3:raise\n   time.sleep(5*(attempt+1))\nrun=api('actions/runs/47612801664')\nassert run['head_sha']=='bb0781ed68e3918dfd58f27a58bb11495f011b09'and run['run_attempt']==1 and run['conclusion']=='failure'and run['path']=='.github/workflows/cnb-node-pnpm-port2-native.yml'\njobs=api('actions/runs/47612801664/jobs?per_page=100')['jobs']\nexpected={'smoke-amd64':145966232775,'smoke-arm64':145966232802,'assemble':145966104708}\nfor name,identifier in expected.items():\n matches=[job for job in jobs if job['name']==name];assert len(matches)==1 and matches[0]['id']==identifier and matches[0]['conclusion']=='success'\nartifact=api('actions/artifacts/15971959430');assert artifact['name']=='cnb-fresh-native-merged-47612801664'and artifact['expired']is False and artifact['digest']=='sha256:d7dab25b169fd6280eba145dcb2de271552f6eeafbbbc706fe375dc8194adea4'\nprint('Original AMD9+ARM8 and original merged artifact are authentic; original workflow remains failed after API502; this run only finalizes sources')\n"
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47612801664
+        name: cnb-fresh-native-merged-47612801664
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/native-merged
+    - name: Fetch only the exact admitted current native binding codekit
+      uses: actions/checkout@v4
+      with:
+        ref: bb0781ed68e3918dfd58f27a58bb11495f011b09
+        path: node-binding-transport
+        persist-credentials: false
+        sparse-checkout: '.github/cnb-test-data/node-pnpm-port2-native-code.json
+
+          .github/cnb-test-data/original-6d76-inputs.payload
+
+          .github/cnb-test-data/noble-header-evidence.payload
+
+          .github/cnb-test-data/php-header-evidence.payload
+
+          .github/cnb-test-data/python-runtime-evidence.payload'
+        sparse-checkout-cone-mode: false
+    - name: Freeze exact public codekit before restoring original855 source
+      working-directory: ${{ github.workspace }}
+      shell: python3 {0}
+      run: 'import hashlib,os
+
+        from pathlib import Path
+
+        p=Path(''node-binding-transport/.github/cnb-test-data/node-pnpm-port2-native-code.json'');assert not p.is_symlink()
+
+        raw=p.read_bytes();assert hashlib.sha256(raw).hexdigest()==''432661bbaab38b99b636bf0b4e95b7e71a61c71131854fa7267c4c7efd2245a2''
+
+        (Path(os.environ[''RUNNER_TEMP''])/''header-code.json'').write_bytes(raw)
+
+        '
+    - uses: actions/checkout@v4
+      with:
+        ref: 855448ecffc73d47a2e16964a130894e784cf172
+        path: rainbond
+        persist-credentials: false
+    - name: Fetch exact public console source without initializing legacy gitlinks
+      run: 'set -euo pipefail
+
+        mkdir console
+
+        git init console
+
+        git -C console remote add origin https://github.com/goodrain/rainbond-console.git
+
+        git -C console -c core.hooksPath=/dev/null fetch --depth=1 origin 1356a21d80703868c4c9003afb3e7bedeb5bf292
+
+        git -C console -c core.hooksPath=/dev/null checkout --detach 1356a21d80703868c4c9003afb3e7bedeb5bf292
+
+        test "$(git -C console rev-parse HEAD)" = 1356a21d80703868c4c9003afb3e7bedeb5bf292'
+    - name: Fetch exact public ui source without initializing legacy gitlinks
+      run: 'set -euo pipefail
+
+        mkdir ui
+
+        git init ui
+
+        git -C ui remote add origin https://github.com/goodrain/rainbond-ui.git
+
+        git -C ui -c core.hooksPath=/dev/null fetch --depth=1 origin a2449a7e3d15ca76d7cf826e90d6900a35b56401
+
+        git -C ui -c core.hooksPath=/dev/null checkout --detach a2449a7e3d15ca76d7cf826e90d6900a35b56401
+
+        test "$(git -C ui rev-parse HEAD)" = a2449a7e3d15ca76d7cf826e90d6900a35b56401'
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - name: Install exact original registry metadata tool before public digest verification
+      run: 'go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+
+        crane version
+
+        '
+    - name: Install native Go build dependencies
+      run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev
+    - name: Restore exact original merged descriptor and sealed source inputs
+      working-directory: rainbond
+      shell: python3 {0}
+      run: "\"\"\"Restore immutable inputs from the original successful native source commit.\"\"\"\nimport base64,gzip,hashlib,json,os\nfrom pathlib import Path,PurePosixPath\n\ntask=Path(os.environ['RUNNER_TEMP']);source=Path('../node-binding-transport/.github/cnb-test-data')\ndef sha(data):return hashlib.sha256(data).hexdigest()\noriginal=gzip.decompress(base64.b64decode((source/'original-6d76-inputs.payload').read_bytes().strip(),validate=True));assert sha(original)=='970213c6bc1e941690a5012e08c6c1dd4e65b5cc84b6eb9239f2e94550d24a2c';inputs=json.loads(original)\nlock=base64.b64decode(inputs['lock.json'],validate=True)\nassert sha(lock)=='e48d72b379722df7ab9bdc3f2ef0576e6d5f0112b92b727fff71c5feffc219d0'\nPath('hack/cnb-release/lock.json').write_bytes(lock)\ncode=task/'cnb-reviewed-header-code';code.mkdir(mode=0o700)\nitems=[('code','node-pnpm-port2-native-code.json','432661bbaab38b99b636bf0b4e95b7e71a61c71131854fa7267c4c7efd2245a2'),\n       ('noble','noble-header-evidence.payload','c72fb0e36ed68a2fa88072dd8cea880cbaffbb4b96e6fd73b2860b4bf36a84d4'),\n       ('php','php-header-evidence.payload','0ed4dea1f9c7f0dee2a11b2082c4fb2e365b6d3b3ed968446f9f8cde8ece97ed'),\n       ('python','python-runtime-evidence.payload','224f0f0fbf9a272c0c4ed7ae1028111c143e198b43d51aabfe49b3e221e24520')]\nfor kind,name,expected in items:\n raw=(source/name).read_bytes()\n if kind!='code':raw=gzip.decompress(base64.b64decode(raw.strip(),validate=True))\n assert sha(raw)==expected\n value=json.loads(raw);assert set(value)=={'files','sha256'}and set(value['files'])==set(value['sha256'])\n target=code if kind in('code','python')else code/kind\n target.mkdir(mode=0o700,exist_ok=True)\n for name,text in value['files'].items():\n  relative=PurePosixPath(name);assert not relative.is_absolute()and'..'not in relative.parts and chr(92)not in name\n  data=text.encode();assert sha(data)==value['sha256'][name]\n  path=target/name;path.parent.mkdir(parents=True,exist_ok=True)\n  with path.open('xb')as stream:stream.write(data)\nmerged=task/'native-merged/cnb-release.json';assert merged.is_file()and not merged.is_symlink()\ndata=merged.read_bytes();assert sha(data)=='62f87fff994a160b72d977525c71a8aa5111dc6a3a8cc41d7c386bff81b69bd7';Path('hack/cnb-release/cnb-release.json').write_bytes(data)\nwith open(os.environ['GITHUB_ENV'],'a')as stream:stream.write('HEADER_ROOT='+str(code)+'\\n')\nprint('Restored exact original lock, sealed runtime code and already-merged native descriptor; no native tests run here')\n"
+    - name: Require standard Linux metadata transport limits
+      run: 'test "$(getconf ARG_MAX)" -ge 1048576
+
+        test "$(getconf PAGESIZE)" -ge 4096
+
+        '
+    - name: Reverify original unchanged17 receipts with all original strict validators
+      working-directory: rainbond
+      shell: python3 {0}
+      run: "\"\"\"Recheck persisted original native receipts; never change their run/source identity.\"\"\"\nimport hashlib,json,os,re,sys\nfrom pathlib import Path\n\ncode=Path(os.environ['HEADER_ROOT']);sys.path[:0]=[str(code),'hack/cnb-release']\nimport native_smoke as native\nimport online_contract,buildkit_proof,inventory\n\npath=Path('hack/cnb-release/cnb-release.json');manifest=json.loads(path.read_bytes())\ncontract=native.load_contract(code/'contract.json','c965f706853f258ce477fd14dd9be7dadb5e12eb24e4e8c441fd3ec1a98edc34',manifest,Path('hack/cnb-release/lock.json'))\nresults=manifest['test_recovery']['header_delta_verification']\nassert set(results)=={'amd64','arm64'}\nfor arch,envelope in results.items():\n result=envelope['result'];raw=(json.dumps(result,sort_keys=True,indent=2)+'\\n').encode()\n assert hashlib.sha256(raw).hexdigest()==envelope['payload_sha256']\n assert result['run_id']=='47612801664'and result['attempt']=='1'and result['source']=='bb0781ed68e3918dfd58f27a58bb11495f011b09'and result['architecture']==arch\n assert result['contract_sha256']=='c965f706853f258ce477fd14dd9be7dadb5e12eb24e4e8c441fd3ec1a98edc34'\n environments=result['environment_images'];assert set(environments)==set(manifest['images'])\n for role,row in environments.items():\n  supported=manifest['image_architectures'][role];image=manifest['images'][role]\n  if arch not in supported:assert row=={'state':'unsupported','supported':supported};continue\n  assert row['state']=='pass'\n  if role=='builder':native.check_repaired_builder(row['runtime_repair_noble'],contract,arch,image)\n  elif role in native.PROFILES:native.check_environment_delta(row['delta'],contract['profiles'][native.PROFILES[role]],arch,role,image,contract)\n  if role=='php_builder':native.node_subject_binding.verify_receipt(row['independent_subject_binding'],role,arch,image,row['delta']['raw_config_digest'])\n applications=result['applications'];fixtures=native.smoke.select_fixtures(manifest,arch);assert set(applications)==set(fixtures)and len(applications)==(9 if arch=='amd64'else 8)\n assert all(row['state']=='pass'for row in applications.values())\n files,environment=fixtures['dotnet'];environment=native.default_policy_revision.prepare_fixture(manifest,manifest['default_policy_revision'],files,environment)\n native.default_policy_revision.check_result(applications['dotnet'],native.default_policy_revision.check_fixture(manifest,manifest['default_policy_revision'],files,environment))\n native.check_python_application(applications['python']['python_runtime'],contract,arch)\n if 'php'in applications:native.check_application_delta(applications['php']['delta'],contract['profiles']['php'],arch,'cnb-smoke-php:'+arch,contract)\n for name in ('npm','pnpm','yarn'):\n  group=applications[name]['buildpack_group'];provider='goodrain/pnpm'if name=='pnpm'else'paketo-buildpacks/'+name\n  assert group['architecture']==arch and re.fullmatch(r'sha256:[a-f0-9]{64}',group['config_digest'])and provider+'-install'in group['buildpacks']and provider+'-start'in group['buildpacks']\nonline_contract.verify(manifest,inventory,buildkit_proof,require_native=True);buildkit_proof.verify_ready(manifest)\nraw=(json.dumps(results,sort_keys=True,separators=(',',':'))+'\\n').encode();digest=hashlib.sha256(raw).hexdigest()\nreceipt=Path(os.environ['RUNNER_TEMP'])/'original-native-receipts.sha256'\nif receipt.exists():assert receipt.read_text().strip()==digest,'delivery finalization changed original native results'\nelse:receipt.write_text(digest+'\\n')\nprint('Exact original AMD9+ARM8 receipts and all original strict validators passed; native run/source remain47612801664/bb0781e')\n"
+    - name: Apply existing reviewed platform source policies after original native verification
+      working-directory: rainbond
+      run: 'set -euo pipefail
+
+        git apply "$HEADER_ROOT/go-fallback.patch"
+
+        git -C ../console apply "$HEADER_ROOT/console-policy.patch"
+
+        git -C ../ui apply "$HEADER_ROOT/ui-policy.patch"
+
+        python3 - <<''PYCURRENT''
+
+        import base64,hashlib,subprocess
+
+        from pathlib import Path
+
+        p=Path(''builder/build/cnb/retired_version_fallback_test.go'');assert hashlib.sha256(p.read_bytes()).hexdigest()==''d5f53aad83056c779ba5bc08a6bf4feb2b060038707403bb76c726ae272421d4''
+
+        raw=base64.b64decode(''LS0tIGEvYnVpbGRlci9idWlsZC9jbmIvcmV0aXJlZF92ZXJzaW9uX2ZhbGxiYWNrX3Rlc3QuZ28KKysrIGIvYnVpbGRlci9idWlsZC9jbmIvcmV0aXJlZF92ZXJzaW9uX2ZhbGxiYWNrX3Rlc3QuZ28KQEAgLTIwNSwxNyArMjA1LDQwIEBACiAJCQkJdC5GYXRhbChlcnIpCiAJCQl9CiAJCQl3YW50IDo9IGNvbnN0YW50cy5EZWZhdWx0Q05CVmVyc2lvbigibm9kZWpzIikKLQkJCWlmIHJlcXVlc3RlZCA9PSAiMjAiIHsKLQkJCQl3YW50ID0gY29kZS5NYXRjaENOQlZlcnNpb24oIm5vZGVqcyIsIHJlcXVlc3RlZCkKKwkJCWlmIGF2YWlsYWJsZSA6PSBjb2RlLk1hdGNoQ05CVmVyc2lvbigibm9kZWpzIiwgcmVxdWVzdGVkKTsgYXZhaWxhYmxlICE9ICIiIHsKKwkJCQl3YW50ID0gYXZhaWxhYmxlCiAJCQl9CiAJCQlpZiByZS5SdW50aW1lICE9IHdhbnQgfHwgcmUuQnVpbGRFbnZzWyJCUF9OT0RFX1ZFUlNJT04iXSAhPSB3YW50IHsKIAkJCQl0LkZhdGFsZigiY29tYmluZWQgYWN0dWFsIE5vZGUgZW50cnkgZGlkIG5vdCBzZWxlY3QgJXE6IHJ1bnRpbWU9JXEgZW52PSV2Iiwgd2FudCwgcmUuUnVudGltZSwgcmUuQnVpbGRFbnZzKQogCQkJfQogCQl9KQogCX0KLQlyZSA6PSAmYnVpbGQuUmVxdWVzdHtMYW5nOiBjb2RlLkxhbmcoIk5vZGUuanMsc3RhdGljIiksIEJ1aWxkU3RyYXRlZ3k6ICJjbmIiLCBTb3VyY2VEaXI6IHQuVGVtcERpcigpLCBCdWlsZEVudnM6IG1hcFtzdHJpbmddc3RyaW5neyJDTkJfTk9ERV9WRVJTSU9OIjogIjIwIn0sIENOQlZlcnNpb25Qb2xpY3k6ICZidWlsZC5DTkJWZXJzaW9uUG9saWN5e0xhbmd1YWdlczogbWFwW3N0cmluZ11idWlsZC5DTkJMYW5ndWFnZVBvbGljeXsibm9kZWpzIjoge0FsbG93ZWRWZXJzaW9uczogW11zdHJpbmd7Y29uc3RhbnRzLkRlZmF1bHRDTkJWZXJzaW9uKCJub2RlanMiKX0sIERlZmF1bHRWZXJzaW9uOiBjb25zdGFudHMuRGVmYXVsdENOQlZlcnNpb24oIm5vZGVqcyIpfX19fQotCWlmIGVyciA6PSBhcHBseVZlcnNpb25Qb2xpY3kocmUpOyBlcnIgPT0gbmlsIHsKLQkJdC5GYXRhbCgiY29tYmluZWQgTm9kZSBsYW5ndWFnZSBtdXN0IG5vdCBieXBhc3MgdGhlIGFkbWluaXN0cmF0b3IgYWxsb3cgbGlzdCIpCisJZm9yYmlkZGVuIDo9ICIiCisJZm9yIF8sIHJ1bnRpbWUgOj0gcmFuZ2UgY29kZS5HZXRDTkJWZXJzaW9ucygibm9kZWpzIikgeworCQlpZiBydW50aW1lLlZlcnNpb24gIT0gY29uc3RhbnRzLkRlZmF1bHRDTkJWZXJzaW9uKCJub2RlanMiKSB7CisJCQlmb3JiaWRkZW4gPSBydW50aW1lLlZlcnNpb24KKwkJCWJyZWFrCisJCX0KKwl9CisJaWYgZm9yYmlkZGVuID09ICIiIHsKKwkJdC5GYXRhbCgiYWRtaW5pc3RyYXRvciBkZW5pYWwgdGVzdCByZXF1aXJlcyBhIHJlYWwgY3VycmVudCBub24tZGVmYXVsdCBydW50aW1lIikKKwl9CisJcmUgOj0gJmJ1aWxkLlJlcXVlc3R7TGFuZzogY29kZS5MYW5nKCJOb2RlLmpzLHN0YXRpYyIpLCBCdWlsZFN0cmF0ZWd5OiAiY25iIiwgU291cmNlRGlyOiB0LlRlbXBEaXIoKSwgQnVpbGRFbnZzOiBtYXBbc3RyaW5nXXN0cmluZ3siQ05CX05PREVfVkVSU0lPTiI6IGZvcmJpZGRlbn0sIENOQlZlcnNpb25Qb2xpY3k6ICZidWlsZC5DTkJWZXJzaW9uUG9saWN5e0xhbmd1YWdlczogbWFwW3N0cmluZ11idWlsZC5DTkJMYW5ndWFnZVBvbGljeXsibm9kZWpzIjoge0FsbG93ZWRWZXJzaW9uczogW11zdHJpbmd7Y29uc3RhbnRzLkRlZmF1bHRDTkJWZXJzaW9uKCJub2RlanMiKX0sIERlZmF1bHRWZXJzaW9uOiBjb25zdGFudHMuRGVmYXVsdENOQlZlcnNpb24oIm5vZGVqcyIpfX19fQorCWlmIGVyciA6PSBhcHBseVZlcnNpb25Qb2xpY3kocmUpOyBlcnIgPT0gbmlsIHx8ICFzdHJpbmdzLkNvbnRhaW5zKGVyci5FcnJvcigpLCAibm90IGFsbG93ZWQiKSB7CisJCXQuRmF0YWxmKCJjb21iaW5lZCBOb2RlIGxhbmd1YWdlIG11c3QgcmVqZWN0IGEgZm9yYmlkZGVuIGN1cnJlbnQgdmVyc2lvbjogJXYiLCBlcnIpCisJfQorCWlmIHJlLkJ1aWxkRW52c1siQ05CX05PREVfVkVSU0lPTiJdICE9IGZvcmJpZGRlbiB7CisJCXQuRmF0YWwoImEgZm9yYmlkZGVuIGN1cnJlbnQgc2VsZWN0aW9uIG11c3Qgbm90IGJlIHNpbGVudGx5IHJld3JpdHRlbiIpCisJfQorCWZvciBfLCBhbGxvd2VkIDo9IHJhbmdlIFtdW11zdHJpbmd7bmlsLCB7fSwge2ZvcmJpZGRlbn19IHsKKwkJZGVuaWVkIDo9ICZidWlsZC5SZXF1ZXN0e0xhbmc6IGNvZGUuTGFuZygiTm9kZS5qcyxzdGF0aWMiKSwgQnVpbGRTdHJhdGVneTogImNuYiIsIFNvdXJjZURpcjogdC5UZW1wRGlyKCksIEJ1aWxkRW52czogbWFwW3N0cmluZ11zdHJpbmd7IkNOQl9OT0RFX1ZFUlNJT04iOiAiMTYuMjAuMiJ9LCBDTkJWZXJzaW9uUG9saWN5OiAmYnVpbGQuQ05CVmVyc2lvblBvbGljeXtMYW5ndWFnZXM6IG1hcFtzdHJpbmddYnVpbGQuQ05CTGFuZ3VhZ2VQb2xpY3l7Im5vZGVqcyI6IHtBbGxvd2VkVmVyc2lvbnM6IGFsbG93ZWQsIERlZmF1bHRWZXJzaW9uOiBjb25zdGFudHMuRGVmYXVsdENOQlZlcnNpb24oIm5vZGVqcyIpfX19fQorCQlpZiBlcnIgOj0gYXBwbHlWZXJzaW9uUG9saWN5KGRlbmllZCk7IGVyciA9PSBuaWwgeworCQkJdC5GYXRhbCgicmV0aXJlZCBOb2RlIHNlbGVjdGlvbiBtdXN0IHJlamVjdCBhYnNlbnQsIGVtcHR5LCBvciBkZWZhdWx0LWRlbnlpbmcgYWRtaW5pc3RyYXRvciBhbGxvdyBsaXN0cyIpCisJCX0KKwl9CisJcGVybWl0dGVkIDo9ICZidWlsZC5SZXF1ZXN0e0xhbmc6IGNvZGUuTGFuZygiTm9kZS5qcyxzdGF0aWMiKSwgQnVpbGRTdHJhdGVneTogImNuYiIsIFNvdXJjZURpcjogdC5UZW1wRGlyKCksIEJ1aWxkRW52czogbWFwW3N0cmluZ11zdHJpbmd7IkNOQl9OT0RFX1ZFUlNJT04iOiAiMTYuMjAuMiJ9LCBDTkJWZXJzaW9uUG9saWN5OiAmYnVpbGQuQ05CVmVyc2lvblBvbGljeXtMYW5ndWFnZXM6IG1hcFtzdHJpbmddYnVpbGQuQ05CTGFuZ3VhZ2VQb2xpY3l7Im5vZGVqcyI6IHtBbGxvd2VkVmVyc2lvbnM6IFtdc3RyaW5ne2NvbnN0YW50cy5EZWZhdWx0Q05CVmVyc2lvbigibm9kZWpzIil9LCBEZWZhdWx0VmVyc2lvbjogY29uc3RhbnRzLkRlZmF1bHRDTkJWZXJzaW9uKCJub2RlanMiKX19fX0KKwlpZiBlcnIgOj0gYXBwbHlWZXJzaW9uUG9saWN5KHBlcm1pdHRlZCk7IGVyciAhPSBuaWwgfHwgcGVybWl0dGVkLlJ1bnRpbWUgIT0gY29uc3RhbnRzLkRlZmF1bHRDTkJWZXJzaW9uKCJub2RlanMiKSB7CisJCXQuRmF0YWxmKCJyZXRpcmVkIHZlcnNpb24gbXVzdCB1c2UgdGhlIGFkbWluaXN0cmF0b3ItcGVybWl0dGVkIGFjdHVhbCBkZWZhdWx0OiAlcSAldiIsIHBlcm1pdHRlZC5SdW50aW1lLCBlcnIpCiAJfQogfQogCg=='');assert hashlib.sha256(raw).hexdigest()==''5fe7c51ff8159d35d1d768e9d468a6a3081718e2706bfbb5658703ba0500be97''
+
+        p=Path(''../current-node-test.patch'');p.write_bytes(raw);subprocess.run([''git'',''apply'',''--check'',str(p)],check=True);subprocess.run([''git'',''apply'',str(p)],check=True)
+
+        raw=base64.b64decode(''LS0tIGEvYnVpbGRlci9wYXJzZXIvY29kZS9jbmJfdmVyc2lvbnMuZ28KKysrIGIvYnVpbGRlci9wYXJzZXIvY29kZS9jbmJfdmVyc2lvbnMuZ28KQEAgLTQ5LDYgKzQ5LDEyIEBACiAvLyBzYXRpc2Z5IHRoZSBjb21wbGV0ZSBzZW12ZXIgY29uc3RyYWludC4KIGZ1bmMgTWF0Y2hDTkJWZXJzaW9uKGxhbmcsIHZlcnNpb25TcGVjIHN0cmluZykgc3RyaW5nIHsKIAlyZXR1cm4gbWF0Y2hDTkJWZXJzaW9ucyhsYW5nLCB2ZXJzaW9uU3BlYywgR2V0Q05CVmVyc2lvbnMobGFuZykpCit9CisKKy8vIE1hdGNoQ05CVmVyc2lvbkZyb21JbnZlbnRvcnkgdXNlcyB0aGUgc3VwcGxpZWQgY2F0YWxvZyBmb3IgdGhlIHNhbWUgbWF0Y2hpbmcKKy8vIHJ1bGVzLCB3aXRob3V0IGNvbnN1bHRpbmcgYSBkaWZmZXJlbnQgZ2xvYmFsIHJlbGVhc2UgaW52ZW50b3J5LgorZnVuYyBNYXRjaENOQlZlcnNpb25Gcm9tSW52ZW50b3J5KGxhbmcsIHZlcnNpb25TcGVjIHN0cmluZywgdmVyc2lvbnMgW11DTkJWZXJzaW9uKSBzdHJpbmcgeworCXJldHVybiBtYXRjaENOQlZlcnNpb25zKGxhbmcsIHZlcnNpb25TcGVjLCB2ZXJzaW9ucykKIH0KIAogLy8gbWF0Y2hDTkJWZXJzaW9ucyByZXNvbHZlcyBhIHJlcXVlc3QgYWdhaW5zdCBvbmUgZXhwbGljaXQgaW1tdXRhYmxlIGNhdGFsb2cuCi0tLSBhL2J1aWxkZXIvYnVpbGQvY25iL3ZlcnNpb25fcG9saWN5LmdvCisrKyBiL2J1aWxkZXIvYnVpbGQvY25iL3ZlcnNpb25fcG9saWN5LmdvCkBAIC0xMDksNyArMTA5LDE0IEBACiAJCXJlcXVlc3RlZCA9IGRldGVjdGVkCiAJfQogCWlmIHJlcXVlc3RlZCAhPSAiIiB7Ci0JCW5vcm1hbGl6ZWQsIGVyciA6PSBub3JtYWxpemVWZXJzaW9uQnlMYW5ndWFnZShlZmZlY3RpdmVWZXJzaW9uUG9saWN5TGFuZ3VhZ2UocmUuTGFuZyksIHJlcXVlc3RlZCkKKwkJbGFuZyA6PSBlZmZlY3RpdmVWZXJzaW9uUG9saWN5TGFuZ3VhZ2UocmUuTGFuZykKKwkJdmFyIG5vcm1hbGl6ZWQgc3RyaW5nCisJCXZhciBlcnIgZXJyb3IKKwkJaWYgbGFuZyA9PSBjb2RlLk5vZGVqcyB7CisJCQlub3JtYWxpemVkLCBlcnIgPSBub3JtYWxpemVOb2RlVmVyc2lvbkZyb21JbnZlbnRvcnkocmVxdWVzdGVkLCBpbnZlbnRvcnkpCisJCX0gZWxzZSB7CisJCQlub3JtYWxpemVkLCBlcnIgPSBub3JtYWxpemVWZXJzaW9uQnlMYW5ndWFnZShsYW5nLCByZXF1ZXN0ZWQpCisJCX0KIAkJaWYgZXJyICE9IG5pbCB7CiAJCQlyZXR1cm4gcnVudGltZVZlcnNpb25SZXNvbHV0aW9ue30sIGVycgogCQl9CkBAIC0yNzUsNiArMjgyLDEwIEBACiB9CiAKIGZ1bmMgbm9ybWFsaXplTm9kZVZlcnNpb24odmVyc2lvbiBzdHJpbmcpIChzdHJpbmcsIGVycm9yKSB7CisJcmV0dXJuIG5vcm1hbGl6ZU5vZGVWZXJzaW9uRnJvbUludmVudG9yeSh2ZXJzaW9uLCBjb2RlLkdldENOQlZlcnNpb25zKCJub2RlanMiKSkKK30KKworZnVuYyBub3JtYWxpemVOb2RlVmVyc2lvbkZyb21JbnZlbnRvcnkodmVyc2lvbiBzdHJpbmcsIGludmVudG9yeSBbXWNvZGUuQ05CVmVyc2lvbikgKHN0cmluZywgZXJyb3IpIHsKIAlpZiBzdHJpbmdzLlRyaW1TcGFjZSh2ZXJzaW9uKSA9PSAiIiB7CiAJCXJldHVybiAiIiwgbmlsCiAJfQpAQCAtMjg0LDUgKzI5NSw1IEBACiAJaWYgXywgZXJyIDo9IHNlbXZlci5OZXdDb25zdHJhaW50KHZlcnNpb24pOyBlcnIgIT0gbmlsIHsKIAkJcmV0dXJuICIiLCBmbXQuRXJyb3JmKCJpbnZhbGlkIG5vZGVqcyBjbmIgdmVyc2lvbiAlcSIsIHZlcnNpb24pCiAJfQotCXJldHVybiBjb2RlLk1hdGNoQ05CVmVyc2lvbigibm9kZWpzIiwgdmVyc2lvbiksIG5pbAotfQorCXJldHVybiBjb2RlLk1hdGNoQ05CVmVyc2lvbkZyb21JbnZlbnRvcnkoIm5vZGVqcyIsIHZlcnNpb24sIGludmVudG9yeSksIG5pbAorfQotLS0gL2Rldi9udWxsCisrKyBiL2J1aWxkZXIvYnVpbGQvY25iL25vZGVfaW52ZW50b3J5X3Jlc29sdXRpb25fdGVzdC5nbwpAQCAtMCwwICsxLDI0IEBACitwYWNrYWdlIGNuYgorCitpbXBvcnQgKAorCSJzdHJpbmdzIgorCSJ0ZXN0aW5nIgorCisJImdpdGh1Yi5jb20vZ29vZHJhaW4vcmFpbmJvbmQvYnVpbGRlci9idWlsZCIKKwkiZ2l0aHViLmNvbS9nb29kcmFpbi9yYWluYm9uZC9idWlsZGVyL3BhcnNlci9jb2RlIgorKQorCitmdW5jIFRlc3ROb2RlUmVzb2x1dGlvblVzZXNFeHBsaWNpdEludmVudG9yeUFuZFByZXNlcnZlc0FkbWluaXN0cmF0b3JEZW5pYWwodCAqdGVzdGluZy5UKSB7CisJaW52ZW50b3J5IDo9IFtdY29kZS5DTkJWZXJzaW9ue3tWZXJzaW9uOiAiMjIuMjIuMCIsIERlZmF1bHQ6IHRydWV9LCB7VmVyc2lvbjogIjI0LjEzLjAifX0KKwlmb3IgXywgYWxsb3dlZCA6PSByYW5nZSBbXVtdc3RyaW5ne3siMjIuMjIuMCIsICIyNC4xMy4wIn0sIHsiMjIuMjIuMCJ9fSB7CisJCXJlIDo9ICZidWlsZC5SZXF1ZXN0e0xhbmc6IGNvZGUuTm9kZWpzLCBTb3VyY2VEaXI6IHQuVGVtcERpcigpLCBCdWlsZEVudnM6IG1hcFtzdHJpbmddc3RyaW5neyJCUF9OT0RFX1ZFUlNJT04iOiAiMjQuMTMuMCJ9LCBDTkJWZXJzaW9uUG9saWN5OiAmYnVpbGQuQ05CVmVyc2lvblBvbGljeXtMYW5ndWFnZXM6IG1hcFtzdHJpbmddYnVpbGQuQ05CTGFuZ3VhZ2VQb2xpY3l7Im5vZGVqcyI6IHtBbGxvd2VkVmVyc2lvbnM6IGFsbG93ZWQsIERlZmF1bHRWZXJzaW9uOiAiMjIuMjIuMCJ9fX19CisJCWFjdHVhbCwgZXJyIDo9IHJlc29sdmVWZXJzaW9uV2l0aEludmVudG9yeShyZSwgdmVyc2lvblBvbGljeVJ1bGVzW2NvZGUuTm9kZWpzXSwgaW52ZW50b3J5KQorCQlpZiBsZW4oYWxsb3dlZCkgPT0gMSB7CisJCQlpZiBlcnIgPT0gbmlsIHx8ICFzdHJpbmdzLkNvbnRhaW5zKGVyci5FcnJvcigpLCAibm90IGFsbG93ZWQiKSB7CisJCQkJdC5GYXRhbGYoImEgY3VycmVudCBleHBsaWNpdC1pbnZlbnRvcnkgdmVyc2lvbiBtdXN0IG5vdCBmYWxsIGJhY2sgYXJvdW5kIGFkbWluaXN0cmF0b3IgZGVuaWFsOiAlK3YgJXYiLCBhY3R1YWwsIGVycikKKwkJCX0KKwkJfSBlbHNlIGlmIGVyciAhPSBuaWwgfHwgYWN0dWFsLmFjdHVhbCAhPSAiMjQuMTMuMCIgfHwgYWN0dWFsLmZhbGxiYWNrIHsKKwkJCXQuRmF0YWxmKCJleHBsaWNpdCBpbnZlbnRvcnkgbXVzdCBiZSBhdXRob3JpdGF0aXZlIGZvciBhIHN1cHBvcnRlZCByZXF1ZXN0OiAlK3YgJXYiLCBhY3R1YWwsIGVycikKKwkJfQorCX0KK30K'');assert hashlib.sha256(raw).hexdigest()==''9938d207b4aadf7c2de49ea724649f0dfabbc77e623218b9c0334ccd3f905c9a''
+
+        p=Path(''../explicit-node-inventory.patch'');p.write_bytes(raw);subprocess.run([''git'',''apply'',''--check'',str(p)],check=True);subprocess.run([''git'',''apply'',str(p)],check=True)
+
+        PYCURRENT
+
+        python3 scripts/validate_test_manifest.py
+
+        '
+    - name: Wait for successful exact five-role domestic copy proof
+      shell: python3 {0}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: "import json,os,time,urllib.request,urllib.error\nfrom pathlib import Path\nbase='https://api.github.com/repos/goodrain/rainbond/'\ndef api(path):\n for attempt in range(4):\n  request=urllib.request.Request(base+path,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})\n  try:\n   with urllib.request.urlopen(request,timeout=60)as response:return json.load(response)\n  except urllib.error.HTTPError as error:\n   if error.code not in (502,503,504)or attempt==3:raise\n   time.sleep(5*(attempt+1))\ndeadline=time.monotonic()+7200;last=None\nwhile time.monotonic()<deadline:\n runs=api('actions/workflows/cnb-pnpm-runtime-domestic.yml/runs?branch=codex%2Fcnb-online-test-6d76&per_page=10')['workflow_runs']\n matches=[r for r in runs if r['head_branch']=='codex/cnb-online-test-6d76'and r['path']=='.github/workflows/cnb-pnpm-runtime-domestic.yml'and r['status']=='completed'and r['conclusion']=='success'and r['repository']['full_name']=='goodrain/rainbond']\n if matches:\n  producer=matches[0]\n  with open(os.environ['GITHUB_ENV'],'a')as stream:\n   stream.write('CNB_DOMESTIC_RUN_ID='+str(producer['id'])+'\\n')\n   stream.write('CNB_DOMESTIC_RUN_ATTEMPT='+str(producer['run_attempt'])+'\\n')\n  (Path(os.environ['RUNNER_TEMP'])/'domestic-producer.json').write_text(json.dumps(producer,sort_keys=True)+'\\n')\n  break\n observed=[(r['id'],r['status'],r['conclusion'])for r in runs[:2]]\n if observed!=last:print(json.dumps({'stage':'awaiting_successful_domestic_copy','runs':observed}),flush=True);last=observed\n time.sleep(30)\nelse:raise SystemExit('domestic delivery proof not ready within bounded wait; native result receipts remain separate')\n"
+    - uses: actions/download-artifact@v4
+      with:
+        name: cnb-delivery-images-${{ env.CNB_DOMESTIC_RUN_ID }}-${{ env.CNB_DOMESTIC_RUN_ATTEMPT }}
+        run-id: ${{ env.CNB_DOMESTIC_RUN_ID }}
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/cnb-domestic-proof
+    - name: Independently recheck domestic role bytes before freezing per-role source defaults
+      working-directory: rainbond
+      shell: python3 {0}
+      run: "import hashlib,json,os,sys,tempfile\nfrom pathlib import Path\nsys.path.insert(0,os.environ['HEADER_ROOT']);import cnb_domestic_copy,domestic_copy,online_delivery\nmanifest=Path('hack/cnb-release/cnb-release.json');value=json.loads(manifest.read_bytes());proof_path=Path(os.environ['RUNNER_TEMP'])/'cnb-domestic-proof/cnb-delivery-images.json';proof=json.loads(proof_path.read_bytes());producer=json.loads((Path(os.environ['RUNNER_TEMP'])/'domestic-producer.json').read_bytes())\nif proof['producer']['run_id']!=str(producer['id'])or proof['producer']['source_sha']!=producer['head_sha']or proof['producer']['repository']!='goodrain/rainbond' or proof['spec_sha256']!='1d70d3fed4cf40c0a0187ab9bd760d1304cbcec4b6a468d2af0c22005e637c90':raise SystemExit('actual domestic producer identity differs')\nonline_delivery.validate_delivery(value,proof)\nwith tempfile.TemporaryDirectory(dir=os.environ['RUNNER_TEMP'])as t:\n auth=Path(t);auth.chmod(0o700);(auth/'config.json').write_text('{\"auths\":{}}\\n');(auth/'config.json').chmod(0o600);environment=domestic_copy._environment(auth)\n for role,row in proof['roles'].items():\n  original=value['online_readiness']['images'][role]\n  actual=cnb_domestic_copy.inspect(row['destination'],original,value['image_architectures'][role],environment)\n  if actual['children']!=row['children']:raise SystemExit('current domestic child/config/layer descriptors differ')\nonline_delivery.finalize(manifest,Path.cwd(),Path('../console'),proof_path,hashlib.sha256(proof_path.read_bytes()).hexdigest())\n"
+    - name: Reverify unchanged original17 receipts and exact delivery-generated source
+      working-directory: rainbond
+      shell: python3 {0}
+      run: "\"\"\"Recheck persisted original native receipts; never change their run/source identity.\"\"\"\nimport hashlib,json,os,re,sys\nfrom pathlib import Path\n\ncode=Path(os.environ['HEADER_ROOT']);sys.path[:0]=[str(code),'hack/cnb-release']\nimport native_smoke as native\nimport online_contract,buildkit_proof,inventory\n\npath=Path('hack/cnb-release/cnb-release.json');manifest=json.loads(path.read_bytes())\ncontract=native.load_contract(code/'contract.json','c965f706853f258ce477fd14dd9be7dadb5e12eb24e4e8c441fd3ec1a98edc34',manifest,Path('hack/cnb-release/lock.json'))\nresults=manifest['test_recovery']['header_delta_verification']\nassert set(results)=={'amd64','arm64'}\nfor arch,envelope in results.items():\n result=envelope['result'];raw=(json.dumps(result,sort_keys=True,indent=2)+'\\n').encode()\n assert hashlib.sha256(raw).hexdigest()==envelope['payload_sha256']\n assert result['run_id']=='47612801664'and result['attempt']=='1'and result['source']=='bb0781ed68e3918dfd58f27a58bb11495f011b09'and result['architecture']==arch\n assert result['contract_sha256']=='c965f706853f258ce477fd14dd9be7dadb5e12eb24e4e8c441fd3ec1a98edc34'\n environments=result['environment_images'];assert set(environments)==set(manifest['images'])\n for role,row in environments.items():\n  supported=manifest['image_architectures'][role];image=manifest['images'][role]\n  if arch not in supported:assert row=={'state':'unsupported','supported':supported};continue\n  assert row['state']=='pass'\n  if role=='builder':native.check_repaired_builder(row['runtime_repair_noble'],contract,arch,image)\n  elif role in native.PROFILES:native.check_environment_delta(row['delta'],contract['profiles'][native.PROFILES[role]],arch,role,image,contract)\n  if role=='php_builder':native.node_subject_binding.verify_receipt(row['independent_subject_binding'],role,arch,image,row['delta']['raw_config_digest'])\n applications=result['applications'];fixtures=native.smoke.select_fixtures(manifest,arch);assert set(applications)==set(fixtures)and len(applications)==(9 if arch=='amd64'else 8)\n assert all(row['state']=='pass'for row in applications.values())\n files,environment=fixtures['dotnet'];environment=native.default_policy_revision.prepare_fixture(manifest,manifest['default_policy_revision'],files,environment)\n native.default_policy_revision.check_result(applications['dotnet'],native.default_policy_revision.check_fixture(manifest,manifest['default_policy_revision'],files,environment))\n native.check_python_application(applications['python']['python_runtime'],contract,arch)\n if 'php'in applications:native.check_application_delta(applications['php']['delta'],contract['profiles']['php'],arch,'cnb-smoke-php:'+arch,contract)\n for name in ('npm','pnpm','yarn'):\n  group=applications[name]['buildpack_group'];provider='goodrain/pnpm'if name=='pnpm'else'paketo-buildpacks/'+name\n  assert group['architecture']==arch and re.fullmatch(r'sha256:[a-f0-9]{64}',group['config_digest'])and provider+'-install'in group['buildpacks']and provider+'-start'in group['buildpacks']\nonline_contract.verify(manifest,inventory,buildkit_proof,require_native=True);buildkit_proof.verify_ready(manifest)\nraw=(json.dumps(results,sort_keys=True,separators=(',',':'))+'\\n').encode();digest=hashlib.sha256(raw).hexdigest()\nreceipt=Path(os.environ['RUNNER_TEMP'])/'original-native-receipts.sha256'\nif receipt.exists():assert receipt.read_text().strip()==digest,'delivery finalization changed original native results'\nelse:receipt.write_text(digest+'\\n')\nprint('Exact original AMD9+ARM8 receipts and all original strict validators passed; native run/source remain47612801664/bb0781e')\n\nimport online_delivery\nonline_delivery.verify(manifest,Path.cwd(),Path('../console'))\n"
+    - name: Verify generated platform sources
+      working-directory: rainbond
+      run: 'set -euo pipefail
+
+        go test ./builder/parser/code ./builder/build/cnb ./db/mysql ./util/constants ./api/controller ./api/handler ./builder/exector
+
+        go build ./...
+
+        go vet ./...
+
+        '
+    - name: Save exact online manifest and generated source patches
+      working-directory: rainbond
+      shell: bash
+      run: 'set -euo pipefail
+
+        mkdir -p "$RUNNER_TEMP/online-result"
+
+        cp hack/cnb-release/cnb-release.json hack/cnb-release/cnb-release.json.sha256 "$RUNNER_TEMP/online-result/"
+
+        git diff --binary > "$RUNNER_TEMP/online-result/rainbond-generated.patch"
+
+        git -C ../console diff --binary > "$RUNNER_TEMP/online-result/console-generated.patch"
+
+        cp "$HEADER_ROOT/go-fallback.patch" "$RUNNER_TEMP/online-result/"
+
+        '
+    - uses: actions/upload-artifact@v4
+      with:
+        name: cnb-online-manifest-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/online-result
+        if-no-files-found: error
+        retention-days: 14
+    - name: Open Console online defaults test PR
+      id: console-pr
+      uses: peter-evans/create-pull-request@v7
+      with:
+        path: console
+        token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        branch: codex/cnb-pnpm-port2-online-catalog-${{ github.run_id }}
+        base: main
+        commit-message: 'chore: prepare online CNB test defaults'
+        title: 'chore: prepare online CNB test defaults'
+        body: Updates online CNB defaults to exact Node port3 and PNPM port2 TEST candidates and the actual supported catalog. Both native architectures and all17 original application build/scan/runtime fixtures are required in this run; offline delivery is separate. No formal release or deployment.
+        add-paths: 'console/utils/cnb_build.py
+
+          console/tests/cnb_version_policy_test.py'
+        draft: true
+    - name: Open platform online catalog and fallback test PR
+      id: platform-pr
+      uses: peter-evans/create-pull-request@v7
+      with:
+        path: rainbond
+        branch: codex/cnb-pnpm-port2-online-catalog-${{ github.run_id }}
+        base: codex/cnb-test-continuation-6d76
+        commit-message: 'chore: prepare online CNB test catalog and runtime fallback'
+        title: 'chore: prepare online CNB test catalog and runtime fallback'
+        body: Updates online CNB defaults to exact Node port3 and PNPM port2 TEST candidates and the actual supported catalog. Both native architectures and all17 original application build/scan/runtime fixtures are required in this run; offline delivery is separate. No formal release or deployment.
+        add-paths: 'hack/cnb-release/online_delivery.py
+
+          hack/cnb-release/lock.json
+
+          hack/cnb-release/cnb-release.json
+
+          hack/cnb-release/cnb-release.json.sha256
+
+          util/constants/cnb_release_generated.go
+
+          api/controller/cluster.go
+
+          api/controller/cluster_lang_architecture_test.go
+
+          builder/build/build.go
+
+          builder/build/cnb/console_policy_contract_test.go
+
+          builder/build/cnb/retired_version_fallback_test.go
+
+          builder/build/cnb/testdata/console_policy_contract.json
+
+          builder/build/cnb/version_policy.go
+
+          db/mysql/cnb_catalog_concurrency_test.go
+
+          db/mysql/cnb_catalog_conflict.go
+
+          db/mysql/cnb_catalog_conflict_sqlite.go
+
+          db/mysql/cnb_catalog_conflict_sqlite_nocgo.go
+
+          db/mysql/mysql.go
+
+          db/mysql/mysql_long_version_test.go
+
+          test-manifest.json
+
+          test-manifest.md
+
+          builder/parser/code/cnb_versions.go
+
+          builder/build/cnb/node_inventory_resolution_test.go
+
+          '
+        draft: true
+    - name: Open UI policy test source PR
+      id: ui-pr
+      uses: peter-evans/create-pull-request@v7
+      with:
+        path: ui
+        token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        branch: codex/cnb-pnpm-port2-online-policy-${{ github.run_id }}
+        base: main
+        commit-message: 'fix: preserve administrator runtime policy for CNB tests'
+        title: 'fix: preserve administrator runtime policy for CNB tests'
+        body: Updates online CNB defaults to exact Node port3 and PNPM port2 TEST candidates and the actual supported catalog. Both native architectures and all17 original application build/scan/runtime fixtures are required in this run; offline delivery is separate. No formal release or deployment.
+        add-paths: 'src/components/CodeBuildConfig/
+
+          src/locales/en-US/component.js
+
+          src/locales/zh-CN/component.js'
+        draft: true
+    - name: Report exact generated test source commits
+      shell: python3 {0}
+      env:
+        GO_SHA: ${{ steps.platform-pr.outputs.pull-request-head-sha }}
+        CONSOLE_SHA: ${{ steps.console-pr.outputs.pull-request-head-sha }}
+        UI_SHA: ${{ steps.ui-pr.outputs.pull-request-head-sha }}
+      run: "import json,os,hashlib\nfrom pathlib import Path\nr={'go_sha':os.environ['GO_SHA'],'console_sha':os.environ['CONSOLE_SHA'],'ui_sha':os.environ['UI_SHA'],'run':os.environ['GITHUB_RUN_ID'],'source_sha':os.environ['GITHUB_SHA'],'manifest_sha256':hashlib.sha256((Path(os.environ['RUNNER_TEMP'])/'online-result/cnb-release.json').read_bytes()).hexdigest()}\nr.update(original_native_run='47612801664',original_native_source='bb0781ed68e3918dfd58f27a58bb11495f011b09',original_native_attempt=1,original_merged_manifest_sha256='62f87fff994a160b72d977525c71a8aa5111dc6a3a8cc41d7c386bff81b69bd7')\nfor key in ('go_sha','console_sha','ui_sha'):\n if len(r[key])!=40:raise SystemExit('actual source candidate commit missing')\np=Path(os.environ['RUNNER_TEMP'])/'online-result/source-candidates.json';p.write_text(json.dumps(r,sort_keys=True,indent=2)+'\\n')\nencoded=json.dumps(r,sort_keys=True,separators=(',',':')).encode().hex().translate(str.maketrans('0123456789abcdef','ABCDEFGHIJKLMNOP'))\nprint('CNB-SOURCE-CANDIDATES-AP: '+encoded)\nwith open(os.environ['GITHUB_STEP_SUMMARY'],'a')as stream:stream.write('CNB-SOURCE-CANDIDATES-AP: '+encoded+'\\n')\n"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: cnb-online-source-candidates-${{ github.run_id }}
+        path: ${{ runner.temp }}/online-result/source-candidates.json
+        if-no-files-found: error
+        retention-days: 14
+    environment: cnb-release

@@ -1,0 +1,96 @@
+name: cnb-node-port3-domestic
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-node-port3-domestic.yml
+permissions:
+  contents: read
+concurrency:
+  group: cnb-node-port3-domestic-6d76
+  cancel-in-progress: false
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 180
+    steps:
+    - name: Guard the isolated candidate-only scope
+      run: 'test "$GITHUB_REPOSITORY" = goodrain/rainbond
+
+        test "$GITHUB_REF" = refs/heads/codex/cnb-online-test-6d76'
+    - name: Restore exact source graph and bounded domestic copy helper
+      env:
+        CODE: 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
+      shell: python3 {0}
+      run: "import base64,gzip,hashlib,json,os\nfrom pathlib import Path,PurePosixPath\nraw=gzip.decompress(base64.b64decode(os.environ['CODE'],validate=True))\nassert hashlib.sha256(raw).hexdigest()=='20509f066355df7a3c08915c4ee2b4bdeeac9fa016abb3d1f3eb8ba19f439681'\nvalue=json.loads(raw);root=Path(os.environ['RUNNER_TEMP'])/'cnb-domestic-roles';root.mkdir(mode=0o700)\nassert set(value['files'])=={'cnb_domestic_copy.py','domestic_copy.py','spec.json'}\nfor name,text in value['files'].items():\n assert PurePosixPath(name).name==name and hashlib.sha256(text.encode()).hexdigest()==value['sha256'][name]\n (root/name).write_text(text)\nwith open(os.environ['GITHUB_ENV'],'a')as output:output.write('CNB_MIRROR_ROOT='+str(root)+'\\n')\n"
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - name: Install fixed public registry transport
+      run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+    - name: Authenticate only to the existing domestic candidate repositories
+      env:
+        REGISTRY_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+        REGISTRY_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+      run: 'set -euo pipefail
+
+        : "${REGISTRY_USERNAME:?existing domestic account required}"
+
+        : "${REGISTRY_PASSWORD:?existing domestic account required}"
+
+        install -d -m700 "$CNB_MIRROR_ROOT/auth"
+
+        printf ''%s'' "$REGISTRY_PASSWORD" | docker --config "$CNB_MIRROR_ROOT/auth" login registry.cn-hangzhou.aliyuncs.com --username "$REGISTRY_USERNAME" --password-stdin
+
+        chmod 600 "$CNB_MIRROR_ROOT/auth/config.json"
+
+        echo "DOCKER_CONFIG=$CNB_MIRROR_ROOT/auth" >> "$GITHUB_ENV"
+
+        '
+    - name: Preserve original index, native child and config digests for all five CNB roles
+      run: python3 "$CNB_MIRROR_ROOT/cnb_domestic_copy.py" --spec "$CNB_MIRROR_ROOT/spec.json" --spec-sha256 864ace0c6a4b81519944b9d8bc07b424a8ce3a470ec235a49bcfce00a5017013 --output "$CNB_MIRROR_ROOT/cnb-delivery-images.json"
+    - name: Remove registry authentication before exporting public proof
+      id: cleanup
+      if: always()
+      shell: python3 {0}
+      run: 'import os,shutil
+
+        from pathlib import Path
+
+        p=Path(os.environ.get(''CNB_MIRROR_ROOT'',os.environ[''RUNNER_TEMP'']+''/cnb-domestic-roles''))/''auth''
+
+        if p.is_symlink():raise SystemExit(''linked registry authentication directory'')
+
+        if p.exists():shutil.rmtree(p)
+
+        if p.exists():raise SystemExit(''registry authentication cleanup failed'')
+
+        '
+    - name: Record public copy identity without asserting native security readiness
+      if: success() && steps.cleanup.outcome == 'success'
+      shell: python3 {0}
+      run: 'import os,json,hashlib,gzip
+
+        from pathlib import Path
+
+        p=Path(os.environ[''CNB_MIRROR_ROOT''])/''cnb-delivery-images.json'';raw=p.read_bytes();proof=json.loads(raw)
+
+        thin={k:v for k,v in proof.items()if k!=''roles''};thin[''proof_sha256'']=hashlib.sha256(raw).hexdigest();thin[''roles'']={role:{**{k:v for k,v in row.items()if k!=''children''},''children'':{arch:{k:v for k,v in c.items()if k!=''layers''}for arch,c in row[''children''].items()}}for role,row in proof[''roles''].items()}
+
+        encoded=gzip.compress(json.dumps(thin,sort_keys=True,separators=('','','':'')).encode(),mtime=0).hex().translate(str.maketrans(''0123456789abcdef'',''ABCDEFGHIJKLMNOP''))
+
+        print(''CNB-DOMESTIC-ROLES-GZIP-AP: ''+encoded)
+
+        with open(os.environ[''GITHUB_STEP_SUMMARY''],''a'')as output:output.write(''CNB-DOMESTIC-ROLES-GZIP-AP: ''+encoded+''\n'')
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always() && steps.cleanup.outcome == 'success'
+      with:
+        name: cnb-delivery-images-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/cnb-domestic-roles/cnb-delivery-images.json
+        if-no-files-found: warn
+        retention-days: 14

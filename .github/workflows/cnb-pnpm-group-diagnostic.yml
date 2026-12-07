@@ -1,0 +1,56 @@
+name: cnb-pnpm-group-diagnostic
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-pnpm-group-diagnostic.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: 855448ecffc73d47a2e16964a130894e784cf172
+        persist-credentials: false
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - name: Install original exact native tools
+      shell: python3 {0}
+      env:
+        PACK_LOCK: '{"tools": {"pack": {"install_from_source": true, "module": "github.com/buildpacks/pack", "module_root": "github.com/buildpacks/pack", "package": ".", "repository": "buildpacks/pack", "version": "v0.40.11", "version_symbol": "github.com/buildpacks/pack/pkg/client.Version"}}}'
+      run: 'import json,os,pathlib,subprocess,sys
+
+        p=pathlib.Path(os.environ[''RUNNER_TEMP''])/''tool-lock.json'';p.write_text(os.environ[''PACK_LOCK''])
+
+        subprocess.run([sys.executable,''hack/cnb-release/release.py'',''install-tools'',''--lock'',str(p),''--tools'',''pack''],check=True)
+
+        subprocess.run([''go'',''install'',''github.com/google/go-containerregistry/cmd/crane@v0.22.1''],check=True)
+
+        subprocess.run([''go'',''install'',''github.com/google/go-containerregistry/cmd/registry@v0.22.1''],check=True)
+
+        '
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 47604014108
+        name: pnpm-runtime-port2-oci-arm64
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/candidate-oci
+    - name: Inspect exact original PNPM fixture detect plans and actual lifecycle group
+      shell: python3 {0}
+      env:
+        FIXTURE_RECIPE: '{"files":{"package.json":"{\"name\": \"cnb-smoke\", \"version\": \"1.0.0\", \"scripts\": {\"start\": \"pnpm exec node index.js\"}}","pnpm-lock.yaml":"lockfileVersion: ''9.0''\nsettings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\nimporters:\n  .: {}\n","index.js":"console.log(\"cnb-smoke\");"},"environment":{"BP_NODE_VERSION":"24.23.0"},"run":"docker.io/rainbond/ubuntu-noble-run:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71","mirror":"https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/dependencies"}'
+      run: "import hashlib,json,os,re,subprocess,time\nfrom pathlib import Path\n\nroot=Path(os.environ['RUNNER_TEMP'])/'pnpm-group';root.mkdir();public=root/'public';public.mkdir()\nrecipe=json.loads(os.environ['FIXTURE_RECIPE']);app=root/'app';app.mkdir()\nfor name,text in recipe['files'].items():(app/name).write_text(text)\ndef command(args,timeout=600):\n p=subprocess.run([str(a)for a in args],capture_output=True,text=True,timeout=timeout)\n if p.returncode:raise RuntimeError((p.stdout+p.stderr)[-3000:])\n return p.stdout.strip()\nlayout=Path(os.environ['RUNNER_TEMP'])/'candidate-oci';index=json.loads((layout/'index.json').read_bytes());assert len(index['manifests'])==1\nfor p in (layout/'blobs/sha256').iterdir():\n with p.open('rb')as f:assert hashlib.file_digest(f,'sha256').hexdigest()==p.name\nregistrylog=(root/'registry.log').open('w');server=subprocess.Popen(['registry','-port=0'],stdout=registrylog,stderr=subprocess.STDOUT)\ntry:\n for _ in range(100):\n  match=re.search(r'serving on port ([0-9]+)',(root/'registry.log').read_text())\n  if match:break\n  time.sleep(.1)\n assert match;candidate='127.0.0.1:'+match[1]+'/pnpm-group:exact';command(['crane','push',layout,candidate]);assert command(['crane','digest',candidate])==index['manifests'][0]['digest'];command(['docker','pull',candidate])\n for name,version in [('pnpm-install','2.3.3'),('pnpm-start','2.4.3')]:\n  bp='/cnb/buildpacks/goodrain_'+name+'/'+version+'-rainbond.6d76cd1fd77dcac7';out=public/(name+'-detect');out.mkdir(mode=0o777);out.chmod(0o777)\n  args=['docker','run','--rm','--network','none','--entrypoint',bp+'/bin/detect','-e','CNB_BUILDPACK_DIR='+bp,'-e','BP_NODE_VERSION=24.23.0','-w','/workspace','-v',str(app)+':/workspace:ro','-v',str(out)+':/results:rw',candidate,'/platform','/results/plan.toml']\n  p=subprocess.run(args,capture_output=True,text=True,timeout=60);(out/'result.json').write_text(json.dumps({'exit_code':p.returncode,'stdout':p.stdout,'stderr':p.stderr},indent=2)+'\\n');print(name,p.returncode,p.stdout,p.stderr,flush=True)\n  if(out/'plan.toml').exists():print((out/'plan.toml').read_text(),flush=True)\n image='cnb-pnpm-group-diagnostic:arm64';args=['pack','--verbose','build',image,'--path',app,'--builder',candidate,'--run-image',recipe['run'],'--platform','linux/arm64','--pull-policy','if-not-present','--env','BP_NODE_VERSION=24.23.0','--env','BP_DEPENDENCY_MIRROR='+recipe['mirror']]\n p=subprocess.run([str(a)for a in args],capture_output=True,text=True,timeout=900);(public/'pack-debug.log').write_text(p.stdout+p.stderr);print('\\n'.join(line for line in (p.stdout+p.stderr).splitlines()if '[detector]'in line),flush=True)\n selected=[]\n if p.returncode==0:\n  config=json.loads(command(['docker','image','inspect',image]))[0];metadata=json.loads(config['Config']['Labels']['io.buildpacks.build.metadata']);selected=[b['id']for b in metadata['buildpacks']]\n (public/'RESULT.json').write_text(json.dumps({'source_run':47604014108,'source_sha':'2045cfff9b8d2ae1ea3838c112ffc7a264d3b62f','candidate_digest':index['manifests'][0]['digest'],'fixture_sha256':hashlib.sha256(json.dumps(recipe['files'],sort_keys=True,separators=(',',':')).encode()).hexdigest(),'selected_buildpacks':selected,'pack_exit_code':p.returncode,'runtime_started':False,'ready':False},indent=2)+'\\n');print('Selected:',selected,flush=True)\nfinally:server.terminate();server.wait(timeout=20);registrylog.close()\n"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: pnpm-group-diagnostic
+        path: ${{ runner.temp }}/pnpm-group/public
+        if-no-files-found: error
+        retention-days: 7
