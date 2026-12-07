@@ -1,4 +1,4 @@
-name: F retain already collected ACL physical evidence only
+name: F original ACL raw data and same immutable OCI scan
 'on':
   push:
     branches:
@@ -9,7 +9,76 @@ permissions:
   contents: read
   actions: read
 jobs:
+  same-OCI-raw-scan:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    env:
+      ARCHITECTURE: ${{ matrix.architecture }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: control
+        persist-credentials: false
+        sparse-checkout: .github/cnb-test-data/acl-same-oci-scope-f.json.gz
+        sparse-checkout-cone-mode: false
+    - uses: actions/download-artifact@v4
+      with:
+        repository: goodrain/rainbond
+        run-id: 47882934434
+        github-token: ${{ github.token }}
+        name: acl-native-f-full-OCI-${{ matrix.architecture }}-47882934434-1
+        path: ${{ runner.temp }}/previous-OCI
+    - uses: actions/download-artifact@v4
+      with:
+        repository: goodrain/rainbond
+        run-id: 47879251917
+        github-token: ${{ github.token }}
+        name: acl-native-f-payload-${{ matrix.architecture }}-47879251917-1
+        path: ${{ runner.temp }}/previous-payload
+    - uses: actions/download-artifact@v4
+      with:
+        repository: goodrain/rainbond
+        run-id: 47882934434
+        github-token: ${{ github.token }}
+        name: acl-native-f-full-evidence-${{ matrix.architecture }}-47882934434-1
+        path: ${{ runner.temp }}/previous-evidence
+    - name: Restore only exact OCI scanner inputs and original receipt data
+      shell: python3 {0}
+      env:
+        BLOB_SHA256: ec8f17c1bb47c3bb76a1e56626e5164fc73655ae0ed1b927ea9d88504db97018
+      run: "import os,json,gzip,base64,hashlib,tarfile\nfrom pathlib import Path\nraw=Path('control/.github/cnb-test-data/acl-same-oci-scope-f.json.gz').read_bytes();assert\
+        \ hashlib.sha256(raw).hexdigest()==os.environ['BLOB_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-raw-same-oci';root.mkdir(mode=0o700);out=root/'evidence';out.mkdir()\n\
+        for name,row in json.loads(gzip.decompress(raw)).items():\n assert '/'not in name and'..'not in name\n data=base64.b64decode(row['base64'],validate=True);assert\
+        \ hashlib.sha256(data).hexdigest()==row['sha256'];(root/name).write_bytes(data)\narch=os.environ['ARCHITECTURE'];payloads=list((Path(os.environ['RUNNER_TEMP'])/'previous-payload').rglob('*.tar.gz'));assert\
+        \ len(payloads)==1\nexpected={'amd64':'6ebe00332a754f8c51123a000ef9db6a06894e3437635f4ab87567b44ef9a2a3','arm64':'4135b04619f9aba454a634e1809630e2be26c629c464415587cb3bd51697e66a'}\n\
+        assert hashlib.sha256(payloads[0].read_bytes()).hexdigest()==expected[arch]\nwith tarfile.open(payloads[0],'r:*')as\
+        \ tf:\n members={m.name.removeprefix('./'):m for m in tf};read=lambda name:tf.extractfile(members[name]).read()\n\
+        \ record=read('static-build-record.json');source=read('source-provenance.json');names=['acl-config.h','acl-dpkg-buildflags.txt','acl-source-signature.log','cp-config.h','cp-dpkg-buildflags.txt','tar-config.h','tar-dpkg-buildflags.txt']\n\
+        \ value={'record':json.loads(record),'record_raw_json':record.decode(),'record_sha256':hashlib.sha256(record).hexdigest(),'source_raw_json':source.decode(),'source_sha256':hashlib.sha256(source).hexdigest(),'data_files':{name:read(name).decode()for\
+        \ name in names}}\n (out/'original-build-data.json').write_text(json.dumps(value,indent=2)+'\\n')\nprevious=Path(os.environ['RUNNER_TEMP'])/'previous-evidence'\n\
+        for before,after in [('image-acl-actual-code-provenance.json','original-installation.json'),('acl-fresh-normal-functional-checks.json','original-fresh-normal.json')]:\n\
+        \ p=previous/before;assert p.is_file();(out/after).write_bytes(p.read_bytes())\n"
+    - name: Scan original OCI directory blob bytes without subject execution
+      run: python3 -B "$RUNNER_TEMP/acl-raw-same-oci/scan_same_oci.py"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
+      with:
+        name: acl-same-OCI-raw-${{ matrix.architecture }}-${{ github.run_id }}
+        path: ${{ runner.temp }}/acl-raw-same-oci/evidence
+        retention-days: 5
+        if-no-files-found: error
   bounded-result:
+    needs: same-OCI-raw-scan
+    if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
@@ -23,23 +92,17 @@ jobs:
         persist-credentials: true
     - uses: actions/download-artifact@v4
       with:
-        repository: goodrain/rainbond
-        run-id: 47890086048
-        github-token: ${{ github.token }}
-        pattern: acl-F-same-OCI-scope-*
-        path: ${{ runner.temp }}/scope-artifacts
-    - name: Retain original physical bytes and exact scanner diagnostics
+        pattern: acl-same-OCI-raw-*
+        path: ${{ runner.temp }}/raw-artifacts
+    - name: Retain original raw bytes and exact subject bindings
       shell: python3 {0}
-      run: "import os,json,gzip,hashlib,shutil\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'scope-artifacts';out=Path('control/.github/cnb-test-results');out.mkdir(parents=True,exist_ok=True);rows=[]\n\
+      run: "import os,json,gzip,hashlib\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'raw-artifacts';out=Path('control/.github/cnb-test-results');out.mkdir(parents=True,exist_ok=True);rows=[]\n\
         for folder in sorted(root.iterdir()):\n if not folder.is_dir():continue\n arch='amd64'if'-amd64-'in folder.name\
-        \ else'arm64';values={};logs={};retained={}\n for name in ['same-subject-scope-binding.json','same-OCI-trivy-binding.json','physical-scope-file.json','failure.json','selected-exit.json']:\n\
-        \  p=folder/name\n  if p.is_file():values[name]=json.loads(p.read_bytes())\n for name in ['selected-native-scope.json','acl-final-physical-scope.json']:\n\
-        \  p=folder/name;data=p.read_bytes();dest=out/('acl-'+arch+'-47890086048-'+name+'.gz');dest.write_bytes(gzip.compress(data,mtime=0));retained[name]={'raw_sha256':hashlib.sha256(data).hexdigest(),'raw_size':len(data),'retained_file':dest.name}\n\
-        \ for name in ['trivy-stdout.log','trivy-stderr.log','probe-stderr.log']:\n  p=folder/name\n  if p.is_file():logs[name]={'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'tail':p.read_text(errors='replace')[-16000:]}\n\
-        \ rows.append({'artifact':folder.name,'metadata':values,'logs':logs,'retained':retained})\nassert len(rows)==2\n\
-        published=Path(os.environ['RUNNER_TEMP'])/'publish-artifacts/published-test-image.json'\nvalue={'run_id':int(os.environ['GITHUB_RUN_ID']),'source':os.environ['GITHUB_SHA'],'original_image_run':47882934434,'physical_scope_run':47890086048,'rows':rows,'published_test_image':json.loads(published.read_bytes())if\
-        \ published.is_file()else None,'old_Linux5_or_formal_pass':False}\nfor name in ['published-manifest.json','published-config.json']:\n\
-        \ p=published.parent/name\n if p.is_file():shutil.copyfile(p,out/('acl-test-'+name))\n(out/'acl-physical-and-test-publish-latest.json').write_text(json.dumps(value,indent=2)+'\\\
+        \ else'arm64';binding=folder/'binding.json';retained={}\n for name in ['raw.json','original-build-data.json','original-installation.json','original-fresh-normal.json']:\n\
+        \  p=folder/name\n  if not p.is_file():continue\n  raw=p.read_bytes();dest=out/('acl-same-OCI-'+arch+'-'+name+'.gz');dest.write_bytes(gzip.compress(raw,mtime=0));retained[name]={'raw_sha256':hashlib.sha256(raw).hexdigest(),'raw_bytes':len(raw),'retained_file':dest.name}\n\
+        \ stderr=folder/'stderr.log'\n rows.append({'artifact':folder.name,'binding':json.loads(binding.read_bytes())if\
+        \ binding.is_file()else None,'retained':retained,'stderr_tail':stderr.read_text(errors='replace')[-12000:]if\
+        \ stderr.is_file()else None})\nassert len(rows)==2\n(out/'acl-same-OCI-raw-latest.json').write_text(json.dumps({'run_id':int(os.environ['GITHUB_RUN_ID']),'source':os.environ['GITHUB_SHA'],'original_image_run':47882934434,'rows':rows,'normal_or_formal_or_old_profile_pass':False},indent=2)+'\\\
         n')\n"
     - working-directory: control
       run: 'set -euo pipefail
@@ -52,11 +115,11 @@ jobs:
 
         git config user.email ''41898282+github-actions[bot]@users.noreply.github.com''
 
-        git add -- .github/cnb-test-results/acl-*
+        git add -- .github/cnb-test-results/acl-same-OCI-*
 
         git diff --cached --check
 
-        git commit -m ''test: retain actual ACL scope and test image publication receipts''
+        git commit -m ''test: retain original ACL source receipt bytes and same-image raw scan''
 
         git push origin HEAD:refs/heads/codex/acl-native-f-20261207
 
