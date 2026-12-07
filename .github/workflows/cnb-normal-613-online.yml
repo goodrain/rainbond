@@ -14,14 +14,15 @@ concurrency:
 jobs:
   lock:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 10
     outputs:
       lock: ${{ steps.payload.outputs.payload }}
-      go: ${{ steps.resolve.outputs.go }}
+      go: ${{ steps.restore.outputs.go }}
     steps:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
+        fetch-depth: 2
     - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
@@ -46,13 +47,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -61,69 +62,43 @@ jobs:
         '
     - uses: actions/setup-python@v5
       with:
-        python-version: '3.12'
-    - uses: actions/setup-go@v5
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
       with:
-        go-version: 1.25.0
-        cache: false
-    - name: Install the normal public bootstrap registry inspector
-      run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
-    - name: Resolve a fresh normal 6.13 dependency lock from public upstreams
-      id: resolve
+        run-id: '47715285881'
+        github-token: ${{ github.token }}
+        name: normal613-lock-47715285881-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source recipe lock and successful native receipt bytes
+      id: restore
+      shell: python3 {0}
       env:
-        GH_TOKEN: ${{ github.token }}
-        REGISTRY: ${{ vars.CNB_REGISTRY || 'docker.io/rainbond' }}
-        PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE || 'https://buildpack.rainbond.com/cnb' }}
-      run: 'set -euo pipefail
-
-        python3 hack/release/release.py check-tag v6.13.0-release
-
-        python3 hack/cnb-release/release.py resolve --release v6.13.0-release --registry "$REGISTRY" --public-base "$PUBLIC_BASE" --output hack/cnb-release/lock.json
-
-        python3 - <<''LOCK''
-
-        import hashlib,json,os
-
-        from pathlib import Path
-
-        p=Path(''hack/cnb-release/lock.json'');raw=p.read_bytes();lock=json.loads(raw)
-
-        assert lock[''release'']==''v6.13.0-release''and len(lock[''preparer_sha256''])==120
-
-        with open(os.environ[''GITHUB_OUTPUT''],''a'')as out:out.write(''go=''+lock[''go_version'']+''\n'')
-
-        Path(os.environ[''RUNNER_TEMP''],''normal-resolved-lock.json'').write_bytes(raw)
-
-        print(''NORMAL-LOCK-SHA256 ''+hashlib.sha256(raw).hexdigest()+'' snapshot=''+lock[''snapshot''])
-
-        LOCK
-
-        '
-    - name: Pass the exact normal lock to the unchanged preparation jobs
+        FROZEN_INPUT: '{"artifact":"normal613-lock-47715285881-1","cohort":"47715285881.1","file":"normal-resolved-lock.json","files":{"normal-resolved-lock.json":"ac59d72a01e5eebbde6589d86bcb725b1188b6502bb03cc2f992fefcf56c658d","normal-source-identity.json":"9784d41a1396b053cbfd5da7541c1ae6fd886f8dd4041a031546f36dd7c3b5ef"},"lock_sha256":"ac59d72a01e5eebbde6589d86bcb725b1188b6502bb03cc2f992fefcf56c658d","producer_source":"6e00359c4db91ee874f8ff7807b86dee8b85d897","producer_tree":"7ec8936698fcecf3189ea62f5544d58018e036f0","snapshot":"fcc5fdad131bfaa6"}'
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);download=root/'frozen-native'\nfor name,digest in spec['files'].items():\n p=download/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((download/'normal-source-identity.json').read_bytes());assert identity['workflow_source_commit']==spec['producer_source']and identity['normal_source_tree']==spec['producer_tree']\nchanged=subprocess.check_output(['git','diff','--name-only',spec['producer_source'],'HEAD'],text=True).splitlines();assert set(changed)<={'.github/workflows/prepare-cnb-release.yml','.github/workflows/cnb-normal-613-online.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(download/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='normal-resolved-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256']and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n target=Path('hack/cnb-release/lock.json');target.write_bytes(raw);(root/'normal-resolved-lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot']and record['build_id']==spec['cohort']and record['architecture']==os.environ['ARCHITECTURE']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n target=root/spec['file'];target.write_bytes(raw)\n (root/'normal-native-resume.json').write_text(json.dumps({'actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_source_sha':os.environ['GITHUB_SHA'],'native_producer_run':47715285881,'unchanged_native_cohort':spec['cohort'],'source_delta':'only explicit Python/PyYAML CI dependency and isolated continuation control','native_receipts_modified':False,'snapshot':spec['snapshot']},indent=2)+'\\n')\n"
+    - name: Pass the original unmodified native payload
       id: payload
-      run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json --log-lock
-    - name: Retain exact public source, lock and stage evidence
+      run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json
+    - uses: actions/upload-artifact@v4
       if: always()
-      uses: actions/upload-artifact@v4
       with:
         name: normal613-lock-${{ github.run_id }}-${{ github.run_attempt }}
         path: '${{ runner.temp }}/normal-source-identity.json
 
           ${{ runner.temp }}/normal-resolved-lock.json
 
-          ${{ runner.temp }}/runtime-parent-content-review.json'
+          ${{ runner.temp }}/normal-native-resume.json'
         if-no-files-found: warn
         retention-days: 7
   buildkit-amd64:
-    environment: release-v6
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 10
     outputs:
       payload: ${{ steps.payload.outputs.payload }}
     steps:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
+        fetch-depth: 2
     - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
@@ -148,90 +123,63 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
         print(''NORMAL-SOURCE-VERIFIED ''+tree+'' preparers=''+str(len(preparers)))
 
         '
-    - name: Free unused hosted-runner SDKs
-      run: bash hack/cnb-release/free-space.sh
     - uses: actions/setup-python@v5
       with:
-        python-version: '3.12'
-    - name: Restore the exact lock and native runner contract
-      id: lock
-      env:
-        CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
-        ARCHITECTURE: amd64
-        RUNNER_LABEL: ubuntu-24.04
-      run: "set -euo pipefail\ncase \"$ARCHITECTURE/$RUNNER_LABEL/$(uname -m)\" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) exit 1 ;; esac\npython3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-engine-docker\" >> \"$GITHUB_ENV\"\ninstall -d -m700 \"$RUNNER_TEMP/cnb-engine-docker\"\nprintf '%s\\n' '{\"auths\":{}}' > \"$RUNNER_TEMP/cnb-engine-docker/config.json\"\npython3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release, buildkit_proof\nlock = json.loads(Path(os.environ['RUNNER_TEMP'], 'lock.json').read_text())\nrelease.verify_preparers(lock.get('preparer_sha256'))\nbuildkit_proof.verify_sources(lock.get('worker_sha256'), '.')\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go=' + lock['go_version'] + '\\n')\nPY\n"
-    - uses: actions/setup-go@v5
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
       with:
-        go-version: ${{ steps.lock.outputs.go }}
-    - name: Install locked registry tools
-      run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane registry
-    - name: Start the anonymous loopback candidate registry
-      run: "set -euo pipefail\nregistry -port=0 > \"$RUNNER_TEMP/cnb-engine-registry.log\" 2>&1 &\necho \"$!\" > \"$RUNNER_TEMP/cnb-engine-registry.pid\"\npython3 - <<'PY'\nimport os, re, time, urllib.request\nfrom pathlib import Path\nlog = Path(os.environ['RUNNER_TEMP'], 'cnb-engine-registry.log')\nfor _ in range(100):\n    match = re.search(r'serving on port ([0-9]+)', log.read_text())\n    if match:\n        port = int(match.group(1))\n        if not 1 <= port <= 65535: raise SystemExit('invalid loopback registry port')\n        address = '127.0.0.1:' + str(port)\n        with urllib.request.urlopen('http://' + address + '/v2/', timeout=10) as response:\n            if response.status != 200: raise SystemExit('registry protocol failed')\n        with open(os.environ['GITHUB_ENV'], 'a') as output: output.write('CNB_ENGINE_REGISTRY=' + address + '\\n')\n        break\n    time.sleep(0.1)\nelse: raise SystemExit('loopback registry failed to start')\nPY\n"
-    - name: Build and strictly scan the native candidate before registry authentication
+        run-id: '47715285881'
+        github-token: ${{ github.token }}
+        name: normal613-buildkit-amd64-47715285881-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source recipe lock and successful native receipt bytes
+      id: restore
+      shell: python3 {0}
       env:
-        ARCHITECTURE: amd64
-      run: "python3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release, buildkit_repair, buildkit_proof\nfrom smoke import scan_image\nroot = Path(os.environ['RUNNER_TEMP'])\nlock = json.loads((root / 'lock.json').read_text())\nrelease.verify_preparers(lock.get('preparer_sha256'))\nbuildkit_proof.verify_sources(lock.get('worker_sha256'), '.')\narch = os.environ['ARCHITECTURE']\nif lock['buildkit'].get('repair'):\n    evidence = buildkit_repair.build(lock, arch, root / 'cnb-engine-repair', os.environ['CNB_ENGINE_REGISTRY'] + '/rainbond/buildkit:candidate')\n    image = evidence['image']\nelse:\n    if lock['buildkit']['image'].rsplit('@', 1)[-1] == buildkit_proof.UNREPAIRED_IMAGE_DIGEST:\n        raise SystemExit('the audited vulnerable upstream image requires its exact native repair')\n    image = release.platform_image(lock['buildkit']['image'], arch)\n    evidence = {'image': image, 'architecture': arch, 'upstream_image': lock['buildkit']['image']}\nrelease.write_json(root / 'cnb-engine-evidence.json', evidence)\nscan_image(lock['scanner'], image, arch)\nrelease.write_json(root / 'cnb-engine-local.json', {'image': image, 'evidence_sha256': release.sha256(root / 'cnb-engine-evidence.json')})\nPY\n"
-    - name: Authenticate only after the security candidate passes
-      env:
-        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
-        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
-        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json"
-    - name: Copy only the verified fixed native child to the candidate registry
-      env:
-        ARCHITECTURE: amd64
-        BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
-      run: "python3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release\nroot = Path(os.environ['RUNNER_TEMP'])\nlock = json.loads((root / 'lock.json').read_text())\nlocal = json.loads((root / 'cnb-engine-local.json').read_text())\nif local['evidence_sha256'] != release.sha256(root / 'cnb-engine-evidence.json'):\n    raise SystemExit('native candidate evidence changed after scanning')\narch, build_id = os.environ['ARCHITECTURE'], os.environ['BUILD_ID']\ntag = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.' + build_id\ntarget = lock['registry'] + '/buildkit:' + tag + '-' + arch\nimage = release.copy_image(local['image'], target, required_architectures=(arch,))\nrelease.write_json(root / 'cnb-engine-result.json', {'schema_version': 1, 'snapshot': lock['snapshot'],\n    'build_id': build_id, 'architecture': arch, 'upstream_image': lock['buildkit']['image'],\n    'repair': lock['buildkit'].get('repair'), 'image': image, 'evidence_sha256': local['evidence_sha256']})\nPY\n"
-    - id: payload
+        FROZEN_INPUT: '{"artifact":"normal613-buildkit-amd64-47715285881-1","cohort":"47715285881.1","file":"cnb-engine-result.json","files":{"cnb-engine-evidence.json":"0742d9e8faf431130f43aec1825ba96e1b3d5ff875f33bddf34eeac4b19d8ac5","cnb-engine-local.json":"a064cb9586980a407ffdb64a8c7749360cfe2d00d99b0027959ce66114bbc25d","cnb-engine-result.json":"70ca0ddd9dad3578c849064e9ad147f24e1bb836fb5eafcde076e7f8861278d4","normal-source-identity.json":"9784d41a1396b053cbfd5da7541c1ae6fd886f8dd4041a031546f36dd7c3b5ef"},"lock_sha256":"ac59d72a01e5eebbde6589d86bcb725b1188b6502bb03cc2f992fefcf56c658d","producer_source":"6e00359c4db91ee874f8ff7807b86dee8b85d897","producer_tree":"7ec8936698fcecf3189ea62f5544d58018e036f0","snapshot":"fcc5fdad131bfaa6"}'
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);download=root/'frozen-native'\nfor name,digest in spec['files'].items():\n p=download/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((download/'normal-source-identity.json').read_bytes());assert identity['workflow_source_commit']==spec['producer_source']and identity['normal_source_tree']==spec['producer_tree']\nchanged=subprocess.check_output(['git','diff','--name-only',spec['producer_source'],'HEAD'],text=True).splitlines();assert set(changed)<={'.github/workflows/prepare-cnb-release.yml','.github/workflows/cnb-normal-613-online.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(download/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='normal-resolved-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256']and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n target=Path('hack/cnb-release/lock.json');target.write_bytes(raw);(root/'normal-resolved-lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot']and record['build_id']==spec['cohort']and record['architecture']==os.environ['ARCHITECTURE']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n target=root/spec['file'];target.write_bytes(raw)\n (root/'normal-native-resume.json').write_text(json.dumps({'actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_source_sha':os.environ['GITHUB_SHA'],'native_producer_run':47715285881,'unchanged_native_cohort':spec['cohort'],'source_delta':'only explicit Python/PyYAML CI dependency and isolated continuation control','native_receipts_modified':False,'snapshot':spec['snapshot']},indent=2)+'\\n')\n"
+    - name: Pass the original unmodified native payload
+      id: payload
       run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/cnb-engine-result.json"
-    - name: Remove only temporary registry state and credentials
+    - uses: actions/upload-artifact@v4
       if: always()
-      run: 'if [ -f "$RUNNER_TEMP/cnb-engine-registry.pid" ]; then kill "$(cat "$RUNNER_TEMP/cnb-engine-registry.pid")" 2>/dev/null || true; fi
-
-        rm -f "$RUNNER_TEMP/cnb-engine-docker/config.json"
-
-        '
-    - name: Retain exact public source, lock and stage evidence
-      if: always()
-      uses: actions/upload-artifact@v4
       with:
         name: normal613-buildkit-amd64-${{ github.run_id }}-${{ github.run_attempt }}
         path: '${{ runner.temp }}/normal-source-identity.json
 
-          ${{ runner.temp }}/cnb-engine-evidence.json
+          ${{ runner.temp }}/normal-resolved-lock.json
 
-          ${{ runner.temp }}/cnb-engine-local.json
-
-          ${{ runner.temp }}/cnb-engine-result.json'
+          ${{ runner.temp }}/normal-native-resume.json'
         if-no-files-found: warn
         retention-days: 7
+    env:
+      ARCHITECTURE: amd64
     needs:
     - lock
     - public-source-tests
   buildkit-arm64:
-    environment: release-v6
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       payload: ${{ steps.payload.outputs.payload }}
     steps:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
+        fetch-depth: 2
     - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
@@ -256,90 +204,63 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
         print(''NORMAL-SOURCE-VERIFIED ''+tree+'' preparers=''+str(len(preparers)))
 
         '
-    - name: Free unused hosted-runner SDKs
-      run: bash hack/cnb-release/free-space.sh
     - uses: actions/setup-python@v5
       with:
-        python-version: '3.12'
-    - name: Restore the exact lock and native runner contract
-      id: lock
-      env:
-        CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
-        ARCHITECTURE: arm64
-        RUNNER_LABEL: ubuntu-24.04-arm
-      run: "set -euo pipefail\ncase \"$ARCHITECTURE/$RUNNER_LABEL/$(uname -m)\" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) exit 1 ;; esac\npython3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-engine-docker\" >> \"$GITHUB_ENV\"\ninstall -d -m700 \"$RUNNER_TEMP/cnb-engine-docker\"\nprintf '%s\\n' '{\"auths\":{}}' > \"$RUNNER_TEMP/cnb-engine-docker/config.json\"\npython3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release, buildkit_proof\nlock = json.loads(Path(os.environ['RUNNER_TEMP'], 'lock.json').read_text())\nrelease.verify_preparers(lock.get('preparer_sha256'))\nbuildkit_proof.verify_sources(lock.get('worker_sha256'), '.')\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go=' + lock['go_version'] + '\\n')\nPY\n"
-    - uses: actions/setup-go@v5
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
       with:
-        go-version: ${{ steps.lock.outputs.go }}
-    - name: Install locked registry tools
-      run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane registry
-    - name: Start the anonymous loopback candidate registry
-      run: "set -euo pipefail\nregistry -port=0 > \"$RUNNER_TEMP/cnb-engine-registry.log\" 2>&1 &\necho \"$!\" > \"$RUNNER_TEMP/cnb-engine-registry.pid\"\npython3 - <<'PY'\nimport os, re, time, urllib.request\nfrom pathlib import Path\nlog = Path(os.environ['RUNNER_TEMP'], 'cnb-engine-registry.log')\nfor _ in range(100):\n    match = re.search(r'serving on port ([0-9]+)', log.read_text())\n    if match:\n        port = int(match.group(1))\n        if not 1 <= port <= 65535: raise SystemExit('invalid loopback registry port')\n        address = '127.0.0.1:' + str(port)\n        with urllib.request.urlopen('http://' + address + '/v2/', timeout=10) as response:\n            if response.status != 200: raise SystemExit('registry protocol failed')\n        with open(os.environ['GITHUB_ENV'], 'a') as output: output.write('CNB_ENGINE_REGISTRY=' + address + '\\n')\n        break\n    time.sleep(0.1)\nelse: raise SystemExit('loopback registry failed to start')\nPY\n"
-    - name: Build and strictly scan the native candidate before registry authentication
+        run-id: '47715285881'
+        github-token: ${{ github.token }}
+        name: normal613-buildkit-arm64-47715285881-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source recipe lock and successful native receipt bytes
+      id: restore
+      shell: python3 {0}
       env:
-        ARCHITECTURE: arm64
-      run: "python3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release, buildkit_repair, buildkit_proof\nfrom smoke import scan_image\nroot = Path(os.environ['RUNNER_TEMP'])\nlock = json.loads((root / 'lock.json').read_text())\nrelease.verify_preparers(lock.get('preparer_sha256'))\nbuildkit_proof.verify_sources(lock.get('worker_sha256'), '.')\narch = os.environ['ARCHITECTURE']\nif lock['buildkit'].get('repair'):\n    evidence = buildkit_repair.build(lock, arch, root / 'cnb-engine-repair', os.environ['CNB_ENGINE_REGISTRY'] + '/rainbond/buildkit:candidate')\n    image = evidence['image']\nelse:\n    if lock['buildkit']['image'].rsplit('@', 1)[-1] == buildkit_proof.UNREPAIRED_IMAGE_DIGEST:\n        raise SystemExit('the audited vulnerable upstream image requires its exact native repair')\n    image = release.platform_image(lock['buildkit']['image'], arch)\n    evidence = {'image': image, 'architecture': arch, 'upstream_image': lock['buildkit']['image']}\nrelease.write_json(root / 'cnb-engine-evidence.json', evidence)\nscan_image(lock['scanner'], image, arch)\nrelease.write_json(root / 'cnb-engine-local.json', {'image': image, 'evidence_sha256': release.sha256(root / 'cnb-engine-evidence.json')})\nPY\n"
-    - name: Authenticate only after the security candidate passes
-      env:
-        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
-        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
-        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json"
-    - name: Copy only the verified fixed native child to the candidate registry
-      env:
-        ARCHITECTURE: arm64
-        BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
-      run: "python3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release\nroot = Path(os.environ['RUNNER_TEMP'])\nlock = json.loads((root / 'lock.json').read_text())\nlocal = json.loads((root / 'cnb-engine-local.json').read_text())\nif local['evidence_sha256'] != release.sha256(root / 'cnb-engine-evidence.json'):\n    raise SystemExit('native candidate evidence changed after scanning')\narch, build_id = os.environ['ARCHITECTURE'], os.environ['BUILD_ID']\ntag = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.' + build_id\ntarget = lock['registry'] + '/buildkit:' + tag + '-' + arch\nimage = release.copy_image(local['image'], target, required_architectures=(arch,))\nrelease.write_json(root / 'cnb-engine-result.json', {'schema_version': 1, 'snapshot': lock['snapshot'],\n    'build_id': build_id, 'architecture': arch, 'upstream_image': lock['buildkit']['image'],\n    'repair': lock['buildkit'].get('repair'), 'image': image, 'evidence_sha256': local['evidence_sha256']})\nPY\n"
-    - id: payload
+        FROZEN_INPUT: '{"artifact":"normal613-buildkit-arm64-47715285881-1","cohort":"47715285881.1","file":"cnb-engine-result.json","files":{"cnb-engine-evidence.json":"09957e4cddd349d008b5b1a409564129525dd80e4d357590f99f2ab563bbcb95","cnb-engine-local.json":"eb6e032b9165709765cc28666c455e2ec84d68b9c70632aae2c644993bbd3e32","cnb-engine-result.json":"71016daf8a7d3742c1f4714d7f3ccc6d74ec8c610d5f06a326a4bf92e7e4231e","normal-source-identity.json":"9784d41a1396b053cbfd5da7541c1ae6fd886f8dd4041a031546f36dd7c3b5ef"},"lock_sha256":"ac59d72a01e5eebbde6589d86bcb725b1188b6502bb03cc2f992fefcf56c658d","producer_source":"6e00359c4db91ee874f8ff7807b86dee8b85d897","producer_tree":"7ec8936698fcecf3189ea62f5544d58018e036f0","snapshot":"fcc5fdad131bfaa6"}'
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);download=root/'frozen-native'\nfor name,digest in spec['files'].items():\n p=download/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((download/'normal-source-identity.json').read_bytes());assert identity['workflow_source_commit']==spec['producer_source']and identity['normal_source_tree']==spec['producer_tree']\nchanged=subprocess.check_output(['git','diff','--name-only',spec['producer_source'],'HEAD'],text=True).splitlines();assert set(changed)<={'.github/workflows/prepare-cnb-release.yml','.github/workflows/cnb-normal-613-online.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(download/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='normal-resolved-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256']and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n target=Path('hack/cnb-release/lock.json');target.write_bytes(raw);(root/'normal-resolved-lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot']and record['build_id']==spec['cohort']and record['architecture']==os.environ['ARCHITECTURE']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n target=root/spec['file'];target.write_bytes(raw)\n (root/'normal-native-resume.json').write_text(json.dumps({'actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_source_sha':os.environ['GITHUB_SHA'],'native_producer_run':47715285881,'unchanged_native_cohort':spec['cohort'],'source_delta':'only explicit Python/PyYAML CI dependency and isolated continuation control','native_receipts_modified':False,'snapshot':spec['snapshot']},indent=2)+'\\n')\n"
+    - name: Pass the original unmodified native payload
+      id: payload
       run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/cnb-engine-result.json"
-    - name: Remove only temporary registry state and credentials
+    - uses: actions/upload-artifact@v4
       if: always()
-      run: 'if [ -f "$RUNNER_TEMP/cnb-engine-registry.pid" ]; then kill "$(cat "$RUNNER_TEMP/cnb-engine-registry.pid")" 2>/dev/null || true; fi
-
-        rm -f "$RUNNER_TEMP/cnb-engine-docker/config.json"
-
-        '
-    - name: Retain exact public source, lock and stage evidence
-      if: always()
-      uses: actions/upload-artifact@v4
       with:
         name: normal613-buildkit-arm64-${{ github.run_id }}-${{ github.run_attempt }}
         path: '${{ runner.temp }}/normal-source-identity.json
 
-          ${{ runner.temp }}/cnb-engine-evidence.json
+          ${{ runner.temp }}/normal-resolved-lock.json
 
-          ${{ runner.temp }}/cnb-engine-local.json
-
-          ${{ runner.temp }}/cnb-engine-result.json'
+          ${{ runner.temp }}/normal-native-resume.json'
         if-no-files-found: warn
         retention-days: 7
+    env:
+      ARCHITECTURE: arm64
     needs:
     - lock
     - public-source-tests
   noble-amd64:
-    environment: release-v6
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 10
     outputs:
       payload: ${{ steps.payload.outputs.payload }}
     steps:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
+        fetch-depth: 2
     - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
@@ -364,90 +285,63 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
         print(''NORMAL-SOURCE-VERIFIED ''+tree+'' preparers=''+str(len(preparers)))
 
         '
-    - name: Free unused hosted-runner SDKs
-      run: bash hack/cnb-release/free-space.sh
     - uses: actions/setup-python@v5
       with:
-        python-version: '3.12'
-    - name: Restore the exact lock and native runner contract
-      id: lock
-      env:
-        CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
-        ARCHITECTURE: amd64
-        RUNNER_LABEL: ubuntu-24.04
-      run: "set -euo pipefail\ncase \"$ARCHITECTURE/$RUNNER_LABEL/$(uname -m)\" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) exit 1 ;; esac\npython3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-noble-docker\" >> \"$GITHUB_ENV\"\ninstall -d -m700 \"$RUNNER_TEMP/cnb-noble-docker\"\nprintf '%s\\n' '{\"auths\":{}}' > \"$RUNNER_TEMP/cnb-noble-docker/config.json\"\npython3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release, buildkit_proof\nlock = json.loads(Path(os.environ['RUNNER_TEMP'], 'lock.json').read_text())\nrelease.verify_preparers(lock.get('preparer_sha256'))\nbuildkit_proof.verify_sources(lock.get('worker_sha256'), '.')\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go=' + lock['go_version'] + '\\n')\nPY\n"
-    - uses: actions/setup-go@v5
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
       with:
-        go-version: ${{ steps.lock.outputs.go }}
-    - name: Install locked registry tools
-      run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane registry
-    - name: Start the anonymous loopback candidate registry
-      run: "set -euo pipefail\nregistry -port=0 > \"$RUNNER_TEMP/cnb-noble-registry.log\" 2>&1 &\necho \"$!\" > \"$RUNNER_TEMP/cnb-noble-registry.pid\"\npython3 - <<'PY'\nimport os, re, time, urllib.request\nfrom pathlib import Path\nlog = Path(os.environ['RUNNER_TEMP'], 'cnb-noble-registry.log')\nfor _ in range(100):\n    match = re.search(r'serving on port ([0-9]+)', log.read_text())\n    if match:\n        port = int(match.group(1))\n        if not 1 <= port <= 65535: raise SystemExit('invalid loopback registry port')\n        address = '127.0.0.1:' + str(port)\n        with urllib.request.urlopen('http://' + address + '/v2/', timeout=10) as response:\n            if response.status != 200: raise SystemExit('registry protocol failed')\n        with open(os.environ['GITHUB_ENV'], 'a') as output: output.write('CNB_NOBLE_REGISTRY=' + address + '\\n')\n        break\n    time.sleep(0.1)\nelse: raise SystemExit('loopback registry failed to start')\nPY\n"
-    - name: Rebuild and strictly scan every native Noble buildpack before registry authentication
+        run-id: '47715285881'
+        github-token: ${{ github.token }}
+        name: normal613-noble-amd64-47715285881-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source recipe lock and successful native receipt bytes
+      id: restore
+      shell: python3 {0}
       env:
-        ARCHITECTURE: amd64
-      run: "python3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release, noble_selection, buildkit_proof\nfrom smoke import scan_image\nroot = Path(os.environ['RUNNER_TEMP'])\nlock = json.loads((root / 'lock.json').read_text())\nrelease.verify_preparers(lock.get('preparer_sha256'))\nbuildkit_proof.verify_sources(lock.get('worker_sha256'), '.')\narch = os.environ['ARCHITECTURE']\ninputs = release.resolve_noble_repair(lock['buildpacks'],lock.get('runtime_inputs'))\nif inputs is None:\n    evidence = {'complete': True, 'images': {}, 'selection_kind': 'upstream-only', 'full_recipe_applied': False}\n    images = {}\nelse:\n    if lock.get('noble_repair') != inputs: raise SystemExit('native Noble recipe differs from lock')\n    evidence = noble_selection.build(lock, arch, root / 'cnb-noble-repair', os.environ['CNB_NOBLE_REGISTRY'] + '/rainbond/noble')\n    images = evidence['images']\n    for image in images.values(): scan_image(lock['scanner'], image, arch)\n# New upstream roles receive no old repair or disposition. Scan them strictly.\nrepaired = set(inputs['upstream_images']) if inputs else set()\nupstream_scanned = {}\nfor name in sorted({noble_selection.role_name(row['role']) for row in noble_selection.load_recipe()['roles']} - repaired):\n    scan_image(lock['scanner'], lock['buildpacks'][name]['image'], arch)\n    upstream_scanned[name] = lock['buildpacks'][name]['image']\nif upstream_scanned: evidence['strictly_scanned_upstream_roles'] = upstream_scanned\nrelease.write_json(root / 'cnb-noble-evidence.json', evidence)\nrelease.write_json(root / 'cnb-noble-local.json', {'images': images, 'evidence_sha256': release.sha256(root / 'cnb-noble-evidence.json')})\nPY\n"
-    - name: Authenticate only after the security candidate passes
-      env:
-        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
-        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
-        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json"
-    - name: Copy only the verified fixed native buildpacks to the candidate registry
-      env:
-        ARCHITECTURE: amd64
-        BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
-      run: "python3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release\nroot = Path(os.environ['RUNNER_TEMP'])\nlock = json.loads((root / 'lock.json').read_text())\nlocal = json.loads((root / 'cnb-noble-local.json').read_text())\nif local['evidence_sha256'] != release.sha256(root / 'cnb-noble-evidence.json'):\n    raise SystemExit('native candidate evidence changed after scanning')\narch, build_id = os.environ['ARCHITECTURE'], os.environ['BUILD_ID']\ntag = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.' + build_id\nimages = {name: release.copy_image(image, lock['registry'] + '/' + name + ':' + tag + '-noble-' + arch, required_architectures=(arch,)) for name, image in local['images'].items()}\nrelease.write_json(root / 'cnb-noble-result.json', {'schema_version': 1, 'snapshot': lock['snapshot'],\n    'build_id': build_id, 'architecture': arch, 'complete': True,\n    'repair': lock.get('noble_repair'), 'images': images, 'evidence_sha256': local['evidence_sha256']})\nPY\n"
-    - id: payload
+        FROZEN_INPUT: '{"artifact":"normal613-noble-amd64-47715285881-1","cohort":"47715285881.1","file":"cnb-noble-result.json","files":{"cnb-noble-evidence.json":"2cfc68fdefa2bb3a618a70e20f7958bc1f113fb8da54f83f1e29559e1ad50952","cnb-noble-local.json":"df9a54b884eb825159ed05a497173482df9a4d8845c691cb960cb6a935164029","cnb-noble-result.json":"7802eb268123d55ad58c7f671780470cdcc1703a3586db3144bace1a9e8e5196","normal-source-identity.json":"9784d41a1396b053cbfd5da7541c1ae6fd886f8dd4041a031546f36dd7c3b5ef"},"lock_sha256":"ac59d72a01e5eebbde6589d86bcb725b1188b6502bb03cc2f992fefcf56c658d","producer_source":"6e00359c4db91ee874f8ff7807b86dee8b85d897","producer_tree":"7ec8936698fcecf3189ea62f5544d58018e036f0","snapshot":"fcc5fdad131bfaa6"}'
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);download=root/'frozen-native'\nfor name,digest in spec['files'].items():\n p=download/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((download/'normal-source-identity.json').read_bytes());assert identity['workflow_source_commit']==spec['producer_source']and identity['normal_source_tree']==spec['producer_tree']\nchanged=subprocess.check_output(['git','diff','--name-only',spec['producer_source'],'HEAD'],text=True).splitlines();assert set(changed)<={'.github/workflows/prepare-cnb-release.yml','.github/workflows/cnb-normal-613-online.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(download/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='normal-resolved-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256']and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n target=Path('hack/cnb-release/lock.json');target.write_bytes(raw);(root/'normal-resolved-lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot']and record['build_id']==spec['cohort']and record['architecture']==os.environ['ARCHITECTURE']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n target=root/spec['file'];target.write_bytes(raw)\n (root/'normal-native-resume.json').write_text(json.dumps({'actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_source_sha':os.environ['GITHUB_SHA'],'native_producer_run':47715285881,'unchanged_native_cohort':spec['cohort'],'source_delta':'only explicit Python/PyYAML CI dependency and isolated continuation control','native_receipts_modified':False,'snapshot':spec['snapshot']},indent=2)+'\\n')\n"
+    - name: Pass the original unmodified native payload
+      id: payload
       run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/cnb-noble-result.json"
-    - name: Remove only temporary registry state and credentials
+    - uses: actions/upload-artifact@v4
       if: always()
-      run: 'if [ -f "$RUNNER_TEMP/cnb-noble-registry.pid" ]; then kill "$(cat "$RUNNER_TEMP/cnb-noble-registry.pid")" 2>/dev/null || true; fi
-
-        rm -f "$RUNNER_TEMP/cnb-noble-docker/config.json"
-
-        '
-    - name: Retain exact public source, lock and stage evidence
-      if: always()
-      uses: actions/upload-artifact@v4
       with:
         name: normal613-noble-amd64-${{ github.run_id }}-${{ github.run_attempt }}
         path: '${{ runner.temp }}/normal-source-identity.json
 
-          ${{ runner.temp }}/cnb-noble-evidence.json
+          ${{ runner.temp }}/normal-resolved-lock.json
 
-          ${{ runner.temp }}/cnb-noble-local.json
-
-          ${{ runner.temp }}/cnb-noble-result.json'
+          ${{ runner.temp }}/normal-native-resume.json'
         if-no-files-found: warn
         retention-days: 7
+    env:
+      ARCHITECTURE: amd64
     needs:
     - lock
     - public-source-tests
   noble-arm64:
-    environment: release-v6
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       payload: ${{ steps.payload.outputs.payload }}
     steps:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
+        fetch-depth: 2
     - name: Verify the complete frozen normal source and measured preparers
       shell: python3 {0}
       run: 'import hashlib,json,os,subprocess,sys
@@ -472,77 +366,50 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
         print(''NORMAL-SOURCE-VERIFIED ''+tree+'' preparers=''+str(len(preparers)))
 
         '
-    - name: Free unused hosted-runner SDKs
-      run: bash hack/cnb-release/free-space.sh
     - uses: actions/setup-python@v5
       with:
-        python-version: '3.12'
-    - name: Restore the exact lock and native runner contract
-      id: lock
-      env:
-        CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
-        ARCHITECTURE: arm64
-        RUNNER_LABEL: ubuntu-24.04-arm
-      run: "set -euo pipefail\ncase \"$ARCHITECTURE/$RUNNER_LABEL/$(uname -m)\" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) exit 1 ;; esac\npython3 hack/cnb-release/payload.py restore --file \"$RUNNER_TEMP/lock.json\"\necho \"DOCKER_CONFIG=$RUNNER_TEMP/cnb-noble-docker\" >> \"$GITHUB_ENV\"\ninstall -d -m700 \"$RUNNER_TEMP/cnb-noble-docker\"\nprintf '%s\\n' '{\"auths\":{}}' > \"$RUNNER_TEMP/cnb-noble-docker/config.json\"\npython3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release, buildkit_proof\nlock = json.loads(Path(os.environ['RUNNER_TEMP'], 'lock.json').read_text())\nrelease.verify_preparers(lock.get('preparer_sha256'))\nbuildkit_proof.verify_sources(lock.get('worker_sha256'), '.')\nwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n    output.write('go=' + lock['go_version'] + '\\n')\nPY\n"
-    - uses: actions/setup-go@v5
+        python-version: 3.12.16
+    - uses: actions/download-artifact@v4
       with:
-        go-version: ${{ steps.lock.outputs.go }}
-    - name: Install locked registry tools
-      run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools crane registry
-    - name: Start the anonymous loopback candidate registry
-      run: "set -euo pipefail\nregistry -port=0 > \"$RUNNER_TEMP/cnb-noble-registry.log\" 2>&1 &\necho \"$!\" > \"$RUNNER_TEMP/cnb-noble-registry.pid\"\npython3 - <<'PY'\nimport os, re, time, urllib.request\nfrom pathlib import Path\nlog = Path(os.environ['RUNNER_TEMP'], 'cnb-noble-registry.log')\nfor _ in range(100):\n    match = re.search(r'serving on port ([0-9]+)', log.read_text())\n    if match:\n        port = int(match.group(1))\n        if not 1 <= port <= 65535: raise SystemExit('invalid loopback registry port')\n        address = '127.0.0.1:' + str(port)\n        with urllib.request.urlopen('http://' + address + '/v2/', timeout=10) as response:\n            if response.status != 200: raise SystemExit('registry protocol failed')\n        with open(os.environ['GITHUB_ENV'], 'a') as output: output.write('CNB_NOBLE_REGISTRY=' + address + '\\n')\n        break\n    time.sleep(0.1)\nelse: raise SystemExit('loopback registry failed to start')\nPY\n"
-    - name: Rebuild and strictly scan every native Noble buildpack before registry authentication
+        run-id: '47715285881'
+        github-token: ${{ github.token }}
+        name: normal613-noble-arm64-47715285881-1
+        path: ${{ runner.temp }}/frozen-native
+    - name: Verify immutable original source recipe lock and successful native receipt bytes
+      id: restore
+      shell: python3 {0}
       env:
-        ARCHITECTURE: arm64
-      run: "python3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release, noble_selection, buildkit_proof\nfrom smoke import scan_image\nroot = Path(os.environ['RUNNER_TEMP'])\nlock = json.loads((root / 'lock.json').read_text())\nrelease.verify_preparers(lock.get('preparer_sha256'))\nbuildkit_proof.verify_sources(lock.get('worker_sha256'), '.')\narch = os.environ['ARCHITECTURE']\ninputs = release.resolve_noble_repair(lock['buildpacks'],lock.get('runtime_inputs'))\nif inputs is None:\n    evidence = {'complete': True, 'images': {}, 'selection_kind': 'upstream-only', 'full_recipe_applied': False}\n    images = {}\nelse:\n    if lock.get('noble_repair') != inputs: raise SystemExit('native Noble recipe differs from lock')\n    evidence = noble_selection.build(lock, arch, root / 'cnb-noble-repair', os.environ['CNB_NOBLE_REGISTRY'] + '/rainbond/noble')\n    images = evidence['images']\n    for image in images.values(): scan_image(lock['scanner'], image, arch)\n# New upstream roles receive no old repair or disposition. Scan them strictly.\nrepaired = set(inputs['upstream_images']) if inputs else set()\nupstream_scanned = {}\nfor name in sorted({noble_selection.role_name(row['role']) for row in noble_selection.load_recipe()['roles']} - repaired):\n    scan_image(lock['scanner'], lock['buildpacks'][name]['image'], arch)\n    upstream_scanned[name] = lock['buildpacks'][name]['image']\nif upstream_scanned: evidence['strictly_scanned_upstream_roles'] = upstream_scanned\nrelease.write_json(root / 'cnb-noble-evidence.json', evidence)\nrelease.write_json(root / 'cnb-noble-local.json', {'images': images, 'evidence_sha256': release.sha256(root / 'cnb-noble-evidence.json')})\nPY\n"
-    - name: Authenticate only after the security candidate passes
-      env:
-        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
-        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
-        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-      run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json"
-    - name: Copy only the verified fixed native buildpacks to the candidate registry
-      env:
-        ARCHITECTURE: arm64
-        BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
-      run: "python3 - <<'PY'\nimport json, os, sys\nfrom pathlib import Path\nsys.path.insert(0, 'hack/cnb-release')\nimport release\nroot = Path(os.environ['RUNNER_TEMP'])\nlock = json.loads((root / 'lock.json').read_text())\nlocal = json.loads((root / 'cnb-noble-local.json').read_text())\nif local['evidence_sha256'] != release.sha256(root / 'cnb-noble-evidence.json'):\n    raise SystemExit('native candidate evidence changed after scanning')\narch, build_id = os.environ['ARCHITECTURE'], os.environ['BUILD_ID']\ntag = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.' + build_id\nimages = {name: release.copy_image(image, lock['registry'] + '/' + name + ':' + tag + '-noble-' + arch, required_architectures=(arch,)) for name, image in local['images'].items()}\nrelease.write_json(root / 'cnb-noble-result.json', {'schema_version': 1, 'snapshot': lock['snapshot'],\n    'build_id': build_id, 'architecture': arch, 'complete': True,\n    'repair': lock.get('noble_repair'), 'images': images, 'evidence_sha256': local['evidence_sha256']})\nPY\n"
-    - id: payload
+        FROZEN_INPUT: '{"artifact":"normal613-noble-arm64-47715285881-1","cohort":"47715285881.1","file":"cnb-noble-result.json","files":{"cnb-noble-evidence.json":"fb1ab572bf96eb32656fcf8363a61ea1a59f309489ba9a437524b382231f25d9","cnb-noble-local.json":"5cc73f569555120f7c82f32da536d204415d9772c8971972d77f27f26722cd55","cnb-noble-result.json":"7194556344126b84552f33d0afbe227dff5e40cafdbb6512dee74a045350ed89","normal-source-identity.json":"9784d41a1396b053cbfd5da7541c1ae6fd886f8dd4041a031546f36dd7c3b5ef"},"lock_sha256":"ac59d72a01e5eebbde6589d86bcb725b1188b6502bb03cc2f992fefcf56c658d","producer_source":"6e00359c4db91ee874f8ff7807b86dee8b85d897","producer_tree":"7ec8936698fcecf3189ea62f5544d58018e036f0","snapshot":"fcc5fdad131bfaa6"}'
+      run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);spec=json.loads(os.environ['FROZEN_INPUT']);download=root/'frozen-native'\nfor name,digest in spec['files'].items():\n p=download/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nidentity=json.loads((download/'normal-source-identity.json').read_bytes());assert identity['workflow_source_commit']==spec['producer_source']and identity['normal_source_tree']==spec['producer_tree']\nchanged=subprocess.check_output(['git','diff','--name-only',spec['producer_source'],'HEAD'],text=True).splitlines();assert set(changed)<={'.github/workflows/prepare-cnb-release.yml','.github/workflows/cnb-normal-613-online.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\nassert release.preparer_hashes()==identity['preparer_sha256'];release.verify_preparers(identity['preparer_sha256'])\nraw=(download/spec['file']).read_bytes();record=json.loads(raw)\nif spec['file']=='normal-resolved-lock.json':\n assert hashlib.sha256(raw).hexdigest()==spec['lock_sha256']and record['snapshot']==spec['snapshot'];release.verify_preparers(record['preparer_sha256'])\n target=Path('hack/cnb-release/lock.json');target.write_bytes(raw);(root/'normal-resolved-lock.json').write_bytes(raw)\n with open(os.environ['GITHUB_OUTPUT'],'a')as out:out.write('go='+record['go_version']+'\\n')\nelse:\n assert record['snapshot']==spec['snapshot']and record['build_id']==spec['cohort']and record['architecture']==os.environ['ARCHITECTURE']\n if spec['file']=='cnb-noble-result.json':assert record['complete']is True\n target=root/spec['file'];target.write_bytes(raw)\n (root/'normal-native-resume.json').write_text(json.dumps({'actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_source_sha':os.environ['GITHUB_SHA'],'native_producer_run':47715285881,'unchanged_native_cohort':spec['cohort'],'source_delta':'only explicit Python/PyYAML CI dependency and isolated continuation control','native_receipts_modified':False,'snapshot':spec['snapshot']},indent=2)+'\\n')\n"
+    - name: Pass the original unmodified native payload
+      id: payload
       run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/cnb-noble-result.json"
-    - name: Remove only temporary registry state and credentials
+    - uses: actions/upload-artifact@v4
       if: always()
-      run: 'if [ -f "$RUNNER_TEMP/cnb-noble-registry.pid" ]; then kill "$(cat "$RUNNER_TEMP/cnb-noble-registry.pid")" 2>/dev/null || true; fi
-
-        rm -f "$RUNNER_TEMP/cnb-noble-docker/config.json"
-
-        '
-    - name: Retain exact public source, lock and stage evidence
-      if: always()
-      uses: actions/upload-artifact@v4
       with:
         name: normal613-noble-arm64-${{ github.run_id }}-${{ github.run_attempt }}
         path: '${{ runner.temp }}/normal-source-identity.json
 
-          ${{ runner.temp }}/cnb-noble-evidence.json
+          ${{ runner.temp }}/normal-resolved-lock.json
 
-          ${{ runner.temp }}/cnb-noble-local.json
-
-          ${{ runner.temp }}/cnb-noble-result.json'
+          ${{ runner.temp }}/normal-native-resume.json'
         if-no-files-found: warn
         retention-days: 7
+    env:
+      ARCHITECTURE: arm64
     needs:
     - lock
     - public-source-tests
@@ -586,13 +453,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -603,7 +470,9 @@ jobs:
       run: bash hack/cnb-release/free-space.sh
     - uses: actions/setup-python@v5
       with:
-        python-version: '3.12'
+        python-version: 3.12.16
+    - name: Install the pinned Python workflow test dependency
+      run: python3 -m pip install PyYAML==6.0.2
     - uses: actions/setup-go@v5
       with:
         go-version: ${{ needs.lock.outputs.go }}
@@ -663,7 +532,7 @@ jobs:
     - name: Build immutable images and inventory only
       env:
         GH_TOKEN: ${{ github.token }}
-        BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
+        BUILD_ID: '47715285881.1'
       run: 'set -euo pipefail
 
         php_target=$(python3 - <<''PY''
@@ -739,13 +608,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -883,13 +752,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1028,13 +897,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1178,13 +1047,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1276,13 +1145,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1394,13 +1263,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1516,13 +1385,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 
@@ -1592,7 +1461,7 @@ jobs:
     - name: Record exact public preparation scope and generated changes
       working-directory: rainbond
       shell: python3 {0}
-      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);target=root/'normal-public-final';target.mkdir()\nmanifest=Path('hack/cnb-release/cnb-release.json');raw=manifest.read_bytes();value=json.loads(raw)\nassert value['ready']is True\n(target/'cnb-release.json').write_bytes(raw)\n(target/'lock.json').write_bytes(Path('hack/cnb-release/lock.json').read_bytes())\nfor label,source in [('go','.'),('console','../console')]:\n patch=subprocess.check_output(['git','-C',source,'diff','--binary']);(target/(label+'-generated.patch')).write_bytes(patch)\nresult={'workflow_source_commit':os.environ['GITHUB_SHA'],'normal_source_tree':'7ec8936698fcecf3189ea62f5544d58018e036f0','manifest_sha256':hashlib.sha256(raw).hexdigest(),'snapshot':value['snapshot'],'release':value['release'],'native_CNB_online_readiness_verified':True,'normal_default_branch_entry_executed':False,'full_offline_verified':False,'full_E2E_restore_verified':False,'real_612_to_613_upgrade_verified':False,'private_ROI_or_E2E_read':False,'formal_release':False,'platform_images_published':False,'public_console_base_commit':subprocess.check_output(['git','-C','../console','rev-parse','HEAD'],text=True).strip()}\n(target/'public-preparation-result.json').write_text(json.dumps(result,indent=2)+'\\n');print(json.dumps(result))\n"
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);target=root/'normal-public-final';target.mkdir()\nmanifest=Path('hack/cnb-release/cnb-release.json');raw=manifest.read_bytes();value=json.loads(raw)\nassert value['ready']is True\n(target/'cnb-release.json').write_bytes(raw)\n(target/'lock.json').write_bytes(Path('hack/cnb-release/lock.json').read_bytes())\nfor label,source in [('go','.'),('console','../console')]:\n patch=subprocess.check_output(['git','-C',source,'diff','--binary']);(target/(label+'-generated.patch')).write_bytes(patch)\nresult={'workflow_source_commit':os.environ['GITHUB_SHA'],'normal_source_tree':'0abdbb78230b3f22c33776a06850e6eecc7df96f','manifest_sha256':hashlib.sha256(raw).hexdigest(),'snapshot':value['snapshot'],'release':value['release'],'native_CNB_online_readiness_verified':True,'normal_default_branch_entry_executed':False,'full_offline_verified':False,'full_E2E_restore_verified':False,'real_612_to_613_upgrade_verified':False,'private_ROI_or_E2E_read':False,'formal_release':False,'platform_images_published':False,'public_console_base_commit':subprocess.check_output(['git','-C','../console','rev-parse','HEAD'],text=True).strip()}\n(target/'public-preparation-result.json').write_text(json.dumps(result,indent=2)+'\\n');print(json.dumps(result))\n"
     - name: Retain exact public source, lock and stage evidence
       if: always()
       uses: actions/upload-artifact@v4
@@ -1636,13 +1505,13 @@ jobs:
 
         tree=subprocess.check_output([''git'',''write-tree''],env=env,text=True).strip()
 
-        assert tree==''7ec8936698fcecf3189ea62f5544d58018e036f0'';index.unlink()
+        assert tree==''0abdbb78230b3f22c33776a06850e6eecc7df96f'';index.unlink()
 
         sys.path.insert(0,str(root/''hack/cnb-release''));import release
 
         preparers=release.preparer_hashes();release.verify_preparers(preparers);assert len(preparers)==120
 
-        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''e599f4d1cfe5ceb55dbf35af4a918383a3cf12a2b935ea1b14d21c088093840c'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
+        value={''base_frozen_normal_source_tree'':''820b8634717804fa1b91212cb7a827b27f619155'',''normal_source_delta_sha256'':''1c3c47e59ecbeb26f3f334057b9c8410b7b5bf6e5443f04739e1acda2c3cb568'',''workflow_source_commit'':os.environ[''GITHUB_SHA''],''normal_source_tree'':tree,''normal_source_patch_sha256'':''e93a6ca30042c368b179e710ebdbad721b9bdc1088a3235bd0c32b2c16715493'',''source_base_commit'':''7319e8d0fd2c8dc840b22cf1878afda58f76ed29'',''preparer_sha256'':preparers,''wrapper_scope'':''public CNB online dependency preparation, two native build/run/strict-scan jobs and generated language metadata'',''normal_default_branch_entry_executed'':False,''private_ROI_or_E2E_read'':False,''formal_release'':False}
 
         (temp/''normal-source-identity.json'').write_text(json.dumps(value,sort_keys=True,indent=2)+''\n'')
 

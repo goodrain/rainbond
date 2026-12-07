@@ -216,7 +216,9 @@ jobs:
         run: bash hack/cnb-release/free-space.sh
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.12.16'
+      - name: Install the pinned Python workflow test dependency
+        run: python3 -m pip install PyYAML==6.0.2
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ needs.lock.outputs.go }}
