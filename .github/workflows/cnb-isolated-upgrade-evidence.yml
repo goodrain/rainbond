@@ -50,7 +50,7 @@ jobs:
           test.write_text("""import {test} from '@playwright/test';import fs from 'node:fs';import path from 'node:path';import {ComponentsApi}from './api/components.api.ts';
           test('synthetic runCheck failure contract without network',async()=>{
             const calls=[];const bean={event_id:'fixture-event',check_uuid:'fixture-check',check_status:'failure',error_infos:[{error_type:'fixture-detection-failure',error_info:'fixture-detail'}],service_info:[]};
-            const api=new Proxy({},{get:(_,method)=>async(...args)=>{calls.push({method:String(method),path:args[0],option_keys:args[1]?Object.keys(args[1]):[]});return{bean,data:{bean},code:200};}});
+            const api=new Proxy({},{get:(_,method)=>async(...args)=>{calls.push({method:String(method),path:args[0],option_keys:args[1]?Object.keys(args[1]):[],selection_fields:Object.fromEntries(['code_version','version_type','git_branch','check_uuid','event_id'].filter(k=>Object.hasOwn(args[1]?.json??{},k)).map(k=>[k,args[1].json[k]]))});return{bean,data:{bean},code:200};}});
             let error;try{await new ComponentsApi(api,'fixture-team','fixture-region').runCheck('fixture-alias',1000);}catch(e){error={name:e.name,fixture_only_message:String(e.message).slice(0,400)};}
             fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'runcheck-fixture-contract.json'),JSON.stringify({calls,error,network_calls:0,fixture_only:true}));
           });""")
