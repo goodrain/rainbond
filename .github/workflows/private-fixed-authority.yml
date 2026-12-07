@@ -1,0 +1,125 @@
+name: Private fixed source native consumers and cleanup
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/private-fixed-authority.yml
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    environment: release-v6
+    timeout-minutes: 30
+    steps:
+    - name: Guard native hosted and isolated repository scope
+      run: 'set -euo pipefail
+
+        test "$GITHUB_REPOSITORY" = goodrain/rainbond
+
+        test "$GITHUB_REF" = refs/heads/codex/cnb-online-test-6d76
+
+        test "$RUNNER_ENVIRONMENT" = github-hosted
+
+        case "${{ matrix.architecture }}:$(uname -m)" in amd64:x86_64|arm64:aarch64) ;; *) exit 1 ;; esac
+
+        '
+    - uses: actions/checkout@v5
+      with:
+        repository: goodrain/roi
+        ref: d5b7ed5962960cf91c20b118b219767ddde98266
+        path: .private-roi
+        token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+        persist-credentials: false
+        show-progress: false
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - name: Restore only public control helpers and SDK plan metadata
+      shell: python3 {0}
+      env:
+        PUBLIC_HELPER_KIT: H4sIAAAAAAAC/+07/VfbuJb/ipqz23VeEyd8lGnpsudQoFNeKbAJnT3vkGzqOErww7HzLBvIMPzve6+uZEuJHZLOTjs/DD2nJNL90tXV/ZJ4rPGHGfdTPmrOQi8S7j9FHNX2a4+9mjcd7e32avvsGr4cJv4NfobhMOzVGvDhKJ7O4ohHKY0nt3ybJs5i3wsvvVQhBJFIAckVNzR97k15+UyH/ysLEj7C2TTJOI51Px5uv94jeILqBr9K/DZ++dI5E1LGXu0mTWdiv9Wa3U7cxAuiYRyNXD+etlAy+V/TZNhH9F94IoI4IvJ3W+5O2919haDJVq/21GD2ykkhm6wdJ9wwiLKHpsR2Uy9xJ78uKmIl2B+qFR5yT3DRGsX3URh7o5athFalZN9Nfc1g6k24WBLiV5GWqfFZ8B+uzpUSfm+1NmEi8OMNtfsslqnksReKH6bllZJ+F2WLGw9WLbKp5v6wpNlKkB+rxlKxvkFnFQFDpHECW1SqtGgsmiIbjoKkyR9SnkRe2Jwl8V2AbHnS3HXb7tYbN112pZtibuYOtnZ2trYrtOzfeElq61kOidYmMi3rl2bX1+t0Lv4VlmpVzjS3kOBOme7K5zfT0E9be2/aG2tomfOyHmgW9CCnvGT6V3ZirZwU8q3ZCWKvkZ0sgf1pshNLsu+mvoVgnguxXnayDP5ny05sCb+3Whei95rafRbrz5qd/ABlGzGeuK/MTmyQP012Uoj1V3byV3byo7OTp1qjlvBoxJMBkZzEtf1aqzWJ94dZEI5YMInihPeiXjTz/FswMjYFpvg9AFUlKXPgM6jLT+azNFaGDiuRgzzy41EQTVo3/GFpDJs3enA8TfXHINafYqE/CWCUf04TwKYpOXDDwymkIS383brbwSNKumjhSeSJRqyEy9IgXAXEo0kQcYJA2Lk3DUGJt2+EG8Qtbwbu0b8BiGQuwRGkhTC5xMFEuApaj9dR+nEW+VKdTh3sEWCD6A5sL07mbP+AhTxyYuEeJhNRZwcH7DV7+ZKpgeutPg71as1mjkPsgjErqEiivVQhsQPmzWaw2c51n7T4qMm1+3Ak9Jft/b7ruihh+qRIWrK8OGC7mvTMiwLf6dUyAaaxz8iUmv4N92/Z0cfDzhU7On8/OD7pHnVOL68uOoPOydnJYfeEXXy5uvxy1asVbOReNBhPErl6uXfuGfxyikXXlTwIBGJEQWgLAuMFwTsvzLhAYlNvdk0r7gcReI2x5/PHJ2wbggsIUu6nWaJDM59BlPNSeVbw4EzCeOiFOFlJRXA/S4J0vhIIfEx8fxpJWH4qI6p2A09PDXK3z3BJ7tCa5QF+uw0neNvdapOQs9wxteLxGCI0b9JWSF8Hfi3MRErIlfRVRm84itwgpAeZeCm/9+an0SThQpxeinJRonjExYc4+ZnApd+yOFUKEOXeM+UibSIhIinBwNOfXpaz1JGgbF7pVgl1dOPF4veK9AQ/aF+kYT76RdpZbrm5T3Gv4o4EIQBHGfidAi/gOpQ+XMzQ6sQjRhFpisq7N5E3rhQnBLhhmh2OmmIOuzrFqVNxStunLMokf8zHXhamR97MGwZhkAZcbHSOxkFoLI+8oUsr02uyVbER9TKHJTiPFs7tMI7DxyeavvMSdu+FtwwdqGPsWJ3m5dwBzSbePTMhNAtgch+Az6HtQGYA6TrpfMYNGB+2peLE7GsYUFCcsFs+bzBwJVMiFUGgJMqPBZxcLACS65ZZda9mA5A+cAb88S3SQpquQ/zr73AQwoCEQN1izrBIgfR3LWEgTEiDsCGezK/WF1SdgyzrxeiTpY3rFUoYrKGClRzUB/ULSeIJbLAUjnhBVRpkQRU09kJlBe5HT3Sz8Th4cAixV3Mp5NZNKfw4glhbaCXnP+KQnHBp5zrSu+f8/h+Hn88ukr93L86PCcDR/GCywzFSOShivcF222/38pXhAgy2aLfx8J8QbipsqgBVh03J4xJb5yVhG5pTpwwMKojdk4sPtq6HCfduS9RccTrpn31GlzDl/i3IYW8bLpNKRqYTjWI/yXLzrZQnvdhJwsrzFPreIKS6xQRTQrdLu6DgFIBKV9QYqqZdcND5igch3wvBkh74iFxl7sNYFCvxVXaS89QQDTbAFWAC6372Esh5Q0fapAKX6Q8UewhECbHbzabwy9EUFODIS73csZrkTgEsSp3qXABYTL3BXRGrt9DWb4NopCoaub4mprFUvpt5YiMHGCDAQIxuBzpdKAoTLetgCjobQwgSA53d7zNI6N0TzOT5VUy74OhVX+/36w3t32SwpU8yEBNzxnLVVhjiohE+WdAHmJr8D6Rc/AOoPc8PdyBPIZW299ptcJYbUE445ICRkTuW2rAfZ5F0RG0ZGNfxT5t6J9s3GUdqDc+h1AOCSM/1JZoq67zuD+cp1z5Ku5HNFBTfy1zazpyIUsGevl9rU1RVylmACUzBAmnhIToo4DEigLH0XcdiUF8KCBBjMKbnypZy5ZSBng6cMp6Xa6tuhg6AXic0iBn31cEHJiAxDkiBn+dBCJZKOsOR0WwwJVDRX3JCHtd5qtDP8wDLkZNLPVDJwG+/WViXWRhexlDSzJG1zBjOuawjyrw+1PFaKDaFkoFlEPE97SahzIVfmI0qnl40YpIamykW5TFjHb9Oyofj9erVku7LVXgMpVo8ny4pECxpFkL1YShQD62zX6CLeIS4GmmDvSb78bAZIA8LULpGneqxSgM3rNsvbNsgZm1WPi7rjTWksq0qR19tWuXGtYS8roUVNhbPeOJBKCpMzDKwNWxrIWtd176WLKwi9dSFCbn7/2Rb24v9jjxZoNwhEGwaCAH6Y2gysJNTxh+g1IdVCrPJ8c0R//l4bfDbJ8kb1NocSDUMZrBPA9LlIOJ3NvI6wXqDim7NIL27WxqDymrQaepeglrSMALt97LXw7e8l73d233NPoJKWC/b4zvb8P9Pox34/43fxs/8NcC0t7xe9mbs/ySXAdRqjZqAitvHatt4QuZHAeVOvhd5qutbJFR5Ma77KzmJJpyIcTAhBNUxLhQbjSFtovb8wA89IawUSxE1E7le7a7twr+mulQgungjsAC1cFeAUCVpIa0XRoLxfOBHw29u8A6zcdGaxWwi787+oa1f7Gy1MKGiFhcNJnzCH2b5NzD1YMorG8STIL3JhnRboxTeWtpO1f3iCfWF5Za27ra8cHbjbWnS30BJKVXkTV/sMLBhFo1C3oGqLhkxEDiDxE4af1fuoOrBMfwBm8dfX1Fn+8tb/BWxTqNZln6GZJzpH1JCjhUgwABddwKOZDCVfSyJegXR/CIK5zkmw06LwRDD/SAGCIXwAXybF6qWVRnCWAIMcvOVWIdGo7VUQrsTK3EulSe98iblq9KudpB6E4XTjbyZuIlTVqUJOAIDoYAUzjEXfhKACSd6VSU4oxxoYWWfVXXU/XhYzVGXUHkF9VV6ImUNuSs5kma30iDWMYdP4LUYq1QBOTUJ2fl0sm0a2wKk7XUIQ5m7xlrEWPJoEuvo/JStkEi6Xgl4/qHbJW95hM5y0bZKvCltwrz732es0oaVV9ZKl/cuEETBwCIHDU/JQ4GJUbFUZ5Co6dPrXtIHGbrjRF/XjJnEljmPem2H3TljkC65dWCjIhNDXYNhRDtBYmO8PolENkNvCxlF9/gTs09D3SpLyVoAcMFsZHpR9K9kcnHO73XHSrpso1+FS63XDST3OBDykuJLdBvF99GHgIcj4Zihv6QjpaUpDeTmemHWzBA0nmsbOOBvyRJGT0tblrpcIwIDJjF+QRHC/QwJJpZZmIB8/d+763bzbf/Vtdtf/PCqL8Moffu3r3XIylL/RjU2clmM01L/VlY6rFczsQ9Y3dIGnqMDu+tbaVOUU8dJMAkgn2Gdi9PCYhhpjCX5hbRxD0d3RbjZL3UAdNUF0qMJ4R7OZuFc3S4oQ9FTn7IhTyKOJqe39oCVKbICSS7UWrcJqHVUStvWn4mmPIsLTsY9ibxhCPoxMBd8TxWmCbMhmWM4c0PYfFf6qzJkOYEomIPOf6VtyL0QnN5DNe4omnUT2O1yGWmlU5MzOvDkNUcOqgjlTQhR3AqbT3CspyXKjz5VlwNVJ16Na3G0P4UaDUBNt2xdh4+XLsF/Kr8EB2cu/ySE/G9RauTzy67CgHtdAqcDtV6YVbgBInpRq67Z7a/uaI69IFzuqlW3iqV/tjracoT9F9t7/XpnD93CM01YFEFLt9dfkMRyFUt+QQYLNgrGYywT67bMqOhcFTqMmnfFtujrK6OIMjp40eoSpN5NR3GW1tWCHRSiooFZTtxu8JZb1265dUmlFpbzuCgtVVfvZU5vKGIj8SrtS9c+7t/jwFazupSmWsKlmqr+LXrHrCKhWsQsTBZa7nJPipYyCfyS8DZaqvJc+WrzIIOPPSiXMboFv8+QaGtU9HJyzt8gtd2BuDDDKllGlshXI3jnGYBy+Ogdw7KJpTccs6bQk3dLAHPHqYeqA20gmMy78jC8dBtRYqo75aZK+/dHGamtAwwdIURra1EkgOzeWanH0fl7pp2TIGGC9Rf8Ahf8WAjxYaakIMcAguJxUI+QaKVNqLvY8Wnn5OjqovMPdtE5/fn0/PCs7C3Sb0wrjr3/cn58djLI8XIBgdHJQ5A620t9rly3HS7iLPG5MB4sGa+qylVtKbqk1WUZWlGENrTSRxw7njzyA3DYqHUwJX1zVaHvItiWng72t8Wsr1HmHepUCuWRujI3g/USurtcaNtZgxWTbjmfybOTm5F+BiRtqVAFvqh4x9SF7ojf6dXDeQMUrZ8UTuIsiCI4g0M6k3QGsX1rZr+wktzjHoGQkVaLqx7YYJvFvaAS5PJ2chwkdapPdFlSdHxWLS8QMd4t6OsUok0OJO+KpzfgGkjn/yGY21rmYFgNXR7cxMK4iNSif4RR80ISodxDVaWqzbE6NMVNXYnoUqySMz+KQetRnDJVy7KpqkBYDPpOGL6esipb8U47Rob96DnJJatnqKjCwA/ScG5fwpvJ5ELmuHgIRwGGGPUHw6rCt4xWkVnA+xAnMoW20OEEUJPR/fnisHP0sb6CcQUBo8+weHSc9boIshTUo7Y8qywtUYIpJ0BvG3XlJ+RRUIdH7al24RU9CFXA5uE7r05k+D5/r862vf5nKwazWFC2TFlpnBT2fN0HN6qKFKhSTN+HBQpKTE+79XVGQz/ufnrS/OSy7grx1XJ0ReJortftfiGCfnpamYfYqyhJRDSbX6SxaGZSR39TIlWE4lLSK87BKIClpw56sNzeHN3gMttX6OfMlPMCtCnRnt0suhoyt2zEoVKQnhO8Zgy7L2nYhQ3k83k3adBQWWUQu0fxbO4AaEPir2okLfNVEyWVEBDEUsoBKvV6o9xZqGwIdqHUP8RxUTfnQeFwKF3LRgaNMXhJ03ZiT8z0nwN0v3zu6mR+XSa0BcjK2gLfi9RFsbzBwV3o0hiqiJ4srXxviadRUXER08kfq4xlh1DusHrg0gWvnZ47GvyKP6ROXV8iNti2XdASvgyf2+jbyltp115zjK2zx73dp8WuGVGAo1pfHbKCSGblOuarmhuygmS++MgLX+bQhkvSW31dtEAuYBkCZQcIXqwqnzwVaCdyUl6aS2zcQqSOHb3iRdBlwvFFkASRT4Jc5eo1zBHduAv1aOhrr/dVdQV5dI1j/dWLzyLhjTGPYqOMHrfzBUXQ3drCA7uCuvmE1M+ShNMbKDRZ613ODK/Ci6d9pk0U1g4HNPTEDekG19uynz8p+oai5flQ48SkeFsTjWPzYJ1BGpVqWPMFTvljx0XXaj85QeIupntO/SXQxk/d+RQysFsk1S4hZKkdAXV+p0IqLsl4x2A/m1xcS3d5KRsHnxfGGsAmO3ySQbrlPHNalo0Da1TM7DyIY5KEvRTFkNKIfA0qEP3OJajc5EV+Itv9NaRXCs8XMQ3EFP3GPvt3mRYYx/appKDTDgyIOqsCUknWov2Hzljynupys0Ze7McBfSiqVvouwRf/rHuxAmgBuL5RMIg+C+bq9uaT9UxxTYeibw2WbJt5QwFbvVLJaza6dDysanGtGxVX9La+vbNVwgev1CnPk9VUfiOvGMlpfXMDyb0Cy2/fFWECU8umVwd046Ju7i8+IQ+noEZwZRRhaDnIKCDjZh11DEUz2l2zV3ulAPQ1+qterYkax3BjcJ0l8Sjz6W+kkNGLEub/P9diywLn269FLb0/fGFoDL4qWPvtAo7nVdRFl2ot+dfN9NKtrDDeqPIijyn9Dt52q/JKHU4m32QwLadZYZX70fLzsYZH2OzAWC5XqcB847BivXmnZqFBQ/cIgo2TeGr5jGEQ4Xsgu7pcVZSvpwOg16jsOTXK9pXqeVkZ6IZcXiqxqoYjdu3eMd0Y3KozfGv19H/BUdXBpUwAAA==
+        PUBLIC_HELPER_KIT_SHA256: 8fa2aa0fe6ca5b5925c744c5419140cb0e2e1330d36679e6355f311ee279d798
+      run: "import os,base64,gzip,hashlib,json\nfrom pathlib import Path\nraw=gzip.decompress(base64.b64decode(os.environ['PUBLIC_HELPER_KIT']))\nassert hashlib.sha256(raw).hexdigest()==os.environ['PUBLIC_HELPER_KIT_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'roi-native-control';root.mkdir(mode=0o700)\nfor name,body in json.loads(raw).items():\n assert name in {'verify_cnb.go','render_chart.go','selection.json','expected-plans.json'}\n (root/name).write_text(body)\nwith open(os.environ['GITHUB_ENV'],'a')as f:f.write('ROI_NATIVE_CONTROL='+str(root)+'\\n')\n"
+    - name: Build actual native ROI and verify unchanged seven SDK plan entries
+      shell: python3 {0}
+      env:
+        ARCHITECTURE: ${{ matrix.architecture }}
+      run: "import os,subprocess,json,hashlib,platform\nfrom pathlib import Path\nroot=Path(os.environ['GITHUB_WORKSPACE']);source=root/'.private-roi';control=Path(os.environ['ROI_NATIVE_CONTROL']);evidence=root/'roi-native-evidence';evidence.mkdir(mode=0o700)\narch=os.environ['ARCHITECTURE'];assert platform.system()=='Linux'and {'x86_64':'amd64','aarch64':'arm64'}[platform.machine()]==arch\nrun=lambda args,**kwargs:subprocess.check_output(args,cwd=source,**kwargs)\ncommit=run(['git','rev-parse','HEAD']).decode().strip();tree=run(['git','rev-parse','HEAD^{tree}']).decode().strip()\nassert commit=='d5b7ed5962960cf91c20b118b219767ddde98266'and tree=='4ef6248033f2026ddc6a4d2fde72973c82de49f5'and not run(['git','status','--porcelain']).strip()\nsha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()\nassert sha(source/'pkg/packages/cnb_release.go')=='db30f60138528fe5da7e245900cd38f83d894ab5d0af46f30e6bf29bb7e307ee'\nassert sha(source/'pkg/packages/cnb_release_download.go')=='268db089147751c5b91044c3eaafff65753b31e16d4dc3657c8323cae64efaa4'\nidentities={}\nprivate_log=control/'private-build.log'\nbuild_env=dict(os.environ,CGO_ENABLED='0',GOTOOLCHAIN='local',GOCACHE=str(control/'private-go-cache'),GOMODCACHE=str(control/'private-module-cache'))\nfor name,target in [('roi','.'),('verify-cnb',str(control/'verify_cnb.go')),('render-check',str(control/'render_chart.go'))]:\n binary=control/name\n with private_log.open('ab')as output:\n  result=subprocess.run(['go','build','-mod=readonly','-o',str(binary),target],cwd=source,env=build_env,stdout=output,stderr=subprocess.STDOUT,timeout=1200)\n if result.returncode:raise SystemExit('private native build failed; source-bearing output was kept private and will be deleted')\n head=binary.read_bytes()[:20];assert head[:6]==b'\\x7fELF\\x02\\x01'and int.from_bytes(head[18:20],'little')=={'amd64':62,'arm64':183}[arch];identities[name]=sha(binary)\nsubprocess.run([str(control/'roi'),'--help'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=30)\nselection=control/'selection.json';body=subprocess.check_output([str(control/'verify-cnb'),'--sdk-plan',arch,'--selection-config',str(selection),'--selection-sha256',sha(selection)],timeout=60,stderr=subprocess.DEVNULL)\nassert not run(['git','status','--porcelain']).strip()\nactual=json.loads(body);expected=json.loads((control/'expected-plans.json').read_text())[arch];assert len(actual)==7 and actual==expected\n(evidence/'actual-sdk-plan.json').write_bytes(body)\nproof={'kind':'private-roi-native-authority-preflight','architecture':arch,'repository':'goodrain/roi','actual_checkout_commit':commit,'actual_checkout_tree':tree,'checkout_unmodified':True,'historical_input_commit':'9fd43799581f5cc4ffaf9a6b212d5e4599f2c89b','same_as_historical_source':False,'actual_native_binary_sha256':identities,'sdk_plan_exact_historical_equal':True,'sdk_plan_count':7,'sdk_plan_sha256':hashlib.sha256(body).hexdigest(),'actual_roi_help_executed':True,'full_offline_folder_validated':False,'sdk_downloaded':False,'private_source_exported':False,'private_build_output_exported':False,'compiler':'go1.27.4'}\n(evidence/'identity.json').write_text(json.dumps(proof,indent=2)+'\\n');print(json.dumps(proof))\n"
+    - name: Delete private ROI source binaries and build caches before artifact export
+      if: always()
+      shell: python3 {0}
+      run: "import json,os,shutil\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'and os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\nworkspace=Path(os.environ['GITHUB_WORKSPACE']);temp=Path(os.environ['RUNNER_TEMP'])\npaths=[workspace/'.private-roi',temp/'roi-native-control']\nfor p in paths:\n if p.is_symlink():p.unlink()\n elif p.exists():shutil.rmtree(p)\nassert all(not p.exists()and not p.is_symlink()for p in paths)\nevidence=workspace/'roi-native-evidence';evidence.mkdir(exist_ok=True)\n(evidence/'cleanup.json').write_text(json.dumps({'private_source_deleted':True,'private_native_binaries_deleted':True,'private_compilation_cache_deleted':True,'private_build_log_deleted':True})+'\\n')\n"
+    - name: Export only compact identity and public package plan
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: roi-native-preflight-${{ matrix.architecture }}-${{ github.run_id }}
+        path: roi-native-evidence/*.json
+        if-no-files-found: warn
+        retention-days: 7
+  e2e-fixed-helpers:
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 10
+    steps:
+    - name: Guard native hosted and isolated repository scope
+      run: 'set -euo pipefail
+
+        test "$GITHUB_REPOSITORY" = goodrain/rainbond
+
+        test "$GITHUB_REF" = refs/heads/codex/cnb-online-test-6d76
+
+        test "$RUNNER_ENVIRONMENT" = github-hosted
+
+        case "amd64:$(uname -m)" in amd64:x86_64|arm64:aarch64) ;; *) exit 1 ;; esac
+
+        '
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond
+        ref: 9694980474df4459d59bd8b07bd9d219284e0096
+        path: public-control
+        persist-credentials: false
+    - name: Prepare only five exact existing private E2E helper files
+      env:
+        CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+      run: python3 -B public-control/hack/upgrade-validation/harness/prepare_private.py prepare
+    - name: Verify the actual private consumer link and compact fixed identities
+      shell: python3 {0}
+      run: "import hashlib,json,os\nfrom pathlib import Path\nroot=Path('public-control/hack/upgrade-validation');pins=json.loads((root/'private-helper-pins.json').read_bytes());link=root/'harness/api';actual=link.resolve();temp=Path(os.environ['RUNNER_TEMP']).resolve()\nassert link.is_symlink()and actual.is_relative_to(temp)and pins['commit']=='64a5ed668df78fc027fe71fc5e0d21c2bf9baf46'\nobserved={}\nfor name,expected in pins['files'].items():\n p=actual/name;assert p.is_file()and not p.is_symlink();digest=hashlib.sha256(p.read_bytes()).hexdigest();assert digest==expected;observed[name]=digest\nout=Path('e2e-private-evidence');out.mkdir();(out/'identity.json').write_text(json.dumps({'repository':pins['repository'],'actual_fixed_commit':pins['commit'],'five_original_helper_hashes':observed,'consumer_link_resolves_only_to_RUNNER_TEMP':True,'private_source_exported':False,'real_E2E_or_customer_environment_accessed':False},indent=2)+'\\n')\n"
+    - name: Always remove private E2E checkout helper files and public consumer link
+      if: always()
+      run: python3 -B public-control/hack/upgrade-validation/harness/prepare_private.py cleanup
+    - name: Require actual deletion before exporting compact evidence
+      if: always()
+      shell: python3 {0}
+      run: 'import json,os
+
+        from pathlib import Path
+
+        run=os.environ[''GITHUB_RUN_ID'']+''-''+os.environ[''GITHUB_RUN_ATTEMPT''];destination=Path(os.environ[''RUNNER_TEMP''])/(''cnb-upgrade-private-''+run);link=Path(''public-control/hack/upgrade-validation/harness/api'');assert not destination.exists()and not link.exists()and not link.is_symlink()
+
+        out=Path(''e2e-private-evidence'');out.mkdir(exist_ok=True);(out/''cleanup.json'').write_text(json.dumps({''private_checkout_deleted'':True,''five_private_helper_files_deleted'':True,''public_consumer_symlink_removed'':True})+''\n'')
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: private-e2e-fixed-helper-identity-${{ github.run_id }}
+        path: e2e-private-evidence/*.json
+        if-no-files-found: warn
+        retention-days: 5
+concurrency:
+  group: private-fixed-authority
+  cancel-in-progress: false
