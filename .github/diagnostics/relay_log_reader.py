@@ -8,10 +8,10 @@ import urllib.parse
 import urllib.request
 
 REPOSITORY = 'goodrain/rainbond'
-RUN = 47848869733
-ATTEMPT = 1
-JOB = 146732593289
-SOURCE = 'b603c4a41eae7749922a317e55fdf68abe3db1ee'
+RUN = 47873047527
+ATTEMPT = 2
+JOB = 146862119463
+SOURCE = 'b6c3c591ead5eba733d028204d116c3c2ac23547'
 WORKFLOW = '.github/workflows/cnb-new124-continuation.yml'
 BRANCH = 'refs/heads/codex/relay-log-c-20261207'
 MAX_API = 1024 * 1024

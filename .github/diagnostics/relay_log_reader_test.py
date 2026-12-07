@@ -15,17 +15,17 @@ class Response(io.BytesIO):
 
 class ReaderBoundaryTests(unittest.TestCase):
     def identities(self):
-        return ({'id': reader.RUN, 'run_attempt': 1, 'head_sha': reader.SOURCE, 'path': reader.WORKFLOW,
+        return ({'id': reader.RUN, 'run_attempt': reader.ATTEMPT, 'head_sha': reader.SOURCE, 'path': reader.WORKFLOW,
             'repository': {'full_name': reader.REPOSITORY}, 'head_repository': {'full_name': reader.REPOSITORY},
             'status': 'completed', 'conclusion': 'failure'},
-            {'id': reader.JOB, 'run_id': reader.RUN, 'run_attempt': 1, 'head_sha': reader.SOURCE,
+            {'id': reader.JOB, 'run_id': reader.RUN, 'run_attempt': reader.ATTEMPT, 'head_sha': reader.SOURCE,
              'name': 'dependencies-amd64', 'status': 'completed', 'conclusion': 'failure'})
 
     def test_other_run_attempt_source_job_and_repository_rejected(self):
         run, job = self.identities()
         reader.verify_identity(run, job)
-        for obj, key, changed in ((run, 'id', 1), (run, 'run_attempt', 2), (run, 'head_sha', 'wrong'),
-                (run, 'repository', {'full_name': 'other/repo'}), (job, 'id', 1), (job, 'run_attempt', 2),
+        for obj, key, changed in ((run, 'id', 1), (run, 'run_attempt', 99), (run, 'head_sha', 'wrong'),
+                (run, 'repository', {'full_name': 'other/repo'}), (job, 'id', 1), (job, 'run_attempt', 99),
                 (job, 'head_sha', 'wrong'), (job, 'name', 'other')):
             before = copy.deepcopy(obj[key]); obj[key] = changed
             with self.subTest(key=key), self.assertRaises(reader.ReaderFailure):
