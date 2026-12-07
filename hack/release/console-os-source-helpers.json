@@ -22,5 +22,22 @@
     "build/util-linux-security/upstream-signing-key.asc": "04538d71df1c7887fe82659baf38120509960060bf3831d93f0bd671bc4a8fda",
     "build/util-linux-security/util-linux2416-openat2-include-fix.patch": "eeadb20d0e97bfd2b06c24c1d1a50becaf162115dfc26ff0f8507d98b14a5d59",
     "build/util-linux-security/verify_source.py": "cabe03f3e690a440c61f34ea8c1c28b5bc33ba7cca271325d0f7a64f273fbbef"
+  },
+  "acl": {
+    "build/acl-security/acl-upstream-signing-key.asc": "07c44a23e3c501d79b94609f99175a7c797ad8e42b4e6bcb56aff4e74f185e9e",
+    "build/acl-security/acl240-existing-procfd-compat.patch.b64": "0dda30080965423c394f22700508c0b268c84887ab3425a71743f3ec5a339c67",
+    "build/acl-security/acl240-normal-fd-fchmod-compat.patch.b64": "91c30b126e2f93f70190329809805f7a4939ba8d86e782dc50c6961eb4ae3b92",
+    "build/acl-security/build-only.sh": "e6f3ef22ea1408613deb1ca5af8ef8bbb6cfdb68b2c5ad8787400b130c47ba77",
+    "build/acl-security/check_normal.py": "8851687ef3c9d79346f927c340b35e6c3b45deacb319958baebb97ef94911951",
+    "build/acl-security/coreutils-cp-prerequisites.mk": "9adc74413f95cab345a91837dd10abf132ec9e50be4224641cc4a705011611b7",
+    "build/acl-security/coreutils97-cp-pinned-acl.patch.b64": "cd71ccd0d5f903e2f7af2c2b0a282f71954acabb125edcfd723ad81884cdaaa9",
+    "build/acl-security/elf_identity.py": "406ceb136148ff14175a8099c7061fbe6e9ff08e058d32af3276adf6b3a14f1d",
+    "build/acl-security/fetch-inputs.py": "13a7636fa221968556117f611ac19b3161e48e8bee514e92ab2b8d85193ad4e6",
+    "build/acl-security/install_fixed.py": "f19e82a50cabcae126a17f7fdc1e7ca694e67de469deb94f64c2a4f21e461a86",
+    "build/acl-security/prepare_source.py": "14be8d07d4538d5367c811f047b1b438f92c3f29d82ef5c1fd057fae53a5a2dd",
+    "build/acl-security/record-build.py": "71124f310e545e60a57dde68cf31e4b78865f8336823320deafbc137c539a0d6",
+    "build/acl-security/runtime-policy.json": "7ab7eaa9775fe64b822c50c2ac78c526cb799b6fcb57bf05c5f626e228b1ccf3",
+    "build/acl-security/source-lock.json": "c6d39aca69e3d1cdbd6f90f634c3077655685febd1466cb8004619753488b72f",
+    "build/acl-security/tar135-acl-pinned-fd-conditional.patch.b64": "3e01cca9e90dd5e65bb99065d868f2461cbd085da06bad08636db24af1c348d4"
   }
 }

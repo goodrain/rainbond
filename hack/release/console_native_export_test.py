@@ -14,14 +14,14 @@ import platform_scan_evidence as e
 
 class NativeExportTests(unittest.TestCase):
     def fixture(self, directory):
-        base=Path(directory);root=base/'source';root.mkdir();control=base/'control';control.mkdir()
+        base=Path(directory).resolve();root=base/'source';root.mkdir();control=base/'control';control.mkdir()
         helpers={}
-        for family in ('sqlite','util','ncurses','curl'):
+        for family in ('sqlite','util','ncurses','curl','acl'):
             relative='build/'+family+'/build.sh';path=root/relative;path.parent.mkdir(parents=True);path.write_text('reviewed '+family)
             helpers[family]={relative:export.digest(path)}
         (control/'console-os-source-helpers.json').write_text(json.dumps(helpers))
         recipe=root/'Dockerfile';recipe.write_text('ARG PYTHON_BASE=python@sha256:'+ 'a'*64+'\n'+
-            '\n'.join('FROM ${PYTHON_BASE} AS '+name for name in ('sqlite-build','util-linux-build','ncurses-build'))+'\nFROM scratch\n')
+            '\n'.join('FROM ${PYTHON_BASE} AS '+name for name in ('sqlite-build','util-linux-build','ncurses-build','acl-build'))+'\nFROM scratch\n')
         meta={'component':'console','architecture':'arm64','version':'v6.13.0-release','labels':{'fixture':'exact'},
               'dockerfile':str(recipe),'actual_dockerfile_sha256':export.digest(recipe)}
         env={'VERSION':meta['version'],'IMAGE_VERSION':meta['version']+'-arm64','RELEASE_DESC':'fixture',
@@ -71,7 +71,7 @@ class NativeExportTests(unittest.TestCase):
     def test_bind_real_file_hashes_and_attach_without_relabelling_the_native_metadata(self):
         with tempfile.TemporaryDirectory()as directory:
             root=Path(directory);work=root/'console-native-security-arm64';captures=work/'captures';captures.mkdir(parents=True)
-            names=['sqlite-build.json','util-build.json','ncurses-build.json','final-runtime.json','static-scope.json']
+            names=['sqlite-build.json','util-build.json','ncurses-build.json','acl-build.json','final-runtime.json','static-scope.json']
             for name in names:export.write(captures/name,{'synthetic_fixture':name})
             descriptor={'producer':{'repository':'goodrain/rainbond','run_id':500,'attempt':2,'source_sha':'a'*40,'workflow_path':'.github/workflows/release.yml'},
                         'job_id':700,'subject':{'architecture':'arm64'},'source_tree':'b'*40,'original_dockerfile_sha256':'c'*64,
@@ -108,6 +108,7 @@ class NativeExportTests(unittest.TestCase):
     def test_build_command_really_writes_every_declared_capture_without_shipping_bake_arguments(self):
         import console_native_runtime
         import console_curl_evidence
+        import console_acl_evidence
         with tempfile.TemporaryDirectory()as directory:
             base,root,control,meta,env=self.fixture(directory);meta.update(source_commit='f'*40,original_dockerfile_sha256='c'*64)
             metadata=base/'metadata.json';export.write(metadata,meta);work=base/'console-native-security-arm64'
@@ -120,7 +121,7 @@ class NativeExportTests(unittest.TestCase):
                 if args[:3]==['docker','buildx','bake']:
                     plan=json.loads((work/'bake.json').read_bytes());self.assertEqual(plan['target']['image']['args']['RAINBOND_ERROR_REPORTING_DSN'],'$EXISTING_BUILD_ARGUMENT')
                     export.write(work/'buildkit.json',{'image':{'containerimage.digest':'sha256:'+'a'*64,'containerimage.config.digest':'sha256:'+'b'*64}})
-                    for name in ('sqlite/lib/libsqlite3.so.fixture','sqlite/bin/sqlite3','util/libmount.so.1.1.0','util/nsenter','util/unshare','ncurses/infocmp'):
+                    for name in ('sqlite/lib/libsqlite3.so.fixture','sqlite/bin/sqlite3','util/libmount.so.1.1.0','util/nsenter','util/unshare','ncurses/infocmp','acl/libacl/libacl.so.1.2.2400','acl/tar','acl/cp'):
                         path=work/'exports'/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(binary)
                     export.write(work/'exports/sqlite/identity/source-identity.json',{'build':{'library_filename':'libsqlite3.so.fixture','shared_library_sha256':checksum,'cli_sha256':checksum}})
                     export.write(work/'exports/util/build-record.json',{'artifacts':{name:{'sha256':checksum}for name in('libmount.so.1.1.0','nsenter','unshare')}})
@@ -131,9 +132,10 @@ class NativeExportTests(unittest.TestCase):
                 self.assertEqual(args[:2],['docker','pull']);return b''
             with patch.object(export,'HERE',control),patch.object(export,'original_job',return_value=(identity,700)),\
                  patch.object(export,'command',side_effect=run),patch.object(export,'util_source_files',return_value={'synthetic-source-file':'f'*64}),patch.object(console_native_runtime,'collect',return_value=({'synthetic_runtime_fixture':True},{'synthetic_scope_fixture':True})),\
+                 patch.object(console_acl_evidence,'build_capture',return_value={'record':{'fixture':'original-acl-capture'},'record_sha256':'a'*64}),\
                  patch.object(console_curl_evidence,'capture',return_value=({'synthetic_curl_fixture':True},[{'path':'usr/bin/curl','sha256':checksum,'size':len(binary),'ELF_class':2,'ELF_machine':183}])):
                 export.build(root,metadata,work,env)
-            self.assertEqual({p.name for p in(work/'captures').iterdir()}, {'sqlite-build.json','util-build.json','ncurses-build.json','curl-build.json','final-runtime.json','static-scope.json'})
+            self.assertEqual({p.name for p in(work/'captures').iterdir()}, {'sqlite-build.json','util-build.json','ncurses-build.json','curl-build.json','acl-build.json','final-runtime.json','static-scope.json'})
             self.assertFalse((work/'bake.json').exists())
             self.assertIn('digest=sha256:'+'a'*64,(base/'output').read_text())
             self.assertNotIn('$EXISTING_BUILD_ARGUMENT',''.join(p.read_text()for p in(work/'captures').iterdir()))

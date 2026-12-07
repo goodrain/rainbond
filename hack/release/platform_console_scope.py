@@ -126,7 +126,7 @@ def payload_members(path):
    return
   opener=gzip.GzipFile if data.startswith(b'\x1f\x8b')else bz2.BZ2File if data.startswith(b'BZh')else lzma.LZMAFile if data.startswith(b'\xfd7zXZ\x00')else None
   if opener:
-   with opener(io.BytesIO(data),'rb')as stream:plain=stream.read(budget-total+1)
+   with (gzip.GzipFile(fileobj=io.BytesIO(data),mode='rb')if opener is gzip.GzipFile else opener(io.BytesIO(data),'rb'))as stream:plain=stream.read(budget-total+1)
    if len(plain)>budget-total:raise ValueError('compressed expansion budget')
    if len(plain)>=262 and plain[257:262]==b'ustar':inspect(plain,name+'!uncompressed',depth+1)
    else:add('uncompressed',len(plain),'decompressed-file',io.BytesIO(plain).read)

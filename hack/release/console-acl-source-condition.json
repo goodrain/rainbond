@@ -1,0 +1,470 @@
+{
+  "schema": 1,
+  "CVE": "CVE-2026-54369",
+  "policy": {
+    "schema": 1,
+    "source_lock_sha256": "c6d39aca69e3d1cdbd6f90f634c3077655685febd1466cb8004619753488b72f",
+    "prepared_source_files_sha256": "8e4b0282ccca0e888c56b595c78e804db79c27007b63e18f3dc579dda3c7de8c",
+    "prepared_source_file_count": 5082,
+    "base_Console_Docker_before_sha256": "89c3c62545d46b8069478853effe211e8dbc5173e8113c1ce6f852bfae4e564e",
+    "packages": {
+      "coreutils": {
+        "version": "9.7-3",
+        "source": "coreutils",
+        "source_version": "9.7-3"
+      },
+      "sed": {
+        "version": "4.9-2+deb13u1",
+        "source": "sed",
+        "source_version": "4.9-2+deb13u1"
+      },
+      "passwd": {
+        "version": "1:4.17.4-2+deb13u1",
+        "source": "shadow",
+        "source_version": "1:4.17.4-2+deb13u1"
+      },
+      "tar": {
+        "version": "1.35+dfsg-3.1",
+        "source": "tar",
+        "source_version": "1.35+dfsg-3.1"
+      },
+      "libacl1": {
+        "version": "2.3.2-2+b1",
+        "source": "acl",
+        "source_version": "2.3.2-2"
+      }
+    },
+    "architectures": {
+      "amd64": {
+        "machine": 62,
+        "reference_config_digest": "sha256:9d7e0f964ba1348eed5805424131844dd261277ec623f70cf9adbebcf3e08cac",
+        "files": {
+          "/usr/bin/cp": {
+            "sha256": "5a3a8808bab81a67c6ac578670f5608595f1569948d4dc7d7d604c1d08d596d9",
+            "size": 149960,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "coreutils"
+          },
+          "/usr/bin/install": {
+            "sha256": "daa4c9bda9ae0ebc3c778b7778c2634d85674690673facea20f6984b976f4e91",
+            "size": 154096,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "coreutils"
+          },
+          "/usr/bin/mv": {
+            "sha256": "7db4661c6397fe5fd5ba6837692aa5adb7dce1efc656369d7b08dfd6ece525a0",
+            "size": 149960,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "coreutils"
+          },
+          "/usr/bin/sed": {
+            "sha256": "69ff7292c0d081bdf5866bc84dde96d5a14f4a7deafeb9483739be68c48ac2b3",
+            "size": 130520,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "sed"
+          },
+          "/usr/bin/tar": {
+            "sha256": "38adf50825f773d353d6bda1a7cd70c22f8877823e44821c1d2bd0a52ddc3871",
+            "size": 458280,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "tar"
+          },
+          "/usr/lib/x86_64-linux-gnu/libacl.so.1.1.2302": {
+            "sha256": "3c03774961231d8485a4dba36ec359a95939a84719799c58cd26173e44bbde90",
+            "size": 38832,
+            "mode": 420,
+            "uid": 0,
+            "gid": 0,
+            "package": "libacl1"
+          },
+          "/usr/sbin/useradd": {
+            "sha256": "a86054045a607a425af1759435b318715a9b2ade680e130e8417720826af8b2f",
+            "size": 159640,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "passwd"
+          },
+          "/usr/sbin/usermod": {
+            "sha256": "a495f672e1c5194066f90d2eea70e2974312d8f273adbfe0ef0abf8c21b81d15",
+            "size": 147192,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "passwd"
+          }
+        },
+        "library_path": "/usr/lib/x86_64-linux-gnu/libacl.so.1.1.2302",
+        "consumer_paths": [
+          "/usr/bin/cp",
+          "/usr/bin/install",
+          "/usr/bin/mv",
+          "/usr/bin/sed",
+          "/usr/bin/tar",
+          "/usr/sbin/useradd",
+          "/usr/sbin/usermod"
+        ],
+        "replacement_paths": {
+          "libacl": "/usr/lib/x86_64-linux-gnu/libacl.so.1.1.2302",
+          "tar": "/usr/bin/tar",
+          "cp": "/usr/bin/cp"
+        },
+        "expected_reference_aliases": {
+          "/bin/cp": "/usr/bin/cp",
+          "/bin/install": "/usr/bin/install",
+          "/bin/mv": "/usr/bin/mv",
+          "/bin/sed": "/usr/bin/sed",
+          "/bin/tar": "/usr/bin/tar",
+          "/lib/x86_64-linux-gnu/libacl.so.1.1.2302": "/usr/lib/x86_64-linux-gnu/libacl.so.1.1.2302",
+          "/sbin/useradd": "/usr/sbin/useradd",
+          "/sbin/usermod": "/usr/sbin/usermod",
+          "/usr/lib/x86_64-linux-gnu/libacl.so.1": "/usr/lib/x86_64-linux-gnu/libacl.so.1.1.2302"
+        },
+        "cp_needed": [
+          "libacl.so.1",
+          "libattr.so.1",
+          "libc.so.6",
+          "libselinux.so.1"
+        ]
+      },
+      "arm64": {
+        "machine": 183,
+        "reference_config_digest": "sha256:58145caec316fb5cec5f429064bb41a42a5e3984f19d048ab76c834949153076",
+        "files": {
+          "/usr/bin/cp": {
+            "sha256": "175656d7957b42e9be1dadce5621cdc3c8ba76a552f9c84a2457f287618fc5a0",
+            "size": 199144,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "coreutils"
+          },
+          "/usr/bin/install": {
+            "sha256": "9b55c1c1d6c20ea4092d28a2d9700ef633c036b97f5731c5920b72f83755ba23",
+            "size": 199168,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "coreutils"
+          },
+          "/usr/bin/mv": {
+            "sha256": "f1bc7dd4e9fd6d11791ab70901239dd4fa57f00d18be26c9d82603f6a985ff2e",
+            "size": 199144,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "coreutils"
+          },
+          "/usr/bin/sed": {
+            "sha256": "c93b193abfbafa655db11516179c62b7cd9e9ab17389d5ebbae1ecbc40f04179",
+            "size": 134624,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "sed"
+          },
+          "/usr/bin/tar": {
+            "sha256": "3063698897279d7eec9cc81da6c191d1e148b96044f0362d023e4a8285f21df0",
+            "size": 474424,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "tar"
+          },
+          "/usr/lib/aarch64-linux-gnu/libacl.so.1.1.2302": {
+            "sha256": "10300360cefba2fbd4af5c6036c449bbf04a48d5c808dc14c71e711747625275",
+            "size": 67512,
+            "mode": 420,
+            "uid": 0,
+            "gid": 0,
+            "package": "libacl1"
+          },
+          "/usr/sbin/useradd": {
+            "sha256": "9cfde3241a0dd6a99ca40ce87cb183f6a04bb5a8458491ea7b1272662afb1444",
+            "size": 208512,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "passwd"
+          },
+          "/usr/sbin/usermod": {
+            "sha256": "afba9e3625d7bb4b76ac90b2eca260f8935398d7fb23e5463c4a19b09fb0e933",
+            "size": 208352,
+            "mode": 493,
+            "uid": 0,
+            "gid": 0,
+            "package": "passwd"
+          }
+        },
+        "library_path": "/usr/lib/aarch64-linux-gnu/libacl.so.1.1.2302",
+        "consumer_paths": [
+          "/usr/bin/cp",
+          "/usr/bin/install",
+          "/usr/bin/mv",
+          "/usr/bin/sed",
+          "/usr/bin/tar",
+          "/usr/sbin/useradd",
+          "/usr/sbin/usermod"
+        ],
+        "replacement_paths": {
+          "libacl": "/usr/lib/aarch64-linux-gnu/libacl.so.1.1.2302",
+          "tar": "/usr/bin/tar",
+          "cp": "/usr/bin/cp"
+        },
+        "expected_reference_aliases": {
+          "/bin/cp": "/usr/bin/cp",
+          "/bin/install": "/usr/bin/install",
+          "/bin/mv": "/usr/bin/mv",
+          "/bin/sed": "/usr/bin/sed",
+          "/bin/tar": "/usr/bin/tar",
+          "/lib/aarch64-linux-gnu/libacl.so.1.1.2302": "/usr/lib/aarch64-linux-gnu/libacl.so.1.1.2302",
+          "/sbin/useradd": "/usr/sbin/useradd",
+          "/sbin/usermod": "/usr/sbin/usermod",
+          "/usr/lib/aarch64-linux-gnu/libacl.so.1": "/usr/lib/aarch64-linux-gnu/libacl.so.1.1.2302"
+        },
+        "cp_needed": [
+          "ld-linux-aarch64.so.1",
+          "libacl.so.1",
+          "libattr.so.1",
+          "libc.so.6",
+          "libselinux.so.1"
+        ]
+      }
+    },
+    "source_scope": "Exact reviewed tar/cp and ordinary-FD libacl compatibility; retained sed/install/mv/shadow source versions; unknown physical ELF consumers rejected",
+    "reference_is_final_Console": false,
+    "all_final_native_and_old_profile_acceptance_required": true
+  },
+  "policy_sha256": "7ab7eaa9775fe64b822c50c2ac78c526cb799b6fcb57bf05c5f626e228b1ccf3",
+  "lock": {
+    "schema": 1,
+    "CVE": "CVE-2026-54369",
+    "inputs": [
+      {
+        "name": "acl-2.4.0.tar.xz",
+        "url": "https://download.savannah.nongnu.org/releases/acl/acl-2.4.0.tar.xz",
+        "sha256": "e661131456d2708a01c614a0f400e11d7d1bfaeb6f3e74b75bb980b72f0161a3",
+        "size": 384828
+      },
+      {
+        "name": "acl_2.4.0.orig.tar.xz.asc",
+        "url": "https://deb.debian.org/debian/pool/main/a/acl/acl_2.4.0.orig.tar.xz.asc",
+        "sha256": "5f4f0b9b78821764fe6b88e32aef6ec519628522c211c36706bcb78d6f3f036b",
+        "size": 833
+      },
+      {
+        "name": "tar_1.35+dfsg.orig.tar.xz",
+        "url": "https://deb.debian.org/debian/pool/main/t/tar/tar_1.35+dfsg.orig.tar.xz",
+        "sha256": "9ae57e981c1e73c0eebc2b26c9b0c4497fe310ef1d516ea430efb5470b71f7a8",
+        "size": 2111608
+      },
+      {
+        "name": "tar_1.35+dfsg-3.1.debian.tar.xz",
+        "url": "https://deb.debian.org/debian/pool/main/t/tar/tar_1.35+dfsg-3.1.debian.tar.xz",
+        "sha256": "0d0278034b82ed84dce04a461879b6e1871e4cb416a0ff04d3d35ff05fc30a53",
+        "size": 21540
+      },
+      {
+        "name": "coreutils_9.7.orig.tar.xz",
+        "url": "https://deb.debian.org/debian/pool/main/c/coreutils/coreutils_9.7.orig.tar.xz",
+        "sha256": "e8bb26ad0293f9b5a1fc43fb42ba970e312c66ce92c1b0b16713d7500db251bf",
+        "size": 6158960
+      },
+      {
+        "name": "coreutils_9.7-3.debian.tar.xz",
+        "url": "https://deb.debian.org/debian/pool/main/c/coreutils/coreutils_9.7-3.debian.tar.xz",
+        "sha256": "483f77876a080577f63da1d004cc1cf17d16df65d6925aefdd3294c6101eccfb",
+        "size": 26820
+      }
+    ],
+    "acl_archive": "acl-2.4.0.tar.xz",
+    "acl_signature": "acl_2.4.0.orig.tar.xz.asc",
+    "acl_directory": "acl-2.4.0",
+    "acl_signing_fingerprint": "259B3792B3D6D319212CC4DCD5BF9FEB0313653A",
+    "acl_key_sha256": "07c44a23e3c501d79b94609f99175a7c797ad8e42b4e6bcb56aff4e74f185e9e",
+    "tar_archive": "tar_1.35+dfsg.orig.tar.xz",
+    "tar_debian_archive": "tar_1.35+dfsg-3.1.debian.tar.xz",
+    "tar_directory": "tar-1.35+dfsg",
+    "tar_patch_sha256": "ab7aca066b3fd30e4bca40c0f0f7f958ff67cbefe8ae78886097eb5c811c7e45",
+    "tar_files": {
+      "src/xattrs.c": {
+        "before_sha256": "8598a61c46ece2530cde835d3bf8ae99f5a7999207da593ccbbccdb767d521d6",
+        "after_sha256": "2a70f87e1c0327531eb2dcb6c36f6874eda9393245ad0d6b4214cde292b571dc"
+      },
+      "src/xattrs.h": {
+        "before_sha256": "73b603cc9e152ed26d7fbbcebd66fd97ed063882877b4e44ce54fafc945b2264",
+        "after_sha256": "bb6c245fadea0e55211450b9ad3bb2cd3f2f490a711c6e14d437db8c182dc2a2"
+      },
+      "src/extract.c": {
+        "before_sha256": "8311ba8f48e12668c40d7ebd45cb571e12381bce8a88aafed5988ef7e1ea9e6f",
+        "after_sha256": "ec25f3dc9b4430af14e689f08e98e8ad0943cada46e20d06c6a0356ef6c29172"
+      }
+    },
+    "tar_debian_patches": [
+      "pristine-tar.diff",
+      "listed03-linux-only",
+      "oldgnu-unknown-mode-bits.patch",
+      "proper_it_translation.patch",
+      "exclude17.patch",
+      "exclude18.patch",
+      "tar-1.35-revert-fix-savannah-bug-633567.patch"
+    ],
+    "acl_compatibility_files": {
+      "configure.ac": "fe157101278c85cba577f85b681c4bdb740f4d3807c93b749bfa486de72726f7",
+      "libacl/Makemodule.am": "4d82bce26fbb0aed93aa68b62d3a6acaaaf50e98b4877f6d5426936b5153b249",
+      "exports": "a0b2f5f058ff809ad97ad427ac34d26faf26105a7c2b213170b8c0af9362f2d8",
+      "include/acl.h": "dc698505be20fdd55b35f81524e263baae020d439942f772f130e299ab2b49c1",
+      "include/libacl.h": "3458ee034be6df170b6910dc262ba4677712c3e5ff1a8474a8a639aca409f1cc",
+      "include/xattrat_compat.h": "3e9d3e539b72f4c5ca30debffbdbe969ef92b169906e80dedee570a723d4213d",
+      "libmisc/Makemodule.am": "c4c635b0f0fe40d9f7f427f70d83ec42e5675ae4e9ed6854d805eebae340eb66",
+      "libmisc/xattrat.c": "d5a8ee972369e48315268e6b2573ed1424097f415bde6495fc63457d97e1bdeb",
+      "libmisc/getxattrat_compat.c": "d7b933e2a0dcc841d019085c76dca491998eeb6f65ecd71a36ebf87ec688440e",
+      "libmisc/setxattrat_compat.c": "ca43b0fd30075bc2d8de0fda570c2f35655981cb24ff18007861859b6815ed89",
+      "libmisc/removexattrat_compat.c": "8d29632f1c569099827081b40a5b6e8e885835d62f1f00b5ea2ad5ed5f21152a",
+      "libmisc/proc-self-fd.c": "38873bd966f13d9075d7d88645a6ef0b699b7c2c6fa04479f3e51b3995c644a4",
+      "libmisc/listxattrat_compat.c": "de513a6d921a8470ea945ead2871c6905ae46bc65a283b9090975fb5af393173",
+      "libmisc/fchmodat_compat.c": "bbef66a123e96a3831a3cd0c2c60717213393e4186a1a3a4390812cf8b4c7fa0"
+    },
+    "Debian_signed_Source_index_sha256": "b449439c113900c8607c1005f7a1ec0704d0f3b7376ba312b2150c79e4e4e06c",
+    "dpkg_versions_rewritten": false,
+    "installs_new_ACL_utilities": false,
+    "unknown_other_ACL_callers_blocked": true,
+    "baseline_acl_export_versions": {
+      "acl_init": "ACL_1.0",
+      "acl_dup": "ACL_1.0",
+      "acl_free": "ACL_1.0",
+      "acl_valid": "ACL_1.0",
+      "acl_copy_entry": "ACL_1.0",
+      "acl_create_entry": "ACL_1.0",
+      "acl_delete_entry": "ACL_1.0",
+      "acl_get_entry": "ACL_1.0",
+      "acl_add_perm": "ACL_1.0",
+      "acl_calc_mask": "ACL_1.0",
+      "acl_clear_perms": "ACL_1.0",
+      "acl_delete_perm": "ACL_1.0",
+      "acl_get_permset": "ACL_1.0",
+      "acl_set_permset": "ACL_1.0",
+      "acl_get_qualifier": "ACL_1.0",
+      "acl_get_tag_type": "ACL_1.0",
+      "acl_set_qualifier": "ACL_1.0",
+      "acl_set_tag_type": "ACL_1.0",
+      "acl_copy_ext": "ACL_1.0",
+      "acl_copy_int": "ACL_1.0",
+      "acl_from_text": "ACL_1.0",
+      "acl_size": "ACL_1.0",
+      "acl_to_text": "ACL_1.0",
+      "acl_delete_def_file": "ACL_1.0",
+      "acl_get_fd": "ACL_1.0",
+      "acl_get_file": "ACL_1.0",
+      "acl_set_fd": "ACL_1.0",
+      "acl_set_file": "ACL_1.0",
+      "acl_check": "ACL_1.0",
+      "acl_cmp": "ACL_1.0",
+      "acl_entries": "ACL_1.0",
+      "acl_equiv_mode": "ACL_1.0",
+      "acl_error": "ACL_1.0",
+      "acl_extended_fd": "ACL_1.0",
+      "acl_extended_file": "ACL_1.0",
+      "acl_from_mode": "ACL_1.0",
+      "acl_get_perm": "ACL_1.0",
+      "acl_to_any_text": "ACL_1.0",
+      "perm_copy_fd": "ACL_1.1",
+      "perm_copy_file": "ACL_1.1",
+      "acl_extended_file_nofollow": "ACL_1.2"
+    },
+    "maximum_existing_glibc_version": "2.41",
+    "acl_fd_compat_patch_sha256": "6d84069139c18db743b141cfc3eb2494bd072745ed85601dae3be173a2eb6436",
+    "acl_fd_compat_files": {
+      "libmisc/getxattrat_compat.c": {
+        "before_sha256": "d7b933e2a0dcc841d019085c76dca491998eeb6f65ecd71a36ebf87ec688440e",
+        "after_sha256": "f07c65bb9c6507e40a4eecf3eb68de8a9078e7a2044ee257bdd0f4ceecc29c46"
+      },
+      "libmisc/setxattrat_compat.c": {
+        "before_sha256": "ca43b0fd30075bc2d8de0fda570c2f35655981cb24ff18007861859b6815ed89",
+        "after_sha256": "58d5d64b330d47a72c56ee1cea8a1c720693699c6863617f800097e27ae21ead"
+      },
+      "libmisc/listxattrat_compat.c": {
+        "before_sha256": "de513a6d921a8470ea945ead2871c6905ae46bc65a283b9090975fb5af393173",
+        "after_sha256": "29bd59aa4a26d0ffb23ace6691802eb0b59e91488cd1e256b64395f28d07d4a5"
+      },
+      "libmisc/removexattrat_compat.c": {
+        "before_sha256": "8d29632f1c569099827081b40a5b6e8e885835d62f1f00b5ea2ad5ed5f21152a",
+        "after_sha256": "3646dd6b2a70823ada65e1f840641fc415da82e7c4e99ddc9bd21f091f6606d0"
+      }
+    },
+    "old_kernel_compatibility_policy": "Use upstream procfd fallback directly for xattrat, without new syscall probes; EPERM is not rewritten.",
+    "coreutils_directory": "coreutils-9.7",
+    "coreutils_archive": "coreutils_9.7.orig.tar.xz",
+    "coreutils_debian_archive": "coreutils_9.7-3.debian.tar.xz",
+    "coreutils_source_version": "9.7-3",
+    "coreutils_debian_patches": [
+      "72_id_checkngroups.patch",
+      "gnulib-nfs-acl.patch"
+    ],
+    "coreutils_cp_patch_sha256": "a111a8d1dc0282f89c1ed505499c3e6c99820d424950c878509ac4d960bd58f6",
+    "coreutils_cp_files": {
+      "src/copy.c": {
+        "before_sha256": "7280de5f2eae246a48c252c4491100d04ada66bcb6dd0368d267d2583fa4cb22",
+        "after_sha256": "7d22f86b2acd041111346cd1da843328d473053dacd9af4755fb6c8b06273524"
+      }
+    },
+    "acl_normal_fd_fchmod_patch_sha256": "9a2a85469b5a54084c382ee90a817eda34bc81969459daa5528c891334e79da4",
+    "acl_normal_fd_fchmod_files": {
+      "libmisc/fchmodat_compat.c": {
+        "before_sha256": "bbef66a123e96a3831a3cd0c2c60717213393e4186a1a3a4390812cf8b4c7fa0",
+        "after_sha256": "90ca815664f82f77b1a75d138a8e41b5605f76db1009ae57c34a6112fbcc6cc7"
+      }
+    },
+    "cp_reference_needed_by_arch": {
+      "amd64": [
+        "libacl.so.1",
+        "libattr.so.1",
+        "libc.so.6",
+        "libselinux.so.1"
+      ],
+      "arm64": [
+        "ld-linux-aarch64.so.1",
+        "libacl.so.1",
+        "libattr.so.1",
+        "libc.so.6",
+        "libselinux.so.1"
+      ]
+    },
+    "reference_scope_is_final_Console": false
+  },
+  "lock_sha256": "c6d39aca69e3d1cdbd6f90f634c3077655685febd1466cb8004619753488b72f",
+  "reviewed_C_patch_sha256": {
+    "tar_patch_sha256": "ab7aca066b3fd30e4bca40c0f0f7f958ff67cbefe8ae78886097eb5c811c7e45",
+    "acl_fd_compat_patch_sha256": "6d84069139c18db743b141cfc3eb2494bd072745ed85601dae3be173a2eb6436",
+    "coreutils_cp_patch_sha256": "a111a8d1dc0282f89c1ed505499c3e6c99820d424950c878509ac4d960bd58f6",
+    "acl_normal_fd_fchmod_patch_sha256": "9a2a85469b5a54084c382ee90a817eda34bc81969459daa5528c891334e79da4"
+  },
+  "retained_caller_source_review_sha256": "5cccb89387804459f5d4dfd6b50c544d422c35d230533c17f39993e4f1235cdf",
+  "shadow_exact_maintenance_patch_sha256": "c49171de9cd4f951e780d64bd3f62da628d3d2d3870fe4e1e8a61c1d31e8dca7",
+  "caller_conditions": {
+    "tar": "Reviewed xattrs.c dirfd and pinned target FD migration; ACL_1.3 imports required",
+    "cp": "Reviewed copy.c two no-FD target updates migrated to pinned FD; USE_ACL/USE_XATTR/HAVE_ACL_SET_FD mandatory",
+    "install": "Exact coreutils copy_as_regular/set_mode source branch uses open output FD; directory branch does not invoke legacy ACL pathname API",
+    "mv": "Exact Linux XATTR branch; rename success or EXDEV new_dst route, preserved original ELF; no generalized libattr claim",
+    "sed": "Exact regular-file gate and open source/temp FDs; no failure retry through pathname ACL APIs",
+    "useradd/usermod": "Exact maintained shadow copydir source unchanged; perm_copy_fd@ACL_1.1, ordinary opened file/directory/FIFO library checks; no account mutation"
+  },
+  "unknown_consumers_or_features": "block",
+  "old_kernel_profile": "separate real target compatibility evidence required; never inferred from kernel7",
+  "data_metadata": {
+    "libacl1_symbols_sha256": "b88629058da234344f3921ef98e9a41e9ec2ea539e71ddd49ee73f525430911c",
+    "symbols_source": "Exact signed Debian acl2.3.2-2 debian/libacl1.symbols, retained as honest package metadata",
+    "aux_cache_source": "https://raw.githubusercontent.com/bminor/glibc/glibc-2.41/elf/cache.c",
+    "aux_cache_format": "glibc-ld.so.auxcache-2.0;32-byte header,48-byte entries; complete referenced NUL-terminated SONAME table; no path or code execution"
+  }
+}

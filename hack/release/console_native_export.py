@@ -35,6 +35,7 @@ COPY --from=sqlite-build /out/usr/local/share/rainbond-sqlite /sqlite/identity
 COPY --from=sqlite-build /out/usr/local/lib /sqlite/lib
 COPY --from=sqlite-build /out/usr/local/bin/sqlite3 /sqlite/bin/sqlite3
 COPY --from=util-linux-build /out /util
+COPY --from=acl-build /out /acl
 COPY --from=ncurses-build /out /ncurses
 COPY --from=ncurses-build /usr/bin/infocmp /probes/original-infocmp
 COPY --from=console-security-session /console-session-probe /probes/sqlite-session
@@ -96,7 +97,7 @@ def bake_plan(root, metadata, work, env):
     recipe = Path(metadata['dockerfile']).resolve()
     require(recipe.is_relative_to(root) and digest(recipe) == metadata['actual_dockerfile_sha256'], 'actual Console recipe changed')
     body = recipe.read_bytes()
-    for name in ('sqlite-build', 'util-linux-build', 'ncurses-build'):
+    for name in ('sqlite-build', 'util-linux-build', 'ncurses-build', 'acl-build'):
         require(re.search(rb'(?im)^FROM\s+[^\n]+\s+AS\s+' + name.encode() + rb'\s*$', body), 'reviewed native output stage missing: ' + name)
     helpers=json.loads((HERE/'console-os-source-helpers.json').read_bytes())
     for family,expected in helpers.items():
@@ -172,6 +173,12 @@ def build(root, metadata_path, work, env):
         source_files=util_source_files(files,record)if family=='util'else{}
         write(captures/(family+'-build.json'),{**common,'capture_kind':'independent-build-output','record':record,
               'source_helpers':helpers,'output_files':outputs,'source_files':source_files,'capture_recipe_sha256':digest(work/'capture.Dockerfile')})
+    import console_acl_evidence as acl
+    acl_capture=acl.build_capture(files/'acl',arch);records['acl']=acl_capture['record']
+    write(captures/'acl-build.json',{**common,'capture_kind':'independent-build-output',**acl_capture,
+          'source_helpers':{p:digest(root/p)for p in sources['acl']},
+          'output_files':[output_file(files/'acl'/name,name,arch)for name in acl.OUTPUTS],
+          'capture_recipe_sha256':digest(work/'capture.Dockerfile')})
     from console_curl_evidence import capture as capture_curl
     curl,outputs=capture_curl(root,files/'curl',arch);records['curl']=curl
     write(captures/'curl-build.json',{**common,'capture_kind':'independent-build-output','record':curl,
@@ -200,7 +207,7 @@ def bind(work, env):
     for name, ref in refs.items(): require(all(ref[k] == descriptor['capture_files'][name][k] for k in ('sha256','size')), 'native capture changed before binding')
     value = {k:descriptor[k] for k in ('producer','job_id','subject','source_tree','original_dockerfile_sha256','actual_dockerfile_sha256','capture_recipe_sha256')}
     value.update(schema_version=1,kind='rainbond-console-native-security-evidence',
-                 build_records={family:refs[family+'-build.json'] for family in ('sqlite','util','ncurses','curl')if family+'-build.json'in refs},final_runtime=refs['final-runtime.json'],static_scope=refs['static-scope.json'])
+                 build_records={family:refs[family+'-build.json'] for family in ('sqlite','util','ncurses','curl','acl')if family+'-build.json'in refs},final_runtime=refs['final-runtime.json'],static_scope=refs['static-scope.json'])
     write(work/'envelope'/('console-os-evidence-'+descriptor['subject']['architecture']+'.json'),value)
 
 
