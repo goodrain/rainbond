@@ -12793,6 +12793,28 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-delivery.boot-hardware",
+      "title": "Preserve captured VM boot controllers and initialize cloned Linux instances",
+      "title_zh": "\u4fdd\u7559\u4ea4\u4ed8\u865a\u62df\u673a\u7684\u7cfb\u7edf\u76d8\u63a7\u5236\u5668\u5e76\u521d\u59cb\u5316\u514b\u9686\u5b9e\u4f8b",
+      "interface_type": "workflow",
+      "interface": "VMDeliveryCaptureCommand -> buildVMRuntimeConfig",
+      "code_paths": [
+        "api/handler/vm_delivery.go",
+        "api/controller/vm_delivery.go",
+        "worker/appm/conversion/vm_runtime.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/vm_delivery_boot_test.go"
+        },
+        {
+          "path": "worker/appm/conversion/vm_delivery_boot_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-delivery.capture-admission",
       "title": "VM delivery capture serializes power and storage mutations",
       "title_zh": "VM delivery capture serializes power and storage mutations",

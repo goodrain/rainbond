@@ -32,7 +32,7 @@ func VMDeliveryCapture(w http.ResponseWriter, r *http.Request) {
 	result, err := handler.VMDeliveryCaptureCommand(r.Context(), r.Context().Value(ctxutil.ContextKey("service_id")).(string), chi.URLParam(r, "name"), action, request)
 	if err != nil {
 		message := "vm_delivery_unavailable"
-		for _, safe := range []error{handler.ErrVMDeliveryShutdown, handler.ErrVMDeliveryDiskCount, handler.ErrVMDeliveryDiskInUse} {
+		for _, safe := range []error{handler.ErrVMDeliveryShutdown, handler.ErrVMDeliveryDiskCount, handler.ErrVMDeliveryDiskInUse, handler.ErrVMDeliveryDiskBus} {
 			if errors.Is(err, safe) {
 				message = safe.Error()
 			}
