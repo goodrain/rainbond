@@ -14,7 +14,7 @@ class PrivateBoundaryTests(unittest.TestCase):
         env = {'RUNNER_ENVIRONMENT': 'github-hosted', 'GITHUB_REPOSITORY': 'goodrain/rainbond',
                'GITHUB_RUN_ID': '123', 'GITHUB_RUN_ATTEMPT': '1', 'RUNNER_TEMP': '/private/tmp'}
         with patch.dict(os.environ, env, clear=True), patch('sys.argv', ['prepare_private.py', 'prepare']), patch.object(preparer.subprocess, 'run') as call:
-            with self.assertRaisesRegex(SystemExit, 'configured CROSS_REPO_RELEASE_TOKEN is missing'):
+            with self.assertRaisesRegex(SystemExit, 'configured E2E_READ_TOKEN is missing'):
                 preparer.main()
             call.assert_not_called()
 

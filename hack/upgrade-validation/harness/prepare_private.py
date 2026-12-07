@@ -13,8 +13,11 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT.parent/'release'))
+from private_e2e_access import read_credential
 
 
 def main():
@@ -34,9 +37,8 @@ def main():
         if destination.exists() and not destination.is_symlink():
             shutil.rmtree(destination)
         return
-    token = os.environ.get('CROSS_REPO_RELEASE_TOKEN')
-    if not token:
-        raise SystemExit('configured CROSS_REPO_RELEASE_TOKEN is missing; private E2E read scope is required')
+    try:_,token=read_credential(os.environ)
+    except ValueError as failure:raise SystemExit(str(failure))from None
     pins = json.loads((ROOT / 'private-helper-pins.json').read_text())
     if pins['repository'] != 'goodrain/rainbond-e2e-tests' or pins['commit'] != '64a5ed668df78fc027fe71fc5e0d21c2bf9baf46':
         raise SystemExit('private source scope differs')

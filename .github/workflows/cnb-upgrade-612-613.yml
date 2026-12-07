@@ -60,9 +60,13 @@ jobs:
           printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/upgrade-anonymous-docker/config.json"
           echo "DOCKER_CONFIG=$RUNNER_TEMP/upgrade-anonymous-docker" >> "$GITHUB_ENV"
           echo "SOURCE_HOST=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')" >> "$GITHUB_ENV"
+      - name: Record status-only access to the two reviewed fixed E2E commits
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: python3 ../release/private_e2e_access.py --output evidence/private-e2e-access.json
       - name: Read only the pinned private E2E helper allowlist into runner temporary storage
         env:
-          CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
         run: python3 harness/prepare_private.py prepare
       - name: Install and record the actual official 6.12 baseline
         run: python3 harness/runner.py start
