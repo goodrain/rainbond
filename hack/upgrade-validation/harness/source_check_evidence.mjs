@@ -4,11 +4,18 @@ const rules=[['connection_refused',/connection refused|ECONNREFUSED/i],['connect
   ['git_ref_missing',/reference not found|remote ref|couldn't find.*ref|not our ref/i],['HTTP_403',/403|forbidden/i],
   ['HTTP_404',/404|not found/i],['Git_checkout_failure',/checkout|revision|unknown revision/i],
   ['Git_clone_failure',/git|clone|repository|仓库/i],['region_API_failure',/api invoke error|region api/i],
-  ['language_detection_failure',/language|语言|未识别/i],['parse_failure',/parse|解析/i]];
+  ['language_detection_failure',/language|语言|未识别/i],['parse_failure',/parse|解析/i],
+  ['parameter_validation',/parameter|invalid|参数|字段/i]];
 export function reasonCategory(value){return rules.find(([,r])=>r.test(String(value??'')))?.[0]??'unclassified';}
 export function checkSummary(bean){
   const statuses=new Set(['checking','success','failure']);
+  const present=bean!==null&&typeof bean==='object'&&Object.hasOwn(bean,'check_status');
+  const known=statuses.has(bean?.check_status);
   return {check_status:statuses.has(bean?.check_status)?bean.check_status:'unknown',
+    check_status_present:present,
+    check_status_type:typeof bean?.check_status,
+    check_status_known_enum:known?bean.check_status:null,
+    check_status_unknown_label:known?null:!present||bean.check_status===undefined?'missing':bean.check_status===null?'null':bean.check_status===''?'empty':'unrecognized',
     service_count:Array.isArray(bean?.service_info)?bean.service_info.length:0,
     errors:(Array.isArray(bean?.error_infos)?bean.error_infos:[]).slice(0,12).map(row=>({
       reason:reasonCategory([row?.error_type,row?.error_info,row?.solve_advice].join(' ')),
@@ -19,8 +26,9 @@ export function observeCheckGet(api,onSummary){
   const original=api.get.bind(api);
   api.get=async(endpoint,...args)=>{
     const value=await original(endpoint,...args);
-    if(/^\/console\/teams\/[^/]+\/apps\/[^/]+\/check$/.test(endpoint)&&value?.bean?.check_status)
-      onSummary(checkSummary(value.bean));
+    if(/^\/console\/teams\/[^/]+\/apps\/[^/]+\/check$/.test(endpoint))
+      onSummary({...checkSummary(value?.bean),response_has_bean:value!==null&&typeof value==='object'&&Object.hasOwn(value,'bean'),
+        response_reason:reasonCategory(value?.msg_show??value?.msg)});
     return value;
   };
 }

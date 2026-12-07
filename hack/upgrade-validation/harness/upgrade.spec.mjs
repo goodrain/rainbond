@@ -148,7 +148,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     save(name+'-creation-contract.json',{return_type:typeof alias,nonempty_alias:typeof alias==='string'&&alias.length>0});
     expect(typeof alias,'fixed createSourceComponent return contract').toBe('string');
     expect(alias.length,'actual source component alias is required').toBeGreaterThan(0);
-    save(name+'-git-transport.json',probeFixture(git,process.env.SOURCE_HOST,process.env.UPGRADE_CONTAINER));
+    save(name+'-git-transport.json',await boundary({...context,operation:'git-fixture-transport'},()=>probeFixture(git,process.env.SOURCE_HOST,process.env.UPGRADE_CONTAINER)));
     await boundary({...context,operation:'runCheck'},()=>components.runCheck(alias,10*60*1000));
     const c={language,lang,runtime:runtimeKey,key,name,alias,commit:git.commit,saved:version,marker,hard:hard||language==='dotnet',phase:'before'};
     const current=await boundary({...context,operation:'first-build-settings-get',endpoint_pattern:'GET /console/teams/{team}/apps/{component}/build_envs'},()=>envs(c));const clean=buildEnvs(current);

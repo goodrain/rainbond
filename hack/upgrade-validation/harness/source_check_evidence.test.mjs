@@ -24,3 +24,21 @@ test('detection observer preserves actual response identity and errors without c
   observeCheckGet(broken,()=>assert.fail('a failed HTTP request cannot claim a result'));
   await assert.rejects(broken.get('/console/teams/fixture/apps/component/check'),error=>error===failure);
 });
+test('empty or missing detector status still writes evidence without changing the original response',async()=>{
+  for(const response of [{bean:{check_status:''}},{bean:{}},{code:10402,msg_show:'invalid parameter',private:'not-exported'}]){
+    let observed;const api={get:async()=>response};observeCheckGet(api,value=>{observed=value;});
+    assert.equal(await api.get('/console/teams/fixture/apps/component/check'),response);
+    assert.ok(observed);assert.equal(observed.check_status_known_enum,null);
+    assert.equal(observed.check_status_type,response.bean?.check_status===''?'string':'undefined');
+    assert.equal(observed.check_status_unknown_label,response.bean?.check_status===''?'empty':'missing');
+    if(response.code){assert.equal(observed.response_reason,'parameter_validation');assert(!JSON.stringify(observed).includes('not-exported'));}
+  }
+});
+test('unrecognized states have a fixed label and never export their original text',()=>{
+  const short=checkSummary({check_status:'failed'});assert.equal(short.check_status_known_enum,null);
+  assert.equal(short.check_status_unknown_label,'unrecognized');assert(!JSON.stringify(short).includes('failed'));
+  const secret='opaque-private-test-value-not-an-enum-and-never-exported';
+  const value=checkSummary({check_status:secret});assert.equal(value.check_status_known_enum,null);
+  assert.equal(value.check_status_unknown_label,'unrecognized');assert(!JSON.stringify(value).includes(secret));
+  for(const state of ['checking','success','failure'])assert.equal(checkSummary({check_status:state}).check_status_known_enum,state);
+});
