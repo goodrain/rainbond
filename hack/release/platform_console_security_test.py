@@ -29,7 +29,7 @@ class ConsoleEvidenceTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
 
-    def fixture(self, extra=None, links=None, symlinks=None):
+    def fixture(self, extra=None, links=None, symlinks=None, modes=None):
         files = {
             'etc/os-release': b'ID=debian\nVERSION_CODENAME=trixie\n',
             'var/lib/dpkg/status': b'Package: fixture\nSource: util-linux\nVersion: 2.41.5-0+deb13u1\nArchitecture: arm64\nStatus: install ok installed\n',
@@ -46,7 +46,7 @@ class ConsoleEvidenceTests(unittest.TestCase):
             for name in sorted(directories):
                 row = tarfile.TarInfo(name); row.type = tarfile.DIRTYPE; row.mode = 0o755; tf.addfile(row)
             for name, body in files.items():
-                row = tarfile.TarInfo(name); row.size = len(body); row.mode = 0o4755 if name.endswith(('/mount', '/umount')) else 0o755
+                row = tarfile.TarInfo(name); row.size = len(body); row.mode = (modes or {}).get(name,0o4755 if name.endswith(('/mount', '/umount')) else 0o755)
                 tf.addfile(row, io.BytesIO(body))
             for name, target in (links or {}).items():
                 row = tarfile.TarInfo(name); row.type = tarfile.LNKTYPE; row.linkname = target; row.mode = 0o755; tf.addfile(row)
@@ -190,7 +190,7 @@ class ConsoleEvidenceTests(unittest.TestCase):
         library=elf(b'sqlite3_sourceid fixed-library');cli=elf(b'sqlite3_sourceid fixed-cli')
         files={'usr/local/lib/libsqlite3.so.fixture':library,'usr/lib/libsqlite3.so.old-name':library,
                'usr/bin/sqlite3':cli,'usr/local/bin/sqlite3':cli}
-        _,metadata,scope=self.fixture(files,symlinks={'usr/local/lib/libsqlite3.so':'libsqlite3.so.fixture','usr/local/lib/libsqlite3.so.0':'libsqlite3.so.fixture'})
+        _,metadata,scope=self.fixture(files,symlinks={'usr/local/lib/libsqlite3.so':'libsqlite3.so.fixture','usr/local/lib/libsqlite3.so.0':'libsqlite3.so.fixture'},modes={'usr/lib/libsqlite3.so.old-name':0o644})
         record=json.loads(Path(console.__file__).with_name('console-sqlite-source-identity.json').read_text())
         build={'os':'Linux','architecture':'aarch64','actual_version':'3.54.1','actual_source_id':record['source_id'],
                'compiler':'fixture compiler','actual_compile_options':['ENABLE_SESSION'],'source_was_not_patched':True,
@@ -203,7 +203,7 @@ class ConsoleEvidenceTests(unittest.TestCase):
         record['build']=build
         installed={**record,'new_shared_library_sha256':e.sha(library),'new_cli_sha256':e.sha(cli),
                    'repaired_distro_files':[{'package_owner':'libsqlite3-0','path':'/usr/lib/libsqlite3.so.old-name',
-                     'before_sha256':'d'*64,'after_sha256':e.sha(library),'dpkg_version_metadata_changed':False}]}
+                     'before_sha256':'d'*64,'after_sha256':e.sha(library),'dpkg_version_metadata_changed':False,'mode':0o644}]}
         console.source_inputs('sqlite',record,installed,scope,'arm64')
         # This is a synthetic source-schema check, never a real trusted capture or fixed decision.
         result=console.inspect_candidate(SUBJECT,scope,metadata,[(self.raw(next(iter(console.SQLITE))),'f'*64)])
@@ -267,11 +267,11 @@ class ConsoleEvidenceTests(unittest.TestCase):
         record['build']=build
         installed={**record,'new_shared_library_sha256':e.sha(library),'new_cli_sha256':e.sha(cli),
              'repaired_distro_files':[{'package_owner':'libsqlite3-0','path':'/usr/lib/libsqlite3.so.old','before_sha256':'d'*64,
-                 'after_sha256':e.sha(library),'dpkg_version_metadata_changed':False}]}
+                 'after_sha256':e.sha(library),'dpkg_version_metadata_changed':False,'mode':0o644}]}
         body=json.dumps(installed).encode()
         _,metadata,scope=self.fixture({'usr/local/lib/libsqlite3.so.fixture':library,'usr/lib/libsqlite3.so.old':library,
                'usr/bin/sqlite3':cli,'usr/local/bin/sqlite3':cli,'usr/local/bin/python':python,
-               'app/ui/py_venv/bin/python':python,'usr/local/lib/_sqlite3.fixture.so':extension,'var/lib/dpkg/status':status,console.PROVENANCE['sqlite']:body},symlinks={'usr/local/lib/libsqlite3.so':'libsqlite3.so.fixture','usr/local/lib/libsqlite3.so.0':'libsqlite3.so.fixture'})
+               'app/ui/py_venv/bin/python':python,'usr/local/lib/_sqlite3.fixture.so':extension,'var/lib/dpkg/status':status,console.PROVENANCE['sqlite']:body},symlinks={'usr/local/lib/libsqlite3.so':'libsqlite3.so.fixture','usr/local/lib/libsqlite3.so.0':'libsqlite3.so.fixture'},modes={'usr/lib/libsqlite3.so.old':0o644})
         identity={'sqlite_version':'3.54.1','source_id':record['source_id'],'compile_options':options,'executable':'/usr/local/bin/python',
                   'executable_sha256':e.sha(python),'extension_path':'/usr/local/lib/_sqlite3.fixture.so','extension_sha256':e.sha(extension),
                   'fresh_actual_image_loaded_libraries':[{'path':'/usr/local/lib/libsqlite3.so.fixture','sha256':e.sha(library)}],

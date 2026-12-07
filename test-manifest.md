@@ -482,7 +482,10 @@
 | rainbond.release.console-curl-signed-package-evidence | 对两项 Curl Debian open 记录要求独立签名固定包实物证据 | active | regression | hack/release/console_curl_evidence.py:validate | hack/release/console_curl_evidence_test.py |
 | rainbond.release.console-native-bounded-carrier-inspection | 按魔数有限递归检查嵌套载体并解析 alternatives 文本状态 | active | regression | hack/release/platform_console_scope.py:payload_members | hack/release/platform_console_carrier_test.py |
 | rainbond.release.console-os-native-evidence-boundaries | 绑定 Console 已审源码、原生构建收据及最终实物证据 | active | regression | hack/release/platform_console_security.py:inspect_candidate | hack/release/platform_console_security_test.py |
+| rainbond.release.console-os-permission-carrier-guards | 拒绝 Console 最终产物权限漂移并按魔数识别改名载体 | active | regression | hack/release/platform_console_security.py:source_inputs | hack/release/platform_boundary_guards_test.py |
 | rainbond.release.console-signed-os-metadata-normal-prepare | 正常准备流程检查并评审刷新 Console 签名元数据且保持软件包策略不变 | active | regression | hack/cnb-release/console_os_metadata.py:prepare | hack/cnb-release/console_os_metadata_test.py |
+| rainbond.release.console-sqlite-protected-runpath | SQLite 固定 RUNPATH 要求受保护原生目录链与真实 loader 证据 | active | regression | hack/release/platform_console_security.py:sqlite_runpath | hack/release/platform_sqlite_runpath_test.py |
+| rainbond.release.console-util78409-exact-source-branch | 78409 条件绑定精确 util 分支及已审维护补丁实物源码 | active | regression | hack/release/platform_console_security.py:util_source_condition | hack/release/platform_util78409_test.py |
 | rainbond.release.dedicated-e2e-automation-credential | E2E观察证明与受控触发统一专用credential并保留其他仓库凭据 | active | regression | release_entry scan/gate; E2E controlled workflow dispatch; continuation environment | hack/cnb-release/e2e_credential_routing_test.py |
 | rainbond.release.docker-cli-linux-applicability | Windows限定Docker CLI漏洞绑定实际Linux ELF与同producer编译证据 | active | regression | platform_go_applicability CLI platform condition; physical_binary; platform runtime scan and publication | hack/release/platform_cli_linux_test.py |
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
@@ -5693,6 +5696,16 @@
 - 代码路径: `hack/release/platform_console_security.py`, `hack/release/platform_console_scope.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_console_security_test.py`
 
+### 拒绝 Console 最终产物权限漂移并按魔数识别改名载体
+
+- Capability ID: `rainbond.release.console-os-permission-carrier-guards`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/platform_console_security.py:source_inputs`
+- 代码路径: `hack/release/platform_console_security.py`, `hack/release/platform_console_scope.py`
+- 测试路径: `hack/release/platform_boundary_guards_test.py`
+
 ### 正常准备流程检查并评审刷新 Console 签名元数据且保持软件包策略不变
 
 - Capability ID: `rainbond.release.console-signed-os-metadata-normal-prepare`
@@ -5702,6 +5715,26 @@
 - 业务入口: `hack/cnb-release/console_os_metadata.py:prepare`
 - 代码路径: `hack/cnb-release/console_os_metadata.py`, `hack/cnb-release/release.py`, `.github/workflows/prepare-cnb-release.yml`, `.github/workflows/release-v6.yml`
 - 测试路径: `hack/cnb-release/console_os_metadata_test.py`
+
+### SQLite 固定 RUNPATH 要求受保护原生目录链与真实 loader 证据
+
+- Capability ID: `rainbond.release.console-sqlite-protected-runpath`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/platform_console_security.py:sqlite_runpath`
+- 代码路径: `hack/release/platform_console_security.py`, `hack/release/console_native_runtime.py`, `hack/release/console-security-probes/python_identity.py`
+- 测试路径: `hack/release/platform_sqlite_runpath_test.py`
+
+### 78409 条件绑定精确 util 分支及已审维护补丁实物源码
+
+- Capability ID: `rainbond.release.console-util78409-exact-source-branch`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/platform_console_security.py:util_source_condition`
+- 代码路径: `hack/release/platform_console_security.py`, `hack/release/console_native_export.py`, `hack/release/console-util-78409-source-condition.json`
+- 测试路径: `hack/release/platform_util78409_test.py`
 
 ### E2E观察证明与受控触发统一专用credential并保留其他仓库凭据
 

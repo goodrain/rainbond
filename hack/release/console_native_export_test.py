@@ -130,7 +130,7 @@ class NativeExportTests(unittest.TestCase):
                 if args[0]=='git':return ('e'*40+'\n').encode()
                 self.assertEqual(args[:2],['docker','pull']);return b''
             with patch.object(export,'HERE',control),patch.object(export,'original_job',return_value=(identity,700)),\
-                 patch.object(export,'command',side_effect=run),patch.object(console_native_runtime,'collect',return_value=({'synthetic_runtime_fixture':True},{'synthetic_scope_fixture':True})),\
+                 patch.object(export,'command',side_effect=run),patch.object(export,'util_source_files',return_value={'synthetic-source-file':'f'*64}),patch.object(console_native_runtime,'collect',return_value=({'synthetic_runtime_fixture':True},{'synthetic_scope_fixture':True})),\
                  patch.object(console_curl_evidence,'capture',return_value=({'synthetic_curl_fixture':True},[{'path':'usr/bin/curl','sha256':checksum,'size':len(binary),'ELF_class':2,'ELF_machine':183}])):
                 export.build(root,metadata,work,env)
             self.assertEqual({p.name for p in(work/'captures').iterdir()}, {'sqlite-build.json','util-build.json','ncurses-build.json','curl-build.json','final-runtime.json','static-scope.json'})

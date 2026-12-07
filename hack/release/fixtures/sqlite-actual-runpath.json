@@ -1,0 +1,1072 @@
+{
+  "architectures": {
+    "amd64": {
+      "installed": {
+        "actual_cli_version": "3.54.1 2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76 (64-bit)",
+        "actual_python_binding": {
+          "compile_options": [
+            "ALLOW_ROWID_IN_VIEW",
+            "ATOMIC_INTRINSICS=1",
+            "COMPILER=gcc-14.2.0",
+            "DEFAULT_AUTOVACUUM",
+            "DEFAULT_CACHE_SIZE=-2000",
+            "DEFAULT_FILE_FORMAT=4",
+            "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+            "DEFAULT_MMAP_SIZE=0",
+            "DEFAULT_PAGE_SIZE=4096",
+            "DEFAULT_PCACHE_INITSZ=20",
+            "DEFAULT_RECURSIVE_TRIGGERS",
+            "DEFAULT_SECTOR_SIZE=4096",
+            "DEFAULT_SYNCHRONOUS=2",
+            "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+            "DEFAULT_WAL_SYNCHRONOUS=2",
+            "DEFAULT_WORKER_THREADS=0",
+            "DIRECT_OVERFLOW_READ",
+            "ENABLE_COLUMN_METADATA",
+            "ENABLE_DBPAGE_VTAB",
+            "ENABLE_DBSTAT_VTAB",
+            "ENABLE_FTS3",
+            "ENABLE_FTS3_PARENTHESIS",
+            "ENABLE_FTS3_TOKENIZER",
+            "ENABLE_FTS4",
+            "ENABLE_FTS5",
+            "ENABLE_LOAD_EXTENSION",
+            "ENABLE_MATH_FUNCTIONS",
+            "ENABLE_PERCENTILE",
+            "ENABLE_PREUPDATE_HOOK",
+            "ENABLE_RTREE",
+            "ENABLE_SESSION",
+            "ENABLE_STMTVTAB",
+            "ENABLE_UNLOCK_NOTIFY",
+            "ENABLE_UPDATE_DELETE_LIMIT",
+            "HAVE_ISNAN",
+            "LIKE_DOESNT_MATCH_BLOBS",
+            "MALLOC_SOFT_LIMIT=1024",
+            "MAX_ATTACHED=10",
+            "MAX_COLUMN=2000",
+            "MAX_COMPOUND_SELECT=500",
+            "MAX_DEFAULT_PAGE_SIZE=8192",
+            "MAX_EXPR_DEPTH=1000",
+            "MAX_FUNCTION_ARG=1000",
+            "MAX_LENGTH=1000000000",
+            "MAX_LIKE_PATTERN_LENGTH=50000",
+            "MAX_MMAP_SIZE=0x7fff0000",
+            "MAX_PAGE_COUNT=0xfffffffe",
+            "MAX_PAGE_SIZE=65536",
+            "MAX_SCHEMA=10000000",
+            "MAX_SCHEMA_RETRY=25",
+            "MAX_SQL_LENGTH=1000000000",
+            "MAX_TRIGGER_DEPTH=1000",
+            "MAX_VARIABLE_NUMBER=250000",
+            "MAX_VDBE_OP=250000000",
+            "MAX_WORKER_THREADS=8",
+            "MUTEX_PTHREADS",
+            "SECURE_DELETE",
+            "SOUNDEX",
+            "STRICT_SUBTYPE",
+            "SYSTEM_MALLOC",
+            "TEMP_STORE=1",
+            "THREADSAFE=1",
+            "USE_URI"
+          ],
+          "extension_path": "/usr/local/lib/python3.11/lib-dynload/_sqlite3.cpython-311-x86_64-linux-gnu.so",
+          "loaded_libraries": [
+            {
+              "path": "/usr/local/lib/libsqlite3.so.3.54.1",
+              "sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80"
+            }
+          ],
+          "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+          "version": "3.54.1"
+        },
+        "build": {
+          "actual_compile_options": [
+            "ALLOW_ROWID_IN_VIEW",
+            "ATOMIC_INTRINSICS=1",
+            "COMPILER=gcc-14.2.0",
+            "DEFAULT_AUTOVACUUM",
+            "DEFAULT_CACHE_SIZE=-2000",
+            "DEFAULT_FILE_FORMAT=4",
+            "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+            "DEFAULT_MMAP_SIZE=0",
+            "DEFAULT_PAGE_SIZE=4096",
+            "DEFAULT_PCACHE_INITSZ=20",
+            "DEFAULT_RECURSIVE_TRIGGERS",
+            "DEFAULT_SECTOR_SIZE=4096",
+            "DEFAULT_SYNCHRONOUS=2",
+            "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+            "DEFAULT_WAL_SYNCHRONOUS=2",
+            "DEFAULT_WORKER_THREADS=0",
+            "DIRECT_OVERFLOW_READ",
+            "ENABLE_COLUMN_METADATA",
+            "ENABLE_DBPAGE_VTAB",
+            "ENABLE_DBSTAT_VTAB",
+            "ENABLE_FTS3",
+            "ENABLE_FTS3_PARENTHESIS",
+            "ENABLE_FTS3_TOKENIZER",
+            "ENABLE_FTS4",
+            "ENABLE_FTS5",
+            "ENABLE_LOAD_EXTENSION",
+            "ENABLE_MATH_FUNCTIONS",
+            "ENABLE_PERCENTILE",
+            "ENABLE_PREUPDATE_HOOK",
+            "ENABLE_RTREE",
+            "ENABLE_SESSION",
+            "ENABLE_STMTVTAB",
+            "ENABLE_UNLOCK_NOTIFY",
+            "ENABLE_UPDATE_DELETE_LIMIT",
+            "HAVE_ISNAN",
+            "LIKE_DOESNT_MATCH_BLOBS",
+            "MALLOC_SOFT_LIMIT=1024",
+            "MAX_ATTACHED=10",
+            "MAX_COLUMN=2000",
+            "MAX_COMPOUND_SELECT=500",
+            "MAX_DEFAULT_PAGE_SIZE=8192",
+            "MAX_EXPR_DEPTH=1000",
+            "MAX_FUNCTION_ARG=1000",
+            "MAX_LENGTH=1000000000",
+            "MAX_LIKE_PATTERN_LENGTH=50000",
+            "MAX_MMAP_SIZE=0x7fff0000",
+            "MAX_PAGE_COUNT=0xfffffffe",
+            "MAX_PAGE_SIZE=65536",
+            "MAX_SCHEMA=10000000",
+            "MAX_SCHEMA_RETRY=25",
+            "MAX_SQL_LENGTH=1000000000",
+            "MAX_TRIGGER_DEPTH=1000",
+            "MAX_VARIABLE_NUMBER=250000",
+            "MAX_VDBE_OP=250000000",
+            "MAX_WORKER_THREADS=8",
+            "MUTEX_PTHREADS",
+            "SECURE_DELETE",
+            "SOUNDEX",
+            "STRICT_SUBTYPE",
+            "SYSTEM_MALLOC",
+            "TEMP_STORE=1",
+            "THREADSAFE=1",
+            "USE_URI"
+          ],
+          "actual_source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+          "actual_version": "3.54.1",
+          "architecture": "x86_64",
+          "cli_sha256": "9ef68044417e268d6035ea2e771dd9eb54c00c4d11fdc67a56475d0015e2c702",
+          "cli_size": 2162304,
+          "cli_version": "3.54.1 2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76 (64-bit)",
+          "compiler": "cc (Debian 14.2.0-19) 14.2.0",
+          "generated_sqlite3_c_sha256": "75a4760a7b9727a4c4c877aec92eacf39e52a8f2921ce00bd33be6d3a8e8e254",
+          "library_filename": "libsqlite3.so.3.54.1",
+          "os": "Linux",
+          "parser_generated_with_update_limit": true,
+          "payload_files": {
+            "bin/sqlite3": {
+              "mode": 493,
+              "sha256": "9ef68044417e268d6035ea2e771dd9eb54c00c4d11fdc67a56475d0015e2c702",
+              "size": 2162304
+            },
+            "include/sqlite3.h": {
+              "mode": 420,
+              "sha256": "d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c",
+              "size": 695729
+            },
+            "include/sqlite3ext.h": {
+              "mode": 420,
+              "sha256": "48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b",
+              "size": 39547
+            },
+            "lib/libsqlite3.so": {
+              "symlink": "libsqlite3.so.3.54.1"
+            },
+            "lib/libsqlite3.so.0": {
+              "symlink": "libsqlite3.so.3.54.1"
+            },
+            "lib/libsqlite3.so.3.54.1": {
+              "mode": 493,
+              "sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80",
+              "size": 1734704
+            },
+            "lib/pkgconfig/sqlite3.pc": {
+              "mode": 420,
+              "sha256": "279b58d9b58d638f0248b5c6599b932167ff2132361bffd1ae90fbf867e86914",
+              "size": 269
+            },
+            "share/man/man1/sqlite3.1": {
+              "mode": 420,
+              "sha256": "1edbafb8886b64e5e72ca559d306f5ee63356cbf1059f72e908b66d1e231c46e",
+              "size": 5315
+            },
+            "share/rainbond-sqlite/build-flags.sh": {
+              "mode": 420,
+              "sha256": "edc1071b8a4d5ab94bd2589e5c07366b9277f31b7078c1987019caaebabccabc",
+              "size": 1911
+            }
+          },
+          "shared_library_sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80",
+          "shared_library_size": 1734704,
+          "source_was_not_patched": true
+        },
+        "custom_build": "Debian-feature-compatible fixed-source overlay, not a Debian package version claim",
+        "distro_cli_version": "3.54.1 2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76 (64-bit)",
+        "dpkg_versions_retained": "libsqlite3-0=3.46.1-7+deb13u2\nsqlite3=3.46.1-7+deb13u2\n",
+        "new_cli_sha256": "9ef68044417e268d6035ea2e771dd9eb54c00c4d11fdc67a56475d0015e2c702",
+        "new_shared_library_sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80",
+        "repaired_distro_files": [
+          {
+            "after_sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80",
+            "before_sha256": "317d80bf5d592f98a71e14d2330591d6a339f631f37c5977835af748a1f26715",
+            "dpkg_version_metadata_changed": false,
+            "mode": 420,
+            "package_owner": "libsqlite3-0",
+            "path": "/usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6"
+          },
+          {
+            "after_sha256": "9ef68044417e268d6035ea2e771dd9eb54c00c4d11fdc67a56475d0015e2c702",
+            "before_sha256": "01e2610becea4b6e85b14e905a05ccfaf418f4b715f3c7641fc2fd5fc9df5da9",
+            "dpkg_version_metadata_changed": false,
+            "mode": 493,
+            "package_owner": "sqlite3",
+            "path": "/usr/bin/sqlite3"
+          }
+        ],
+        "scope": "Actual fixed code/source; Debian scanner metadata may still report open. Immutable final image native verification and review required.",
+        "source_archive_sha256": "387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b",
+        "source_archive_sha3_256": "877c6f4996ce7adb368686bce21638de9e3d91534832ad3d9d119037d1bc22ad",
+        "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+        "source_url": "https://sqlite.org/2026/sqlite-src-3540100.zip",
+        "upstream": "SQLite",
+        "version": "3.54.1"
+      },
+      "missing_fields": [
+        "trusted final-native-readonly-lstat directory_chain for / (root header absent from diagnostic export)"
+      ],
+      "observed_loader": {
+        "fresh_actual_image_loaded_libraries": [
+          {
+            "path": "/usr/local/lib/libsqlite3.so.3.54.1",
+            "sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80"
+          }
+        ],
+        "loader_environment": {},
+        "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76"
+      },
+      "scope": {
+        "ELF_logical_aliases": [
+          {
+            "alias": "usr/local/lib/libsqlite3.so",
+            "canonical": "usr/local/lib/libsqlite3.so.3.54.1",
+            "via_export_entry": "usr/local/lib/libsqlite3.so"
+          },
+          {
+            "alias": "usr/local/lib/libsqlite3.so.0",
+            "canonical": "usr/local/lib/libsqlite3.so.3.54.1",
+            "via_export_entry": "usr/local/lib/libsqlite3.so.0"
+          }
+        ],
+        "all_ELF_files": [
+          {
+            "ELF_class": 2,
+            "ELF_machine": 62,
+            "bytes": 2162304,
+            "defined_symbols": [],
+            "needed": [
+              "libm.so.6",
+              "libz.so.1",
+              "libreadline.so.8",
+              "libc.so.6"
+            ],
+            "path": "usr/bin/sqlite3",
+            "readelf_metadata": [
+              "0x000000000000001d (RUNPATH)            Library runpath: [/usr/local/lib]"
+            ],
+            "resolved_path": "usr/bin/sqlite3",
+            "sha256": "9ef68044417e268d6035ea2e771dd9eb54c00c4d11fdc67a56475d0015e2c702",
+            "soname": []
+          },
+          {
+            "ELF_class": 2,
+            "ELF_machine": 62,
+            "bytes": 1734704,
+            "defined_symbols": [],
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "path": "usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6",
+            "readelf_metadata": [
+              "0x000000000000000e (SONAME)             Library soname: [libsqlite3.so.0]",
+              "0x000000000000001d (RUNPATH)            Library runpath: [/usr/local/lib]"
+            ],
+            "resolved_path": "usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6",
+            "sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80",
+            "soname": [
+              "libsqlite3.so.0"
+            ]
+          },
+          {
+            "ELF_class": 2,
+            "ELF_machine": 62,
+            "bytes": 2162304,
+            "defined_symbols": [],
+            "needed": [
+              "libm.so.6",
+              "libz.so.1",
+              "libreadline.so.8",
+              "libc.so.6"
+            ],
+            "path": "usr/local/bin/sqlite3",
+            "readelf_metadata": [
+              "0x000000000000001d (RUNPATH)            Library runpath: [/usr/local/lib]"
+            ],
+            "resolved_path": "usr/local/bin/sqlite3",
+            "sha256": "9ef68044417e268d6035ea2e771dd9eb54c00c4d11fdc67a56475d0015e2c702",
+            "soname": []
+          },
+          {
+            "ELF_class": 2,
+            "ELF_machine": 62,
+            "bytes": 1734704,
+            "defined_symbols": [],
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "path": "usr/local/lib/libsqlite3.so.3.54.1",
+            "readelf_metadata": [
+              "0x000000000000000e (SONAME)             Library soname: [libsqlite3.so.0]",
+              "0x000000000000001d (RUNPATH)            Library runpath: [/usr/local/lib]"
+            ],
+            "resolved_path": "usr/local/lib/libsqlite3.so.3.54.1",
+            "sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80",
+            "soname": [
+              "libsqlite3.so.0"
+            ]
+          }
+        ],
+        "complete_rootfs_inventory": [
+          {
+            "export": {
+              "gid": 0,
+              "kind": "directory",
+              "mode": 493,
+              "size": 0,
+              "uid": 0
+            },
+            "kind": "directory",
+            "path": "usr"
+          },
+          {
+            "bytes": 2162304,
+            "elf_magic": true,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 493,
+              "size": 2162304,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/bin/sqlite3",
+            "resolved_path": "usr/bin/sqlite3",
+            "sha256": "9ef68044417e268d6035ea2e771dd9eb54c00c4d11fdc67a56475d0015e2c702"
+          },
+          {
+            "bytes": 1734704,
+            "elf_magic": true,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 1734704,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6",
+            "resolved_path": "usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6",
+            "sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80"
+          },
+          {
+            "export": {
+              "gid": 0,
+              "kind": "directory",
+              "mode": 493,
+              "size": 0,
+              "uid": 0
+            },
+            "kind": "directory",
+            "path": "usr/local"
+          },
+          {
+            "bytes": 2162304,
+            "elf_magic": true,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 493,
+              "size": 2162304,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/bin/sqlite3",
+            "resolved_path": "usr/local/bin/sqlite3",
+            "sha256": "9ef68044417e268d6035ea2e771dd9eb54c00c4d11fdc67a56475d0015e2c702"
+          },
+          {
+            "bytes": 695729,
+            "elf_magic": false,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 695729,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/include/sqlite3.h",
+            "resolved_path": "usr/local/include/sqlite3.h",
+            "sha256": "d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c"
+          },
+          {
+            "bytes": 39547,
+            "elf_magic": false,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 39547,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/include/sqlite3ext.h",
+            "resolved_path": "usr/local/include/sqlite3ext.h",
+            "sha256": "48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b"
+          },
+          {
+            "export": {
+              "gid": 0,
+              "kind": "directory",
+              "mode": 493,
+              "size": 0,
+              "uid": 0
+            },
+            "kind": "directory",
+            "path": "usr/local/lib"
+          },
+          {
+            "export": {
+              "gid": 0,
+              "kind": "symlink",
+              "mode": 511,
+              "original_link_target": "libsqlite3.so.3.54.1",
+              "size": 0,
+              "target": "usr/local/lib/libsqlite3.so.3.54.1",
+              "uid": 0
+            },
+            "kind": "symlink",
+            "path": "usr/local/lib/libsqlite3.so",
+            "resolved_path": "usr/local/lib/libsqlite3.so.3.54.1"
+          },
+          {
+            "export": {
+              "gid": 0,
+              "kind": "symlink",
+              "mode": 511,
+              "original_link_target": "libsqlite3.so.3.54.1",
+              "size": 0,
+              "target": "usr/local/lib/libsqlite3.so.3.54.1",
+              "uid": 0
+            },
+            "kind": "symlink",
+            "path": "usr/local/lib/libsqlite3.so.0",
+            "resolved_path": "usr/local/lib/libsqlite3.so.3.54.1"
+          },
+          {
+            "bytes": 1734704,
+            "elf_magic": true,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 493,
+              "size": 1734704,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/lib/libsqlite3.so.3.54.1",
+            "resolved_path": "usr/local/lib/libsqlite3.so.3.54.1",
+            "sha256": "de79a91a947a3d01fcead3403b837426d94b64df0ce328f3a685442c2ee4be80"
+          },
+          {
+            "bytes": 269,
+            "elf_magic": false,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 269,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/lib/pkgconfig/sqlite3.pc",
+            "resolved_path": "usr/local/lib/pkgconfig/sqlite3.pc",
+            "sha256": "279b58d9b58d638f0248b5c6599b932167ff2132361bffd1ae90fbf867e86914"
+          },
+          {
+            "bytes": 1911,
+            "elf_magic": false,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 1911,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/share/rainbond-sqlite/build-flags.sh",
+            "resolved_path": "usr/local/share/rainbond-sqlite/build-flags.sh",
+            "sha256": "edc1071b8a4d5ab94bd2589e5c07366b9277f31b7078c1987019caaebabccabc"
+          }
+        ]
+      }
+    },
+    "arm64": {
+      "installed": {
+        "actual_cli_version": "3.54.1 2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76 (64-bit)",
+        "actual_python_binding": {
+          "compile_options": [
+            "ALLOW_ROWID_IN_VIEW",
+            "ATOMIC_INTRINSICS=1",
+            "COMPILER=gcc-14.2.0",
+            "DEFAULT_AUTOVACUUM",
+            "DEFAULT_CACHE_SIZE=-2000",
+            "DEFAULT_FILE_FORMAT=4",
+            "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+            "DEFAULT_MMAP_SIZE=0",
+            "DEFAULT_PAGE_SIZE=4096",
+            "DEFAULT_PCACHE_INITSZ=20",
+            "DEFAULT_RECURSIVE_TRIGGERS",
+            "DEFAULT_SECTOR_SIZE=4096",
+            "DEFAULT_SYNCHRONOUS=2",
+            "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+            "DEFAULT_WAL_SYNCHRONOUS=2",
+            "DEFAULT_WORKER_THREADS=0",
+            "DIRECT_OVERFLOW_READ",
+            "ENABLE_COLUMN_METADATA",
+            "ENABLE_DBPAGE_VTAB",
+            "ENABLE_DBSTAT_VTAB",
+            "ENABLE_FTS3",
+            "ENABLE_FTS3_PARENTHESIS",
+            "ENABLE_FTS3_TOKENIZER",
+            "ENABLE_FTS4",
+            "ENABLE_FTS5",
+            "ENABLE_LOAD_EXTENSION",
+            "ENABLE_MATH_FUNCTIONS",
+            "ENABLE_PERCENTILE",
+            "ENABLE_PREUPDATE_HOOK",
+            "ENABLE_RTREE",
+            "ENABLE_SESSION",
+            "ENABLE_STMTVTAB",
+            "ENABLE_UNLOCK_NOTIFY",
+            "ENABLE_UPDATE_DELETE_LIMIT",
+            "HAVE_ISNAN",
+            "LIKE_DOESNT_MATCH_BLOBS",
+            "MALLOC_SOFT_LIMIT=1024",
+            "MAX_ATTACHED=10",
+            "MAX_COLUMN=2000",
+            "MAX_COMPOUND_SELECT=500",
+            "MAX_DEFAULT_PAGE_SIZE=8192",
+            "MAX_EXPR_DEPTH=1000",
+            "MAX_FUNCTION_ARG=1000",
+            "MAX_LENGTH=1000000000",
+            "MAX_LIKE_PATTERN_LENGTH=50000",
+            "MAX_MMAP_SIZE=0x7fff0000",
+            "MAX_PAGE_COUNT=0xfffffffe",
+            "MAX_PAGE_SIZE=65536",
+            "MAX_SCHEMA=10000000",
+            "MAX_SCHEMA_RETRY=25",
+            "MAX_SQL_LENGTH=1000000000",
+            "MAX_TRIGGER_DEPTH=1000",
+            "MAX_VARIABLE_NUMBER=250000",
+            "MAX_VDBE_OP=250000000",
+            "MAX_WORKER_THREADS=8",
+            "MUTEX_PTHREADS",
+            "SECURE_DELETE",
+            "SOUNDEX",
+            "STRICT_SUBTYPE",
+            "SYSTEM_MALLOC",
+            "TEMP_STORE=1",
+            "THREADSAFE=1",
+            "USE_URI"
+          ],
+          "extension_path": "/usr/local/lib/python3.11/lib-dynload/_sqlite3.cpython-311-aarch64-linux-gnu.so",
+          "loaded_libraries": [
+            {
+              "path": "/usr/lib/aarch64-linux-gnu/libsqlite3.so.0.8.6",
+              "sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a"
+            }
+          ],
+          "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+          "version": "3.54.1"
+        },
+        "build": {
+          "actual_compile_options": [
+            "ALLOW_ROWID_IN_VIEW",
+            "ATOMIC_INTRINSICS=1",
+            "COMPILER=gcc-14.2.0",
+            "DEFAULT_AUTOVACUUM",
+            "DEFAULT_CACHE_SIZE=-2000",
+            "DEFAULT_FILE_FORMAT=4",
+            "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+            "DEFAULT_MMAP_SIZE=0",
+            "DEFAULT_PAGE_SIZE=4096",
+            "DEFAULT_PCACHE_INITSZ=20",
+            "DEFAULT_RECURSIVE_TRIGGERS",
+            "DEFAULT_SECTOR_SIZE=4096",
+            "DEFAULT_SYNCHRONOUS=2",
+            "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+            "DEFAULT_WAL_SYNCHRONOUS=2",
+            "DEFAULT_WORKER_THREADS=0",
+            "DIRECT_OVERFLOW_READ",
+            "ENABLE_COLUMN_METADATA",
+            "ENABLE_DBPAGE_VTAB",
+            "ENABLE_DBSTAT_VTAB",
+            "ENABLE_FTS3",
+            "ENABLE_FTS3_PARENTHESIS",
+            "ENABLE_FTS3_TOKENIZER",
+            "ENABLE_FTS4",
+            "ENABLE_FTS5",
+            "ENABLE_LOAD_EXTENSION",
+            "ENABLE_MATH_FUNCTIONS",
+            "ENABLE_PERCENTILE",
+            "ENABLE_PREUPDATE_HOOK",
+            "ENABLE_RTREE",
+            "ENABLE_SESSION",
+            "ENABLE_STMTVTAB",
+            "ENABLE_UNLOCK_NOTIFY",
+            "ENABLE_UPDATE_DELETE_LIMIT",
+            "HAVE_ISNAN",
+            "LIKE_DOESNT_MATCH_BLOBS",
+            "MALLOC_SOFT_LIMIT=1024",
+            "MAX_ATTACHED=10",
+            "MAX_COLUMN=2000",
+            "MAX_COMPOUND_SELECT=500",
+            "MAX_DEFAULT_PAGE_SIZE=8192",
+            "MAX_EXPR_DEPTH=1000",
+            "MAX_FUNCTION_ARG=1000",
+            "MAX_LENGTH=1000000000",
+            "MAX_LIKE_PATTERN_LENGTH=50000",
+            "MAX_MMAP_SIZE=0x7fff0000",
+            "MAX_PAGE_COUNT=0xfffffffe",
+            "MAX_PAGE_SIZE=65536",
+            "MAX_SCHEMA=10000000",
+            "MAX_SCHEMA_RETRY=25",
+            "MAX_SQL_LENGTH=1000000000",
+            "MAX_TRIGGER_DEPTH=1000",
+            "MAX_VARIABLE_NUMBER=250000",
+            "MAX_VDBE_OP=250000000",
+            "MAX_WORKER_THREADS=8",
+            "MUTEX_PTHREADS",
+            "SECURE_DELETE",
+            "SOUNDEX",
+            "STRICT_SUBTYPE",
+            "SYSTEM_MALLOC",
+            "TEMP_STORE=1",
+            "THREADSAFE=1",
+            "USE_URI"
+          ],
+          "actual_source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+          "actual_version": "3.54.1",
+          "architecture": "aarch64",
+          "cli_sha256": "4ce148b9e3e254e70383899de4fa9e462551004c543380542badd1f770aa951a",
+          "cli_size": 2134880,
+          "cli_version": "3.54.1 2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76 (64-bit)",
+          "compiler": "cc (Debian 14.2.0-19) 14.2.0",
+          "generated_sqlite3_c_sha256": "75a4760a7b9727a4c4c877aec92eacf39e52a8f2921ce00bd33be6d3a8e8e254",
+          "library_filename": "libsqlite3.so.3.54.1",
+          "os": "Linux",
+          "parser_generated_with_update_limit": true,
+          "payload_files": {
+            "bin/sqlite3": {
+              "mode": 493,
+              "sha256": "4ce148b9e3e254e70383899de4fa9e462551004c543380542badd1f770aa951a",
+              "size": 2134880
+            },
+            "include/sqlite3.h": {
+              "mode": 420,
+              "sha256": "d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c",
+              "size": 695729
+            },
+            "include/sqlite3ext.h": {
+              "mode": 420,
+              "sha256": "48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b",
+              "size": 39547
+            },
+            "lib/libsqlite3.so": {
+              "symlink": "libsqlite3.so.3.54.1"
+            },
+            "lib/libsqlite3.so.0": {
+              "symlink": "libsqlite3.so.3.54.1"
+            },
+            "lib/libsqlite3.so.3.54.1": {
+              "mode": 493,
+              "sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a",
+              "size": 1710608
+            },
+            "lib/pkgconfig/sqlite3.pc": {
+              "mode": 420,
+              "sha256": "279b58d9b58d638f0248b5c6599b932167ff2132361bffd1ae90fbf867e86914",
+              "size": 269
+            },
+            "share/man/man1/sqlite3.1": {
+              "mode": 420,
+              "sha256": "1edbafb8886b64e5e72ca559d306f5ee63356cbf1059f72e908b66d1e231c46e",
+              "size": 5315
+            },
+            "share/rainbond-sqlite/build-flags.sh": {
+              "mode": 420,
+              "sha256": "edc1071b8a4d5ab94bd2589e5c07366b9277f31b7078c1987019caaebabccabc",
+              "size": 1911
+            }
+          },
+          "shared_library_sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a",
+          "shared_library_size": 1710608,
+          "source_was_not_patched": true
+        },
+        "custom_build": "Debian-feature-compatible fixed-source overlay, not a Debian package version claim",
+        "distro_cli_version": "3.54.1 2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76 (64-bit)",
+        "dpkg_versions_retained": "libsqlite3-0=3.46.1-7+deb13u2\nsqlite3=3.46.1-7+deb13u2\n",
+        "new_cli_sha256": "4ce148b9e3e254e70383899de4fa9e462551004c543380542badd1f770aa951a",
+        "new_shared_library_sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a",
+        "repaired_distro_files": [
+          {
+            "after_sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a",
+            "before_sha256": "203e52aaa9cfa34eab0f4ea46b434e8a69031610a46d72c2f7886389990468a1",
+            "dpkg_version_metadata_changed": false,
+            "mode": 420,
+            "package_owner": "libsqlite3-0",
+            "path": "/usr/lib/aarch64-linux-gnu/libsqlite3.so.0.8.6"
+          },
+          {
+            "after_sha256": "4ce148b9e3e254e70383899de4fa9e462551004c543380542badd1f770aa951a",
+            "before_sha256": "9d3aa02b5acd6dbc7c34cf95d3904f6bb5e6669f1134c7d3c41e70df967a987d",
+            "dpkg_version_metadata_changed": false,
+            "mode": 493,
+            "package_owner": "sqlite3",
+            "path": "/usr/bin/sqlite3"
+          }
+        ],
+        "scope": "Actual fixed code/source; Debian scanner metadata may still report open. Immutable final image native verification and review required.",
+        "source_archive_sha256": "387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b",
+        "source_archive_sha3_256": "877c6f4996ce7adb368686bce21638de9e3d91534832ad3d9d119037d1bc22ad",
+        "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+        "source_url": "https://sqlite.org/2026/sqlite-src-3540100.zip",
+        "upstream": "SQLite",
+        "version": "3.54.1"
+      },
+      "missing_fields": [
+        "trusted final-native-readonly-lstat directory_chain for / (root header absent from diagnostic export)"
+      ],
+      "observed_loader": {
+        "fresh_actual_image_loaded_libraries": [
+          {
+            "path": "/usr/lib/aarch64-linux-gnu/libsqlite3.so.0.8.6",
+            "sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a"
+          }
+        ],
+        "loader_environment": {},
+        "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76"
+      },
+      "scope": {
+        "ELF_logical_aliases": [
+          {
+            "alias": "usr/local/lib/libsqlite3.so",
+            "canonical": "usr/local/lib/libsqlite3.so.3.54.1",
+            "via_export_entry": "usr/local/lib/libsqlite3.so"
+          },
+          {
+            "alias": "usr/local/lib/libsqlite3.so.0",
+            "canonical": "usr/local/lib/libsqlite3.so.3.54.1",
+            "via_export_entry": "usr/local/lib/libsqlite3.so.0"
+          }
+        ],
+        "all_ELF_files": [
+          {
+            "ELF_class": 2,
+            "ELF_machine": 183,
+            "bytes": 2134880,
+            "defined_symbols": [],
+            "needed": [
+              "libm.so.6",
+              "libz.so.1",
+              "libreadline.so.8",
+              "libc.so.6"
+            ],
+            "path": "usr/bin/sqlite3",
+            "readelf_metadata": [
+              "0x000000000000001d (RUNPATH)            Library runpath: [/usr/local/lib]"
+            ],
+            "resolved_path": "usr/bin/sqlite3",
+            "sha256": "4ce148b9e3e254e70383899de4fa9e462551004c543380542badd1f770aa951a",
+            "soname": []
+          },
+          {
+            "ELF_class": 2,
+            "ELF_machine": 183,
+            "bytes": 1710608,
+            "defined_symbols": [],
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "path": "usr/lib/aarch64-linux-gnu/libsqlite3.so.0.8.6",
+            "readelf_metadata": [
+              "0x000000000000000e (SONAME)             Library soname: [libsqlite3.so.0]",
+              "0x000000000000001d (RUNPATH)            Library runpath: [/usr/local/lib]"
+            ],
+            "resolved_path": "usr/lib/aarch64-linux-gnu/libsqlite3.so.0.8.6",
+            "sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a",
+            "soname": [
+              "libsqlite3.so.0"
+            ]
+          },
+          {
+            "ELF_class": 2,
+            "ELF_machine": 183,
+            "bytes": 2134880,
+            "defined_symbols": [],
+            "needed": [
+              "libm.so.6",
+              "libz.so.1",
+              "libreadline.so.8",
+              "libc.so.6"
+            ],
+            "path": "usr/local/bin/sqlite3",
+            "readelf_metadata": [
+              "0x000000000000001d (RUNPATH)            Library runpath: [/usr/local/lib]"
+            ],
+            "resolved_path": "usr/local/bin/sqlite3",
+            "sha256": "4ce148b9e3e254e70383899de4fa9e462551004c543380542badd1f770aa951a",
+            "soname": []
+          },
+          {
+            "ELF_class": 2,
+            "ELF_machine": 183,
+            "bytes": 1710608,
+            "defined_symbols": [],
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "path": "usr/local/lib/libsqlite3.so.3.54.1",
+            "readelf_metadata": [
+              "0x000000000000000e (SONAME)             Library soname: [libsqlite3.so.0]",
+              "0x000000000000001d (RUNPATH)            Library runpath: [/usr/local/lib]"
+            ],
+            "resolved_path": "usr/local/lib/libsqlite3.so.3.54.1",
+            "sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a",
+            "soname": [
+              "libsqlite3.so.0"
+            ]
+          }
+        ],
+        "complete_rootfs_inventory": [
+          {
+            "export": {
+              "gid": 0,
+              "kind": "directory",
+              "mode": 493,
+              "size": 0,
+              "uid": 0
+            },
+            "kind": "directory",
+            "path": "usr"
+          },
+          {
+            "bytes": 2134880,
+            "elf_magic": true,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 493,
+              "size": 2134880,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/bin/sqlite3",
+            "resolved_path": "usr/bin/sqlite3",
+            "sha256": "4ce148b9e3e254e70383899de4fa9e462551004c543380542badd1f770aa951a"
+          },
+          {
+            "bytes": 1710608,
+            "elf_magic": true,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 1710608,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/lib/aarch64-linux-gnu/libsqlite3.so.0.8.6",
+            "resolved_path": "usr/lib/aarch64-linux-gnu/libsqlite3.so.0.8.6",
+            "sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a"
+          },
+          {
+            "export": {
+              "gid": 0,
+              "kind": "directory",
+              "mode": 493,
+              "size": 0,
+              "uid": 0
+            },
+            "kind": "directory",
+            "path": "usr/local"
+          },
+          {
+            "bytes": 2134880,
+            "elf_magic": true,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 493,
+              "size": 2134880,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/bin/sqlite3",
+            "resolved_path": "usr/local/bin/sqlite3",
+            "sha256": "4ce148b9e3e254e70383899de4fa9e462551004c543380542badd1f770aa951a"
+          },
+          {
+            "bytes": 695729,
+            "elf_magic": false,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 695729,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/include/sqlite3.h",
+            "resolved_path": "usr/local/include/sqlite3.h",
+            "sha256": "d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c"
+          },
+          {
+            "bytes": 39547,
+            "elf_magic": false,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 39547,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/include/sqlite3ext.h",
+            "resolved_path": "usr/local/include/sqlite3ext.h",
+            "sha256": "48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b"
+          },
+          {
+            "export": {
+              "gid": 0,
+              "kind": "directory",
+              "mode": 493,
+              "size": 0,
+              "uid": 0
+            },
+            "kind": "directory",
+            "path": "usr/local/lib"
+          },
+          {
+            "export": {
+              "gid": 0,
+              "kind": "symlink",
+              "mode": 511,
+              "original_link_target": "libsqlite3.so.3.54.1",
+              "size": 0,
+              "target": "usr/local/lib/libsqlite3.so.3.54.1",
+              "uid": 0
+            },
+            "kind": "symlink",
+            "path": "usr/local/lib/libsqlite3.so",
+            "resolved_path": "usr/local/lib/libsqlite3.so.3.54.1"
+          },
+          {
+            "export": {
+              "gid": 0,
+              "kind": "symlink",
+              "mode": 511,
+              "original_link_target": "libsqlite3.so.3.54.1",
+              "size": 0,
+              "target": "usr/local/lib/libsqlite3.so.3.54.1",
+              "uid": 0
+            },
+            "kind": "symlink",
+            "path": "usr/local/lib/libsqlite3.so.0",
+            "resolved_path": "usr/local/lib/libsqlite3.so.3.54.1"
+          },
+          {
+            "bytes": 1710608,
+            "elf_magic": true,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 493,
+              "size": 1710608,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/lib/libsqlite3.so.3.54.1",
+            "resolved_path": "usr/local/lib/libsqlite3.so.3.54.1",
+            "sha256": "458a22abc04493e90fdc9c87dec27039592d2860c8f883f71a72afc4fc50ff9a"
+          },
+          {
+            "bytes": 269,
+            "elf_magic": false,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 269,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/lib/pkgconfig/sqlite3.pc",
+            "resolved_path": "usr/local/lib/pkgconfig/sqlite3.pc",
+            "sha256": "279b58d9b58d638f0248b5c6599b932167ff2132361bffd1ae90fbf867e86914"
+          },
+          {
+            "bytes": 1911,
+            "elf_magic": false,
+            "export": {
+              "gid": 0,
+              "kind": "file",
+              "mode": 420,
+              "size": 1911,
+              "uid": 0
+            },
+            "feature_ids": [],
+            "kind": "file",
+            "path": "usr/local/share/rainbond-sqlite/build-flags.sh",
+            "resolved_path": "usr/local/share/rainbond-sqlite/build-flags.sh",
+            "sha256": "edc1071b8a4d5ab94bd2589e5c07366b9277f31b7078c1987019caaebabccabc"
+          }
+        ]
+      }
+    }
+  },
+  "purpose": "Actual diagnostic schema/data only. No normal producer authority or invented root directory evidence.",
+  "run": 47779687170
+}

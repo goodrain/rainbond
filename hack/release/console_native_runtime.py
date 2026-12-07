@@ -97,7 +97,7 @@ def collect(image, config, root, exports, work, records, arch, command):
               'entries_sha256':e.sha(e.canonical(inventory['archive_metadata_entries']))}
     scope=console.collect(unpacked,subject,metadata)
     for family in ('sqlite','util','ncurses','curl'):
-        console.source_inputs(family,records[family],scope['installer_provenance'][family]['value'],scope,arch)
+        console.source_inputs(family,records[family],scope['installer_provenance'][family]['value'],scope,arch,sqlite['global'])
     census=console.physical_projection(scope)
     inventory={r['path']:r for r in scope['complete_rootfs_inventory']}
     def providers(rows):return {r['path']:inventory[r['path']]['sha256'] for r in rows if r.get('path')in inventory and inventory[r['path']].get('sha256')}

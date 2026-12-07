@@ -1,7 +1,7 @@
 {
   "curl": {
     "build/os-security/install_curl.sh": "4012e52a211a620cb3d2d4d7606ad001759a96b2ef8d77ae5af7749cfc9c741c",
-    "build/os-security/verify_packages.py": "700048bfd69b761967ad747100d45312f9248bf8e24d609376739b344b03f2c0"
+    "build/os-security/verify_packages.py": "96762073069395dc717625258f58ca1c4023adeac5a7aa9a69c120bc605cb817"
   },
   "ncurses": {
     "build/ncurses-security/artifact.py": "bed143607acae1268d36079bfcd2036b7c8d0786d0d876048287a021a51ca35f",
@@ -16,10 +16,11 @@
     "build/sqlite-security/record_build.py": "8c4d7131985d7b07474a203e1dd882d019519ffe24835cfcb7d210f93afa07a4"
   },
   "util": {
-    "build/util-linux-security/artifact.py": "47da8624c7d37f9689a9a0361965e8fa0126c5949b5ea16775fe555f5ba3ad82",
+    "build/util-linux-security/artifact.py": "200f6b6d5d2f00e158292d4fe1b4e9c4d0f56d855cf918396af99ba74e3e9cb6",
     "build/util-linux-security/baseline-components.json": "1fc14ef260675aa5cb90aff34a3a3b4f28baca0a4dcd2633adaa6bd1400999d2",
-    "build/util-linux-security/build.sh": "c48ff6ac378ce438da6e957b1c71d3caf48b78b7916a765f6b96435a7e1615ea",
+    "build/util-linux-security/build.sh": "e33c3f4b29fd9e5f0d8972cf036499a1ec7dcd6a66db65f4edbd995450d9b058",
     "build/util-linux-security/upstream-signing-key.asc": "04538d71df1c7887fe82659baf38120509960060bf3831d93f0bd671bc4a8fda",
-    "build/util-linux-security/verify_source.py": "9c1ae5264c0aebba6ccbd4492343b8b1caeb91ee58025a8541f8e8d34034d8dc"
+    "build/util-linux-security/util-linux2416-openat2-include-fix.patch": "eeadb20d0e97bfd2b06c24c1d1a50becaf162115dfc26ff0f8507d98b14a5d59",
+    "build/util-linux-security/verify_source.py": "cabe03f3e690a440c61f34ea8c1c28b5bc33ba7cca271325d0f7a64f273fbbef"
   }
 }

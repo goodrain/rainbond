@@ -56,6 +56,16 @@ def docker_env():
     return {**{name: os.environ[name] for name in names if name in os.environ}, 'BUILDX_METADATA_PROVENANCE': 'disabled'}
 
 
+def util_source_files(exports,record):
+    from platform_console_security import util_source_condition
+    policy=json.loads(Path(__file__).with_name('console-util-78409-source-condition.json').read_bytes())
+    expected=dict(policy['branch_source_hashes'])
+    for patch in policy['approved_maintenance_patches']:expected.update({p:r['after_sha256']for p,r in patch['files'].items()})
+    values={name:digest(Path(exports)/'util/source-files'/name)for name in expected}
+    util_source_condition(record['source'],values,require_branch=True)
+    return values
+
+
 def command(argv, *, capture=True, cwd=None):
     result = subprocess.run([str(x) for x in argv], cwd=cwd, env=docker_env(), check=True,
                             stdout=subprocess.PIPE if capture else None, stderr=subprocess.PIPE if capture else None)
@@ -94,7 +104,11 @@ def bake_plan(root, metadata, work, env):
                     and(root/path).stat().st_size<=1024**2 for path in expected),'bounded real compiler helper files required')
         require({path:digest(root/path)for path in expected}==expected,'reviewed '+family+' helper source changed before native build')
     work.mkdir(mode=0o700, parents=True, exist_ok=False)
-    capture_recipe = work / 'capture.Dockerfile'; capture_recipe.write_bytes(body + CAPTURE_STAGE.encode())
+    policy=json.loads(Path(__file__).with_name('console-util-78409-source-condition.json').read_bytes())
+    source_paths=set(policy['branch_source_hashes'])
+    for patch in policy['approved_maintenance_patches']:source_paths.update(patch['files'])
+    source_exports=''.join('COPY --from=util-linux-build /util-linux-security/source/util-linux-2.41.6/'+name+' /util/source-files/'+name+'\n'for name in sorted(source_paths))
+    capture_recipe = work / 'capture.Dockerfile'; capture_recipe.write_bytes(body + CAPTURE_STAGE.encode()+source_exports.encode())
     args = {name: env.get(name, '') for name in ARGUMENTS}
     require(args['VERSION'] == metadata['version'] and metadata['component'] == 'console', 'normal native version/component differs')
     image_tag = 'docker.io/rainbond/rainbond:' + args['IMAGE_VERSION']
@@ -155,8 +169,9 @@ def build(root, metadata_path, work, env):
         elif family == 'util': paths = [('util/'+name,name) for name in record['artifacts']]
         else: paths = [('ncurses/infocmp','infocmp')]
         outputs = [output_file(files/path,name,arch) for path,name in paths]
+        source_files=util_source_files(files,record)if family=='util'else{}
         write(captures/(family+'-build.json'),{**common,'capture_kind':'independent-build-output','record':record,
-              'source_helpers':helpers,'output_files':outputs,'capture_recipe_sha256':digest(work/'capture.Dockerfile')})
+              'source_helpers':helpers,'output_files':outputs,'source_files':source_files,'capture_recipe_sha256':digest(work/'capture.Dockerfile')})
     from console_curl_evidence import capture as capture_curl
     curl,outputs=capture_curl(root,files/'curl',arch);records['curl']=curl
     write(captures/'curl-build.json',{**common,'capture_kind':'independent-build-output','record':curl,

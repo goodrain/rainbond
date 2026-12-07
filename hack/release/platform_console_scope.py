@@ -71,17 +71,27 @@ FEATURES={'Archive_Tar_package':re.compile(rb'package\s+Archive\s*::\s*Tar\s*[;{
 ARCHIVE_SUFFIX=re.compile(r'\.(?:tar(?:\.(?:gz|xz|bz2|zst))?|tgz|tbz2|txz|zip|whl|egg|par|deb|cpio|gz|xz|bz2|zst)$',re.I)
 
 
+def carrier_magic(data):
+ if data.startswith((b'PK\x03\x04',b'PK\x05\x06',b'PK\x07\x08')):return 'zip'
+ if data.startswith(b'\x1f\x8b'):return 'gzip'
+ if data.startswith(b'BZh'):return 'bzip2'
+ if data.startswith(b'\xfd7zXZ\x00'):return 'xz'
+ if len(data)>=262 and data[257:262]==b'ustar':return 'tar'
+ if data.startswith((b"7z\xbc\xaf\x27\x1c",b'Rar!\x1a\x07',b'\x28\xb5\x2f\xfd',b'!<arch>\n',b'070701',b'070702',b'070707')):return 'unsupported-packed'
+ return None
+
+
 def content_facts(path):
  h=hashlib.sha256();hits=set();head=b'';tail=b''
  with path.open('rb')as stream:
   for data in iter(lambda:stream.read(1024*1024),b''):
    h.update(data)
-   if not head:head=data[:32]
+   if not head:head=data[:512]
    window=tail+data
    for name,pattern in FEATURES.items():
     if pattern.search(window):hits.add(name)
    tail=window[-2048:]
- result={'sha256':h.hexdigest(),'feature_ids':sorted(hits),'elf_magic':head[:4]==b'\x7fELF','declared_Perl_VERSION':None,'elf_class':head[4]if head[:4]==b'\x7fELF'and len(head)>5 else None,'elf_machine':int.from_bytes(head[18:20],'little')if head[:4]==b'\x7fELF'and len(head)>=20 else None}
+ result={'carrier_magic':carrier_magic(head),'sha256':h.hexdigest(),'feature_ids':sorted(hits),'elf_magic':head[:4]==b'\x7fELF','declared_Perl_VERSION':None,'elf_class':head[4]if head[:4]==b'\x7fELF'and len(head)>5 else None,'elf_machine':int.from_bytes(head[18:20],'little')if head[:4]==b'\x7fELF'and len(head)>=20 else None}
  if result['feature_ids']and path.stat().st_size<=16*1024*1024:
   data=path.read_bytes();version=re.search(rb'\$VERSION\s*=\s*(?:eval\s+)?[\'\"]([^\'\"]+)',data);result['declared_Perl_VERSION']=version[1].decode(errors='replace')if version else None
  return result
@@ -105,9 +115,9 @@ def payload_members(path):
    if len(body)!=size or len(body)>limit:raise ValueError('archive member length differs')
    total+=len(body)
    row.update(sha256=hashlib.sha256(body).hexdigest(),feature_ids=[k for k,r in FEATURES.items()if r.search(body)],ELF_magic=body[:4]==b'\x7fELF')
-   if ARCHIVE_SUFFIX.search(member)or body.startswith((b'PK\x03\x04',b'\x1f\x8b',b'BZh',b'\xfd7zXZ\x00')):
+   if ARCHIVE_SUFFIX.search(member)or carrier_magic(body):
     inspect(body,coordinate,depth+1)
-  if data.startswith((b'PK\x03\x04',b'PK\x05\x06')):
+  if carrier_magic(data)=='zip':
    with zipfile.ZipFile(io.BytesIO(data))as archive:
     for member in archive.infolist():
      if member.is_dir():add(member.filename,0,'directory')
@@ -182,7 +192,7 @@ def collect(root,metadata):
      if result.returncode:raise ValueError('readelf returned '+str(result.returncode))
      lines=result.stdout.splitlines();needed=re.findall(r'\(NEEDED\).*?\[([^]]+)\]',result.stdout);soname=re.findall(r'\(SONAME\).*?\[([^]]+)\]',result.stdout);acl_symbols=sorted(set(m[1]for line in lines if(m:=re.search(r'\b(acl_[A-Za-z0-9_]+|perm_copy(?:_fd)?|fchmodat_compat)(?:@+[A-Za-z0-9_.]+)?(?:\s+\([0-9]+\))?\s*$',line))))
      elf={'path':relative,'resolved_path':canonical,'sha256':facts['sha256'],'bytes':row['bytes'],'source_export':entry,'owners':row['owners'],'ELF_class':facts['elf_class'],'ELF_machine':facts['elf_machine'],'needed':needed,'soname':soname,'ACL_dynamic_symbols':acl_symbols,'readelf_metadata':[line.strip()for line in lines if any(word in line for word in ('Class:','Machine:','Type:','SONAME','NEEDED','RPATH','RUNPATH','Requesting program interpreter:'))]};elf['defined_symbols']=sorted({p[7] for line in lines if len(p:=line.split())>=8 and p[0].rstrip(':').isdigit() and p[6]!='UND' and p[4]in('GLOBAL','WEAK')});elf['undefined_symbols']=sorted({p[7] for line in lines if len(p:=line.split())>=8 and p[0].rstrip(':').isdigit() and p[6]=='UND' and p[4]in('GLOBAL','WEAK')});elf['ACL_interface_symbols']=[name for name in elf['undefined_symbols']if re.match(r'(?:acl_|perm_copy(?:_fd)?(?:@|$)|fchmodat_compat)',name)];elfs.append(elf)
-    if ARCHIVE_SUFFIX.search(path.name):archives.append({'path':relative,'sha256':facts['sha256'],**payload_members(path)})
+    if ARCHIVE_SUFFIX.search(path.name)or facts['carrier_magic']:archives.append({'path':relative,'sha256':facts['sha256'],**payload_members(path)})
     if path.name in ('Config.pm','Config_heavy.pl')and('perl'in relative.lower()or'Perl'in relative):
      data=path.read_bytes();values={}
      for key in ['archlib','archlibexp','privlib','privlibexp','sitearch','sitearchexp','sitelib','sitelibexp','vendorarch','vendorarchexp','vendorlib','vendorlibexp','installbin','installscript']:

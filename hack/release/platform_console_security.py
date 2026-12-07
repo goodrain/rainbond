@@ -35,6 +35,23 @@ UTIL_ARCHIVE = 'e596083744e746be7d2823b62b43f4418dd7bf56303b4dc09e6fe8112fe3d7ed
 UTIL_SIGNER = 'B0C64D14301CC6EFAEDF60E4E4B71D5EEC39C284'
 
 
+def util_source_condition(source, source_files=None, require_branch=False):
+    policy=json.loads(Path(__file__).with_name('console-util-78409-source-condition.json').read_bytes())
+    e.require(source.get('version')==policy['version']and source.get('archive_sha256')==policy['archive_sha256']
+              and source.get('authenticated_signing_fingerprint')==policy['signer'], 'exact signed util source tuple required')
+    patches=source.get('reviewed_source_patches',[])
+    if source.get('source_was_patched')is True:
+        e.require(patches==policy['approved_maintenance_patches'], 'util maintenance patch set or exact file hashes differ')
+    else:
+        e.require(source.get('source_was_patched')is False and not patches, 'unreported util source patch')
+    if require_branch:
+        e.require(source.get('source_was_patched')is True and patches==policy['approved_maintenance_patches'], '78409 reviewed maintenance source tuple missing')
+        expected=dict(policy['branch_source_hashes'])
+        for patch in patches:expected.update({name:row['after_sha256']for name,row in patch['files'].items()})
+        e.require(source_files==expected, '78409 actual branch source bytes missing or changed')
+    return True
+
+
 def image_binding(subject):
     return {k: subject[k] for k in ('role', 'architecture', 'image', 'native_digest', 'config_digest', 'source_commit')}
 
@@ -185,7 +202,7 @@ def original_native(proof, subject, read, native_jobs):
               and re.fullmatch('[a-f0-9]{40}', bundle.get('source_tree', '')), 'native Console evidence envelope missing')
     e.require(all(bundle.get(k) == part[k] for k in ('original_dockerfile_sha256', 'actual_dockerfile_sha256')),
               'Console capture source recipe differs')
-    records = {}; outputs = {}
+    records = {}; outputs = {}; source_files={}
     for family, ref in bundle.get('build_records', {}).items():
         e.require(family in PROVENANCE, 'unreviewed Console build family')
         record = capture(ref)
@@ -203,6 +220,7 @@ def original_native(proof, subject, read, native_jobs):
                       'native build output bytes/size/ELF identity missing')
         records[family] = record['record']
         outputs[family] = files
+        source_files[family]=record.get('source_files',{})
     runtime = capture(bundle['final_runtime']) if bundle.get('final_runtime') else None
     if runtime is not None:
         e.require(runtime.get('capture_kind') == 'final-native-runtime', 'final native runtime capture required')
@@ -213,10 +231,68 @@ def original_native(proof, subject, read, native_jobs):
         e.verify_archive_metadata(metadata,metadata['subject'],metadata['merged_tar_sha256'],metadata['merged_tree_sha256'],
                                   sum(row['path']!='.'for row in metadata['entries']))
         validate_scope(physical['scope'],subject,metadata)
-    return {'build_records': records, 'build_outputs': outputs, 'runtime': runtime, 'physical':physical,'bundle': bundle}
+    return {'build_records': records, 'build_outputs': outputs,'source_files':source_files, 'runtime': runtime, 'physical':physical,'bundle': bundle}
 
 
-def payload(scope, path, expected, arch):
+def sqlite_runpath(scope,path,expected,context,elfs):
+    record,installed,loader=context
+    selected=json.loads(Path(__file__).with_name('console-sqlite-source-identity.json').read_bytes())
+    e.require(all(record[k]==selected[k]for k in('version','source_archive_sha256','source_archive_sha3_256','source_id'))
+              and record['build']['os']=='Linux'and installed['build']==record['build'],'reviewed native SQLite source context required for RUNPATH')
+    build=record['build'];library='usr/local/lib/'+e.relative(build['library_filename'])
+    e.require('/'not in build['library_filename'],'one native SQLite library filename required')
+    libraries={library,*[e.relative(r['path'])for r in installed['repaired_distro_files']if r['package_owner']=='libsqlite3-0']}
+    allowed={**{p:build['shared_library_sha256']for p in libraries},'usr/bin/sqlite3':build['cli_sha256'],'usr/local/bin/sqlite3':build['cli_sha256']}
+    e.require(path in allowed and expected==allowed[path],'RUNPATH is only reviewed SQLite library/CLI output')
+    for row in elfs:
+        lines=[line for line in row['readelf_metadata']if'RPATH'in line or'RUNPATH'in line]
+        tags=[re.search(r'\((RPATH|RUNPATH)\).*\[([^\]]*)\]',line)for line in lines]
+        e.require(len(tags)==1 and tags[0]is not None and tags[0].groups()==('RUNPATH','/usr/local/lib'),
+                  'only the exact absolute SQLite RUNPATH is reviewed')
+    rows={r['path']:r for r in scope['complete_rootfs_inventory']}
+    chain=loader.get('directory_chain',{})
+    e.require(set(chain)=={'/','/usr','/usr/local','/usr/local/lib'},'trusted final native SQLite directory-chain receipt missing')
+    for directory,fact in chain.items():
+        e.require(fact.get('source')=='final-native-readonly-lstat'and fact.get('kind')=='directory'
+                  and fact.get('resolved_path')==directory and type(fact.get('mode'))is int
+                  and 0<=fact['mode']<=0o7777 and type(fact.get('uid'))is int and type(fact.get('gid'))is int
+                  and fact['uid']==fact['gid']==0 and not(fact['mode']&0o022),
+                  'SQLite RUNPATH parent is not a protected root-owned directory')
+        exported=rows.get(directory.lstrip('/')or'.')
+        if exported is None:
+            e.require(directory=='/','SQLite RUNPATH parent export metadata missing')
+        else:
+            original=exported['export']
+            e.require(original['kind']=='directory'and all(original[k]==fact[k]for k in('mode','uid','gid')),
+                      'SQLite RUNPATH directory export differs from native lstat')
+    manifest=build['payload_files'];actual=rows.get(library,{})
+    e.require(actual.get('sha256')==build['shared_library_sha256']and actual.get('bytes')==build['shared_library_size'],
+              'SQLite RUNPATH selected source payload differs')
+    payload_permissions(actual,manifest['lib/'+build['library_filename']]['mode'],0,0)
+    target=rows.get(path,{})
+    target=rows.get(target.get('resolved_path'),target)
+    expected_mode=0o755 if path in('usr/bin/sqlite3','usr/local/bin/sqlite3')else manifest['lib/'+build['library_filename']]['mode']if path==library else 0o644
+    payload_permissions(target,expected_mode,0,0)
+    for alias in('lib/libsqlite3.so','lib/libsqlite3.so.0'):
+        expected_alias=manifest[alias];exported=rows.get('usr/local/'+alias,{})
+        e.require(expected_alias.get('symlink')==build['library_filename']and exported.get('resolved_path')==library
+                  and exported.get('export',{}).get('kind')=='symlink'and exported['export']['target']==library,
+                  'SQLite RUNPATH lookup alias leaves the sole reviewed prefix provider')
+    providers=[r for r in scope['all_ELF_files']if'libsqlite3.so.0'in r['soname']or Path(r['path']).name.startswith('libsqlite3.so')]
+    e.require({r['path']for r in providers if r['path'].startswith('usr/local/lib/')}=={library}
+              and all(r['path']in libraries and r['sha256']==build['shared_library_sha256']for r in providers),
+              'SQLite RUNPATH has an additional or unreviewed provider')
+    mapped=loader.get('fresh_actual_image_loaded_libraries',[])
+    e.require(loader.get('source_id')==record['source_id']and loader.get('loader_environment')=={}and mapped,
+              'trusted normal SQLite loader receipt missing')
+    for item in mapped:
+        node=rows.get(e.relative(item['path']),{})
+        canonical=node.get('resolved_path',node.get('path'))
+        e.require(canonical==library and item['sha256']==build['shared_library_sha256']and node.get('sha256')==item['sha256'],
+                  'actual SQLite loader did not map the sole reviewed RUNPATH provider')
+
+
+def payload(scope, path, expected, arch, sqlite_context=None):
     path = e.relative(path)
     rows = {r['path']: r for r in scope['complete_rootfs_inventory']}
     row = rows.get(path, {})
@@ -230,15 +306,25 @@ def payload(scope, path, expected, arch):
     elfs = [r for r in scope['all_ELF_files'] if r['path'] == path or r['resolved_path'] == resolved]
     e.require(elfs and all(r['ELF_class'] == 2 and r['ELF_machine'] == {'amd64': 62, 'arm64': 183}[arch] for r in elfs),
               'actual native ELF identity missing')
-    e.require(not any('RPATH' in line or 'RUNPATH' in line for r in elfs for line in r['readelf_metadata']),
-              'unreviewed final library search path')
+    searched=any('RPATH'in line or'RUNPATH'in line for r in elfs for line in r['readelf_metadata'])
+    if searched:
+        e.require(sqlite_context is not None,'unreviewed final library search path')
+        sqlite_runpath(scope,path,expected,sqlite_context,elfs)
     return actual
 
 
-def source_inputs(family, record, installed, scope, arch):
+def payload_permissions(actual, mode, uid, gid):
+    original=actual.get('export',{})
+    e.require(all(type(value)is int for value in (mode,uid,gid,original.get('mode'),original.get('uid'),original.get('gid')))
+              and (original['mode'],original['uid'],original['gid'])==(mode,uid,gid),
+              'final original rootfs mode/uid/gid differs from reviewed baseline and installer record')
+
+
+def source_inputs(family, record, installed, scope, arch, sqlite_loader=None):
     e.require(isinstance(record, dict) and isinstance(installed, dict), 'native build and actual installer records required')
     if family == 'sqlite':
         build = record['build']
+        context=(record,installed,sqlite_loader or{})
         expected = json.loads(Path(__file__).with_name('console-sqlite-source-identity.json').read_bytes())
         e.require(all(record[k] == expected[k] for k in ('version', 'source_archive_sha256', 'source_archive_sha3_256', 'source_id'))
                   and build['os'] == 'Linux' and build['architecture'] in ({'amd64': 'x86_64', 'arm64': 'aarch64'}[arch], arch)
@@ -254,6 +340,11 @@ def source_inputs(family, record, installed, scope, arch):
                   'complete SQLite payload and lookup aliases required')
         for relative,expected in manifest.items():
             path='usr/local/'+e.relative(relative);actual=files.get(path,{})
+            if relative=='share/man/man1/sqlite3.1'and path not in files:
+                e.require('symlink'not in expected and e.SHA256.fullmatch(expected.get('sha256',''))
+                          and type(expected.get('size'))is int and expected['size']>0 and expected.get('mode')==0o644,
+                          'only the reviewed regular SQLite man-page cleanup is permitted')
+                continue
             if 'symlink'in expected:
                 target=posixpath.normpath(posixpath.join(posixpath.dirname(path),expected['symlink']))
                 e.require(actual.get('export',{}).get('kind')=='symlink'and actual['export']['target']==target,'SQLite lookup alias differs')
@@ -268,29 +359,34 @@ def source_inputs(family, record, installed, scope, arch):
                       'SQLite dpkg version/owner must remain honest')
             expected = build['shared_library_sha256'] if row['package_owner'] == 'libsqlite3-0' else build['cli_sha256']
             e.require(row['after_sha256'] == expected and e.SHA256.fullmatch(row['before_sha256']), 'SQLite repair transition differs')
-            payload(scope, row['path'], expected, arch)
+            baseline_mode=0o644 if row['package_owner']=='libsqlite3-0'else 0o755
+            e.require(row.get('mode')==baseline_mode and row.get('uid',0)==row.get('gid',0)==0,
+                      'SQLite installer metadata differs from reviewed distro target')
+            payload_permissions(payload(scope,row['path'],expected,arch,context),baseline_mode,0,0)
         library = 'usr/local/lib/' + build['library_filename']
-        payload(scope, library, build['shared_library_sha256'], arch)
+        payload(scope, library, build['shared_library_sha256'], arch,context)
         e.require(any(row['sha256'] == build['shared_library_sha256'] and row['soname'] == ['libsqlite3.so.0']
                       for row in scope['all_ELF_files']), 'actual SQLite SONAME differs')
         for path in ('usr/bin/sqlite3', 'usr/local/bin/sqlite3'):
-            payload(scope, path, build['cli_sha256'], arch)
+            payload(scope, path, build['cli_sha256'], arch,context)
         e.require(e.SHA256.fullmatch(build['generated_sqlite3_c_sha256']), 'generated SQLite source hash missing')
         expected = {build['shared_library_sha256'], build['cli_sha256']}
         for row in scope['all_ELF_files']:
             facts = next(r for r in scope['complete_rootfs_inventory'] if r['path'] == row['path'])
             dynamic_consumer='libsqlite3.so.0'in row['needed']and not any(name.startswith('sqlite3_')for name in row.get('defined_symbols',[]))
             if dynamic_consumer:
-                e.require(not any('RPATH'in line or'RUNPATH'in line for line in row['readelf_metadata']),'unreviewed SQLite consumer loader path')
+                if any('RPATH'in line or'RUNPATH'in line for line in row['readelf_metadata']):
+                    sqlite_runpath(scope,row['path'],row['sha256'],context,[row])
             if ('libsqlite3.so.0'in row['soname']or 'libsqlite3.so' in Path(row['path']).name or Path(row['path']).name == 'sqlite3'
                     or ('SQLite_provider' in facts.get('feature_ids', [])and not dynamic_consumer)):
                 e.require(row['sha256'] in expected, 'extra SQLite ELF provider remains unresolved')
     elif family == 'util':
         source = record['source']
+        util_source_condition(source)
         baseline_path = Path(__file__).with_name('console-util-baseline-components.json')
         baseline = {Path(r['path']).name: r for r in json.loads(baseline_path.read_bytes())['components'] if r['architecture'] == arch}
         e.require(source['archive_sha256'] == UTIL_ARCHIVE and source['version'] == '2.41.6'
-                  and source['authenticated_signing_fingerprint'] == UTIL_SIGNER and source['source_was_patched'] is False
+                  and source['authenticated_signing_fingerprint'] == UTIL_SIGNER
                   and record['architecture'] == arch and installed['build'] == record
                   and record['mount_or_namespace_command_executed'] is False
                   and installed['mount_or_namespace_command_executed'] is False, 'reviewed util source/build differs')
@@ -307,7 +403,8 @@ def source_inputs(family, record, installed, scope, arch):
             original = baseline[name]
             e.require(row['before_sha256'] == original['sha256'] and (row['mode'], row['uid'], row['gid'])
                       == (int(original['archive_mode'], 8), original['uid'], original['gid']), 'util original repair target changed')
-            payload(scope, row['resolved_path'], record['artifacts'][name]['sha256'], arch)
+            actual=payload(scope,row['resolved_path'],record['artifacts'][name]['sha256'],arch)
+            payload_permissions(actual,int(original['archive_mode'],8),original['uid'],original['gid'])
         e.require({Path(r['path']).name for r in installed['repaired_files']} == set(record['artifacts']), 'util output census incomplete')
         e.require(record['artifacts']['libmount.so.1.1.0']['soname'] == ['libmount.so.1']
                   and set(record['libmount_before']['features']) <= set(record['libmount_after']['features'])
@@ -351,7 +448,12 @@ def source_inputs(family, record, installed, scope, arch):
                   and record['source']['only_security_functional_source_change'] == 'progs/infocmp.c'
                   and record['source']['base_version_and_RCS_retained'] is True
                   and record['fixed_ELF']['needed'] == record['original_ELF']['needed'], 'infocmp authentication/ABI differs')
-        payload(scope, installed['repaired_file']['after']['path'], record['fixed_ELF']['sha256'], arch)
+        before=record['original'];after=installed['repaired_file']['after']
+        e.require(installed['repaired_file']['before']==before and (before['mode'],before['uid'],before['gid'])==(0o755,0,0)
+                  and (after['mode'],after['uid'],after['gid'])==(before['mode'],before['uid'],before['gid']),
+                  'infocmp before/after metadata differs from reviewed native baseline')
+        actual=payload(scope,after['path'],record['fixed_ELF']['sha256'],arch)
+        payload_permissions(actual,before['mode'],before['uid'],before['gid'])
         for row in scope['all_ELF_files']:
             facts = next(r for r in scope['complete_rootfs_inventory'] if r['path'] == row['path'])
             library=all(re.fullmatch(r'lib(?:ncursesw?|tinfo)\.so(?:\..*)?',name)for name in row['soname'])and bool(row['soname'])
@@ -422,7 +524,7 @@ def runtime_inputs(scope, native, arch):
             e.require(maps and value['loader_environment'] == {}, 'normal final SQLite loader environment required')
             for library in maps:
                 e.require(library['sha256'] == build['shared_library_sha256'], 'final Python maps old SQLite provider')
-                payload(scope, library['path'], library['sha256'], arch)
+                payload(scope, library['path'], library['sha256'], arch,(records['sqlite'],scope['installer_provenance']['sqlite']['value'],value))
             e.require(value['actual_dpkg_status_sha256'] == scope['dpkg_status_sha256'], 'final Python package inventory differs')
             e.require(value['feature_result']['ordinary_SQL_WAL_FTS_session_flags_URI_backup_passed'] is True
                       and value['feature_result']['actual_loaded_library_version_checked'] is True, 'global/venv SQL feature receipt incomplete')
@@ -549,7 +651,8 @@ def inspect_candidate(subject, scope, metadata, raw_reports, native=None):
             e.require({r['sha256'] for r in matches} == {o['sha256'] for o in outputs}
                       and all(any(r['sha256']==o['sha256'] and r['bytes']==o['size'] for r in matches) for o in outputs),
                       'independent native outputs are not all present in the final image')
-            source_inputs(family, native['build_records'][family], scope['installer_provenance'][family]['value'], scope, subject['architecture'])
+            sqlite_loader=native.get('runtime',{}).get('sqlite',{}).get('global')if native.get('runtime')else None
+            source_inputs(family, native['build_records'][family], scope['installer_provenance'][family]['value'], scope, subject['architecture'],sqlite_loader)
             checks[family] = 'source_outputs_matched'
         except (ValueError, KeyError, TypeError):
             checks[family] = 'unknown'
@@ -587,7 +690,12 @@ def inspect_candidate(subject, scope, metadata, raw_reports, native=None):
                  and finding.get('SrcName',source)==source)
         disposition='unknown'
         if matches:
-            disposition='not_affected'if advisory=='CVE-2026-78409'else'source_fixed'
+            if advisory=='CVE-2026-78409':
+                try:
+                    util_source_condition(native['build_records']['util']['source'],native['source_files']['util'],require_branch=True)
+                    disposition='not_affected'
+                except (ValueError,KeyError,TypeError):pass
+            else:disposition='source_fixed'
         if (complete and advisory in CONDITIONS-{'CVE-2026-78409'}and native is not None and finding.get('Severity')in('HIGH','CRITICAL')
                 and component_qualified(advisory,scope,native,checks)):
             if advisory=='CVE-2025-47273':
@@ -597,7 +705,10 @@ def inspect_candidate(subject, scope, metadata, raw_reports, native=None):
             elif (row['class']=='os-pkgs'and row['type']=='debian'and source in({'systemd'}if advisory=='CVE-2026-16742'else{'perl'})
                   and package.get('Version')==finding.get('InstalledVersion')):
                 disposition='not_affected'
-        decisions.append({**row,'decision':disposition})
+        decision={**row,'decision':disposition}
+        if advisory=='CVE-2026-78409'and disposition=='not_affected':
+            decision.update(justification='vulnerable_code_not_present',source_condition_sha256=e.file_sha(Path(__file__).with_name('console-util-78409-source-condition.json')))
+        decisions.append(decision)
     qualified=bool(decisions)and all(row['decision']!='unknown'for row in decisions)
     return {'kind': 'rainbond-console-security-inputs', 'schema_version': 1, 'subject': image_binding(subject),
             'status': 'qualified'if qualified else'unknown', 'final_disposition':None,

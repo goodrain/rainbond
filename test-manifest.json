@@ -9547,6 +9547,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.console-os-permission-carrier-guards",
+      "title": "Reject final Console payload permission drift and inspect renamed carriers by magic",
+      "title_zh": "\u62d2\u7edd Console \u6700\u7ec8\u4ea7\u7269\u6743\u9650\u6f02\u79fb\u5e76\u6309\u9b54\u6570\u8bc6\u522b\u6539\u540d\u8f7d\u4f53",
+      "interface_type": "workflow",
+      "interface": "hack/release/platform_console_security.py:source_inputs",
+      "code_paths": [
+        "hack/release/platform_console_security.py",
+        "hack/release/platform_console_scope.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/platform_boundary_guards_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.console-signed-os-metadata-normal-prepare",
       "title": "Prepare signed Console OS metadata through reviewed source updates with fixed package policy",
       "title_zh": "\u6b63\u5e38\u51c6\u5907\u6d41\u7a0b\u68c0\u67e5\u5e76\u8bc4\u5ba1\u5237\u65b0 Console \u7b7e\u540d\u5143\u6570\u636e\u4e14\u4fdd\u6301\u8f6f\u4ef6\u5305\u7b56\u7565\u4e0d\u53d8",
@@ -9561,6 +9579,44 @@
       "tests": [
         {
           "path": "hack/cnb-release/console_os_metadata_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.console-sqlite-protected-runpath",
+      "title": "Allow only reviewed SQLite absolute RUNPATH with protected native directory and loader evidence",
+      "title_zh": "SQLite \u56fa\u5b9a RUNPATH \u8981\u6c42\u53d7\u4fdd\u62a4\u539f\u751f\u76ee\u5f55\u94fe\u4e0e\u771f\u5b9e loader \u8bc1\u636e",
+      "interface_type": "workflow",
+      "interface": "hack/release/platform_console_security.py:sqlite_runpath",
+      "code_paths": [
+        "hack/release/platform_console_security.py",
+        "hack/release/console_native_runtime.py",
+        "hack/release/console-security-probes/python_identity.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/platform_sqlite_runpath_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.console-util78409-exact-source-branch",
+      "title": "Require exact reviewed util branch and approved maintenance source bytes for 78409",
+      "title_zh": "78409 \u6761\u4ef6\u7ed1\u5b9a\u7cbe\u786e util \u5206\u652f\u53ca\u5df2\u5ba1\u7ef4\u62a4\u8865\u4e01\u5b9e\u7269\u6e90\u7801",
+      "interface_type": "workflow",
+      "interface": "hack/release/platform_console_security.py:util_source_condition",
+      "code_paths": [
+        "hack/release/platform_console_security.py",
+        "hack/release/console_native_export.py",
+        "hack/release/console-util-78409-source-condition.json"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/platform_util78409_test.py"
         }
       ],
       "test_type": "regression",
