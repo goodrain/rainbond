@@ -137,7 +137,14 @@ jobs:
             let stopped;
             try{await new SourceBuildApi(api,'fixture-team','fixture-region').createSourceComponent({groupId:123,appName:'fixture-app',componentName:'fixture-component',gitUrl:'http://fixture.invalid/source.git',codeVersion:'tag:fixture-tag',arch:'amd64'});}
             catch(error){stopped={name:error.name,code:error.code??null};}
-            fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'fixed-helper-callable-contract.json'),JSON.stringify({methods,missing,create_fixture_request:calls,stopped,private_helper_commit:'64a5ed668df78fc027fe71fc5e0d21c2bf9baf46',network_calls:0,private_bodies_exported:false}));
+            const namesOf=fn=>{const signature=Function.prototype.toString.call(fn).match(/^[^(]*\(([^)]*)\)/)?.[1]??'';return signature.split(',').map(x=>x.trim().split('=')[0].trim()).filter(x=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(x));};
+            const parameter_names={createSourceComponent:namesOf(SourceBuildApi.prototype.createSourceComponent),runCheck:namesOf(ComponentsApi.prototype.runCheck)};
+            const bean={service_alias:'fixture-alias',service_id:'fixture-id'};
+            const fakeApi={post:async()=>({...bean,bean,data:{bean},code:200}),get:async()=>({...bean,bean,data:{bean},code:200})};
+            const created=await new SourceBuildApi(fakeApi,'fixture-team','fixture-region').createSourceComponent({groupId:123,appName:'fixture-app',componentName:'fixture-component',gitUrl:'http://fixture.invalid/source.git',codeVersion:'tag:fixture-tag',arch:'amd64'});
+            const create_return={type:typeof created,keys:created&&typeof created==='object'?Object.keys(created):[],fixture_scalar:created==='fixture-alias'?created:null};
+            const start=calls.length;try{await new ComponentsApi(api,'fixture-team','fixture-region').runCheck('fixture-alias',1);}catch{}
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'fixed-helper-callable-contract.json'),JSON.stringify({methods,missing,parameter_names,create_return,create_fixture_request:calls.slice(0,start),runCheck_fixture_request:calls.slice(start),stopped,private_helper_commit:'64a5ed668df78fc027fe71fc5e0d21c2bf9baf46',network_calls:0,private_bodies_exported:false}));
           });''')
           config = Path('harness/contract-probe.config.mjs')
           config.write_text("export default {testDir:'.',testMatch:'contract-probe.spec.mjs',workers:1,retries:0,timeout:30000,reporter:[['./compact-reporter.mjs']]};\n")
