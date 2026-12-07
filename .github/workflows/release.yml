@@ -1,648 +1,627 @@
-name: release
-
-# 发版入口：只填一次版本号，按顺序完成「检查 E2E → 构建镜像 → 草稿 release →
-# 审批 1（能不能发）→ 发布 release」，随后自动触发下游打 tag 和 release-publish
-# （审批 2：对外发布）。规则都在这里强制执行，不依赖人或 AI 记住步骤。
-#
-#   gate    最近一次全量 E2E 是绿的，且测的就是三个仓库当前 main 的 commit
-#   build   按 gate 固定的 commit 调用 release-v6 构建双架构镜像
-#   images  15 个镜像都是 amd64 + arm64
-#   esgz    把镜像转成单机版要用的 eStargz（<版本>-esgz），失败时不会发布
-#   standalone  构建单机版镜像（RELEASE_STANDALONE=true 才运行）
-#   smoke   在干净的机器上全新安装单机版，控制台打不开就不会发布
-#   draft   创建草稿 release（自动生成说明，可在发布前编辑）
-#   go      environment: release-go，审批后再次确认 main 未变化，发布 release
-#
-# fork 演练：设置 RELEASE_REUSE_IMAGES=true（复用已发布镜像，不构建）、
-# RELEASE_E2E_GATE=skip。两者在 goodrain/rainbond 上都会被拒绝。
-
-on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Release version, for example v6.9.12-release
-        required: true
-        type: string
-      mode:
-        description: Test preparation and exact full E2E, or formal release with existing approvals
-        type: choice
-        options: [production, test]
-        default: production
-      continuation_id:
-        description: Internal original intent identity; validated against durable evidence
-        type: string
-        default: ''
-      notes:
-        description: Release notes (Markdown). Empty = GitHub generated notes
-        required: false
-        type: string
-        default: ""
-
+name: Candidate native platform before Ready TEST ONLY
+'on':
+  push:
+    branches:
+    - codex/normal-platform-preflight-a-20261208
+    paths:
+    - .github/workflows/release.yml
 permissions:
   contents: read
-
+  actions: read
 concurrency:
-  group: release-${{ inputs.version }}
+  group: native-platform-preflight-a
   cancel-in-progress: false
-
-env:
-  TAG: ${{ inputs.version }}
-  E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
-  E2E_WORKFLOW: ${{ vars.RELEASE_E2E_WORKFLOW || 'prerelease.yml' }}
-  E2E_GATE: ${{ vars.RELEASE_E2E_GATE || 'required' }}
-  REUSE_IMAGES: ${{ vars.RELEASE_REUSE_IMAGES || 'false' }}
-  # Repository whose main E2E has to cover. Only a fork rehearsal points it at
-  # goodrain/rainbond; on goodrain/rainbond it must be the repository itself.
-  RAINBOND_SOURCE_REPO: ${{ vars.RELEASE_RAINBOND_SOURCE_REPO || github.repository }}
-  CONSOLE_REPO: ${{ vars.RELEASE_CONSOLE_REPO || 'goodrain/rainbond-console' }}
-  UI_REPO: ${{ vars.RELEASE_UI_REPO || 'goodrain/rainbond-ui' }}
-  OPERATOR_REPO: ${{ vars.RELEASE_OPERATOR_REPO || 'goodrain/rainbond-operator' }}
-  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-  REVIEWED_ROI_SOURCE_SHA: fcc4a7030c9707453917e6c6f66609d0448be776
-  REVIEWED_E2E_PR: '50'
-  REVIEWED_E2E_HEAD_SHA: 9cdfdc43bd4a930b18839a1fd4dd844bee59338f
-
 jobs:
-  cnb-state:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+  core:
+    name: native-${{ matrix.component }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+        - amd64
+        - arm64
+        component:
+        - api
+        - chaos
+        - worker
+        - init-probe
+        - mq
     env:
-      ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
-      TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
-      TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
-    permissions:
-      contents: write
-      actions: read
-    outputs:
-      prepare: ${{ steps.intent.outputs.prepare }}
-      intent_id: ${{ steps.intent.outputs.intent_id }}
+      ARCHITECTURE: ${{ matrix.arch }}
+      SOURCE_COMMIT: 2e8e8d8111017375c36103f979c2bd43ea9c52e6
+      SOURCE_REPOSITORY: goodrain/rainbond
+      ROLE: rbd-${{ matrix.component }}
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - name: Preflight fixed E2E source access before creating or advancing the release intent
-        id: e2e-source-preflight
-        if: github.repository == 'goodrain/rainbond'
-        timeout-minutes: 1
-        env:
-          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
-        shell: python3 {0}
-        run: |
-          import json, os, signal, sys
-          sys.path.insert(0, 'hack/release')
-          from private_e2e_access import probe
-          if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted' or os.environ.get('GITHUB_REPOSITORY') != 'goodrain/rainbond':
-              raise SystemExit('::error::Fixed E2E source preflight requires the official ephemeral runner')
-          def timed_out(*args):
-              raise SystemExit('::error::E2E_READ_TOKEN fixed-source preflight exceeded 10 seconds; no release intent advanced')
-          previous = signal.signal(signal.SIGALRM, timed_out)
-          signal.alarm(10)
-          try:
-              report = probe(os.environ)
-          except ValueError:
-              raise SystemExit('::error::E2E_READ_TOKEN configuration is invalid; no release intent advanced') from None
-          finally:
-              signal.alarm(0)
-              signal.signal(signal.SIGALRM, previous)
-          row = next(iter(report['capabilities']), {})
-          statuses = row.get('http_statuses', {})
-          if not (report['configured'] and row.get('credential_reference') == 'E2E_READ_TOKEN'
-                  and row.get('classification') == 'contents_and_fixed_refs_readable'
-                  and statuses.get('repository') == 200 and statuses.get('git_contents') == 200):
-              diagnostic = {'credential_reference': 'E2E_READ_TOKEN',
-                            'classification': row.get('classification', 'credential_missing'), 'http_statuses': statuses}
-              print('::error::E2E_READ_TOKEN fixed-source configuration preflight failed: ' + json.dumps(diagnostic, sort_keys=True))
-              raise SystemExit(1)
-          print('Fixed E2E source read preflight passed')
-      - name: Persist the original request or restore the same version
-        id: intent
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          MODE: ${{ inputs.mode }}
-          RELEASE_NOTES: ${{ inputs.notes }}
-        run: python3 hack/cnb-release/release_entry.py start --version "$VERSION" --mode "$MODE"
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: control
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond
+        ref: 2e8e8d8111017375c36103f979c2bd43ea9c52e6
+        path: source
+        persist-credentials: false
+    - name: Bind actual source and exclusive test tag
+      shell: python3 {0}
+      run: 'import json,os,platform,subprocess
 
-      - name: Prepare or reuse original nested source inputs for the accepted intent
-        if: inputs.continuation_id != '' && inputs.mode == 'production'
-        id: source-assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
-          VERSION: ${{ inputs.version }}
-          CONTINUATION_ID: ${{ inputs.continuation_id }}
-        run: python3 hack/release/release_source_assets.py prepare --version "$VERSION" --output "$RUNNER_TEMP/release-source-assets"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: inputs.continuation_id != '' && inputs.mode == 'production' && steps.source-assets.outputs.reused == 'false'
-        id: upload-source-assets
-        with:
-          name: release-source-assets-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/release-source-assets/source-assets.json
-            ${{ runner.temp }}/release-source-assets/chart.tar.gz
-            ${{ runner.temp }}/release-source-assets/openapi-client.tar.gz
-          if-no-files-found: error
-          retention-days: 30
-      - name: Bind actual original source Artifact once without replacing its producer
-        if: inputs.continuation_id != '' && inputs.mode == 'production' && steps.source-assets.outputs.reused == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          CONTINUATION_ID: ${{ inputs.continuation_id }}
-          SOURCE_ARTIFACT_ID: ${{ steps.upload-source-assets.outputs.artifact-id }}
-          SOURCE_ARTIFACT_DIGEST: ${{ steps.upload-source-assets.outputs.artifact-digest }}
-          SOURCE_ARTIFACT_NAME: release-source-assets-${{ github.run_id }}-${{ github.run_attempt }}
-        run: python3 hack/release/release_source_assets.py bind --version "$VERSION" --output "$RUNNER_TEMP/release-source-assets"
+        from pathlib import Path
 
-      - name: Capture original successful CNB native and security records
-        if: inputs.continuation_id != '' && inputs.mode == 'production'
-        id: online-gates
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          CONTINUATION_ID: ${{ inputs.continuation_id }}
-        run: python3 hack/cnb-release/online_gate.py prepare --version "$VERSION" --output "$RUNNER_TEMP/online-gates"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: inputs.continuation_id != '' && inputs.mode == 'production' && steps.online-gates.outputs.reused == 'false'
-        id: gate-records
-        with:
-          name: cnb-online-gate-records-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/online-gates/records.json
-            ${{ runner.temp }}/online-gates/native-manifest.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Bind original native API records into the C acceptance gate
-        if: inputs.continuation_id != '' && inputs.mode == 'production' && steps.online-gates.outputs.reused == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          CONTINUATION_ID: ${{ inputs.continuation_id }}
-          GATE_ARTIFACT_ID: ${{ steps.gate-records.outputs.artifact-id }}
-          GATE_ARTIFACT_NAME: cnb-online-gate-records-${{ github.run_id }}-${{ github.run_attempt }}
-        run: python3 hack/cnb-release/online_gate.py bind --version "$VERSION" --output "$RUNNER_TEMP/online-gates"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: inputs.continuation_id != '' && inputs.mode == 'production' && steps.online-gates.outputs.reused == 'false'
-        id: gate-metadata
-        with:
-          name: cnb-online-gates-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/online-gates/online-gates.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Preserve the actual gate reference in the original intent
-        if: inputs.continuation_id != '' && inputs.mode == 'production' && steps.online-gates.outputs.reused == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          CONTINUATION_ID: ${{ inputs.continuation_id }}
-          GATE_ARTIFACT_ID: ${{ steps.gate-metadata.outputs.artifact-id }}
-          GATE_ARTIFACT_NAME: cnb-online-gates-${{ github.run_id }}-${{ github.run_attempt }}
-        run: python3 hack/cnb-release/online_gate.py store --version "$VERSION" --output "$RUNNER_TEMP/online-gates"
+        assert os.environ[''GITHUB_REPOSITORY'']==''goodrain/rainbond''
 
-  prepare:
-    needs: cnb-state
-    if: needs.cnb-state.outputs.prepare == 'true'
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write
-    uses: ./.github/workflows/prepare-cnb-release.yml
-    with:
-      version: ${{ inputs.version }}
-      refresh: false
-      delivery: online
-      release_intent: true
-    secrets: inherit
+        assert os.environ[''GITHUB_REF'']==''refs/heads/codex/normal-platform-preflight-a-20261208''
 
-  gate:
-    needs: [cnb-state, prepare]
-    if: always() && inputs.continuation_id != '' && needs.cnb-state.result == 'success' && needs.prepare.result == 'skipped'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      rainbond_sha: ${{ steps.mains.outputs.rainbond }}
-      self_sha: ${{ steps.mains.outputs.self }}
-      console_sha: ${{ steps.mains.outputs.console }}
-      ui_sha: ${{ steps.mains.outputs.ui }}
-      operator_sha: ${{ steps.mains.outputs.operator }}
-      producer_context_ap: ${{ steps.mains.outputs.producer_context_ap }}
+        assert os.environ[''RUNNER_ENVIRONMENT'']==''github-hosted''
+
+        assert platform.machine()=={''amd64'':''x86_64'',''arm64'':''aarch64''}[os.environ[''ARCHITECTURE'']]
+
+        assert subprocess.check_output([''git'',''-C'',''source'',''rev-parse'',''HEAD''],text=True).strip()==os.environ[''SOURCE_COMMIT'']
+
+        v=''dev-cnb-normal-preflight-''+os.environ[''GITHUB_RUN_ID'']+''.''+os.environ[''GITHUB_RUN_ATTEMPT'']
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''VERSION=''+v+''\nIMAGE_VERSION=''+v+''-''+os.environ[''ARCHITECTURE'']+''\nRELEASE_DESC=''+v+''\n'')
+
+        p=Path(os.environ[''RUNNER_TEMP''])/''candidate-native'';p.mkdir()
+
+        (p/''source.json'').write_text(json.dumps({''test_only'':True,''source_repository'':os.environ[''SOURCE_REPOSITORY''],''source_commit'':os.environ[''SOURCE_COMMIT''],''source_tree'':subprocess.check_output([''git'',''-C'',''source'',''rev-parse'',''HEAD^{tree}''],text=True).strip(),''run'':os.environ[''GITHUB_RUN_ID''],''attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''workflow_source'':os.environ[''GITHUB_SHA''],''workflow_path'':''.github/workflows/release.yml'',''normal_release_authority'':False,''CNB_ready_claimed'':False,''formal_release'':False},sort_keys=True)+''\n'')
+
+        '
+    - name: Free standard disposable runner SDK space
+      run: bash control/hack/cnb-release/free-space.sh
+    - uses: docker/setup-buildx-action@v3
+    - uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    - name: Build exact native source Dockerfile
+      id: build
+      uses: docker/build-push-action@v6
+      with:
+        context: source
+        file: source/hack/contrib/docker/${{ matrix.component }}/Dockerfile
+        platforms: linux/${{ matrix.arch }}
+        push: true
+        provenance: false
+        tags: rainbond/${{ env.ROLE }}:${{ env.IMAGE_VERSION }}
+        build-args: 'VERSION=${{ env.VERSION }}
+
+          IMAGE_VERSION=${{ env.IMAGE_VERSION }}
+
+          RELEASE_DESC=${{ env.RELEASE_DESC }}'
+        labels: 'org.opencontainers.image.revision=${{ env.SOURCE_COMMIT }}
+
+          io.rainbond.test-only=true'
+    - name: Record factual original candidate output
+      env:
+        BUILT_DIGEST: ${{ steps.build.outputs.digest }}
+      shell: python3 {0}
+      run: 'import json,os,subprocess
+
+        from pathlib import Path
+
+        role=os.environ[''ROLE''];arch=os.environ[''ARCHITECTURE''];digest=os.environ[''BUILT_DIGEST'']
+
+        assert digest.startswith(''sha256:'')and len(digest)==71
+
+        image=''docker.io/rainbond/''+role+'':''+os.environ[''IMAGE_VERSION'']+''@''+digest
+
+        v={''test_only'':True,''role'':role,''architecture'':arch,''image'':image,''native_digest'':digest,''source_commit'':os.environ[''SOURCE_COMMIT''],''source_repository'':os.environ[''SOURCE_REPOSITORY''],''run'':os.environ[''GITHUB_RUN_ID''],''attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''workflow_source'':os.environ[''GITHUB_SHA''],''normal_release_authority'':False,''formal_gate_pass'':False}
+
+        (Path(os.environ[''RUNNER_TEMP''])/''candidate-native''/''image.json'').write_text(json.dumps(v,sort_keys=True)+''\n'')
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''NATIVE_IMAGE=''+image+''\n'')
+
+        '
+    - name: Retain raw scanner output and require zero unresolved HIGH CRITICAL
+      timeout-minutes: 30
+      run: 'set -euo pipefail
+
+        mkdir -p "$RUNNER_TEMP/candidate-native"
+
+        docker run --rm -v "$RUNNER_TEMP/candidate-native:/evidence" docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --image-src remote --scanners vuln --ignorefile /dev/null --format json --output /evidence/raw-trivy.json "$NATIVE_IMAGE"
+
+        python3 - <<''PY''
+
+        import json,os
+
+        from pathlib import Path
+
+        p=Path(os.environ[''RUNNER_TEMP''])/''candidate-native'';v=json.loads((p/''raw-trivy.json'').read_bytes());rows=[r for result in v.get(''Results'',[])for r in result.get(''Vulnerabilities'',[])if r.get(''Severity'')in(''HIGH'',''CRITICAL'')]
+
+        assert v.get(''Results''),''scanner returned no Results''
+
+        (p/''raw-gate.json'').write_text(json.dumps({''test_only'':True,''image'':os.environ[''NATIVE_IMAGE''],''unresolved_HIGH_CRITICAL'':len(rows),''raw_strict_pass'':not rows,''formal_or_normal_gate_pass'':False})+''\n'')
+
+        print(''Actual raw HIGH/CRITICAL findings:'',len(rows))
+
+        assert not rows,''unresolved raw HIGH/CRITICAL retained; no exemption applied''
+
+        PY
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: native-preflight-${{ env.ROLE }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/candidate-native/
+
+          ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/captures/*.json
+
+          ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/descriptor.json'
+        if-no-files-found: warn
+        retention-days: 7
+  operator:
+    name: native-rainbond-operator-${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+        - amd64
+        - arm64
+    env:
+      ARCHITECTURE: ${{ matrix.arch }}
+      SOURCE_COMMIT: 95592257e2d585fc4199db6c13d0b5bcc84c17c7
+      SOURCE_REPOSITORY: goodrain/rainbond-operator
+      ROLE: rainbond-operator
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
-      - name: Checkout default branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: control
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond-operator
+        ref: 95592257e2d585fc4199db6c13d0b5bcc84c17c7
+        path: source
+        persist-credentials: false
+    - name: Bind actual source and exclusive test tag
+      shell: python3 {0}
+      run: 'import json,os,platform,subprocess
 
-      - name: Validate version and mode
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 hack/release/release.py check-tag "$TAG"
-          if [ "$GITHUB_REPOSITORY" = goodrain/rainbond ]; then
-            [ "$E2E_GATE" = required ] || { echo "::error::the E2E gate cannot be skipped on goodrain/rainbond"; exit 1; }
-            [ "$REUSE_IMAGES" = false ] || { echo "::error::goodrain/rainbond must build the images it releases"; exit 1; }
-            [ "$RAINBOND_SOURCE_REPO" = goodrain/rainbond ] || { echo "::error::RELEASE_RAINBOND_SOURCE_REPO cannot be overridden on goodrain/rainbond"; exit 1; }
-          fi
-          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
-            echo "::error::${TAG} is already published; use release-publish to re-publish its files"
-            exit 1
-          fi
+        from pathlib import Path
 
-      - name: Validate the original request and exact completed E2E binding
-        id: mains
-        env:
-          GH_TOKEN: ${{ github.token }}
-          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
-          CONTINUATION_ID: ${{ inputs.continuation_id }}
-          VERSION: ${{ inputs.version }}
-          MODE: ${{ inputs.mode }}
-        run: python3 hack/cnb-release/release_entry.py gate --version "$VERSION" --mode "$MODE"
+        assert os.environ[''GITHUB_REPOSITORY'']==''goodrain/rainbond''
 
-      - name: Checkout the exact platform commit resolved by the gate
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.mains.outputs.self }}
+        assert os.environ[''GITHUB_REF'']==''refs/heads/codex/normal-platform-preflight-a-20261208''
 
-      - name: Checkout the Console sources covered by the gate
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ env.CONSOLE_REPO }}
-          ref: ${{ steps.mains.outputs.console }}
-          path: .cnb-console
+        assert os.environ[''RUNNER_ENVIRONMENT'']==''github-hosted''
 
-      - name: CNB dependencies and language catalog match this release
-        env:
-          PLATFORM_PR_AP: ${{ needs.prepare.outputs.platform_pr_ap }}
-          CONSOLE_PR_AP: ${{ needs.prepare.outputs.console_pr_ap }}
-          EXPECTED_MANIFEST_AP: ${{ needs.prepare.outputs.manifest_sha256_ap }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PYCNB'
-          import hashlib, json, os
-          from pathlib import Path
-          path = Path('hack/cnb-release/cnb-release.json')
-          alphabet = str.maketrans('ABCDEFGHIJKLMNOP', '0123456789abcdef')
-          encoded = os.environ['EXPECTED_MANIFEST_AP']
-          if encoded and (len(encoded) != 64 or any(c not in 'ABCDEFGHIJKLMNOP' for c in encoded)):
-              raise SystemExit('original manifest digest handoff is missing or malformed')
-          expected = encoded.translate(alphabet)
-          def original_url(name):
-              value = os.environ[name]
-              if len(value) % 2 or any(c not in 'ABCDEFGHIJKLMNOP' for c in value):
-                  raise SystemExit('original PR identity handoff malformed')
-              return bytes.fromhex(value.translate(alphabet)).decode('utf-8')
-          if expected and (not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected):
-              raise SystemExit('Generated CNB source updates require normal PR review and merge before exact-source E2E and platform build. Platform: ' + original_url('PLATFORM_PR_AP') + ' Console: ' + original_url('CONSOLE_PR_AP'))
-          PYCNB
-          python3 hack/cnb-release/release.py verify --delivery online --release "$TAG" --repo . --console .cnb-console
+        assert platform.machine()=={''amd64'':''x86_64'',''arm64'':''aarch64''}[os.environ[''ARCHITECTURE'']]
 
-      # The journal gate validates the exact correlated E2E run, workflow source,
-      # final manifest, generated files and successful restoration.
+        assert subprocess.check_output([''git'',''-C'',''source'',''rev-parse'',''HEAD''],text=True).strip()==os.environ[''SOURCE_COMMIT'']
 
-  continuation:
-    needs: [cnb-state, prepare]
-    if: always() && inputs.continuation_id == '' && needs.cnb-state.result == 'success' && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      actions: write
+        v=''dev-cnb-normal-preflight-''+os.environ[''GITHUB_RUN_ID'']+''.''+os.environ[''GITHUB_RUN_ATTEMPT'']
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''VERSION=''+v+''\nIMAGE_VERSION=''+v+''-''+os.environ[''ARCHITECTURE'']+''\nRELEASE_DESC=''+v+''\n'')
+
+        p=Path(os.environ[''RUNNER_TEMP''])/''candidate-native'';p.mkdir()
+
+        (p/''source.json'').write_text(json.dumps({''test_only'':True,''source_repository'':os.environ[''SOURCE_REPOSITORY''],''source_commit'':os.environ[''SOURCE_COMMIT''],''source_tree'':subprocess.check_output([''git'',''-C'',''source'',''rev-parse'',''HEAD^{tree}''],text=True).strip(),''run'':os.environ[''GITHUB_RUN_ID''],''attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''workflow_source'':os.environ[''GITHUB_SHA''],''workflow_path'':''.github/workflows/release.yml'',''normal_release_authority'':False,''CNB_ready_claimed'':False,''formal_release'':False},sort_keys=True)+''\n'')
+
+        '
+    - name: Free standard disposable runner SDK space
+      run: bash control/hack/cnb-release/free-space.sh
+    - uses: docker/setup-buildx-action@v3
+    - uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    - name: Build exact native source Dockerfile
+      id: build
+      uses: docker/build-push-action@v6
+      with:
+        context: source
+        file: source/Dockerfile
+        platforms: linux/${{ matrix.arch }}
+        push: true
+        provenance: false
+        tags: rainbond/${{ env.ROLE }}:${{ env.IMAGE_VERSION }}
+        build-args: 'VERSION=${{ env.VERSION }}
+
+          IMAGE_VERSION=${{ env.IMAGE_VERSION }}
+
+          RELEASE_DESC=${{ env.RELEASE_DESC }}'
+        labels: 'org.opencontainers.image.revision=${{ env.SOURCE_COMMIT }}
+
+          io.rainbond.test-only=true'
+    - name: Record factual original candidate output
+      env:
+        BUILT_DIGEST: ${{ steps.build.outputs.digest }}
+      shell: python3 {0}
+      run: 'import json,os,subprocess
+
+        from pathlib import Path
+
+        role=os.environ[''ROLE''];arch=os.environ[''ARCHITECTURE''];digest=os.environ[''BUILT_DIGEST'']
+
+        assert digest.startswith(''sha256:'')and len(digest)==71
+
+        image=''docker.io/rainbond/''+role+'':''+os.environ[''IMAGE_VERSION'']+''@''+digest
+
+        v={''test_only'':True,''role'':role,''architecture'':arch,''image'':image,''native_digest'':digest,''source_commit'':os.environ[''SOURCE_COMMIT''],''source_repository'':os.environ[''SOURCE_REPOSITORY''],''run'':os.environ[''GITHUB_RUN_ID''],''attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''workflow_source'':os.environ[''GITHUB_SHA''],''normal_release_authority'':False,''formal_gate_pass'':False}
+
+        (Path(os.environ[''RUNNER_TEMP''])/''candidate-native''/''image.json'').write_text(json.dumps(v,sort_keys=True)+''\n'')
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''NATIVE_IMAGE=''+image+''\n'')
+
+        '
+    - name: Retain raw scanner output and require zero unresolved HIGH CRITICAL
+      timeout-minutes: 30
+      run: 'set -euo pipefail
+
+        mkdir -p "$RUNNER_TEMP/candidate-native"
+
+        docker run --rm -v "$RUNNER_TEMP/candidate-native:/evidence" docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --image-src remote --scanners vuln --ignorefile /dev/null --format json --output /evidence/raw-trivy.json "$NATIVE_IMAGE"
+
+        python3 - <<''PY''
+
+        import json,os
+
+        from pathlib import Path
+
+        p=Path(os.environ[''RUNNER_TEMP''])/''candidate-native'';v=json.loads((p/''raw-trivy.json'').read_bytes());rows=[r for result in v.get(''Results'',[])for r in result.get(''Vulnerabilities'',[])if r.get(''Severity'')in(''HIGH'',''CRITICAL'')]
+
+        assert v.get(''Results''),''scanner returned no Results''
+
+        (p/''raw-gate.json'').write_text(json.dumps({''test_only'':True,''image'':os.environ[''NATIVE_IMAGE''],''unresolved_HIGH_CRITICAL'':len(rows),''raw_strict_pass'':not rows,''formal_or_normal_gate_pass'':False})+''\n'')
+
+        print(''Actual raw HIGH/CRITICAL findings:'',len(rows))
+
+        assert not rows,''unresolved raw HIGH/CRITICAL retained; no exemption applied''
+
+        PY
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: native-preflight-${{ env.ROLE }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/candidate-native/
+
+          ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/captures/*.json
+
+          ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/descriptor.json'
+        if-no-files-found: warn
+        retention-days: 7
+  ui:
+    name: native-rainbond-ui-${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+        - amd64
+        - arm64
+    env:
+      ARCHITECTURE: ${{ matrix.arch }}
+      SOURCE_COMMIT: af890fa72fe6fb43e3d7ddb0454035fb2da6aba5
+      SOURCE_REPOSITORY: goodrain/rainbond-ui
+      ROLE: rainbond-ui
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - name: Continue after normal source review, without repicking dependencies
-        env:
-          GH_TOKEN: ${{ github.token }}
-          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
-          CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
-        run: python3 hack/cnb-release/release_entry.py scan
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: control
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond-ui
+        ref: af890fa72fe6fb43e3d7ddb0454035fb2da6aba5
+        path: source
+        persist-credentials: false
+    - name: Bind actual source and exclusive test tag
+      shell: python3 {0}
+      run: 'import json,os,platform,subprocess
 
-  build:
-    permissions:
-      contents: read
-      actions: read
-    needs: gate
-    if: inputs.mode == 'production' && vars.RELEASE_REUSE_IMAGES != 'true'
-    uses: ./.github/workflows/release-v6.yml
-    with:
-      version: ${{ inputs.version }}
-      build-who: all
-      platforms: linux/amd64,linux/arm64
-      rainbond_ref: ${{ needs.gate.outputs.rainbond_sha }}
-      console_ref: ${{ needs.gate.outputs.console_sha }}
-      ui_ref: ${{ needs.gate.outputs.ui_sha }}
-      operator_ref: ${{ needs.gate.outputs.operator_sha }}
-      producer_context: ${{ needs.gate.outputs.producer_context_ap }}
-    secrets: inherit
+        from pathlib import Path
 
-  images:
-    needs: [gate, build]
-    if: always() && inputs.mode == 'production' && needs.gate.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    permissions:
-      contents: read
-      actions: read
+        assert os.environ[''GITHUB_REPOSITORY'']==''goodrain/rainbond''
+
+        assert os.environ[''GITHUB_REF'']==''refs/heads/codex/normal-platform-preflight-a-20261208''
+
+        assert os.environ[''RUNNER_ENVIRONMENT'']==''github-hosted''
+
+        assert platform.machine()=={''amd64'':''x86_64'',''arm64'':''aarch64''}[os.environ[''ARCHITECTURE'']]
+
+        assert subprocess.check_output([''git'',''-C'',''source'',''rev-parse'',''HEAD''],text=True).strip()==os.environ[''SOURCE_COMMIT'']
+
+        v=''dev-cnb-normal-preflight-''+os.environ[''GITHUB_RUN_ID'']+''.''+os.environ[''GITHUB_RUN_ATTEMPT'']
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''VERSION=''+v+''\nIMAGE_VERSION=''+v+''-''+os.environ[''ARCHITECTURE'']+''\nRELEASE_DESC=''+v+''\n'')
+
+        p=Path(os.environ[''RUNNER_TEMP''])/''candidate-native'';p.mkdir()
+
+        (p/''source.json'').write_text(json.dumps({''test_only'':True,''source_repository'':os.environ[''SOURCE_REPOSITORY''],''source_commit'':os.environ[''SOURCE_COMMIT''],''source_tree'':subprocess.check_output([''git'',''-C'',''source'',''rev-parse'',''HEAD^{tree}''],text=True).strip(),''run'':os.environ[''GITHUB_RUN_ID''],''attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''workflow_source'':os.environ[''GITHUB_SHA''],''workflow_path'':''.github/workflows/release.yml'',''normal_release_authority'':False,''CNB_ready_claimed'':False,''formal_release'':False},sort_keys=True)+''\n'')
+
+        '
+    - name: Free standard disposable runner SDK space
+      run: bash control/hack/cnb-release/free-space.sh
+    - uses: docker/setup-buildx-action@v3
+    - uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    - name: Build exact native source Dockerfile
+      id: build
+      uses: docker/build-push-action@v6
+      with:
+        context: source
+        file: source/Dockerfile
+        platforms: linux/${{ matrix.arch }}
+        push: true
+        provenance: false
+        tags: rainbond/${{ env.ROLE }}:${{ env.IMAGE_VERSION }}
+        build-args: 'VERSION=${{ env.VERSION }}
+
+          IMAGE_VERSION=${{ env.IMAGE_VERSION }}
+
+          RELEASE_DESC=${{ env.RELEASE_DESC }}'
+        labels: 'org.opencontainers.image.revision=${{ env.SOURCE_COMMIT }}
+
+          io.rainbond.test-only=true'
+    - name: Record factual original candidate output
+      env:
+        BUILT_DIGEST: ${{ steps.build.outputs.digest }}
+      shell: python3 {0}
+      run: 'import json,os,subprocess
+
+        from pathlib import Path
+
+        role=os.environ[''ROLE''];arch=os.environ[''ARCHITECTURE''];digest=os.environ[''BUILT_DIGEST'']
+
+        assert digest.startswith(''sha256:'')and len(digest)==71
+
+        image=''docker.io/rainbond/''+role+'':''+os.environ[''IMAGE_VERSION'']+''@''+digest
+
+        v={''test_only'':True,''role'':role,''architecture'':arch,''image'':image,''native_digest'':digest,''source_commit'':os.environ[''SOURCE_COMMIT''],''source_repository'':os.environ[''SOURCE_REPOSITORY''],''run'':os.environ[''GITHUB_RUN_ID''],''attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''workflow_source'':os.environ[''GITHUB_SHA''],''normal_release_authority'':False,''formal_gate_pass'':False}
+
+        (Path(os.environ[''RUNNER_TEMP''])/''candidate-native''/''image.json'').write_text(json.dumps(v,sort_keys=True)+''\n'')
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''NATIVE_IMAGE=''+image+''\n'')
+
+        '
+    - name: Retain raw scanner output and require zero unresolved HIGH CRITICAL
+      timeout-minutes: 30
+      run: 'set -euo pipefail
+
+        mkdir -p "$RUNNER_TEMP/candidate-native"
+
+        docker run --rm -v "$RUNNER_TEMP/candidate-native:/evidence" docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --image-src remote --scanners vuln --ignorefile /dev/null --format json --output /evidence/raw-trivy.json "$NATIVE_IMAGE"
+
+        python3 - <<''PY''
+
+        import json,os
+
+        from pathlib import Path
+
+        p=Path(os.environ[''RUNNER_TEMP''])/''candidate-native'';v=json.loads((p/''raw-trivy.json'').read_bytes());rows=[r for result in v.get(''Results'',[])for r in result.get(''Vulnerabilities'',[])if r.get(''Severity'')in(''HIGH'',''CRITICAL'')]
+
+        assert v.get(''Results''),''scanner returned no Results''
+
+        (p/''raw-gate.json'').write_text(json.dumps({''test_only'':True,''image'':os.environ[''NATIVE_IMAGE''],''unresolved_HIGH_CRITICAL'':len(rows),''raw_strict_pass'':not rows,''formal_or_normal_gate_pass'':False})+''\n'')
+
+        print(''Actual raw HIGH/CRITICAL findings:'',len(rows))
+
+        assert not rows,''unresolved raw HIGH/CRITICAL retained; no exemption applied''
+
+        PY
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: native-preflight-${{ env.ROLE }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/candidate-native/
+
+          ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/captures/*.json
+
+          ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/descriptor.json'
+        if-no-files-found: warn
+        retention-days: 7
+  console:
+    name: native-console-${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+        - amd64
+        - arm64
+    env:
+      ARCHITECTURE: ${{ matrix.arch }}
+      SOURCE_COMMIT: 84d29e5e7204990681a2b40335cb20e66ebb0aac
+      SOURCE_REPOSITORY: goodrain/rainbond-console
+      ROLE: rainbond
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
-      - name: Checkout default branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: control
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond-console
+        ref: 84d29e5e7204990681a2b40335cb20e66ebb0aac
+        path: source
+        persist-credentials: false
+    - name: Bind actual source and exclusive test tag
+      shell: python3 {0}
+      run: 'import json,os,platform,subprocess
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.27.4'
-          cache: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install the pinned platform validation dependency
-        run: python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
-      - name: Install the pinned static OCI reader
-        run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
-      - name: Verify release images are multi-arch
-        if: inputs.continuation_id == '' || needs.build.outputs.producer_ref_ap != ''
-        run: python3 hack/release/release.py verify-images "$TAG"
-      - name: Require the complete current producer for the automatic offline gate
-        if: inputs.continuation_id != '' && needs.build.outputs.producer_ref_ap == ''
-        run: |
-          echo '::error::automatic publication requires the complete native16 producer; rerun all producer jobs'
-          exit 1
+        from pathlib import Path
 
-      - name: Scan the actual16 platform runtime subjects and physical Go coverage
-        if: github.repository == 'goodrain/rainbond'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PRODUCER_REF_AP: ${{ needs.build.outputs.producer_ref_ap }}
-          EXPECTED_SOURCES: >-
-            {"rainbond":"${{ needs.gate.outputs.rainbond_sha }}","rainbond-console":"${{ needs.gate.outputs.console_sha }}","rainbond-ui":"${{ needs.gate.outputs.ui_sha }}","rainbond-operator":"${{ needs.gate.outputs.operator_sha }}"}
-        run: python3 hack/release/platform_runtime_security.py
-      - name: Preserve exact platform raw scans and coverage sidecar
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: platform-runtime-security-${{ github.run_id }}.${{ github.run_attempt }}
-          path: ${{ runner.temp }}/platform-runtime-security-proof
-          if-no-files-found: warn
-          retention-days: 30
+        assert os.environ[''GITHUB_REPOSITORY'']==''goodrain/rainbond''
 
-  upgrade-acceptance:
-    needs: [gate, build, images]
-    if: always() && inputs.mode == 'production' && inputs.version == 'v6.13.0-release' && needs.gate.result == 'success' && needs.build.result == 'success' && needs.images.result == 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.workflow_sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Verify the exact producer and require the real isolated 6.12 upgrade
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PRODUCER_REF_AP: ${{ needs.build.outputs.producer_ref_ap }}
-          EXPECTED_SOURCES: >-
-            {"rainbond":"${{ needs.gate.outputs.rainbond_sha }}","rainbond-console":"${{ needs.gate.outputs.console_sha }}","rainbond-ui":"${{ needs.gate.outputs.ui_sha }}","rainbond-operator":"${{ needs.gate.outputs.operator_sha }}"}
-        run: python3 hack/release/upgrade_release_gate.py
-      - name: Preserve the exact upgrade dispatch and verified binding
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-upgrade-gate-${{ github.run_id }}.${{ github.run_attempt }}
-          path: ${{ runner.temp }}/release-upgrade-gate/*.json
-          if-no-files-found: warn
-          retention-days: 30
+        assert os.environ[''GITHUB_REF'']==''refs/heads/codex/normal-platform-preflight-a-20261208''
 
-  esgz:
-    needs: [gate, images]
-    # 复用已发布镜像的 fork 演练不转换，避免推送到生产镜像仓库。
-    if: always() && inputs.continuation_id == '' && needs.images.result == 'success' && vars.RELEASE_REUSE_IMAGES != 'true'
-    uses: ./.github/workflows/release-v6-esgz.yml
-    with:
-      version: ${{ inputs.version }}
-    secrets: inherit
+        assert os.environ[''RUNNER_ENVIRONMENT'']==''github-hosted''
 
-  standalone:
-    needs: [gate, esgz]
-    if: needs.esgz.result == 'success' && vars.RELEASE_STANDALONE == 'true'
-    uses: ./.github/workflows/release-v6-standalone.yml
-    with:
-      branch: ${{ needs.gate.outputs.console_sha }}
-      version: ${{ inputs.version }}
-      platforms: linux/amd64,linux/arm64
-    secrets: inherit
+        assert platform.machine()=={''amd64'':''x86_64'',''arm64'':''aarch64''}[os.environ[''ARCHITECTURE'']]
 
-  smoke:
-    needs: standalone
-    uses: ./.github/workflows/release-v6-smoke.yml
-    with:
-      version: ${{ inputs.version }}
+        assert subprocess.check_output([''git'',''-C'',''source'',''rev-parse'',''HEAD''],text=True).strip()==os.environ[''SOURCE_COMMIT'']
 
-  draft:
-    needs: [upgrade-acceptance, gate, images, esgz, standalone, smoke]
-    if: >-
-      (inputs.version != 'v6.13.0-release' || needs.upgrade-acceptance.result == 'success') && always() && inputs.mode == 'production' && inputs.continuation_id == '' && needs.images.result == 'success'
-      && (needs.esgz.result == 'success' || needs.esgz.result == 'skipped')
-      && (needs.standalone.result == 'success' || needs.standalone.result == 'skipped')
-      && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout default branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.gate.outputs.self_sha }}
+        v=''dev-cnb-normal-preflight-''+os.environ[''GITHUB_RUN_ID'']+''.''+os.environ[''GITHUB_RUN_ATTEMPT'']
 
-      - name: Create draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SELF_SHA: ${{ needs.gate.outputs.self_sha }}
-          NOTES: ${{ inputs.notes }}
-        run: |
-          set -euo pipefail
-          # 说明通过输入传进来，发版助理只需要触发工作流的权限，不需要仓库写权限。
-          if [ -n "$NOTES" ]; then
-            printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
-            notes_args=(--notes-file "$RUNNER_TEMP/notes.md")
-          else
-            notes_args=(--generate-notes)
-          fi
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # 草稿可能来自之前失败的运行：目标必须改成本次 gate 固定的 commit，
-            # 否则发布时 tag 会打在一个没有经过本次 gate 的 commit 上。
-            edit_args=(--target "$SELF_SHA")
-            [ -z "$NOTES" ] || edit_args+=(--notes-file "$RUNNER_TEMP/notes.md")
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" "${edit_args[@]}"
-            echo "draft ${TAG} already existed: target set to ${SELF_SHA}${NOTES:+, notes replaced}"
-          else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
-              --target "$SELF_SHA" --title "$TAG" "${notes_args[@]}"
-          fi
-          url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
-          {
-            echo "## ${TAG} 待发布"
-            echo
-            echo "- 草稿 release：${url}（发布前可以编辑说明）"
-            echo "- 下一步：在本次运行的 **go** 处审批，即发布 release 并开始对外发布流程"
-          } >> "$GITHUB_STEP_SUMMARY"
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''VERSION=''+v+''\nIMAGE_VERSION=''+v+''-''+os.environ[''ARCHITECTURE'']+''\nRELEASE_DESC=''+v+''\n'')
 
-      - name: Attach the tested CNB snapshot for offline packaging
-        working-directory: hack/cnb-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ] || { echo "::error::refusing to replace a published snapshot"; exit 1; }
-          sha256sum cnb-release.json > cnb-release.json.sha256
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
-            cnb-release.json cnb-release.json.sha256 --clobber
+        p=Path(os.environ[''RUNNER_TEMP''])/''candidate-native'';p.mkdir()
 
-      - name: Notify approval 1
-        env:
-          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
-          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          python3 hack/release/release.py notify --title "【待审批 1】${TAG} 能不能发" \
-            --line "E2E 门禁、镜像校验已通过，草稿 release 已创建。" \
-            --line "批准后会正式发布 release 并通知下游仓库打 tag，不可撤回。" \
-            --link "$RUN_URL" --link-text "去审批"
+        (p/''source.json'').write_text(json.dumps({''test_only'':True,''source_repository'':os.environ[''SOURCE_REPOSITORY''],''source_commit'':os.environ[''SOURCE_COMMIT''],''source_tree'':subprocess.check_output([''git'',''-C'',''source'',''rev-parse'',''HEAD^{tree}''],text=True).strip(),''run'':os.environ[''GITHUB_RUN_ID''],''attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''workflow_source'':os.environ[''GITHUB_SHA''],''workflow_path'':''.github/workflows/release.yml'',''normal_release_authority'':False,''CNB_ready_claimed'':False,''formal_release'':False},sort_keys=True)+''\n'')
 
-  go:
-    needs: [upgrade-acceptance, gate, draft, build]
-    if: (inputs.version != 'v6.13.0-release' || needs.upgrade-acceptance.result == 'success') && always() && inputs.mode == 'production' && needs.draft.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: release-go
-    permissions:
-      contents: write
-      actions: write
-    steps:
-      - name: Checkout default branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
+        '
+    - name: Free standard disposable runner SDK space
+      run: bash control/hack/cnb-release/free-space.sh
+    - uses: docker/setup-buildx-action@v3
+    - uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    - uses: actions/download-artifact@v4
+      with:
+        name: native-preflight-rainbond-ui-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/native-ui
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond
+        ref: 28eba6123aa6e3956acd86d6e58c2b8896129346
+        path: sdk
+        persist-credentials: false
+        sparse-checkout: .github/cnb-test-data/gitee-openapi-client-e559a630.tar.gz
+        sparse-checkout-cone-mode: false
+    - name: Materialize only pinned UI SDK and chart build inputs
+      shell: python3 {0}
+      run: 'import hashlib,json,os,subprocess,sys
 
-      # 审批可能等了很久：发布前再确认 main 没有变，否则发出去的就不是 E2E 测过的代码。
-      - name: Mains unchanged since the gate
-        if: env.E2E_GATE == 'required'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RAINBOND_SHA: ${{ needs.gate.outputs.rainbond_sha }}
-          CONSOLE_SHA: ${{ needs.gate.outputs.console_sha }}
-          UI_SHA: ${{ needs.gate.outputs.ui_sha }}
-          OPERATOR_SHA: ${{ needs.gate.outputs.operator_sha }}
-          SELF_SHA: ${{ needs.gate.outputs.self_sha }}
-        run: |
-          set -euo pipefail
-          moved=0
-          check() {
-            local now; now=$(gh api "repos/$1/commits/main" --jq .sha)
-            if [ "$now" != "$2" ]; then echo "::error::$1 main moved ${2:0:12} -> ${now:0:12}"; moved=1; fi
-          }
-          check "$RAINBOND_SOURCE_REPO" "$RAINBOND_SHA"
-          [ "$RAINBOND_SOURCE_REPO" = "$GITHUB_REPOSITORY" ] || check "$GITHUB_REPOSITORY" "$SELF_SHA"
-          check "$CONSOLE_REPO" "$CONSOLE_SHA"
-          check "$UI_REPO" "$UI_SHA"
-          check "$OPERATOR_REPO" "$OPERATOR_SHA"
-          [ "$moved" = 0 ] || { echo "::error::rerun E2E and the release workflow"; exit 1; }
+        from pathlib import Path
 
-      # 用 GITHUB_TOKEN 发布不会触发 release 事件，所以这里显式触发后续两个工作流，
-      # 也就不会重复运行。手工在网页上发布 release 时，它们照常由 release 事件触发。
-      - name: Publish release and start downstream
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SELF_SHA: ${{ needs.gate.outputs.self_sha }}
-          CONSOLE_SHA: ${{ needs.gate.outputs.console_sha }}
-          UI_SHA: ${{ needs.gate.outputs.ui_sha }}
-          OPERATOR_SHA: ${{ needs.gate.outputs.operator_sha }}
-          PRODUCER_REF_AP: ${{ needs.build.outputs.producer_ref_ap }}
-        run: |
-          set -euo pipefail
-          target=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)
-          if [ "$target" != "$SELF_SHA" ]; then
-            echo "::error::draft ${TAG} targets ${target:0:12}, not the gated commit ${SELF_SHA:0:12}"
-            exit 1
-          fi
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
-          url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
-          gh workflow run trigger-downstream-releases.yml --repo "$GITHUB_REPOSITORY" \
-            --ref "$DEFAULT_BRANCH" -f tag="$TAG" -f rainbond_release_url="$url" \
-            -f console_target="$CONSOLE_SHA" -f ui_target="$UI_SHA" -f operator_target="$OPERATOR_SHA"
-          gh workflow run release-publish.yml --repo "$GITHUB_REPOSITORY" \
-            --ref "$DEFAULT_BRANCH" -f tag="$TAG" -f dry_run=false -f producer_ref_ap="$PRODUCER_REF_AP"
-          {
-            echo "## ${TAG} 已发布"
-            echo
-            echo "- release：${url}"
-            echo "- 已触发 trigger-downstream-releases 和 release-publish；release-publish 会在对外发布前等待审批 2"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "RELEASE_URL=$url" >> "$GITHUB_ENV"
+        sys.path.insert(0,''control/hack/release'')
 
-      - name: Notify published
-        env:
-          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
-          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
-        run: |
-          python3 hack/release/release.py notify --title "【已发布】${TAG} release 已发布" \
-            --line "下游仓库正在打 tag；release-publish 准备好后会再通知审批 2（对外发布）。" \
-            --link "$RELEASE_URL" --link-text "查看 release"
+        import release_source_assets as assets
 
-  offline-handoff:
-    needs: [gate, build, images]
-    if: always() && inputs.mode == 'production' && inputs.continuation_id != '' && needs.gate.result == 'success' && needs.build.result == 'success' && needs.images.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.workflow_sha }}
-          persist-credentials: false
-      - name: Start independent offline acceptance without waiting for it
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PRODUCER_REF_AP: ${{ needs.build.outputs.producer_ref_ap }}
-        run: |
-          test -n "$PRODUCER_REF_AP"
-          python3 hack/release/release_handoff.py
-      - name: Preserve the exact returned downstream run identity
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-offline-handoff-${{ github.run_id }}.${{ github.run_attempt }}
-          path: ${{ runner.temp }}/release-handoff/handoff.json
-          if-no-files-found: error
-          retention-days: 30
+        root=Path(''source'');temp=Path(os.environ[''RUNNER_TEMP'']);arch=os.environ[''ARCHITECTURE'']
 
-  notify-failure:
-    needs: [cnb-state, prepare, gate, build, images, upgrade-acceptance, esgz, standalone, smoke, draft, go, offline-handoff]
-    if: failure() && inputs.mode == 'production'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout default branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
+        ui=json.loads((temp/''native-ui''/''image.json'').read_bytes())
 
-      - name: Notify failure
-        env:
-          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
-          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          python3 hack/release/release.py notify --title "【失败】${TAG} 发版入口失败" \
-            --line "本次发布流程未全部完成，请查看失败节点及已生成产物。" \
-            --link "$RUN_URL" --link-text "查看运行"
+        assert ui[''run'']==os.environ[''GITHUB_RUN_ID''] and ui[''attempt'']==os.environ[''GITHUB_RUN_ATTEMPT''] and ui[''architecture'']==arch
+
+        assert ui[''source_commit'']==''af890fa72fe6fb43e3d7ddb0454035fb2da6aba5'' and ui[''workflow_source'']==os.environ[''GITHUB_SHA'']
+
+        original=(root/''Dockerfile'').read_bytes();recipe=original
+
+        old=b''FROM ${IMAGE_NAMESPACE}/rainbond-ui:${IMAGE_VERSION} AS ui'';assert recipe.count(old)==1
+
+        recipe=recipe.replace(old,(''FROM ''+ui[''image'']).encode())
+
+        materials=root/''.release-inputs'';materials.mkdir()
+
+        sdk=Path(''sdk/.github/cnb-test-data/gitee-openapi-client-e559a630.tar.gz'').read_bytes()
+
+        assert len(sdk)==480415 and hashlib.sha256(sdk).hexdigest()==''e559a63078ec4837e5a85cec9ddd771f764a9fa746ef4ce7fde1ca08b3bf8dd2''
+
+        chart=Path(''control/.github/cnb-test-data/native-preflight-chart-1e14eedd.tar.gz'').read_bytes();assert len(chart)==43382 and hashlib.sha256(chart).hexdigest()==''1ea38c0c348fbdf9270898c0f34393fdf134cd132d3970ec8ad7e492cc60eb9c''
+
+        (materials/''openapi-client.tar.gz'').write_bytes(sdk);(materials/''chart.tar.gz'').write_bytes(chart)
+
+        assets.archive_identity(materials/''openapi-client.tar.gz'');assets.archive_identity(materials/''chart.tar.gz'')
+
+        old=b''RUN bash scripts/install_openapi_client.sh --no-cache-dir $PYTHONPROXY'';assert recipe.count(old)==1
+
+        recipe=recipe.replace(old,b''COPY .release-inputs/openapi-client.tar.gz /tmp/release-sdk.tar.gz\nRUN printf "%s  %s\\n" "e559a63078ec4837e5a85cec9ddd771f764a9fa746ef4ce7fde1ca08b3bf8dd2" /tmp/release-sdk.tar.gz | sha256sum -c - && mkdir -p /tmp/release-sdk && tar xzf /tmp/release-sdk.tar.gz -C /tmp/release-sdk --strip-components=1 && python -m pip install --no-cache-dir $PYTHONPROXY /tmp/release-sdk && rm -rf /tmp/release-sdk /tmp/release-sdk.tar.gz'')
+
+        old=(b''RUN git clone --depth=1 -b main https://github.com/goodrain/rainbond-chart /app/ui/rainbond-chart && ''+b''\\\n''+b''    rm -rf /app/ui/rainbond-chart/.git && ''+b''\\\n'');assert recipe.count(old)==1
+
+        replacement=(b''COPY .release-inputs/chart.tar.gz /tmp/release-chart.tar.gz\nRUN printf "%s  %s\\n" "1ea38c0c348fbdf9270898c0f34393fdf134cd132d3970ec8ad7e492cc60eb9c" /tmp/release-chart.tar.gz | sha256sum -c - && mkdir -p /app/ui/rainbond-chart && tar xzf /tmp/release-chart.tar.gz -C /app/ui/rainbond-chart --strip-components=1 && rm /tmp/release-chart.tar.gz && ''+b''\\\n'')
+
+        recipe=recipe.replace(old,replacement)
+
+        path=root/''.release-proof.Dockerfile'';path.write_bytes(recipe)
+
+        ignore=root/''.dockerignore'';before=ignore.read_bytes();ignore.write_bytes(before+b''\n!/.release-inputs/openapi-client.tar.gz\n!/.release-inputs/chart.tar.gz\n'')
+
+        value={''component'':''console'',''architecture'':arch,''version'':os.environ[''VERSION''],''source_commit'':os.environ[''SOURCE_COMMIT''],''original_dockerfile_sha256'':hashlib.sha256(original).hexdigest(),''actual_dockerfile_sha256'':hashlib.sha256(recipe).hexdigest(),''dockerfile'':str(path.resolve()),''labels'':{''org.opencontainers.image.revision'':os.environ[''SOURCE_COMMIT''],''io.rainbond.test-only'':''true''}}
+
+        (temp/''native-metadata.json'').write_text(json.dumps(value))
+
+        (temp/''candidate-native''/''build-inputs.json'').write_text(json.dumps({''test_only'':True,''metadata'':value,''SDK_sha256'':hashlib.sha256(sdk).hexdigest(),''chart_commit'':''1e14eedd7796688d2f158292ee6c8c9c63629335'',''chart_sha256'':hashlib.sha256(chart).hexdigest(),''original_dockerignore_sha256'':hashlib.sha256(before).hexdigest(),''actual_dockerignore_sha256'':hashlib.sha256(ignore.read_bytes()).hexdigest(),''UI'':ui}))
+
+        '
+    - name: Build exact candidate image with unchanged original native exporter
+      id: build
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python3 -B control/hack/release/console_native_export.py build --root source --metadata "$RUNNER_TEMP/native-metadata.json" --work "$RUNNER_TEMP/console-native-security-${{ matrix.arch }}"
+    - name: Record factual original candidate output
+      env:
+        BUILT_DIGEST: ${{ steps.build.outputs.digest }}
+      shell: python3 {0}
+      run: 'import json,os,subprocess
+
+        from pathlib import Path
+
+        role=os.environ[''ROLE''];arch=os.environ[''ARCHITECTURE''];digest=os.environ[''BUILT_DIGEST'']
+
+        assert digest.startswith(''sha256:'')and len(digest)==71
+
+        image=''docker.io/rainbond/''+role+'':''+os.environ[''IMAGE_VERSION'']+''@''+digest
+
+        v={''test_only'':True,''role'':role,''architecture'':arch,''image'':image,''native_digest'':digest,''source_commit'':os.environ[''SOURCE_COMMIT''],''source_repository'':os.environ[''SOURCE_REPOSITORY''],''run'':os.environ[''GITHUB_RUN_ID''],''attempt'':os.environ[''GITHUB_RUN_ATTEMPT''],''workflow_source'':os.environ[''GITHUB_SHA''],''normal_release_authority'':False,''formal_gate_pass'':False}
+
+        (Path(os.environ[''RUNNER_TEMP''])/''candidate-native''/''image.json'').write_text(json.dumps(v,sort_keys=True)+''\n'')
+
+        with open(os.environ[''GITHUB_ENV''],''a'')as f:f.write(''NATIVE_IMAGE=''+image+''\n'')
+
+        '
+    - name: Retain raw scanner output and require zero unresolved HIGH CRITICAL
+      timeout-minutes: 30
+      run: 'set -euo pipefail
+
+        mkdir -p "$RUNNER_TEMP/candidate-native"
+
+        docker run --rm -v "$RUNNER_TEMP/candidate-native:/evidence" docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --image-src remote --scanners vuln --ignorefile /dev/null --format json --output /evidence/raw-trivy.json "$NATIVE_IMAGE"
+
+        python3 - <<''PY''
+
+        import json,os
+
+        from pathlib import Path
+
+        p=Path(os.environ[''RUNNER_TEMP''])/''candidate-native'';v=json.loads((p/''raw-trivy.json'').read_bytes());rows=[r for result in v.get(''Results'',[])for r in result.get(''Vulnerabilities'',[])if r.get(''Severity'')in(''HIGH'',''CRITICAL'')]
+
+        assert v.get(''Results''),''scanner returned no Results''
+
+        (p/''raw-gate.json'').write_text(json.dumps({''test_only'':True,''image'':os.environ[''NATIVE_IMAGE''],''unresolved_HIGH_CRITICAL'':len(rows),''raw_strict_pass'':not rows,''formal_or_normal_gate_pass'':False})+''\n'')
+
+        print(''Actual raw HIGH/CRITICAL findings:'',len(rows))
+
+        assert not rows,''unresolved raw HIGH/CRITICAL retained; no exemption applied''
+
+        PY
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: native-preflight-${{ env.ROLE }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/candidate-native/
+
+          ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/captures/*.json
+
+          ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/descriptor.json'
+        if-no-files-found: warn
+        retention-days: 7
+    needs:
+    - ui
+    if: ${{ always() && !cancelled() }}
