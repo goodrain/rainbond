@@ -101,31 +101,51 @@ def request(url, env):
 
 @receiver.guarded('artifact_identity')
 def artifact(batch, uploaded, env, reservation, *, opener=urllib.request.urlopen, redirect=None):
-    receiver.validate_batch(batch)
-    context = batch['context']
-    require(env.get('GITHUB_REPOSITORY') == 'goodrain/rainbond' and env.get('GITHUB_RUN_ID') == context['run_id']
-            and env.get('GITHUB_RUN_ATTEMPT') == str(context['attempt']) and env.get('GITHUB_SHA') == context['source'])
-    require(type(uploaded) is dict and set(uploaded) == {'id','digest'} and type(uploaded['id']) is int and uploaded['id'] > 0
-            and isinstance(uploaded['digest'],str) and receiver.HEX.fullmatch(uploaded['digest']))
-    base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/'+str(uploaded['id'])
-    # No redirects on authenticated API reads: never forward Authorization to storage.
-    opener = opener if opener is not urllib.request.urlopen else urllib.request.build_opener(receiver.NoRedirect()).open
-    with opener(request(base,env),timeout=30) as response:
-        raw = response.read(32769);require(len(raw) <= 32768);value=json.loads(raw)
-    require(value['id'] == uploaded['id'] and value['name'] == artifact_name(batch) and value['expired'] is False
-            and value['digest'] == 'sha256:'+uploaded['digest'] and value['workflow_run']['id'] == int(context['run_id'])
-            and value['workflow_run']['head_sha'] == context['source'] and type(value['size_in_bytes']) is int
-            and 0 < value['size_in_bytes'] <= receiver.MAX_ZIP)
-    redirect = redirect or urllib.request.build_opener(urllib.request.ProxyHandler({}),receiver.NoRedirect()).open
-    issued_at=round(time.time()*1000)
-    try:
-        response = redirect(request(base+'/zip',env),timeout=30)
-    except urllib.error.HTTPError as response:
-        require(response.code == 302);url=response.headers['Location'];response.close()
-    else:
-        response.close();raise ValueError('artifact redirect required')
-    return receiver.validate(dict(schema_version=2,batch=batch,reservation_id=reservation,url=url,url_issued_at_epoch_ms=issued_at,
-                                  zip_bytes=value['size_in_bytes'],zip_sha256=uploaded['digest']))
+    # Metadata and ZIP readiness share one bounded four-attempt budget.
+    for attempt in range(4):
+        receiver.validate_batch(batch)
+        context = batch['context']
+        require(env.get('GITHUB_REPOSITORY') == 'goodrain/rainbond' and env.get('GITHUB_RUN_ID') == context['run_id']
+                and env.get('GITHUB_RUN_ATTEMPT') == str(context['attempt']) and env.get('GITHUB_SHA') == context['source'])
+        require(type(uploaded) is dict and set(uploaded) == {'id','digest'} and type(uploaded['id']) is int and uploaded['id'] > 0
+                and isinstance(uploaded['digest'],str) and receiver.HEX.fullmatch(uploaded['digest']))
+        base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/'+str(uploaded['id'])
+        # No redirects on authenticated API reads: never forward Authorization to storage.
+        opener = opener if opener is not urllib.request.urlopen else urllib.request.build_opener(receiver.NoRedirect()).open
+        try:
+            with opener(request(base,env),timeout=30) as response:
+                raw = response.read(32769);require(len(raw) <= 32768);value=json.loads(raw)
+        except urllib.error.HTTPError as response:
+            try:
+                if response.code != 404 or attempt == 3:
+                    raise
+            finally:
+                response.close()
+            time.sleep(2**attempt)
+            continue
+        require(value['id'] == uploaded['id'] and value['name'] == artifact_name(batch) and value['expired'] is False
+                and value['digest'] == 'sha256:'+uploaded['digest'] and value['workflow_run']['id'] == int(context['run_id'])
+                and value['workflow_run']['head_sha'] == context['source'] and type(value['size_in_bytes']) is int
+                and 0 < value['size_in_bytes'] <= receiver.MAX_ZIP)
+        redirect = redirect or urllib.request.build_opener(urllib.request.ProxyHandler({}),receiver.NoRedirect()).open
+        issued_at=round(time.time()*1000)
+        try:
+            response = redirect(request(base+'/zip',env),timeout=30)
+        except urllib.error.HTTPError as response:
+            try:
+                if response.code != 404 or attempt == 3:
+                    require(response.code == 302);url=response.headers['Location']
+            finally:
+                response.close()
+            # Only a ZIP404 after all original identity guards may be transient.
+            # The next attempt rechecks metadata/context before issuing a fresh URL.
+            if response.code == 404:
+                time.sleep(2**attempt)
+                continue
+        else:
+            response.close();raise ValueError('artifact redirect required')
+        return receiver.validate(dict(schema_version=2,batch=batch,reservation_id=reservation,url=url,url_issued_at_epoch_ms=issued_at,
+                                      zip_bytes=value['size_in_bytes'],zip_sha256=uploaded['digest']))
 
 
 @receiver.guarded('source')
