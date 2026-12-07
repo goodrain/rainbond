@@ -484,6 +484,7 @@
 | rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
 | rainbond.release.offline-upgrade-parallel-preparation | 离线并行准备保留最终父运行升级及安全发布校验 | active | regression | release offline-handoff; producer preparation-only; offline final publication | hack/release/offline_parallel_test.py |
 | rainbond.release.platform-runtime-security | 平台OS语言及Go覆盖绑定实际双架构producer | active | regression | release.yml images; release_build_proof.fetch_reference; platform_runtime_security | hack/release/platform_scan_evidence_test.py<br>hack/release/platform_runtime_security_test.py<br>hack/release/platform_scan_execution_test.py<br>hack/release/platform_scan_tools_test.py |
+| rainbond.release.private-e2e-read-capability | 固定E2E helper复用既有专用只读能力并仅报告仓库与ref状态 | active | regression | fixed private E2E helper preparation and status-only read capability check | hack/release/private_e2e_access_test.py |
 | rainbond.release.private-source-log-boundary | 私有编译与加载诊断不进入公开日志 | active | regression | offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver | hack/release/private_source_command_test.py<br>hack/cnb-release/offline_inputs_test.py |
 | rainbond.release.public-scanner-origin | 从官方公开发布入口解析稳定扫描器版本 | active | regression | release.public_scanner_release | hack/cnb-release/public_scanner_release_test.py |
 | rainbond.release.real-upgrade-gate | 真实6.12升级与6.13发布候选绑定 | active | regression | release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference | hack/release/upgrade_release_gate_test.py |
@@ -5702,6 +5703,16 @@
 - 业务入口: `release.yml images; release_build_proof.fetch_reference; platform_runtime_security`
 - 代码路径: `hack/release/platform_runtime_security.py`, `hack/release/platform_scan_evidence.py`, `hack/release/platform_scan_tools.py`, `hack/release/release_build_proof.py`, `.github/workflows/release.yml`
 - 测试路径: `hack/release/platform_scan_evidence_test.py`, `hack/release/platform_runtime_security_test.py`, `hack/release/platform_scan_execution_test.py`, `hack/release/platform_scan_tools_test.py`
+
+### 固定E2E helper复用既有专用只读能力并仅报告仓库与ref状态
+
+- Capability ID: `rainbond.release.private-e2e-read-capability`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `fixed private E2E helper preparation and status-only read capability check`
+- 代码路径: `hack/release/private_e2e_access.py`, `hack/upgrade-validation/harness/prepare_private.py`, `.github/workflows/cnb-upgrade-612-613.yml`
+- 测试路径: `hack/release/private_e2e_access_test.py`
 
 ### 私有编译与加载诊断不进入公开日志
 

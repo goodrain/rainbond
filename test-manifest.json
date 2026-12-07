@@ -9597,6 +9597,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.private-e2e-read-capability",
+      "title": "Use the existing dedicated E2E read capability for fixed helpers and report only repository/ref status",
+      "title_zh": "\u56fa\u5b9aE2E helper\u590d\u7528\u65e2\u6709\u4e13\u7528\u53ea\u8bfb\u80fd\u529b\u5e76\u4ec5\u62a5\u544a\u4ed3\u5e93\u4e0eref\u72b6\u6001",
+      "interface_type": "workflow",
+      "interface": "fixed private E2E helper preparation and status-only read capability check",
+      "code_paths": [
+        "hack/release/private_e2e_access.py",
+        "hack/upgrade-validation/harness/prepare_private.py",
+        ".github/workflows/cnb-upgrade-612-613.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/private_e2e_access_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.private-source-log-boundary",
       "title": "Keep private compiler and loader diagnostics out of public logs",
       "title_zh": "\u79c1\u6709\u7f16\u8bd1\u4e0e\u52a0\u8f7d\u8bca\u65ad\u4e0d\u8fdb\u5165\u516c\u5f00\u65e5\u5fd7",
