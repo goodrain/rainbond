@@ -44,8 +44,8 @@ jobs:
     - name: Restore exact D-v6 and complete Console security source contracts
       shell: python3 {0}
       env:
-        COMPAT_KIT_SHA256: 525232792471450ed1f90142fcebc0eafa606be490cc63543b5369f839135fcf
-        COMPAT_KIT_GZIP_SHA256: 83d75b6631654e3f07253a80e8d1ffa0be54a3ff1efbf3f24aafab693f8e6a67
+        COMPAT_KIT_SHA256: 403e8491ab8bf60f5cefbc911df4747e85f235b11053cf049c2783387b809763
+        COMPAT_KIT_GZIP_SHA256: cba8f6cd2af2fe267902bba1e9a74bd06b0afa666920e10a448c4676fc6e0f3c
       run: "import base64,gzip,hashlib,json,os\nfrom pathlib import Path,PurePosixPath\nkit=Path(os.environ['GITHUB_WORKSPACE'])/'.source-data/.github/cnb-test-data/console-fixed-native-kit.json.gz'\nassert kit.is_file()and not kit.is_symlink()\nblob=kit.read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['COMPAT_KIT_GZIP_SHA256']\nraw=gzip.decompress(blob)\nassert hashlib.sha256(raw).hexdigest()==os.environ['COMPAT_KIT_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'environment-compat'\nroot.mkdir(mode=0o700);(root/'code').mkdir();(root/'evidence').mkdir()\nfor name,text in json.loads(raw).items():\n path=PurePosixPath(name);assert len(path.parts)==1 and not path.is_absolute()\n (root/'code'/name).write_text(text)\nwith open(os.environ['GITHUB_ENV'],'a')as f:f.write('COMPAT_ROOT='+str(root)+'\\n')\n"
     - name: Stage the unchanged real Gitee SDK archive
       shell: python3 {0}
@@ -104,6 +104,9 @@ jobs:
     - name: Require fixed SQLite SONAME loaded bytes full SQL session and old346 concurrent WAL
       if: ${{ always() && steps.native_build.outcome == 'success' }}
       run: python3 -B "$COMPAT_ROOT/code/sqlite_native_acceptance.py"
+    - name: Verify exact fixed infocmp native loader and normal i termcap terminfo samples
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" native_os_cli
     - name: Preserve new whole image raw reports and strict unresolved finding gate
       if: ${{ always() && steps.native_build.outcome == 'success' }}
       run: python3 -B "$COMPAT_ROOT/code/native_scan.py"
