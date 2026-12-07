@@ -19,13 +19,15 @@ var ErrNodeJobNotPrepared = errors.New("node job intent is not prepared")
 // NodeJobIntent is derived by the trusted scheduler from the saved scan and
 // observed node/storage binding; it does not accept a caller filesystem path.
 type NodeJobIntent struct {
-	Namespace   string `json:"namespace"`
-	Name        string `json:"name"`
-	SpecHash    string `json:"spec_hash"`
-	NodeName    string `json:"node_name"`
-	NodeUID     string `json:"node_uid"`
-	Entry       string `json:"entry"`
-	Fingerprint string `json:"fingerprint"`
+	ResourceType  string `json:"resource_type,omitempty"`
+	ImageMetadata string `json:"image_metadata,omitempty"`
+	Namespace     string `json:"namespace"`
+	Name          string `json:"name"`
+	SpecHash      string `json:"spec_hash"`
+	NodeName      string `json:"node_name"`
+	NodeUID       string `json:"node_uid"`
+	Entry         string `json:"entry"`
+	Fingerprint   string `json:"fingerprint"`
 }
 
 // NodeJobBinding records the immutable intent and observed executor identities.
@@ -48,15 +50,29 @@ func nodeJobName(r CoordinationRequest) string {
 	return "rainbond-node-clean-" + hex.EncodeToString(sum[:16])
 }
 func nodeJobScope(intent NodeJobIntent) string {
-	sum := sha256.Sum256([]byte(intent.Entry))
+	entry := intent.Entry
+	if intent.ResourceType == "images" {
+		entry = "images\x00" + entry
+	}
+	sum := sha256.Sum256([]byte(entry))
 	return "managed-cache/" + hex.EncodeToString(sum[:])
 }
 func nodeJobTarget(intent NodeJobIntent) string {
-	sum := sha256.Sum256([]byte(intent.NodeUID + "\x00" + intent.Entry + "\x00" + intent.Fingerprint))
+	entry := intent.Entry
+	if intent.ResourceType == "images" {
+		entry = "images\x00" + entry
+	}
+	sum := sha256.Sum256([]byte(intent.NodeUID + "\x00" + entry + "\x00" + intent.Fingerprint))
 	return "managed-cache:" + hex.EncodeToString(sum[:])
 }
 func validNodeJobIntent(r CoordinationRequest, intent NodeJobIntent) bool {
 	validEntry := ValidManagedNodeEntry("cache", intent.Entry) || ValidManagedNodeEntry("upload_components", intent.Entry)
+	if intent.ResourceType == "images" {
+		_, err := DecodeNodeImageMetadata(intent.ImageMetadata, intent.Entry, intent.Fingerprint)
+		validEntry = err == nil
+	} else if intent.ResourceType != "" || intent.ImageMetadata != "" {
+		return false
+	}
 	if !r.valid() || r.Kind != "delete" || r.Scope != nodeJobScope(intent) || r.Target != nodeJobTarget(intent) || len(validation.IsDNS1123Label(intent.Namespace)) != 0 || intent.Name != nodeJobName(r) || len(validation.IsDNS1123Subdomain(intent.NodeName)) != 0 || !coordinationIdentity.MatchString(intent.NodeUID) || !validEntry {
 		return false
 	}
@@ -92,7 +108,7 @@ func readNodeBinding(r CoordinationRequest, op model.CleanupOperation) (NodeJobB
 	if (binding.PodName != "" || binding.PodUID != "" || binding.ContainerID != "" || binding.ImageID != "") && (binding.JobUID == "" || len(validation.IsDNS1123Subdomain(binding.PodName)) != 0 || !coordinationIdentity.MatchString(binding.PodUID) || binding.ContainerID == "" || len(binding.ContainerID) > 256 || binding.ImageID == "" || len(binding.ImageID) > 512) {
 		return NodeJobBinding{}, ErrCoordinationChanged
 	}
-	if binding.Result != nil && !validNodeResult(*binding.Result) {
+	if binding.Result != nil && (!validNodeResult(*binding.Result) || binding.Result.ResourceType != binding.ResourceType) {
 		return NodeJobBinding{}, ErrCoordinationChanged
 	}
 	if binding.FinishedAt != nil && (binding.FinishedAt.IsZero() || binding.PodUID == "" || binding.Result == nil) {
@@ -239,6 +255,9 @@ func ReadNodeJobBinding(database *gorm.DB, r CoordinationRequest) (NodeJobBindin
 // It constructs a request only; it never registers or acquires an operation.
 func ManagedNodeRequest(storage StorageRegistration, owner, operationID, fingerprint string, intent NodeJobIntent) (CoordinationRequest, error) {
 	kind, err := ManagedNodeStorageKind(storage)
+	if intent.ResourceType == "images" && kind != "cache" {
+		return CoordinationRequest{}, ErrCoordinationChanged
+	}
 	if err != nil {
 		return CoordinationRequest{}, err
 	}

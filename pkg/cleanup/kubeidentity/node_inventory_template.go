@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"path"
 	"strings"
 
 	coordination "github.com/goodrain/rainbond/pkg/cleanup"
@@ -107,34 +108,36 @@ func runtimeInventoryMount(pod *corev1.Pod) (corev1.Volume, corev1.VolumeMount, 
 	if pod == nil || len(pod.Spec.Containers) != 1 {
 		return corev1.Volume{}, corev1.VolumeMount{}, false
 	}
-	const source = "/run/containerd/containerd.sock"
-	var observed *corev1.VolumeMount
-	for index := range pod.Spec.Containers[0].VolumeMounts {
-		mount := &pod.Spec.Containers[0].VolumeMounts[index]
-		if mount.MountPath == source {
-			if observed != nil {
-				return corev1.Volume{}, corev1.VolumeMount{}, false
-			}
-			observed = mount
-		}
-	}
-	if observed == nil || observed.SubPath != "" || observed.SubPathExpr != "" || (observed.MountPropagation != nil && *observed.MountPropagation != corev1.MountPropagationNone) {
+	observed, relative, err := effectiveMount(&pod.Spec.Containers[0], "/run/containerd/containerd.sock")
+	if err != nil || (observed.MountPropagation != nil && *observed.MountPropagation != corev1.MountPropagationNone) {
 		return corev1.Volume{}, corev1.VolumeMount{}, false
 	}
 	var volume *corev1.Volume
-	for index := range pod.Spec.Volumes {
-		if pod.Spec.Volumes[index].Name == observed.Name {
+	for i := range pod.Spec.Volumes {
+		if pod.Spec.Volumes[i].Name == observed.Name {
 			if volume != nil {
 				return corev1.Volume{}, corev1.VolumeMount{}, false
 			}
-			volume = &pod.Spec.Volumes[index]
+			volume = &pod.Spec.Volumes[i]
 		}
 	}
-	if volume == nil || volume.HostPath == nil || volume.HostPath.Path != source || (volume.HostPath.Type != nil && *volume.HostPath.Type != corev1.HostPathSocket) {
+	if volume == nil || volume.HostPath == nil || !cleanRoot(volume.HostPath.Path) {
 		return corev1.Volume{}, corev1.VolumeMount{}, false
 	}
-	copy := *volume.DeepCopy()
-	copy.Name = "node-runtime"
-	mount := corev1.VolumeMount{Name: copy.Name, MountPath: "/runtime/containerd.sock", ReadOnly: true}
-	return copy, mount, true
+	if kind := volume.HostPath.Type; kind != nil {
+		if relative == "" && *kind != corev1.HostPathSocket {
+			return corev1.Volume{}, corev1.VolumeMount{}, false
+		}
+		if relative != "" && *kind != corev1.HostPathDirectory && *kind != corev1.HostPathDirectoryOrCreate {
+			return corev1.Volume{}, corev1.VolumeMount{}, false
+		}
+	}
+	hostSocket := path.Join(volume.HostPath.Path, relative)
+	if path.Base(hostSocket) != "containerd.sock" {
+		return corev1.Volume{}, corev1.VolumeMount{}, false
+	}
+	socket := corev1.HostPathSocket
+	copied := corev1.Volume{Name: "node-runtime", VolumeSource: corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{Path: hostSocket, Type: &socket}}}
+	mount := corev1.VolumeMount{Name: copied.Name, MountPath: "/runtime/containerd.sock", ReadOnly: true}
+	return copied, mount, true
 }

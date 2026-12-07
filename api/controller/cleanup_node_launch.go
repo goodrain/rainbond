@@ -20,6 +20,8 @@ type NodeJobSelection struct {
 	NodeUID          string `json:"node_uid"`
 	Entry            string `json:"entry"`
 	EntryFingerprint string `json:"entry_fingerprint"`
+	ResourceType     string `json:"resource_type,omitempty"`
+	ImageMetadata    string `json:"image_metadata,omitempty"`
 }
 
 func systemNodeJobSettings() kubeidentity.NodeJobSettings {
@@ -48,7 +50,7 @@ func (h *CleanupCoordinationHandler) SubmitNodeJob(w http.ResponseWriter, r *htt
 		coordinationError(w, r, err)
 		return
 	}
-	intent := guard.NodeJobIntent{Namespace: namespace, NodeName: body.NodeName, NodeUID: body.NodeUID, Entry: body.Entry, Fingerprint: body.EntryFingerprint}
+	intent := guard.NodeJobIntent{ResourceType: body.ResourceType, ImageMetadata: body.ImageMetadata, Namespace: namespace, NodeName: body.NodeName, NodeUID: body.NodeUID, Entry: body.Entry, Fingerprint: body.EntryFingerprint}
 	expected, err := guard.ManagedNodeRequest(binding, body.Owner, body.OperationID, body.Fingerprint, intent)
 	if err != nil || expected != body.CoordinationRequest {
 		coordinationError(w, r, guard.ErrCoordinationChanged)
@@ -56,7 +58,7 @@ func (h *CleanupCoordinationHandler) SubmitNodeJob(w http.ResponseWriter, r *htt
 	}
 	existing, err := guard.ReadNodeJobBinding(database, body.CoordinationRequest)
 	if err == nil {
-		if existing.Namespace != namespace || existing.NodeName != intent.NodeName || existing.NodeUID != intent.NodeUID || existing.Entry != intent.Entry || existing.Fingerprint != intent.Fingerprint {
+		if existing.ImageMetadata != intent.ImageMetadata || existing.ResourceType != intent.ResourceType || existing.Namespace != namespace || existing.NodeName != intent.NodeName || existing.NodeUID != intent.NodeUID || existing.Entry != intent.Entry || existing.Fingerprint != intent.Fingerprint {
 			coordinationError(w, r, guard.ErrCoordinationChanged)
 			return
 		}
@@ -126,6 +128,10 @@ func (h *CleanupCoordinationHandler) StartNodeJob(w http.ResponseWriter, r *http
 		coordinationError(w, r, guard.ErrCoordinationChanged)
 		return
 	}
+	if err := h.validateNodeImageReferences(r.Context(), request, binding.NodeJobIntent); err != nil {
+		nodeAPIError(w, r, err)
+		return
+	}
 	if _, ready, err := h.certifyManagedNodeWriters(r.Context(), storage, &request); err != nil || !ready {
 		if err == nil {
 			err = guard.ErrCoordinationBusy
@@ -173,6 +179,9 @@ func (h *CleanupCoordinationHandler) validateNodeLaunchSource(ctx context.Contex
 	if err != nil || !kubeidentity.SameManagedNodeSource(job, current) {
 		return guard.ErrCoordinationChanged
 	}
+	if err := h.validateNodeImageReferences(ctx, request, binding.NodeJobIntent); err != nil {
+		return err
+	}
 	if _, ready, err := h.certifyManagedNodeWriters(ctx, storage, &request); err != nil || !ready {
 		if err != nil {
 			return err
@@ -199,7 +208,7 @@ func (h *CleanupCoordinationHandler) CancelNodeBeforeGrant(w http.ResponseWriter
 		coordinationError(w, r, guard.ErrCoordinationUnavailable)
 		return
 	}
-	intent := guard.NodeJobIntent{Namespace: namespace, NodeName: body.NodeName, NodeUID: body.NodeUID, Entry: body.Entry, Fingerprint: body.EntryFingerprint}
+	intent := guard.NodeJobIntent{ResourceType: body.ResourceType, ImageMetadata: body.ImageMetadata, Namespace: namespace, NodeName: body.NodeName, NodeUID: body.NodeUID, Entry: body.Entry, Fingerprint: body.EntryFingerprint}
 	if err := guard.CancelNodeBeforeGrant(h.database(), body.CoordinationRequest, intent); err != nil {
 		nodeAPIError(w, r, err)
 		return

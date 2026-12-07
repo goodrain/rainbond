@@ -821,13 +821,14 @@ func (h *CleanupCoordinationHandler) PrepareManagedCache(w http.ResponseWriter, 
 		return
 	}
 	httputil.ReturnSuccess(r, w, struct {
-		Protocol     int                       `json:"protocol"`
-		Quiescent    bool                      `json:"quiescent"`
-		Registration guard.StorageRegistration `json:"registration"`
-		Storage      guard.StorageObservation  `json:"storage"`
-		NodeUID      string                    `json:"node_uid"`
-		NodeName     string                    `json:"node_name"`
-	}{1, quiescent, binding, status, observed.NodeUID, observed.Mount.NodeName})
+		Protocol          int                       `json:"protocol"`
+		Quiescent         bool                      `json:"quiescent"`
+		Registration      guard.StorageRegistration `json:"registration"`
+		Storage           guard.StorageObservation  `json:"storage"`
+		NodeUID           string                    `json:"node_uid"`
+		NodeName          string                    `json:"node_name"`
+		NodeImageProtocol int                       `json:"node_image_protocol"`
+	}{1, quiescent, binding, status, observed.NodeUID, observed.Mount.NodeName, 1})
 }
 
 func cleanupReferenceRestConfig(source *rest.Config) *rest.Config {
