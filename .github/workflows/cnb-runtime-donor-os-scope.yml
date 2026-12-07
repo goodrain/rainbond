@@ -1,0 +1,71 @@
+name: Preliminary runtime donor OS and ACL scope
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-runtime-donor-os-scope.yml
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    env:
+      MATRIX_ARCH: ${{ matrix.architecture }}
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+        path: .source-data
+        persist-credentials: false
+        sparse-checkout: .github/cnb-test-data/console-fixed-native-kit.json.gz
+        sparse-checkout-cone-mode: false
+    - name: Restore exact D-v6 and complete Console security source contracts
+      shell: python3 {0}
+      env:
+        COMPAT_KIT_SHA256: 403e8491ab8bf60f5cefbc911df4747e85f235b11053cf049c2783387b809763
+        COMPAT_KIT_GZIP_SHA256: cba8f6cd2af2fe267902bba1e9a74bd06b0afa666920e10a448c4676fc6e0f3c
+      run: "import base64,gzip,hashlib,json,os\nfrom pathlib import Path,PurePosixPath\nkit=Path(os.environ['GITHUB_WORKSPACE'])/'.source-data/.github/cnb-test-data/console-fixed-native-kit.json.gz'\nassert kit.is_file()and not kit.is_symlink()\nblob=kit.read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['COMPAT_KIT_GZIP_SHA256']\nraw=gzip.decompress(blob)\nassert hashlib.sha256(raw).hexdigest()==os.environ['COMPAT_KIT_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'environment-compat'\nroot.mkdir(mode=0o700);(root/'code').mkdir();(root/'evidence').mkdir()\nfor name,text in json.loads(raw).items():\n path=PurePosixPath(name);assert len(path.parts)==1 and not path.is_absolute()\n (root/'code'/name).write_text(text)\nwith open(os.environ['GITHUB_ENV'],'a')as f:f.write('COMPAT_ROOT='+str(root)+'\\n')\n"
+    - name: Read only stopped pinned runtime donor rootfs and all ACL ELF consumers
+      shell: python3 {0}
+      run: 'import hashlib,json,os,pathlib,platform,subprocess,sys
+
+        assert os.environ[''GITHUB_REPOSITORY'']==''goodrain/rainbond''and os.environ[''RUNNER_ENVIRONMENT'']==''github-hosted''
+
+        arch=os.environ[''MATRIX_ARCH''];assert platform.machine()=={''amd64'':''x86_64'',''arm64'':''aarch64''}[arch]
+
+        root=pathlib.Path(os.environ[''COMPAT_ROOT'']);sys.path.insert(0,str(root/''code''));import native_acceptance,collect_os_scope
+
+        image=''python:3.11.18-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34''
+
+        subprocess.run([''docker'',''pull'',''--platform'',''linux/''+arch,image],check=True)
+
+        actual=json.loads(subprocess.check_output([''docker'',''image'',''inspect'',image],text=True))[0];config=actual[''Id''];assert actual[''Architecture'']==arch and actual[''Os'']==''linux''
+
+        rootfs=root/''preliminary-donor-rootfs'';metadata=native_acceptance.extract_image(image,rootfs,config);raw=json.dumps(metadata,sort_keys=True).encode();metadata[''metadata_sha256'']=hashlib.sha256(raw).hexdigest()
+
+        scope=collect_os_scope.collect(rootfs,metadata)
+
+        scope.update(subject_kind=''preliminary official runtime donor; final Console not built'',final_Console_subject=False,final_CVE_or_absence_disposition=None,official_donor_index_reference=image,actual_local_config_digest=config,architecture=arch,actual_workflow_source=os.environ[''GITHUB_SHA''],collector_sha256=hashlib.sha256((root/''code/collect_os_scope.py'').read_bytes()).hexdigest(),index_child_manifest_not_separately_collected=True,containers_started=False)
+
+        (root/''evidence/preliminary-runtime-donor-OS-scope.json'').write_text(json.dumps(scope,indent=2)+''\n'')
+
+        summary={key:scope[key]for key in [''subject_kind'',''final_Console_subject'',''actual_local_config_digest'',''architecture'',''all_ELF_count'',''collection_complete'',''libacl_consumer_scope'']};(root/''evidence/preliminary-runtime-donor-ACL-summary.json'').write_text(json.dumps(summary,indent=2)+''\n'');print(json.dumps({key:scope[key]for key in [''subject_kind'',''actual_local_config_digest'',''architecture'',''all_ELF_count'',''collection_complete'']}))
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: preliminary-runtime-donor-scope-${{ matrix.architecture }}-${{ github.run_id }}
+        path: ${{ runner.temp }}/environment-compat/evidence
+        retention-days: 5
+        if-no-files-found: error
