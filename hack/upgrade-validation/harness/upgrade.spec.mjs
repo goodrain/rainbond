@@ -8,7 +8,7 @@ import { AppsApi } from './api/apps.api.ts';
 import { ComponentsApi } from './api/components.api.ts';
 import { SourceBuildApi } from './api/source-build.api.ts';
 import { LifecycleApi } from './api/lifecycle.api.ts';
-import { expectedVersion, validateImages, buildEnvs, runtimeAliases, changedParameters, changedCatalogPolicy, businessReasonMatches } from './policy.mjs';
+import { expectedVersion, validateImages, buildEnvs, runtimeAliases, changedParameters, changedCatalogPolicy, businessReasonMatches, buildPanelSummary } from './policy.mjs';
 import {errorSummary} from './error_summary.mjs';
 import {observeCheckGet,probeFixture} from './source_check_evidence.mjs';
 
@@ -96,6 +96,10 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   }
   async function ui(c,selected,warning=false,saveForm=true){
     save('progress.json',{phase:c.phase??'before',operation:'UI-build-settings',component:c.name});
+    const responses=[];
+    const observe=response=>{if(new URL(response.url()).pathname.endsWith('/build_envs')&&['GET','PUT'].includes(response.request().method()))responses.push({method:response.request().method(),status:response.status()});};
+    page.on('response',observe);
+    try{
     await page.goto(`${baseURL}/#/team/${team}/region/${region}/apps/${groupId}/overview?type=components&componentID=${c.alias}&tab=resource`);
     const radio=page.getByRole('radio',{name:new RegExp('^'+selected.replaceAll('.','\\.')+'(?:\\s|$)')});await expect(radio).toBeChecked({timeout:60000});
     const card=radio.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ant-card ")][1]');
@@ -112,6 +116,18 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
       await card.getByRole('button',{name:/确认|确定|保存|Save|Confirm/i}).last().click();
       const ok=page.locator('.ant-modal-confirm .ant-btn-primary');if(await ok.isVisible().catch(()=>false))await ok.click();
       const r=await response;expect(r.ok()).toBeTruthy();expect((await r.json()).code).toBe(200);
+    }
+    }finally{
+      page.off('response',observe);
+      try{
+        const hash=new URL(page.url()).hash;const query=new URLSearchParams(hash.split('?')[1]??'');
+        const route_kind=/\/create\/create-check\//.test(hash)?'create-check':/\/create\/create-setting\//.test(hash)?'create-setting':/\/create\/create-configPort\//.test(hash)?'create-configPort':/\/apps\/[^/?]+\/overview/.test(hash)?'app-overview':/login/.test(hash)?'login':'other';
+        const active_tabs=await page.locator('.ant-tabs-tab-active').allTextContents();
+        const source_heading_visible=await page.locator('.ant-card-head-title').filter({hasText:/构建参数|Build Parameters/i}).first().isVisible();
+        const radios=await page.getByRole('radio').evaluateAll(items=>items.map(item=>({label:item.getAttribute('aria-label')||item.closest('label')?.textContent||'',checked:item.checked,disabled:item.disabled})));
+        const component=await sources.getComponentDetail(c.alias);
+        save(c.name+'-'+c.phase+'-ui-panel.json',buildPanelSummary({active_tabs,source_heading_visible,radios,component,build_envs_http:responses,route_kind,tab:query.get('tab'),componentTab:query.get('componentTab')}));
+      }catch(error){save(c.name+'-'+c.phase+'-ui-panel.json',{metadata_capture_failed:true,error_type:['Error','TypeError','TimeoutError','ApiError'].includes(error.name)?error.name:'unknown'});}
     }
   }
   async function blocked(c,label){
@@ -160,7 +176,19 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     const selected=Object.fromEntries(runtimeAliases[language].filter(alias=>alias===key||Object.hasOwn(clean,alias)).map(alias=>[alias,version]));
     await api.put(`/console/teams/${team}/apps/${alias}/build_envs`,{params:{region_name:region},json:{build_strategy:'cnb',build_env_dict:{...clean,...selected,CNB_RUNTIME_VERSION_SOURCE:marker}}});
     const observed=await envs(c);expect(observed.build_strategy).toBe('cnb');expect(String(observed[key])).toBe(version);save(name+'-before-settings.json',{...c,envs:observed});
+    await finishCreation(c);
     return c;
+  }
+  async function finishCreation(c){
+    const before=await sources.getComponentDetail(c.alias);
+    save(c.name+'-creation-state.json',{before:buildPanelSummary({component:before}).component});
+    if(before.create_status!=='complete'){
+      expect(before.create_status,'source detection must finish before normal component registration').toBe('checked');
+      await boundary({phase:'before',component:c.name,operation:'finalize-source-component',endpoint_pattern:'POST /console/teams/{team}/apps/{component}/build'},()=>api.post(`/console/teams/${team}/apps/${c.alias}/build`,{params:{region_name:region},json:{is_deploy:false}}));
+    }
+    const after=await sources.getComponentDetail(c.alias);
+    save(c.name+'-creation-state.json',{before:buildPanelSummary({component:before}).component,after:buildPanelSummary({component:after}).component,deployment_requested:false});
+    expect(after.create_status,'normal source component registration must actually complete before UI settings').toBe('complete');
   }
   for(const def of definitions){
     if(def[0]==='php'&&architecture==='arm64'){gaps.push({language:'php',architecture,kind:'unsupported'});continue;}

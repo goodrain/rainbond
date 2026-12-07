@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs';import vm from 'node:vm';
 import crypto from 'node:crypto';
-import {expectedVersion,validateImages,roles,buildEnvs,changedParameters,changedCatalogPolicy,businessReasonMatches} from './policy.mjs';
+import {expectedVersion,validateImages,roles,buildEnvs,changedParameters,changedCatalogPolicy,businessReasonMatches,buildPanelSummary} from './policy.mjs';
 const p = {available_versions:['22','24'], allowed_versions:['22','24'], default_version:'24', supported_architectures:['amd64'], runtime_state:'verified', runtime_identity:'measured-identity'};
 test('Java fixture declares the launch command required by the actual 6.12 Maven specification',()=>{
   const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
@@ -37,9 +37,27 @@ test('build settings opens the actual declared application overview route',async
   const start=source.indexOf('  async function ui('),end=source.indexOf('  async function blocked(');
   assert(start>=0&&end>start);let observed;const stop=new Error('stop after real navigation');
   const result=vm.runInNewContext(source.slice(start,end)+"\nui({alias:'fixture-component',name:'fixture',phase:'before'},'17');",
-    {baseURL:'http://127.0.0.1:7070',team:'fixture-team',region:'rainbond',groupId:123,save:()=>{},page:{goto:async url=>{observed=url;throw stop;}}});
+    {baseURL:'http://127.0.0.1:7070',team:'fixture-team',region:'rainbond',groupId:123,save:()=>{},page:{on:()=>{},off:()=>{},goto:async url=>{observed=url;throw stop;}}});
   await assert.rejects(result,error=>error===stop);
   assert.equal(observed,'http://127.0.0.1:7070/#/team/fixture-team/region/rainbond/apps/123/overview?type=components&componentID=fixture-component&tab=resource');
+});
+test('failure panel evidence excludes arbitrary labels, source values and response content',()=>{
+  const secret='private-value-that-must-never-be-exported';
+  const value=buildPanelSummary({active_tabs:['构建源',secret],source_heading_visible:true,radios:[{label:'17',checked:true},{label:'1.8'},{label:secret},{label:'22 ('+secret+')'}],component:{create_status:'checked',build_strategy:'cnb',status:secret,password:secret},build_envs_http:[{method:'GET',status:200,body:secret},{method:'POST',status:403}],route_kind:'create-check',tab:'resource',componentTab:secret});
+  assert.equal(JSON.stringify(value).includes(secret),false);assert.equal(value.unrecognized_radio_count,2);
+  assert.deepEqual(value.radios.map(r=>r.label),['17','1.8']);assert.deepEqual(value.component,{create_status:'checked',build_strategy:'cnb'});
+  assert.deepEqual(value.build_envs_http,[{method:'GET',status:200}]);assert.equal(value.route_kind,'create-check');
+});
+test('normal registration completes checked source components without deploying or substituting a build',async()=>{
+  const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('  async function finishCreation('),end=source.indexOf('  for(const def of definitions)',start);assert(start>=0&&end>start);
+  for(const finalState of ['complete','checked']){
+    const posts=[];let reads=0;const c={alias:'fixture-component',name:'fixture'};
+    const result=vm.runInNewContext(source.slice(start,end)+'\nfinishCreation(c);',{c,team:'fixture-team',region:'rainbond',save:()=>{},buildPanelSummary,expect:value=>({toBe:expected=>assert.equal(value,expected)}),boundary:async(_,action)=>action(),sources:{getComponentDetail:async()=>({create_status:reads++===0?'checked':finalState,build_strategy:'cnb'})},api:{post:async(...args)=>posts.push(args)}});
+    if(finalState==='complete')await result;else await assert.rejects(result);
+    assert.equal(posts.length,1);assert.equal(posts[0][0],'/console/teams/fixture-team/apps/fixture-component/build');
+    assert.equal(posts[0][1].json.is_deploy,false);assert.equal(posts[0][1].params.region_name,'rainbond');
+  }
 });
 test('valid existing selection survives a changed default regardless of source marker',()=>assert.deepEqual(expectedVersion('22',p,'amd64'),{kind:'retained',version:'22'}));
 test('removed unconstrained version uses only a verified allowed default',()=>{ assert.equal(expectedVersion('20',p,'amd64').version,'24'); assert.equal(expectedVersion('20',{...p,runtime_state:'unknown'},'amd64').kind,'blocked'); assert.equal(expectedVersion('20',{...p,runtime_identity:''},'amd64').kind,'blocked'); });
