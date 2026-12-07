@@ -1,5 +1,5 @@
 name: isolated-upgrade-bounded-evidence
-run-name: inspect original upgrade 47866495041.1
+run-name: inspect original upgrade 47879570857.1
 on:
   push:
     branches: [codex/upgrade-acceptance-d-20261207]
@@ -11,11 +11,8 @@ jobs:
   inspect:
     if: github.repository == 'goodrain/rainbond'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - name: Read and summarize the exact previous same-repository artifact
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -26,16 +23,16 @@ jobs:
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args):
                   return None
-          base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/16080991991'
+          base = 'https://api.github.com/repos/goodrain/rainbond/actions/artifacts/16088155830'
           headers = {'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
                      'Accept': 'application/vnd.github+json', 'User-Agent': 'isolated-upgrade-bounded-evidence'}
           opener = urllib.request.build_opener(NoRedirect())
           with opener.open(urllib.request.Request(base, headers=headers), timeout=30) as response:
               item = json.load(response)
-          expected = 'fba29d31698c5614c1898e707c1b43a6c7422484ef539e2d65a14cb3b3bbe811'
-          if (item['id'] != 16080991991 or item['name'] != 'isolated-functional-full-upgrade-47866495041-1'
-              or item['expired'] is not False or item['workflow_run']['id'] != 47866495041
-              or item['workflow_run']['head_sha'] != 'b094c0a7dd74226926e5018c1a4163d8d254dbcc'
+          expected = '04277d8a0b60af4dbf50899aad76b67e6c58f11c4790d6175d7f20821567aa05'
+          if (item['id'] != 16088155830 or item['name'] != 'isolated-functional-full-upgrade-47879570857-1'
+              or item['expired'] is not False or item['workflow_run']['id'] != 47879570857
+              or item['workflow_run']['head_sha'] != 'dd81aafbaaad37265c651d0ad654906751866944'
               or item['digest'] != 'sha256:' + expected):
               raise SystemExit('original producer artifact identity differs')
           try:
@@ -78,12 +75,42 @@ jobs:
                           accepted[key] = {'type':str(field.get('type',''))[:20],'redacted':True}
                   result['assertion'] = accepted
               return result
+          reasons={'connection_refused','connection_timeout','network_unreachable','DNS_failure','git_ref_missing','HTTP_403','HTTP_404','Git_checkout_failure','Git_clone_failure','region_API_failure','language_detection_failure','parse_failure','parameter_validation','unclassified','none'}
+          def safe_detector(value):
+              result={}
+              sets={'check_status':{'checking','success','failure','unknown'},'check_status_type':{'string','undefined','object','number','boolean'},'check_status_known_enum':{'checking','success','failure'},'check_status_unknown_label':{'missing','null','empty','unrecognized'},'response_reason':reasons}
+              for key,accepted in sets.items():
+                  if value.get(key) is None or value.get(key) in accepted:result[key]=value.get(key)
+              for key in ('check_status_present','response_has_bean'):
+                  if type(value.get(key))is bool:result[key]=value[key]
+              if type(value.get('service_count'))is int:result['service_count']=value['service_count']
+              result['errors']=[{'reason':e.get('reason')if e.get('reason')in reasons else'unknown_category','field_keys':[k for k in e.get('field_keys',[])if k in('error_type','error_info','solve_advice','code','status','error_code')],**({'code':e['code']}if type(e.get('code'))is int else{})}for e in value.get('errors',[])if isinstance(e,dict)][:12]
+              return result
+          def safe_git(value):
+              fixture=value.get('fixture',{});result={'diagnostic_only':value.get('diagnostic_only')is True,'fixture':{},'probes':[]}
+              patterns={'host':r'[0-9.]{7,15}','path':r'/[a-z0-9][a-z0-9_-]*\.git','ref':r'tag:upgrade-[a-f0-9]{16}','commit':r'[a-f0-9]{40}'}
+              for key,pattern in patterns.items():
+                  if isinstance(fixture.get(key),str)and re.fullmatch(pattern,fixture[key]):result['fixture'][key]=fixture[key]
+              if fixture.get('port')==9080:result['fixture']['port']=9080
+              for probe in value.get('probes',[]):
+                  if probe.get('location')not in('host','standalone','rbd-chaos'):continue
+                  item={'location':probe['location']}
+                  for key in('exit_code','HTTP_exit_code','HTTP_status'):
+                      if probe.get(key)is None or type(probe.get(key))is int:item[key]=probe.get(key)
+                  if type(probe.get('tag_and_commit_match'))is bool:item['tag_and_commit_match']=probe['tag_and_commit_match']
+                  if probe.get('reason')in reasons:item['reason']=probe['reason']
+                  if isinstance(probe.get('process_error'),str)and re.fullmatch('[A-Z_]{1,40}',probe['process_error']):item['process_error']=probe['process_error']
+                  result['probes'].append(item)
+              return result
           selected = {}; names = []; total = 0
           allowed = {
               'run-status.json': {'status', 'expected_status', 'actual_test_body_executed', 'upgrade_request_acknowledged', 'candidate_pods_verified'},
               'progress.json': {'phase', 'operation', 'component'},
               'result.json': {'actual_upgrade_executed', 'complete', 'architecture'},
               'failure-summary.json': set(),
+              'detector-status.json': set(),
+              'java-existing-git-transport.json': set(),
+              'java-existing-creation-contract.json': {'return_type','nonempty_alias'},
               'failure-types.json': {'status', 'error_count', 'error_type', 'code', 'category'},
               'harness-load-error.json': {'error_type', 'code', 'category'},
               'baseline-install.json': {'version', 'architecture'},
@@ -102,72 +129,24 @@ jobs:
                   selected[path.name] = {key: field for key, field in value.items() if key in allowed[path.name]
                       and (isinstance(field, (bool, int)) or field is None
                            or isinstance(field, str) and re.fullmatch(r'[A-Za-z0-9 _.:+/-]{0,160}', field))}
+                  if path.name == 'detector-status.json':selected[path.name]=safe_detector(value)
+                  if path.name == 'java-existing-git-transport.json':selected[path.name]=safe_git(value)
                   if path.name == 'failure-summary.json':
                       selected[path.name] = safe_error(value)
                   if path.name == 'failure-types.json':
                       selected[path.name]['errors'] = [safe_error(error) for error in value.get('errors',[]) if isinstance(error,dict)]
-          result = {'original_run': 47866495041, 'attempt': 1, 'original_artifact': 16080991991,
+          result = {'original_run': 47879570857, 'attempt': 1, 'original_artifact': 16088155830,
                     'sha256': expected, 'test_only': True, 'actual_upgrade_passed': False,
                     'presence': {name: any(PurePosixPath(p).name == name for p in names)
-                                 for name in ('upgrade-response.json', 'candidate-pods.json', 'run-status.json', 'progress.json', 'result.json', 'failure-types.json', 'failure-summary.json')},
+                                 for name in ('upgrade-response.json', 'candidate-pods.json', 'run-status.json', 'progress.json', 'result.json', 'failure-types.json', 'failure-summary.json', 'detector-status.json', 'java-existing-git-transport.json')},
                     'summaries': selected, 'artifact_member_basenames': sorted({PurePosixPath(p).name for p in names})}
           output = Path(os.environ['RUNNER_TEMP']) / 'bounded-upgrade-diagnosis.json'
           output.write_text(json.dumps(result, indent=2) + '\n')
           print('::notice title=Bounded original upgrade evidence::' + json.dumps(result, separators=(',', ':')))
-      - name: Probe only a generated public Git fixture from host and inert official612 container
-        working-directory: hack/upgrade-validation
-        shell: python3 {0}
-        run: |
-          import hashlib,json,os,subprocess,sys,time,urllib.request
-          from pathlib import Path
-          root=Path(os.environ['RUNNER_TEMP'])/'public-git-fixture';root.mkdir()
-          work=root/'work';work.mkdir();repo=root/'java-existing.git'
-          env={k:v for k,v in os.environ.items()if 'TOKEN'not in k and not k.startswith(('GIT_CONFIG_','GIT_TRACE'))}
-          env.update(GIT_CONFIG_GLOBAL='/dev/null',GIT_CONFIG_NOSYSTEM='1',GIT_TERMINAL_PROMPT='0',GIT_AUTHOR_NAME='fixture',GIT_COMMITTER_NAME='fixture',GIT_AUTHOR_EMAIL='fixture@example.invalid',GIT_COMMITTER_EMAIL='fixture@example.invalid')
-          def call(argv,cwd=work,timeout=60):
-              return subprocess.run(argv,cwd=cwd,env=env,capture_output=True,text=True,timeout=timeout)
-          for args in (['git','init','--initial-branch=main'],):
-              if call(args).returncode:raise SystemExit('public fixture init failed')
-          (work/'README').write_text('public generated Git transport fixture\n')
-          for args in (['git','add','.'],['git','commit','-m','test: generated public transport fixture']):
-              if call(args).returncode:raise SystemExit('public fixture commit failed')
-          commit=call(['git','rev-parse','HEAD']).stdout.strip();tag='upgrade-'+commit[:16]
-          for args in (['git','tag',tag],['git','clone','--bare',str(work),str(repo)]):
-              if call(args).returncode:raise SystemExit('public fixture tag or bare clone failed')
-          gateway=call(['docker','network','inspect','bridge','--format','{{(index .IPAM.Config 0).Gateway}}']).stdout.strip()
-          url='http://'+gateway+':9080/java-existing.git';ref='refs/tags/'+tag
-          server=subprocess.Popen([sys.executable,'harness/git_fixture_server.py','--root',str(root),'--bind','0.0.0.0','--port','9080'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env)
-          name='cnb-public-git-probe-'+os.environ['GITHUB_RUN_ID']
-          image='docker.io/rainbond/rainbond:v6.12.0-release-k3s@sha256:9fabaab5f3d8dbf11df049d96b346c12530dbaf3e39ce219d809b520a6c6f433'
-          value={'fixture_host':gateway,'fixture_port':9080,'fixture_path':'/java-existing.git','actual_commit':commit,'actual_tag_ref':ref,'diagnostic_only':True,'platform_installed':False,'nested_rbd_chaos_namespace_proven':False,'commands':[]}
-          try:
-              for _ in range(30):
-                  try:
-                      with urllib.request.urlopen('http://127.0.0.1:9080/java-existing.git/info/refs?service=git-upload-pack',timeout=2)as response:
-                          value['host_smart_HTTP_status']=response.status
-                      break
-                  except OSError:time.sleep(.2)
-              def observe(location,args,timeout=45):
-                  result=call(args,timeout=timeout)
-                  match=any(line.split()==[commit,ref]for line in result.stdout.splitlines())
-                  categories=[('connection_refused','connection refused'),('timeout','timed out'),('HTTP403','403'),('HTTP404','404'),('ref_missing','remote ref'),('tool_missing','not found')]
-                  reason=next((k for k,v in categories if v in result.stderr.lower()),'other'if result.returncode else'none')
-                  value['commands'].append({'location':location,'exit_code':result.returncode,'tag_and_commit_match':match,'reason':reason})
-              observe('host',['git','-c','credential.helper=','ls-remote','--exit-code',url,ref])
-              pull=call(['docker','pull',image],timeout=300);value['official612_pull_exit']=pull.returncode
-              if pull.returncode==0:
-                  run=call(['docker','run','--rm','-d','--name',name,'--entrypoint','/bin/sh',image,'-c','sleep 300']);value['inert_container_start_exit']=run.returncode
-                  if run.returncode==0:observe('inert-official612-container',['docker','exec','-e','GIT_TERMINAL_PROMPT=0',name,'git','-c','credential.helper=','ls-remote','--exit-code',url,ref])
-          finally:
-              call(['docker','rm','-f',name]);server.terminate();server.wait(timeout=10)
-          Path(os.environ['RUNNER_TEMP'],'public-git-transport.json').write_text(json.dumps(value,indent=2)+'\n')
-          print('::notice title=Public fixture Git transport::'+json.dumps(value,separators=(',',':')))
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bounded-original-upgrade-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/bounded-upgrade-diagnosis.json
-            ${{ runner.temp }}/public-git-transport.json
+          path: ${{ runner.temp }}/bounded-upgrade-diagnosis.json
           if-no-files-found: error
           retention-days: 3
