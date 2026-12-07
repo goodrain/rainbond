@@ -1,0 +1,76 @@
+name: fixed-private-E2E-read-check
+on:
+  workflow_dispatch:
+    inputs:
+      expected_source_sha:
+        type: string
+        required: true
+  push:
+    branches: ['codex/private-e2e-read-*']
+    paths: ['.github/workflows/private-e2e-fixed-read-check.yml']
+permissions:
+  contents: read
+jobs:
+  fixed-read:
+    if: github.repository == 'goodrain/rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify this exact public control source
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          python3 - <<'PY'
+          import os,re,subprocess
+          actual=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          if not re.fullmatch('[a-f0-9]{40}',actual) or actual!=os.environ['WORKFLOW_SHA'] or (os.environ['EXPECTED_SHA'] and actual!=os.environ['EXPECTED_SHA']):
+              raise SystemExit('public control source identity differs')
+          PY
+      - name: Check only repository and fixed-ref read capability
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: python3 hack/release/private_e2e_access.py --output "$RUNNER_TEMP/private-e2e-proof/access.json"
+      - name: Read only the existing pinned five helper files
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: python3 hack/upgrade-validation/harness/prepare_private.py prepare
+      - name: Seal compact fixed-source identity only
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          root=pathlib.Path.cwd();pins=json.loads((root/'hack/upgrade-validation/private-helper-pins.json').read_text())
+          link=root/'hack/upgrade-validation/harness/api'
+          if not link.is_symlink() or {p.name for p in link.iterdir()}!=set(pins['files']):raise SystemExit('private helper set differs')
+          if any(hashlib.sha256((link/name).read_bytes()).hexdigest()!=sha for name,sha in pins['files'].items()):raise SystemExit('private helper file identity differs')
+          proof={'control_source':os.environ['GITHUB_SHA'],'private_repository':pins['repository'],'fixed_commit':pins['commit'],'verified_file_count':len(pins['files']),'private_source_exported':False}
+          path=pathlib.Path(os.environ['RUNNER_TEMP'])/'private-e2e-proof/identity.json';path.write_text(json.dumps(proof,indent=2)+'\n');path.chmod(0o600)
+          PY
+      - name: Delete private checkout and five helper files
+        if: always()
+        run: |
+          python3 hack/upgrade-validation/harness/prepare_private.py cleanup
+          python3 - <<'PY'
+          import json,os,pathlib
+          run=os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
+          source=pathlib.Path(os.environ['RUNNER_TEMP'])/('cnb-upgrade-private-'+run)
+          link=pathlib.Path('hack/upgrade-validation/harness/api')
+          if source.exists() or source.is_symlink() or link.exists() or link.is_symlink():raise SystemExit('private helper cleanup incomplete')
+          parent=pathlib.Path(os.environ['RUNNER_TEMP'])/'private-e2e-proof';parent.mkdir(mode=0o700,exist_ok=True)
+          path=parent/'cleanup.json';path.write_text(json.dumps({'private_checkout_deleted':True,'five_helper_files_deleted':True,'consumer_link_removed':True})+'\n');path.chmod(0o600)
+          PY
+      - name: Preserve status and cleanup metadata after deletion
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fixed-private-E2E-read-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/private-e2e-proof/*.json
+          if-no-files-found: error
+          retention-days: 3
