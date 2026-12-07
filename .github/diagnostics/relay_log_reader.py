@@ -8,16 +8,18 @@ import urllib.parse
 import urllib.request
 
 REPOSITORY = 'goodrain/rainbond'
-RUN = 47873047527
-ATTEMPT = 2
-JOB = 146862119463
-SOURCE = 'b6c3c591ead5eba733d028204d116c3c2ac23547'
+RUN = 47894450814
+ATTEMPT = 1
+JOB = 146893661169
+SOURCE = 'c1a088f3183bc868ae184a6c73532211f135862d'
 WORKFLOW = '.github/workflows/cnb-new124-continuation.yml'
 BRANCH = 'refs/heads/codex/relay-log-c-20261207'
 MAX_API = 1024 * 1024
 MAX_LOG = 8 * 1024 * 1024
 PHASES = set(('source_verify tool_download ssh_bootstrap ssh_connect server_raw_plan gha_raw_fetch disk_preflight tosutil_handoff crane_handoff artifact_handoff ssh_data_transfer server_verify raw_publication server_pack package_publication tos_stat tos_server_copy tos_put tos_authenticated_readback tos_public_readback raw_metadata_publication ready_metadata').split())
 OPERATIONS = set(('source input lease client-info crane-info reserve-client reserve-crane client-gate plan reserve complete quit transport handoff artifact_identity internal').split())
+# Fixed enum labels from the unchanged current artifact receiver, not raw error text.
+OPERATIONS |= {'disk', 'deadline', 'range_response', 'range_request', 'zip_sha256', 'zip_members', 'file_sha256', 'prefix_sha256', 'upload', 'receipt', 'budget', 'artifact_capacity', 'url_window'}
 STAGES = {'server_preparation_failed', 'server_relay_failed', 'relay_tool_failed', 'artifact_handoff_failed', 'ssh_ack_timeout', 'ssh_handoff_failed', 'python_relay_control_exit'}
 ERRORS = {'ValueError', 'HTTPError', 'URLError', 'TimeoutError', 'OSError', 'SSLError', 'KeyError', 'TypeError', 'AssertionError', 'ConnectionError', 'RemoteDisconnected', 'IncompleteRead', 'BrokenPipeError', 'PermissionError', 'FileNotFoundError', 'OtherError'}
 FUNCTIONS = {'plan', 'inspect_object', 'open_public', '_fetch', 'read', 'validate_plan', 'load', 'candidates', '_write', 'require', '_response', '_https', '_public_open'}

@@ -67,6 +67,13 @@ class ReaderBoundaryTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertFalse(reader.safe_redirect(value))
 
+    def test_receiver_failure_label_is_fixed_enum_and_raw_details_excluded(self):
+        value = {'stage': 'artifact_handoff_failed', 'phase': 'range_response',
+            'exit_code': 2, 'detail': 'PRIVATE_CANARY', 'url': 'https://private.invalid/?PRIVATE_CANARY'}
+        result = reader.projection(json.dumps(value))
+        self.assertEqual(result['failure_records'], [{'stage': 'artifact_handoff_failed', 'phase': 'range_response', 'exit_code': 2}])
+        self.assertNotIn('PRIVATE_CANARY', json.dumps(result))
+
     def test_log_size_is_bounded_before_parsing(self):
         class Api:
             def open(self, request, **kwargs):
