@@ -1,4 +1,4 @@
-name: Fixed public receipt original reserve replay
+name: Fixed current failed attempt safe projection
 on:
   push:
     branches: [codex/cnb-reserve-replay-a-20261208]
@@ -14,14 +14,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Replay only the fixed original receipt with recorded capacity
+      - name: Read only the fixed current failed job and project public source sites
         env:
-          TASK_REPLAY_TOKEN: ${{ github.token }}
-        run: python3 .github/diagnostics/reserve_recorded_replay.py
+          LOG_READER_GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/diagnostics/current_attempt2_reader.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fixed-reserve-replay-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/fixed-reserve-replay-result.json
+          name: fixed-attempt2-safe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/current-attempt2-safe.json
           if-no-files-found: error
           retention-days: 7
