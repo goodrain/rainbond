@@ -1,0 +1,26 @@
+name: C fixed failed relay log reader
+on:
+  push:
+    branches: [codex/relay-log-c-20261207]
+    paths:
+      - .github/workflows/c-relay-log-reader.yml
+      - .github/diagnostics/relay_log_reader.py
+      - .github/diagnostics/relay_log_reader_test.py
+permissions:
+  actions: read
+  contents: read
+jobs:
+  fixed-log-reader:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/relay-log-c-20261207'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate reader boundaries
+        run: python3 -m unittest discover -s .github/diagnostics -p '*_test.py'
+      - name: Project the fixed failed job log in memory
+        env:
+          LOG_READER_GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/diagnostics/relay_log_reader.py
