@@ -1,0 +1,186 @@
+{
+  "run_id": 47876235231,
+  "source": "0049cd50191431576dbf0b43d7e1feec3e1bfced",
+  "rows": [
+    {
+      "ACL_installer_run": false,
+      "ACL_policy_or_product_changed": false,
+      "APT_InRelease_files": [
+        {
+          "name": "deb.debian.org_debian-security_dists_trixie-security_InRelease",
+          "sha256": "87be7a52a2bcc3a1efbbd7d25ee0356cd6de5ed86a1f9f303ba8c179c55d803f",
+          "size": 43409
+        },
+        {
+          "name": "deb.debian.org_debian_dists_trixie-updates_InRelease",
+          "sha256": "58162f91d7cbda56c76ee9d8df65e2f99ccf8cbbe17c4ed97cc8f574e3584d49",
+          "size": 47340
+        },
+        {
+          "name": "deb.debian.org_debian_dists_trixie_InRelease",
+          "sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+          "size": 140420
+        }
+      ],
+      "APT_sources": {
+        "debian.sources": "Types: deb\n# http://snapshot.debian.org/archive/debian/20261123T000000Z\nURIs: http://deb.debian.org/debian\nSuites: trixie trixie-updates\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.pgp\n\nTypes: deb\n# http://snapshot.debian.org/archive/debian-security/20261123T000000Z\nURIs: http://deb.debian.org/debian-security\nSuites: trixie-security\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.pgp\n"
+      },
+      "actual_dpkg_query_raw": "passwd\t1:4.17.4-2+deb13u1\tamd64\tshadow\t1:4.17.4-2+deb13u1",
+      "actual_files": {
+        "/usr/sbin/useradd": {
+          "ELF_class": 2,
+          "ELF_machine": 62,
+          "gid": 0,
+          "matches_original_reviewed_file": false,
+          "mode": 493,
+          "original_reviewed_sha256": "3fd1735eb46d2cc6067c509b11c7e7bf1e9dca2ea53f0947bf4f3b1fa93b4225",
+          "sha256": "a86054045a607a425af1759435b318715a9b2ade680e130e8417720826af8b2f",
+          "signed_deb_matches_actual_file": true,
+          "size": 159640,
+          "uid": 0
+        },
+        "/usr/sbin/usermod": {
+          "ELF_class": 2,
+          "ELF_machine": 62,
+          "gid": 0,
+          "matches_original_reviewed_file": false,
+          "mode": 493,
+          "original_reviewed_sha256": "09991129a30399f7847dfde884002e3454ad5d66c53c446a7789e94a74534058",
+          "sha256": "a495f672e1c5194066f90d2eea70e2974312d8f273adbfe0ef0abf8c21b81d15",
+          "signed_deb_matches_actual_file": true,
+          "size": 147192,
+          "uid": 0
+        }
+      },
+      "actual_tuple": {
+        "Architecture": "amd64",
+        "Package": "passwd",
+        "SourcePackage": "shadow",
+        "SourceVersion": "1:4.17.4-2+deb13u1",
+        "Version": "1:4.17.4-2+deb13u1"
+      },
+      "architecture": "amd64",
+      "deb_control": {
+        "Architecture": "amd64",
+        "Package": "passwd",
+        "Source": "shadow",
+        "Version": "1:4.17.4-2+deb13u1"
+      },
+      "downloaded_deb": {
+        "sha256": "e7f364ab275542ba9cfdf0c6bec9276fbac3ef6fe27d3a65674bd29ba3d32096",
+        "size": 1228272
+      },
+      "equivalence_scope": "Fresh same fixed slim base with the same final OS apt update/upgrade/install sequence; not a claim to have recovered the previous failed image",
+      "expected_policy_passwd": {
+        "source": "shadow",
+        "source_version": "1:4.17.4-2",
+        "version": "1:4.17.4-2"
+      },
+      "normal_or_CVE_pass": false,
+      "selected_signed_APT_package_record": {
+        "Architecture": "amd64",
+        "Filename": "pool/updates/main/s/shadow/passwd_4.17.4-2+deb13u1_amd64.deb",
+        "Package": "passwd",
+        "SHA256": "e7f364ab275542ba9cfdf0c6bec9276fbac3ef6fe27d3a65674bd29ba3d32096",
+        "Size": "1228272",
+        "Source": "shadow",
+        "Version": "1:4.17.4-2+deb13u1"
+      },
+      "control_source": "0049cd50191431576dbf0b43d7e1feec3e1bfced",
+      "run_id": 47876235231,
+      "attempt": 1,
+      "original_failed_full_run": 47871575147
+    },
+    {
+      "ACL_installer_run": false,
+      "ACL_policy_or_product_changed": false,
+      "APT_InRelease_files": [
+        {
+          "name": "deb.debian.org_debian-security_dists_trixie-security_InRelease",
+          "sha256": "87be7a52a2bcc3a1efbbd7d25ee0356cd6de5ed86a1f9f303ba8c179c55d803f",
+          "size": 43409
+        },
+        {
+          "name": "deb.debian.org_debian_dists_trixie-updates_InRelease",
+          "sha256": "58162f91d7cbda56c76ee9d8df65e2f99ccf8cbbe17c4ed97cc8f574e3584d49",
+          "size": 47340
+        },
+        {
+          "name": "deb.debian.org_debian_dists_trixie_InRelease",
+          "sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+          "size": 140420
+        }
+      ],
+      "APT_sources": {
+        "debian.sources": "Types: deb\n# http://snapshot.debian.org/archive/debian/20261123T000000Z\nURIs: http://deb.debian.org/debian\nSuites: trixie trixie-updates\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.pgp\n\nTypes: deb\n# http://snapshot.debian.org/archive/debian-security/20261123T000000Z\nURIs: http://deb.debian.org/debian-security\nSuites: trixie-security\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.pgp\n"
+      },
+      "actual_dpkg_query_raw": "passwd\t1:4.17.4-2+deb13u1\tarm64\tshadow\t1:4.17.4-2+deb13u1",
+      "actual_files": {
+        "/usr/sbin/useradd": {
+          "ELF_class": 2,
+          "ELF_machine": 183,
+          "gid": 0,
+          "matches_original_reviewed_file": false,
+          "mode": 493,
+          "original_reviewed_sha256": "ddd36eab80f7b72d47fb49c6bbfbe2da3692ccfce7583144ffff5403682440b7",
+          "sha256": "9cfde3241a0dd6a99ca40ce87cb183f6a04bb5a8458491ea7b1272662afb1444",
+          "signed_deb_matches_actual_file": true,
+          "size": 208512,
+          "uid": 0
+        },
+        "/usr/sbin/usermod": {
+          "ELF_class": 2,
+          "ELF_machine": 183,
+          "gid": 0,
+          "matches_original_reviewed_file": false,
+          "mode": 493,
+          "original_reviewed_sha256": "a39c8c7be0d88e358d2b1b38c95a47ed74a691295fb735bd9235487fe86790c4",
+          "sha256": "afba9e3625d7bb4b76ac90b2eca260f8935398d7fb23e5463c4a19b09fb0e933",
+          "signed_deb_matches_actual_file": true,
+          "size": 208352,
+          "uid": 0
+        }
+      },
+      "actual_tuple": {
+        "Architecture": "arm64",
+        "Package": "passwd",
+        "SourcePackage": "shadow",
+        "SourceVersion": "1:4.17.4-2+deb13u1",
+        "Version": "1:4.17.4-2+deb13u1"
+      },
+      "architecture": "arm64",
+      "deb_control": {
+        "Architecture": "arm64",
+        "Package": "passwd",
+        "Source": "shadow",
+        "Version": "1:4.17.4-2+deb13u1"
+      },
+      "downloaded_deb": {
+        "sha256": "49acfe766c3dea4f760e330ff9f1142c052ba2198442a35ad7d22ecf65508f6f",
+        "size": 1206524
+      },
+      "equivalence_scope": "Fresh same fixed slim base with the same final OS apt update/upgrade/install sequence; not a claim to have recovered the previous failed image",
+      "expected_policy_passwd": {
+        "source": "shadow",
+        "source_version": "1:4.17.4-2",
+        "version": "1:4.17.4-2"
+      },
+      "normal_or_CVE_pass": false,
+      "selected_signed_APT_package_record": {
+        "Architecture": "arm64",
+        "Filename": "pool/updates/main/s/shadow/passwd_4.17.4-2+deb13u1_arm64.deb",
+        "Package": "passwd",
+        "SHA256": "49acfe766c3dea4f760e330ff9f1142c052ba2198442a35ad7d22ecf65508f6f",
+        "Size": "1206524",
+        "Source": "shadow",
+        "Version": "1:4.17.4-2+deb13u1"
+      },
+      "control_source": "0049cd50191431576dbf0b43d7e1feec3e1bfced",
+      "run_id": 47876235231,
+      "attempt": 1,
+      "original_failed_full_run": 47871575147
+    }
+  ],
+  "policy_changed": false,
+  "formal_pass": false
+}
