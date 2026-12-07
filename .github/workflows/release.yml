@@ -15,6 +15,7 @@ jobs:
   core:
     name: native-${{ matrix.component }}-${{ matrix.arch }}
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    environment: release-v6
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -158,6 +159,7 @@ jobs:
   operator:
     name: native-rainbond-operator-${{ matrix.arch }}
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    environment: release-v6
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -295,6 +297,7 @@ jobs:
   ui:
     name: native-rainbond-ui-${{ matrix.arch }}
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    environment: release-v6
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -432,6 +435,7 @@ jobs:
   console:
     name: native-console-${{ matrix.arch }}
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    environment: release-v6
     timeout-minutes: 180
     strategy:
       fail-fast: false
