@@ -43,20 +43,18 @@ jobs:
     - name: Restore exact original subject and readonly collector inputs
       shell: python3 {0}
       env:
-        BLOB_SHA256: 946c7378a1fc73b4b2a27bb77b8c8266df9dd72f37fa64d404160d0a44d4203f
-        RAW_SHA256: 12bb6638160ff88329c56ef3754679e038971924aa6f5f51d462d3ade984ebf9
+        BLOB_SHA256: 7c4fa6ce66ecab2b56183553035d06c75b2bb13d34caf6d661fe731d97dc6363
+        RAW_SHA256: 54521a67db2e11099da2c77dc4211621c58722c394abcd998df8ddce99d11a10
       run: "import os,gzip,json,base64,hashlib\nfrom pathlib import Path\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
         body=Path('control/.github/cnb-test-data/acl-same-oci-scope-f.json.gz').read_bytes();assert hashlib.sha256(body).hexdigest()==os.environ['BLOB_SHA256'];raw=gzip.decompress(body);assert\
         \ hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-same-OCI-scope';root.mkdir(mode=0o700);(root/'evidence').mkdir()\n\
         for name,row in json.loads(raw).items():\n assert'/'not in name and'..'not in name\n body=base64.b64decode(row['base64'],validate=True);assert\
         \ hashlib.sha256(body).hexdigest()==row['sha256'];(root/name).write_bytes(body)\n"
     - name: Collect selected native metadata and traverse stopped-export data without capabilities
-      run: 'set -euo pipefail
-
-        python3 -B "$RUNNER_TEMP/acl-same-OCI-scope/recover_scope.py" >"$RUNNER_TEMP/acl-same-OCI-scope/evidence/probe-stdout.log"
-        2>"$RUNNER_TEMP/acl-same-OCI-scope/evidence/probe-stderr.log"
-
-        '
+      run: "set -uo pipefail\npython3 -B \"$RUNNER_TEMP/acl-same-OCI-scope/recover_scope.py\" >\"$RUNNER_TEMP/acl-same-OCI-scope/evidence/probe-stdout.log\"\
+        \ 2>\"$RUNNER_TEMP/acl-same-OCI-scope/evidence/probe-stderr.log\"\nstatus=$?\nif [ \"$status\" -ne 0 ];\
+        \ then\n  tail -c 10000 \"$RUNNER_TEMP/acl-same-OCI-scope/evidence/probe-stderr.log\"\nfi\nexit \"$status\"\
+        \n"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       if: always()
       with:
