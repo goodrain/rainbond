@@ -45,8 +45,8 @@ jobs:
     - name: Restore only the sealed public diagnostic kit
       shell: python3 {0}
       env:
-        BLOB_SHA256: 0996a29a55d27162bfecb353ce7b1b5181f5f9604c91f404fdd1846e477dd3de
-        RAW_SHA256: cbec48093e3e1a93d76656c1643a5e88ad47c083fb7ee7fe21352c09532b275f
+        BLOB_SHA256: 463ac4607dce7642b04632ceae6b77f56c74f64599fe2da596ada43d122cd42f
+        RAW_SHA256: 080ccf684b74e272c4c827aadb59e2ab9a667c0475304d6e8b820f09becfc11a
       run: "import gzip,hashlib,json,os,pathlib\nblob=pathlib.Path('producer/.github/cnb-test-data/pack-header-validation.json.gz').read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['BLOB_SHA256'];raw=gzip.decompress(blob);assert hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256'];files=json.loads(raw)\nroot=pathlib.Path(os.environ['RUNNER_TEMP'])/'pack-header-kit';root.mkdir()\nfor name,text in files.items():\n assert name in {'header_diagnostic.py','test_header_diagnostic.py','validate_builder_headers.py','production-fix.patch','seal.json'};path=root/name;path.write_text(text)\n"
     - name: Check header correction boundaries before reading original OCI layers
       run: python3 -B "$RUNNER_TEMP/pack-header-kit/test_header_diagnostic.py"
