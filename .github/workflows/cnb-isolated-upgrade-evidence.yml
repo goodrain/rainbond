@@ -115,7 +115,7 @@ jobs:
           import {ComponentsApi} from './api/components.api.ts';
           import {AppsApi} from './api/apps.api.ts';
           import {LifecycleApi} from './api/lifecycle.api.ts';
-          test('fixed helper callable contract without network',()=>{
+          test('fixed helper callable contract without network',async()=>{
             const classes={sources:SourceBuildApi,components:ComponentsApi,apps:AppsApi,lifecycle:LifecycleApi};
             const methods={};
             for(const [name,Class]of Object.entries(classes)){
@@ -128,7 +128,16 @@ jobs:
             }
             const required={sources:['createSourceComponent','getComponentDetail'],components:['runCheck','build','applyLowResources','waitComponentStatus'],apps:['createAppGroup','findAppGroupByName'],lifecycle:['stop']};
             const missing=Object.fromEntries(Object.entries(required).map(([k,v])=>[k,v.filter(x=>!methods[k].includes(x))]));
-            fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'fixed-helper-callable-contract.json'),JSON.stringify({methods,missing,private_helper_commit:'64a5ed668df78fc027fe71fc5e0d21c2bf9baf46',network_calls:0,private_bodies_exported:false}));
+            const calls=[];
+            const api=new Proxy({}, {get:(_,method)=>(...args)=>{
+              const shape=value=>Array.isArray(value)?value.map(shape):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,shape(v)])):value;
+              calls.push({method:String(method),path:args[0],fixture_only_arguments:shape(args.slice(1))});
+              const error=new Error('stop before any network');error.code='CONTRACT_STOP';throw error;
+            }});
+            let stopped;
+            try{await new SourceBuildApi(api,'fixture-team','fixture-region').createSourceComponent({groupId:123,appName:'fixture-app',componentName:'fixture-component',gitUrl:'http://fixture.invalid/source.git',codeVersion:'tag:fixture-tag',arch:'amd64'});}
+            catch(error){stopped={name:error.name,code:error.code??null};}
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'fixed-helper-callable-contract.json'),JSON.stringify({methods,missing,create_fixture_request:calls,stopped,private_helper_commit:'64a5ed668df78fc027fe71fc5e0d21c2bf9baf46',network_calls:0,private_bodies_exported:false}));
           });''')
           config = Path('harness/contract-probe.config.mjs')
           config.write_text("export default {testDir:'.',testMatch:'contract-probe.spec.mjs',workers:1,retries:0,timeout:30000,reporter:[['./compact-reporter.mjs']]};\n")
