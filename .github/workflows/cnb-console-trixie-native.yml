@@ -44,8 +44,8 @@ jobs:
     - name: Restore exact D-v6 and complete Console security source contracts
       shell: python3 {0}
       env:
-        COMPAT_KIT_SHA256: b4b86bbf01c266df3995c7937d881ba646d20d6974d0395163a289ea89c39838
-        COMPAT_KIT_GZIP_SHA256: bff912f7e5a4bd6860436d61384faac0beced5ba090a53cef67ab573d687f4f3
+        COMPAT_KIT_SHA256: a8a893f5b316ad95a3fef190f9c56f12886a4f54de454a27eb664d973e8fd4f3
+        COMPAT_KIT_GZIP_SHA256: 26f65a20a905baa123e7c91ea9ac8ad162d1aebc630eb5f02a4e9d1431b3cc53
       run: "import base64,gzip,hashlib,json,os\nfrom pathlib import Path,PurePosixPath\nkit=Path(os.environ['GITHUB_WORKSPACE'])/'.source-data/.github/cnb-test-data/console-fixed-native-kit.json.gz'\nassert kit.is_file()and not kit.is_symlink()\nblob=kit.read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['COMPAT_KIT_GZIP_SHA256']\nraw=gzip.decompress(blob)\nassert hashlib.sha256(raw).hexdigest()==os.environ['COMPAT_KIT_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'environment-compat'\nroot.mkdir(mode=0o700);(root/'code').mkdir();(root/'evidence').mkdir()\nfor name,text in json.loads(raw).items():\n path=PurePosixPath(name);assert len(path.parts)==1 and not path.is_absolute()\n (root/'code'/name).write_text(text)\nwith open(os.environ['GITHUB_ENV'],'a')as f:f.write('COMPAT_ROOT='+str(root)+'\\n')\n"
     - name: Stage the unchanged real Gitee SDK archive
       shell: python3 {0}
@@ -92,6 +92,19 @@ jobs:
     - name: Build fresh Node22 UI and paired Python3.11 Trixie Console
       run: python3 -B "$COMPAT_ROOT/code/compat_images.py" build
       id: native_build
+    - name: Preserve unapproved native OCI bytes for exact diagnostic continuation
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: console-unapproved-native-oci-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/environment-compat/oci
+
+          ${{ runner.temp }}/environment-compat/prepared.json
+
+          ${{ runner.temp }}/environment-compat/evidence/source-provenance.json'
+        compression-level: 0
+        if-no-files-found: error
+        retention-days: 1
     - name: Bind actual fixed digest scope RECORD and native ELF dependencies
       if: ${{ always() && steps.native_build.outcome == 'success' }}
       run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" collect
