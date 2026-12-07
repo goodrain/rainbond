@@ -1,4 +1,4 @@
-name: F ACL actual installation and ordinary functionality
+name: F ACL original package metadata diagnostic
 'on':
   push:
     branches:
@@ -7,93 +7,8 @@ name: F ACL actual installation and ordinary functionality
     - .github/workflows/cnb-acl-native-f.yml
 permissions:
   contents: read
-  actions: read
-concurrency:
-  group: acl-native-f-20261207
-  cancel-in-progress: false
 jobs:
-  native-full:
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-        - architecture: amd64
-          runner: ubuntu-24.04
-        - architecture: arm64
-          runner: ubuntu-24.04-arm
-    env:
-      ARCHITECTURE: ${{ matrix.architecture }}
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        ref: ${{ github.sha }}
-        path: control
-        persist-credentials: false
-        sparse-checkout: .github/cnb-test-data/acl-native-f-full.json.gz
-        sparse-checkout-cone-mode: false
-    - uses: actions/checkout@v4
-      with:
-        repository: goodrain/rainbond-console
-        ref: a7f29a94dbce832314cf72338e3d2e518a22e481
-        path: context
-        persist-credentials: false
-    - uses: actions/checkout@v4
-      with:
-        repository: goodrain/rainbond
-        ref: 28eba6123aa6e3956acd86d6e58c2b8896129346
-        path: frozen-sdk
-        persist-credentials: false
-        sparse-checkout: .github/cnb-test-data/gitee-openapi-client-e559a630.tar.gz
-        sparse-checkout-cone-mode: false
-    - uses: actions/download-artifact@v4
-      with:
-        run-id: 47693439842
-        github-token: ${{ github.token }}
-        repository: goodrain/rainbond
-        name: cnb-console-security-${{ matrix.architecture }}-47693439842-1
-        path: ${{ runner.temp }}/green-tools
-    - uses: docker/setup-buildx-action@v3
-    - name: Restore exact public source and execution kit
-      shell: python3 {0}
-      env:
-        KIT_BLOB_SHA256: 7bbac8f72cb5e6a9277988dd02ecfe001a4186674b41eb12f7d0533f6e118ee4
-        KIT_RAW_SHA256: c1ff28511dc930275f2317468185d1237ca6050d720b4095f79420ba07cdff89
-      run: "import hashlib,json,gzip,base64,os\nfrom pathlib import Path,PurePosixPath\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
-        assert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'and os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\n\
-        p=Path('control/.github/cnb-test-data/acl-native-f-full.json.gz');body=p.read_bytes();assert hashlib.sha256(body).hexdigest()==os.environ['KIT_BLOB_SHA256']\n\
-        raw=gzip.decompress(body);assert hashlib.sha256(raw).hexdigest()==os.environ['KIT_RAW_SHA256'];data=json.loads(raw)\n\
-        root=Path(os.environ['RUNNER_TEMP'])/'acl-full-native';root.mkdir(mode=0o700);(root/'evidence').mkdir(mode=0o700)\n\
-        for name,row in data['files'].items():\n relative=PurePosixPath(name);assert not relative.is_absolute()and'..'not\
-        \ in relative.parts\n body=base64.b64decode(row['base64'],validate=True);assert hashlib.sha256(body).hexdigest()==row['sha256']\n\
-        \ destination=root/name;destination.parent.mkdir(parents=True,exist_ok=True);destination.write_bytes(body)\n"
-    - name: Bind current product source plus reviewed ACL and exact reused carriers
-      run: python3 -B "$RUNNER_TEMP/acl-full-native/runner.py" prepare
-    - name: Build Console and independent ACL outputs; original installer and ordinary checker are required
-      id: build
-      run: python3 -B "$RUNNER_TEMP/acl-full-native/runner.py" build
-    - name: Fresh final-image ordinary ACL checks with scratch CHOWN and default seccomp
-      id: ordinary
-      run: python3 -B "$RUNNER_TEMP/acl-full-native/runner.py" normal
-    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-      if: always()
-      with:
-        name: acl-native-f-full-evidence-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
-        path: ${{ runner.temp }}/acl-full-native/evidence
-        retention-days: 5
-        if-no-files-found: error
-    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-      if: always() && steps.build.outcome == 'success'
-      with:
-        name: acl-native-f-full-OCI-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
-        path: ${{ runner.temp }}/acl-full-native/console.oci.tar
-        compression-level: 0
-        retention-days: 3
-        if-no-files-found: error
-  bounded-result:
-    needs: native-full
-    if: always() && !cancelled()
+  original-package-diagnostic:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -107,22 +22,21 @@ jobs:
         persist-credentials: true
     - uses: actions/download-artifact@v4
       with:
+        repository: goodrain/rainbond
+        run-id: 47871575147
+        github-token: ${{ github.token }}
         pattern: acl-native-f-full-evidence-*
-        path: ${{ runner.temp }}/full-native-artifacts
-    - name: Record actual source image and ordinary-check outcomes only
+        path: ${{ runner.temp }}/original-artifacts
+    - name: Read original package transition lines without changing policy
       shell: python3 {0}
-      run: "import hashlib,json,os\nfrom pathlib import Path\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
-        root=Path(os.environ['RUNNER_TEMP'])/'full-native-artifacts';rows=[]\nfor folder in sorted(root.iterdir()):\n if not\
-        \ folder.is_dir():continue\n values={}\n for name in ['source-identity.json','build-result.json','image-identity.json','result.json','failure-prepare.json','failure-build.json','failure-normal.json','fresh-check-exit.json','fresh-check-container-context.json','acl-fresh-normal-functional-checks.json']:\n\
-        \  p=folder/name\n  if p.is_file():\n   assert p.stat().st_size<=3*1024*1024\n   values[name]=json.loads(p.read_text())\n\
-        \ excerpts={}\n for name in ['full-console-build.log','fresh-check-stderr.log']:\n  p=folder/name\n  if p.is_file():\n\
-        \   lines=p.read_text(errors='replace').splitlines();selected=set()\n   import re\n   for i,line in enumerate(lines):\n\
-        \    if re.search(r'(?i)error:|fatal:|failed|Traceback|AssertionError|RuntimeError|ValueError|PermissionError',line):selected.update(range(max(0,i-3),min(len(lines),i+4)))\n\
-        \   excerpts[name]={'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'text':('\\n'.join(lines[i]for i in sorted(selected))or'\\\
-        n'.join(lines[-40:]))[-22000:]}\n rows.append({'artifact':folder.name,'metadata':values,'excerpts':excerpts})\nassert\
-        \ len(rows)==2\nout=Path('control/.github/cnb-test-results');out.mkdir(parents=True,exist_ok=True)\nbody=json.dumps({'run_id':int(os.environ['GITHUB_RUN_ID']),'source':os.environ['GITHUB_SHA'],'rows':rows,'old_Linux5_profile_validated':False,'formal_CVE_pass':False},indent=2)+'\\\
-        n'\n(out/('acl-full-f-'+os.environ['GITHUB_RUN_ID']+'.json')).write_text(body);(out/'acl-full-f-latest.json').write_text(body)\n"
-    - name: Retain only F branch attempt metadata
+      run: "import hashlib,json,os,re\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'original-artifacts';rows=[]\n\
+        for folder in sorted(root.iterdir()):\n log=folder/'full-console-build.log'\n if not log.is_file():continue\n text=log.read_text(errors='replace');lines=text.splitlines();selected=set()\n\
+        \ for i,line in enumerate(lines):\n  if re.search(r'(?i)passwd|shadow|coreutils|useradd|usermod',line):selected.update(range(max(0,i-1),min(len(lines),i+2)))\n\
+        \ rows.append({'artifact':folder.name,'original_log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),'package_lines':'\\\
+        n'.join(lines[i]for i in sorted(selected))[-35000:]})\nassert len(rows)==2\np=Path('control/.github/cnb-test-results/acl-full-package-diagnostic-47871575147.json');p.parent.mkdir(parents=True,exist_ok=True)\n\
+        p.write_text(json.dumps({'source_run':47871575147,'reader_control_source':os.environ['GITHUB_SHA'],'rows':rows,'runtime_policy_changed':False,'formal_pass':False},indent=2)+'\\\
+        n')\n"
+    - name: Store only bounded original diagnostic on F branch
       working-directory: control
       run: 'set -euo pipefail
 
@@ -134,11 +48,11 @@ jobs:
 
         git config user.email ''41898282+github-actions[bot]@users.noreply.github.com''
 
-        git add -- ".github/cnb-test-results/acl-full-f-$GITHUB_RUN_ID.json" .github/cnb-test-results/acl-full-f-latest.json
+        git add -- .github/cnb-test-results/acl-full-package-diagnostic-47871575147.json
 
         git diff --cached --check
 
-        git commit -m ''test: retain exact ACL installation and ordinary-check metadata''
+        git commit -m ''test: retain exact ACL preinstall package diagnostic''
 
         git push origin HEAD:refs/heads/codex/acl-native-f-20261207
 
