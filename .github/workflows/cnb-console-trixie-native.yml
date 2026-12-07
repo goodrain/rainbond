@@ -44,8 +44,8 @@ jobs:
     - name: Restore exact D-v6 and complete Console security source contracts
       shell: python3 {0}
       env:
-        COMPAT_KIT_SHA256: 4763ca912719e8872504fa2b761c8dc91e58c35c063db8b6b02ecb97343fd124
-        COMPAT_KIT_GZIP_SHA256: e306c1e3e1089dc4b0fa6412bdda9736abb00d37c02a7584fa8c3cee308dd96c
+        COMPAT_KIT_SHA256: 525232792471450ed1f90142fcebc0eafa606be490cc63543b5369f839135fcf
+        COMPAT_KIT_GZIP_SHA256: 83d75b6631654e3f07253a80e8d1ffa0be54a3ff1efbf3f24aafab693f8e6a67
       run: "import base64,gzip,hashlib,json,os\nfrom pathlib import Path,PurePosixPath\nkit=Path(os.environ['GITHUB_WORKSPACE'])/'.source-data/.github/cnb-test-data/console-fixed-native-kit.json.gz'\nassert kit.is_file()and not kit.is_symlink()\nblob=kit.read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['COMPAT_KIT_GZIP_SHA256']\nraw=gzip.decompress(blob)\nassert hashlib.sha256(raw).hexdigest()==os.environ['COMPAT_KIT_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'environment-compat'\nroot.mkdir(mode=0o700);(root/'code').mkdir();(root/'evidence').mkdir()\nfor name,text in json.loads(raw).items():\n path=PurePosixPath(name);assert len(path.parts)==1 and not path.is_absolute()\n (root/'code'/name).write_text(text)\nwith open(os.environ['GITHUB_ENV'],'a')as f:f.write('COMPAT_ROOT='+str(root)+'\\n')\n"
     - name: Stage the unchanged real Gitee SDK archive
       shell: python3 {0}
