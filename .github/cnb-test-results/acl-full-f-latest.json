@@ -1,0 +1,144 @@
+{
+  "run_id": 47871575147,
+  "source": "c25a030754777e73e461d0adccc0b38ecabf61ba",
+  "rows": [
+    {
+      "artifact": "acl-native-f-full-evidence-amd64-47871575147-1",
+      "metadata": {
+        "source-identity.json": {
+          "ACL_input_files": {
+            "build/acl-security/acl-upstream-signing-key.asc": "07c44a23e3c501d79b94609f99175a7c797ad8e42b4e6bcb56aff4e74f185e9e",
+            "build/acl-security/acl240-existing-procfd-compat.patch.b64": "0dda30080965423c394f22700508c0b268c84887ab3425a71743f3ec5a339c67",
+            "build/acl-security/acl240-normal-fd-fchmod-compat.patch.b64": "91c30b126e2f93f70190329809805f7a4939ba8d86e782dc50c6961eb4ae3b92",
+            "build/acl-security/build-only.sh": "e6f3ef22ea1408613deb1ca5af8ef8bbb6cfdb68b2c5ad8787400b130c47ba77",
+            "build/acl-security/check_normal.py": "8851687ef3c9d79346f927c340b35e6c3b45deacb319958baebb97ef94911951",
+            "build/acl-security/coreutils-cp-prerequisites.mk": "9adc74413f95cab345a91837dd10abf132ec9e50be4224641cc4a705011611b7",
+            "build/acl-security/coreutils97-cp-pinned-acl.patch.b64": "cd71ccd0d5f903e2f7af2c2b0a282f71954acabb125edcfd723ad81884cdaaa9",
+            "build/acl-security/elf_identity.py": "406ceb136148ff14175a8099c7061fbe6e9ff08e058d32af3276adf6b3a14f1d",
+            "build/acl-security/fetch-inputs.py": "13a7636fa221968556117f611ac19b3161e48e8bee514e92ab2b8d85193ad4e6",
+            "build/acl-security/install_fixed.py": "b2fbf90530f144bacfd700f19d25109654b90ca1fcfb297c3f5980f777915779",
+            "build/acl-security/prepare_source.py": "14be8d07d4538d5367c811f047b1b438f92c3f29d82ef5c1fd057fae53a5a2dd",
+            "build/acl-security/record-build.py": "71124f310e545e60a57dde68cf31e4b78865f8336823320deafbc137c539a0d6",
+            "build/acl-security/runtime-policy.json": "d3a2f6568d36be86f1aba19334edff69801be1a134101f4fd6b5b019888417da",
+            "build/acl-security/source-lock.json": "c6d39aca69e3d1cdbd6f90f634c3077655685febd1466cb8004619753488b72f",
+            "build/acl-security/tar135-acl-pinned-fd-conditional.patch.b64": "3e01cca9e90dd5e65bb99065d868f2461cbd085da06bad08636db24af1c348d4"
+          },
+          "ACL_product_tree": "9256c3457ea2d9f633efd409e887bd13c8be2e16",
+          "Console_commit": "a7f29a94dbce832314cf72338e3d2e518a22e481",
+          "Go_original_source_run": 47693439842,
+          "Go_rebuilt": false,
+          "SDK_sha256": "e559a63078ec4837e5a85cec9ddd771f764a9fa746ef4ce7fde1ca08b3bf8dd2",
+          "UI_carrier": {
+            "architecture": "amd64",
+            "config_digest": "sha256:fee7304159187c59a9f36e78d00ae60b5b483bf36fe1fb9339fa80a1cfd6428f",
+            "image": "docker.io/rainbond/rainbond-ui:v6.13.0-dev-cnb-isolated-upgrade-47846620084.1-amd64@sha256:5b8e06bf717cd83266bf9637ac63aa6b984c6edda955c4a2c9eb48e390b358a2",
+            "manifest_digest": "sha256:5b8e06bf717cd83266bf9637ac63aa6b984c6edda955c4a2c9eb48e390b358a2",
+            "original_native_run": 47846620084,
+            "source_UI_tree": "9373eb08584d76abc66b65b2f4e87c2fcc470432"
+          },
+          "UI_recompiled": false,
+          "architecture": "amd64",
+          "attempt": 1,
+          "canonical_base_product_tree": "cb1089680c31000b5ad828e20b2c10db19e2c0f9",
+          "capture_recipe_sha256": "e10fac0988efc4a2384abca7baa33ba31249cdf4fa7c780ce1a9e727578d6a2b",
+          "chart": {
+            "archive_sha256": "1ea38c0c348fbdf9270898c0f34393fdf134cd132d3970ec8ad7e492cc60eb9c",
+            "archive_url": "https://codeload.github.com/goodrain/rainbond-chart/tar.gz/1e14eedd7796688d2f158292ee6c8c9c63629335",
+            "commit": "1e14eedd7796688d2f158292ee6c8c9c63629335",
+            "source_branch_reference": "main"
+          },
+          "control_source": "c25a030754777e73e461d0adccc0b38ecabf61ba",
+          "explicit_dockerignore_after_sha256": "dcb35979933ba1c4445933de5e0f4420240b6617c9001391c942ded525e43d41",
+          "explicit_dockerignore_before_sha256": "d6d33370b959a0578985824aa1b146bc710e39a55429b2c0f31230d07b09b962",
+          "formal_pass": false,
+          "full_UI_or_normal_producer_authority": false,
+          "recipe_sha256": "f56a1058b0983c527821cb2c65e79bf97be0a58cf302c9aaee41632fe7a783c4",
+          "run": 47871575147,
+          "source_Dockerfile_sha256": "12955851a19bdf7be5d9aa939f5e80a2775eace3c48c25be7b93dd04e41bd16c"
+        },
+        "build-result.json": {
+          "actual_source": "c25a030754777e73e461d0adccc0b38ecabf61ba",
+          "architecture": "amd64",
+          "exit_code": 1,
+          "log_sha256": "c6145f34621bf5788832c91192f806638507c695c52a7ba455e1833c4ef9f7cb"
+        }
+      },
+      "excerpts": {
+        "full-console-build.log": {
+          "sha256": "c6145f34621bf5788832c91192f806638507c695c52a7ba455e1833c4ef9f7cb",
+          "text": "#86 DONE 0.0s\n\n#87 [image stage-7 31/33] RUN python /tmp/acl-security/install_fixed.py /opt/rainbond-acl-fixed &&     python /tmp/acl-security/check_normal.py &&     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security\n#87 0.108 Traceback (most recent call last):\n#87 0.108   File \"/tmp/acl-security/install_fixed.py\", line 339, in <module>\n#87 0.109     install(Path(sys.argv[1]))\n#87 0.109   File \"/tmp/acl-security/install_fixed.py\", line 286, in install\n#87 0.109   File \"/tmp/acl-security/install_fixed.py\", line 59, in metadata\n#87 0.109     require(fields == [package, expected['version'], arch, expected['source'], expected['source_version']],\n#87 0.109   File \"/tmp/acl-security/elf_identity.py\", line 7, in require\n#87 0.109     raise RuntimeError(message)\n#87 0.109 RuntimeError: Unreviewed installed package/source version: passwd\n#87 ERROR: process \"/bin/sh -c python /tmp/acl-security/install_fixed.py /opt/rainbond-acl-fixed &&     python /tmp/acl-security/check_normal.py &&     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security\" did not complete successfully: exit code: 1\n------\n > [image stage-7 31/33] RUN python /tmp/acl-security/install_fixed.py /opt/rainbond-acl-fixed &&     python /tmp/acl-security/check_normal.py &&     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security:\n0.108   File \"/tmp/acl-security/install_fixed.py\", line 339, in <module>\n0.109   File \"/tmp/acl-security/install_fixed.py\", line 59, in metadata\n0.109     require(fields == [package, expected['version'], arch, expected['source'], expected['source_version']],\n0.109   File \"/tmp/acl-security/elf_identity.py\", line 7, in require\n0.109     raise RuntimeError(message)\n0.109 RuntimeError: Unreviewed installed package/source version: passwd\n------\n\n \u001b[33m3 warnings found (use docker --debug to expand):\n 195 | >>>     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security\n 196 |     WORKDIR /app/ui\n--------------------\nERROR: target image: failed to solve: process \"/bin/sh -c python /tmp/acl-security/install_fixed.py /opt/rainbond-acl-fixed &&     python /tmp/acl-security/check_normal.py &&     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security\" did not complete successfully: exit code: 1"
+        }
+      }
+    },
+    {
+      "artifact": "acl-native-f-full-evidence-arm64-47871575147-1",
+      "metadata": {
+        "source-identity.json": {
+          "ACL_input_files": {
+            "build/acl-security/acl-upstream-signing-key.asc": "07c44a23e3c501d79b94609f99175a7c797ad8e42b4e6bcb56aff4e74f185e9e",
+            "build/acl-security/acl240-existing-procfd-compat.patch.b64": "0dda30080965423c394f22700508c0b268c84887ab3425a71743f3ec5a339c67",
+            "build/acl-security/acl240-normal-fd-fchmod-compat.patch.b64": "91c30b126e2f93f70190329809805f7a4939ba8d86e782dc50c6961eb4ae3b92",
+            "build/acl-security/build-only.sh": "e6f3ef22ea1408613deb1ca5af8ef8bbb6cfdb68b2c5ad8787400b130c47ba77",
+            "build/acl-security/check_normal.py": "8851687ef3c9d79346f927c340b35e6c3b45deacb319958baebb97ef94911951",
+            "build/acl-security/coreutils-cp-prerequisites.mk": "9adc74413f95cab345a91837dd10abf132ec9e50be4224641cc4a705011611b7",
+            "build/acl-security/coreutils97-cp-pinned-acl.patch.b64": "cd71ccd0d5f903e2f7af2c2b0a282f71954acabb125edcfd723ad81884cdaaa9",
+            "build/acl-security/elf_identity.py": "406ceb136148ff14175a8099c7061fbe6e9ff08e058d32af3276adf6b3a14f1d",
+            "build/acl-security/fetch-inputs.py": "13a7636fa221968556117f611ac19b3161e48e8bee514e92ab2b8d85193ad4e6",
+            "build/acl-security/install_fixed.py": "b2fbf90530f144bacfd700f19d25109654b90ca1fcfb297c3f5980f777915779",
+            "build/acl-security/prepare_source.py": "14be8d07d4538d5367c811f047b1b438f92c3f29d82ef5c1fd057fae53a5a2dd",
+            "build/acl-security/record-build.py": "71124f310e545e60a57dde68cf31e4b78865f8336823320deafbc137c539a0d6",
+            "build/acl-security/runtime-policy.json": "d3a2f6568d36be86f1aba19334edff69801be1a134101f4fd6b5b019888417da",
+            "build/acl-security/source-lock.json": "c6d39aca69e3d1cdbd6f90f634c3077655685febd1466cb8004619753488b72f",
+            "build/acl-security/tar135-acl-pinned-fd-conditional.patch.b64": "3e01cca9e90dd5e65bb99065d868f2461cbd085da06bad08636db24af1c348d4"
+          },
+          "ACL_product_tree": "9256c3457ea2d9f633efd409e887bd13c8be2e16",
+          "Console_commit": "a7f29a94dbce832314cf72338e3d2e518a22e481",
+          "Go_original_source_run": 47693439842,
+          "Go_rebuilt": false,
+          "SDK_sha256": "e559a63078ec4837e5a85cec9ddd771f764a9fa746ef4ce7fde1ca08b3bf8dd2",
+          "UI_carrier": {
+            "architecture": "amd64",
+            "config_digest": "sha256:fee7304159187c59a9f36e78d00ae60b5b483bf36fe1fb9339fa80a1cfd6428f",
+            "image": "docker.io/rainbond/rainbond-ui:v6.13.0-dev-cnb-isolated-upgrade-47846620084.1-amd64@sha256:5b8e06bf717cd83266bf9637ac63aa6b984c6edda955c4a2c9eb48e390b358a2",
+            "manifest_digest": "sha256:5b8e06bf717cd83266bf9637ac63aa6b984c6edda955c4a2c9eb48e390b358a2",
+            "original_native_run": 47846620084,
+            "source_UI_tree": "9373eb08584d76abc66b65b2f4e87c2fcc470432"
+          },
+          "UI_recompiled": false,
+          "architecture": "arm64",
+          "attempt": 1,
+          "canonical_base_product_tree": "cb1089680c31000b5ad828e20b2c10db19e2c0f9",
+          "capture_recipe_sha256": "e10fac0988efc4a2384abca7baa33ba31249cdf4fa7c780ce1a9e727578d6a2b",
+          "chart": {
+            "archive_sha256": "1ea38c0c348fbdf9270898c0f34393fdf134cd132d3970ec8ad7e492cc60eb9c",
+            "archive_url": "https://codeload.github.com/goodrain/rainbond-chart/tar.gz/1e14eedd7796688d2f158292ee6c8c9c63629335",
+            "commit": "1e14eedd7796688d2f158292ee6c8c9c63629335",
+            "source_branch_reference": "main"
+          },
+          "control_source": "c25a030754777e73e461d0adccc0b38ecabf61ba",
+          "explicit_dockerignore_after_sha256": "dcb35979933ba1c4445933de5e0f4420240b6617c9001391c942ded525e43d41",
+          "explicit_dockerignore_before_sha256": "d6d33370b959a0578985824aa1b146bc710e39a55429b2c0f31230d07b09b962",
+          "formal_pass": false,
+          "full_UI_or_normal_producer_authority": false,
+          "recipe_sha256": "f56a1058b0983c527821cb2c65e79bf97be0a58cf302c9aaee41632fe7a783c4",
+          "run": 47871575147,
+          "source_Dockerfile_sha256": "12955851a19bdf7be5d9aa939f5e80a2775eace3c48c25be7b93dd04e41bd16c"
+        },
+        "build-result.json": {
+          "actual_source": "c25a030754777e73e461d0adccc0b38ecabf61ba",
+          "architecture": "arm64",
+          "exit_code": 1,
+          "log_sha256": "e8819b334797546acb9c5fb8254f67ab42224b1bafce5de0843479e462a974ae"
+        }
+      },
+      "excerpts": {
+        "full-console-build.log": {
+          "sha256": "e8819b334797546acb9c5fb8254f67ab42224b1bafce5de0843479e462a974ae",
+          "text": "#86 DONE 0.0s\n\n#87 [image stage-7 31/33] RUN python /tmp/acl-security/install_fixed.py /opt/rainbond-acl-fixed &&     python /tmp/acl-security/check_normal.py &&     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security\n#87 0.127 Traceback (most recent call last):\n#87 0.127   File \"/tmp/acl-security/install_fixed.py\", line 339, in <module>\n#87 0.127     install(Path(sys.argv[1]))\n#87 0.127   File \"/tmp/acl-security/install_fixed.py\", line 286, in install\n#87 0.127   File \"/tmp/acl-security/install_fixed.py\", line 59, in metadata\n#87 0.127     require(fields == [package, expected['version'], arch, expected['source'], expected['source_version']],\n#87 0.127   File \"/tmp/acl-security/elf_identity.py\", line 7, in require\n#87 0.127     raise RuntimeError(message)\n#87 0.127 RuntimeError: Unreviewed installed package/source version: passwd\n#87 ERROR: process \"/bin/sh -c python /tmp/acl-security/install_fixed.py /opt/rainbond-acl-fixed &&     python /tmp/acl-security/check_normal.py &&     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security\" did not complete successfully: exit code: 1\n------\n > [image stage-7 31/33] RUN python /tmp/acl-security/install_fixed.py /opt/rainbond-acl-fixed &&     python /tmp/acl-security/check_normal.py &&     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security:\n0.127   File \"/tmp/acl-security/install_fixed.py\", line 339, in <module>\n0.127   File \"/tmp/acl-security/install_fixed.py\", line 59, in metadata\n0.127     require(fields == [package, expected['version'], arch, expected['source'], expected['source_version']],\n0.127   File \"/tmp/acl-security/elf_identity.py\", line 7, in require\n0.127     raise RuntimeError(message)\n0.127 RuntimeError: Unreviewed installed package/source version: passwd\n------\n\n \u001b[33m3 warnings found (use docker --debug to expand):\n 195 | >>>     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security\n 196 |     WORKDIR /app/ui\n--------------------\nERROR: target image: failed to solve: process \"/bin/sh -c python /tmp/acl-security/install_fixed.py /opt/rainbond-acl-fixed &&     python /tmp/acl-security/check_normal.py &&     rm -rf /opt/rainbond-acl-fixed /tmp/acl-security\" did not complete successfully: exit code: 1"
+        }
+      }
+    }
+  ],
+  "old_Linux5_profile_validated": false,
+  "formal_CVE_pass": false
+}
