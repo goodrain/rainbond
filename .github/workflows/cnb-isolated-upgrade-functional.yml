@@ -1,0 +1,168 @@
+name: isolated-upgrade-functional-test-only
+run-name: isolated functional ${{ inputs.stage || 'full-upgrade' }} ${{ github.run_id }}.${{ github.run_attempt }}
+on:
+  push:
+    branches: [codex/upgrade-acceptance-d-20261207]
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Source contracts run no platform; full upgrade requires actual candidate images and SDK environment
+        type: choice
+        options: [source-contract, full-upgrade]
+        default: source-contract
+      candidate_images:
+        description: Exact five-role tag@sha256 JSON map; required for full-upgrade
+        type: string
+        default: '{}'
+      candidate_provenance:
+        description: Per-role actual source commit/tree and producer run/attempt; explicitly test_only
+        type: string
+        default: '{}'
+permissions:
+  contents: read
+concurrency:
+  group: isolated-functional-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  isolated:
+    if: github.repository == 'goodrain/rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    defaults:
+      run:
+        working-directory: hack/upgrade-validation
+    env:
+      CI: 'true'
+      ACCEPTANCE_STAGE: ${{ inputs.stage || 'full-upgrade' }}
+      CANDIDATE_IMAGES: ${{ inputs.candidate_images || '{"rbd-api":"docker.io/rainbond/rbd-api:dev-cnb-isolated-upgrade-47842585422.1-amd64@sha256:d31d077011e8d632ae8a8327164ae6cfcb529a7c37e572f5f62665692633635f","rbd-app-ui":"docker.io/rainbond/rainbond:v6.13.0-dev-cnb-isolated-upgrade-47846620084.1-amd64@sha256:bad0cc9a5727e085d8e07a7b8de5f29458c3b8cb000de950770157c2853f9035","rbd-chaos":"docker.io/rainbond/rbd-chaos:dev-cnb-isolated-upgrade-47842585422.1-amd64@sha256:1659b3a0b7572dead382027b08aa1af115f13a7578136ae536f5d97bcc9d36e0","rbd-mq":"docker.io/rainbond/rbd-mq:dev-cnb-isolated-upgrade-47842585422.1-amd64@sha256:c3ecb2a7ee683abaaf7b8f975a7c72fbc867d4aad91599880d83b554fe09d2b7","rbd-worker":"docker.io/rainbond/rbd-worker:dev-cnb-isolated-upgrade-47842585422.1-amd64@sha256:f6c8d2586054edf5fb1ee26d3cd864683d57d596f1e5f38a94051ee1d5275723"}' }}
+      CANDIDATE_PROVENANCE: ${{ inputs.candidate_provenance || '{"rbd-api":{"actual_config":"sha256:fb02a72d80569fbcf90c08ea29a3272f10f4ecf6068318bbd266b774c4d0e572","formal_security_pass":false,"image":"docker.io/rainbond/rbd-api:dev-cnb-isolated-upgrade-47842585422.1-amd64@sha256:d31d077011e8d632ae8a8327164ae6cfcb529a7c37e572f5f62665692633635f","producer_attempt":1,"producer_run":47842585422,"source_commit":"a98085653c7c29e1943434bd812fca8d21fc6b1b","source_tree":"6f9ab23426507a5d1d4ff69e6f0eebaf7de450ef","test_only":true},"rbd-app-ui":{"UI_source_commit":"3cfab3f4ebf33bb5666a3c755d4dfe188185c64b","UI_source_tree":"9373eb08584d76abc66b65b2f4e87c2fcc470432","controller_source":"639c252821103ed10bce36395ad4c3698d0496cd","formal_security_pass":false,"image":"docker.io/rainbond/rainbond:v6.13.0-dev-cnb-isolated-upgrade-47846620084.1-amd64@sha256:bad0cc9a5727e085d8e07a7b8de5f29458c3b8cb000de950770157c2853f9035","original_config_digest":"sha256:77710272684b08aa09f44367e4852f92a8b42c0917d6aaa0551714f8cebc2e76","producer_attempt":1,"producer_run":47846620084,"reported_version":"v6.13.0-dev-cnb-isolated-upgrade-47846620084.1-483a7e0d27dd","source_commit":"4220f93472cad5bc5d7e7d0cea7795c095df4a63","source_tree":"483a7e0d27dddd45c89b4e6e00c7cb22583ae88f","test_only":true},"rbd-chaos":{"actual_config":"sha256:3227cbf9ac7aeeb14b5834e6fdf827537e0f4934adaf944c43381ea7a6211505","formal_security_pass":false,"image":"docker.io/rainbond/rbd-chaos:dev-cnb-isolated-upgrade-47842585422.1-amd64@sha256:1659b3a0b7572dead382027b08aa1af115f13a7578136ae536f5d97bcc9d36e0","producer_attempt":1,"producer_run":47842585422,"source_commit":"a98085653c7c29e1943434bd812fca8d21fc6b1b","source_tree":"6f9ab23426507a5d1d4ff69e6f0eebaf7de450ef","test_only":true},"rbd-mq":{"actual_config":"sha256:befbb7042866317f52af0308251ccf2d7c282d3ef63461dd98d0da0ac959e130","formal_security_pass":false,"image":"docker.io/rainbond/rbd-mq:dev-cnb-isolated-upgrade-47842585422.1-amd64@sha256:c3ecb2a7ee683abaaf7b8f975a7c72fbc867d4aad91599880d83b554fe09d2b7","producer_attempt":1,"producer_run":47842585422,"source_commit":"a98085653c7c29e1943434bd812fca8d21fc6b1b","source_tree":"6f9ab23426507a5d1d4ff69e6f0eebaf7de450ef","test_only":true},"rbd-worker":{"actual_config":"sha256:378866a1accbf9245b1d43c4170794ca1ef8f75dc866f2dd480ee7761e5d0f09","formal_security_pass":false,"image":"docker.io/rainbond/rbd-worker:dev-cnb-isolated-upgrade-47842585422.1-amd64@sha256:f6c8d2586054edf5fb1ee26d3cd864683d57d596f1e5f38a94051ee1d5275723","producer_attempt":1,"producer_run":47842585422,"source_commit":"a98085653c7c29e1943434bd812fca8d21fc6b1b","source_tree":"6f9ab23426507a5d1d4ff69e6f0eebaf7de450ef","test_only":true}}' }}
+      UPGRADE_CONTAINER: cnb-upgrade-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bind the test-only stage and actual candidate source inputs
+        shell: python3 {0}
+        run: |
+          import hashlib, json, os, re
+          from pathlib import Path
+          if (os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted'
+              or os.environ.get('GITHUB_REPOSITORY') != 'goodrain/rainbond'):
+              raise SystemExit('only a disposable official hosted runner is allowed')
+          stage = os.environ['ACCEPTANCE_STAGE']
+          if stage not in ('source-contract', 'full-upgrade'):
+              raise SystemExit('unknown isolated functional stage')
+          images = json.loads(os.environ['CANDIDATE_IMAGES'])
+          provenance = json.loads(os.environ['CANDIDATE_PROVENANCE'])
+          roles = {'rbd-api', 'rbd-chaos', 'rbd-mq', 'rbd-worker', 'rbd-app-ui'}
+          if stage == 'full-upgrade':
+              if (not isinstance(images, dict) or set(images) != roles
+                  or not isinstance(provenance, dict) or set(provenance) != roles):
+                  raise SystemExit('actual five-role images and per-role provenance required')
+              for role, image in images.items():
+                  row = provenance[role]
+                  if (not re.fullmatch(r'[a-z0-9][a-z0-9./_-]*:(?:dev-cnb-isolated-upgrade-|v6\.13\.0-dev-cnb-isolated-upgrade-)[A-Za-z0-9_.-]+@sha256:[a-f0-9]{64}', image)
+                      or not isinstance(row, dict) or row.get('image') != image
+                      or not re.fullmatch(r'[a-f0-9]{40}', str(row.get('source_commit', '')))
+                      or not re.fullmatch(r'[a-f0-9]{40}', str(row.get('source_tree', '')))
+                      or type(row.get('producer_run')) is not int or row['producer_run'] < 1
+                      or type(row.get('producer_attempt')) is not int or row['producer_attempt'] < 1
+                      or row.get('test_only') is not True or row.get('formal_security_pass') is not False):
+                      raise SystemExit('candidate image or original per-role producer identity differs')
+              if not provenance['rbd-app-ui'].get('reported_version', '').startswith('v6.13.0'):
+                  raise SystemExit('new actual Console must report v6.13.0; do not relabel the old diagnostic image')
+          pins = Path('private-helper-pins.json').read_bytes()
+          if hashlib.sha256(pins).hexdigest() != 'e105c2755e70f1d78b3cbdbf228ba10640edadc75900834d5fa144bcb2aab8e3':
+              raise SystemExit('original five-helper SHA allowlist changed')
+          helper = json.loads(pins)
+          if (helper['repository'] != 'goodrain/rainbond-e2e-tests'
+              or helper['commit'] != '64a5ed668df78fc027fe71fc5e0d21c2bf9baf46'
+              or set(helper['files']) != {'client.ts', 'apps.api.ts', 'components.api.ts', 'source-build.api.ts', 'lifecycle.api.ts'}):
+              raise SystemExit('original fixed private helper scope differs')
+          output = Path(os.environ['RUNNER_TEMP']) / 'isolated-upgrade-preflight'
+          output.mkdir(exist_ok=False)
+          value = {'test_only': True, 'formal_release': False, 'formal_security_pass': False,
+                   'stage': stage, 'run_id': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
+                   'controller_source': os.environ['GITHUB_SHA'], 'images': images, 'per_role_sources': provenance,
+                   'private_helper_pins_sha256': hashlib.sha256(pins).hexdigest(),
+                   'full_upgrade_executed': False, 'shared_E2E_or_147_access': False}
+          (output / 'test-inputs.json').write_text(json.dumps(value, sort_keys=True, indent=2) + '\n')
+      - name: Run the original public harness boundary and parameter policy tests
+        run: |
+          python3 -B -m unittest discover -s harness -p 'test_*.py' -v
+          node --test harness/policy.test.mjs
+      - name: Reuse the disposable hosted SDK cleanup for the full upgrade
+        if: env.ACCEPTANCE_STAGE == 'full-upgrade'
+        working-directory: .
+        run: bash hack/cnb-release/free-space.sh
+      - uses: pnpm/action-setup@v6
+        if: env.ACCEPTANCE_STAGE == 'full-upgrade'
+        with:
+          package_json_file: hack/upgrade-validation/package.json
+      - name: Install the original frozen browser dependency closure
+        if: env.ACCEPTANCE_STAGE == 'full-upgrade'
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/upgrade-anonymous-docker"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/upgrade-anonymous-docker/config.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/upgrade-anonymous-docker" >> "$GITHUB_ENV"
+          echo "SOURCE_HOST=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')" >> "$GITHUB_ENV"
+      - name: Record bounded private access before reading only the pinned helpers
+        if: env.ACCEPTANCE_STAGE == 'full-upgrade'
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: python3 ../release/private_e2e_access.py --output "$RUNNER_TEMP/isolated-upgrade-preflight/private-e2e-access.json"
+      - name: Prepare the unchanged fixed five-helper allowlist outside public source
+        if: env.ACCEPTANCE_STAGE == 'full-upgrade'
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: python3 harness/prepare_private.py prepare
+      - name: Install and record the original immutable 6.12 baseline
+        if: env.ACCEPTANCE_STAGE == 'full-upgrade'
+        run: python3 harness/runner.py start
+      - name: Execute the unchanged real UI save upgrade and application builds
+        if: env.ACCEPTANCE_STAGE == 'full-upgrade'
+        run: python3 ../release/private_source_command.py upgrade-test
+      - name: Record which isolated stage actually completed
+        shell: python3 {0}
+        run: |
+          import json, os
+          from pathlib import Path
+          stage = os.environ['ACCEPTANCE_STAGE']
+          output = Path(os.environ['RUNNER_TEMP']) / 'isolated-upgrade-preflight'
+          value = {'test_only': True, 'formal_release': False, 'formal_security_pass': False,
+                   'source_contracts_passed': True, 'stage': stage,
+                   'actual_upgrade_builds_passed': False, 'UI_platform_run_executed': False}
+          if stage == 'full-upgrade':
+              status = json.loads(Path('evidence/run-status.json').read_bytes())
+              result = json.loads(Path('evidence/result.json').read_bytes())
+              if (status.get('status') != 'passed' or status.get('actual_test_body_executed') is not True
+                  or status.get('upgrade_request_acknowledged') is not True or status.get('candidate_pods_verified') is not True
+                  or result.get('complete') is not True or result.get('actual_upgrade_executed') is not True
+                  or result.get('candidate') != json.loads(os.environ['CANDIDATE_IMAGES'])):
+                  raise SystemExit('the original full upgrade body did not pass')
+              value.update(actual_upgrade_builds_passed=True, UI_platform_run_executed=True)
+          (output / 'test-result.json').write_text(json.dumps(value, sort_keys=True, indent=2) + '\n')
+      - name: Collect only bounded cluster status after a full-stage attempt
+        if: always() && env.ACCEPTANCE_STAGE == 'full-upgrade'
+        run: python3 harness/runner.py diagnose
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-functional-${{ inputs.stage || 'full-upgrade' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/isolated-upgrade-preflight/
+            hack/upgrade-validation/evidence/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove only the current disposable test container
+        if: always() && env.ACCEPTANCE_STAGE == 'full-upgrade'
+        run: python3 harness/runner.py cleanup
+      - name: Remove only the original private temporary checkout and helper link
+        if: always() && env.ACCEPTANCE_STAGE == 'full-upgrade'
+        run: python3 harness/prepare_private.py cleanup
