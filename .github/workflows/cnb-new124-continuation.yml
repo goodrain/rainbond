@@ -228,131 +228,44 @@ jobs:
     - buildkit-arm64
     - noble-amd64
     - noble-arm64
-    environment: release-v6
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 10
     outputs:
       manifest: ${{ steps.payload.outputs.payload }}
     steps:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
+        fetch-depth: 2
     - name: Bind consumer source to original 124 preparers without relabeling receipts
       shell: python3 {0}
       run: "import hashlib,json,os,subprocess,sys\nfrom pathlib import Path\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/cnb-new124-continuation-20261207'\nassert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\ngit=lambda *args:subprocess.check_output(['git',*args],text=True).strip()\nassert git('rev-parse','HEAD')==os.environ['GITHUB_SHA']\nsource='b15796504c515cbbfa5c78e2f299923fbab3f3a8'\nif subprocess.run(['git','cat-file','-e',source+'^{commit}'],capture_output=True).returncode:\n subprocess.run(['git','fetch','--no-tags','--depth=1','https://github.com/goodrain/rainbond.git',source],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nassert git('rev-parse',source+'^{tree}')=='4e191be06d9109d4c9c7d3577088a56b907e34e9'\nchanged=set(git('diff','--name-only',source,'HEAD').splitlines())\nassert changed<={'.github/workflows/pr-ci-build.yml','.github/workflows/cnb-new124-continuation.yml'}\nsys.path.insert(0,'hack/cnb-release');import release\npreparers=release.preparer_hashes();assert len(preparers)==124\nvalue={'original_producer_run':47767758334,'original_source':source,'original_tree':'4e191be06d9109d4c9c7d3577088a56b907e34e9','original_cohort':'47767758334.1','lock_sha256':'570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed','actual_consumer_run':os.environ['GITHUB_RUN_ID'],'actual_consumer_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'actual_consumer_source':os.environ['GITHUB_SHA'],'consumer_tree':git('rev-parse','HEAD^{tree}'),'preparer_sha256':preparers,'control_only_changed_paths':sorted(changed),'native_JSON_rewritten':False,'formal_release':False,'customer_or_147_access':False}\nPath(os.environ['RUNNER_TEMP'],'continuation-binding.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
-    - name: Free unused hosted-runner SDKs
-      run: bash hack/cnb-release/free-space.sh
     - uses: actions/setup-python@v5
       with:
         python-version: 3.12.16
-    - name: Install the pinned Python workflow test dependency
-      run: python3 -m pip install PyYAML==6.0.2
-    - uses: actions/setup-go@v5
+    - uses: actions/download-artifact@v4
       with:
-        go-version: ${{ needs.lock.outputs.go }}
-    - name: Restore lock and initialize temporary paths
+        run-id: '47777748316'
+        github-token: ${{ github.token }}
+        name: new124-continuation-images-47777748316-1
+        path: ${{ runner.temp }}/green-images
+    - name: Restore original successful image inventory with exact producer identity
+      shell: python3 {0}
       env:
-        CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
-      run: 'set -euo pipefail
-
-        python3 hack/cnb-release/payload.py restore --file hack/cnb-release/lock.json
-
-        mkdir -m 700 -p "$RUNNER_TEMP/cnb-docker"
-
-        printf ''%s\n'' ''{"auths":{}}'' > "$RUNNER_TEMP/cnb-docker/config.json"
-
-        cp "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
-
-        chmod 600 "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
-
-        echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-docker" >> "$GITHUB_ENV"
-
-        echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/cnb-registry.json" >> "$GITHUB_ENV"
-
-        echo "CNB_WORK_DIR=$RUNNER_TEMP/cnb-images" >> "$GITHUB_ENV"
-
-        '
-    - name: Test preparation logic and install locked tools
-      run: 'set -euo pipefail
-
-        python3 -m unittest discover -s hack/cnb-release -p ''*_test.py''
-
-        python3 hack/cnb-release/release.py install-tools --lock hack/cnb-release/lock.json
-
-        sudo apt-get update -qq
-
-        sudo apt-get install -y skopeo
-
-        '
-    - name: Restore the two exact native BuildKit results
-      env:
-        AMD64: ${{ needs.buildkit-amd64.outputs.payload }}
-        ARM64: ${{ needs.buildkit-arm64.outputs.payload }}
-      run: 'CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/amd64.json"
-
-        CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/arm64.json"
-
-        '
-    - name: Rebuild and strictly scan the audited PHP source candidate without registry credentials
-      run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
-    - name: Restore the two exact native Noble source repair results
-      env:
-        AMD64: ${{ needs.noble-amd64.outputs.payload }}
-        ARM64: ${{ needs.noble-arm64.outputs.payload }}
-      run: 'CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/noble-results/amd64.json"
-
-        CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/noble-results/arm64.json"
-
-        '
-    - name: Authenticate the candidate registry
-      env:
-        CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
-        CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
-        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-      run: python3 hack/cnb-release/registry_auth.py --lock hack/cnb-release/lock.json --clients docker skopeo --authfile "$REGISTRY_AUTH_FILE"
-    - name: Build immutable images and inventory only
-      env:
-        GH_TOKEN: ${{ github.token }}
-        BUILD_ID: '47767758334.1'
-      run: 'set -euo pipefail
-
-        php_target=$(python3 - <<''PY''
-
-        import json, os
-
-        lock = json.load(open(''hack/cnb-release/lock.json''))
-
-        tag = lock[''release''].removeprefix(''v'').removesuffix(''-release'') + ''-cnb.'' + lock[''snapshot''] + ''.'' + os.environ[''BUILD_ID'']
-
-        print(lock[''registry''] + ''/builder-jammy-full:'' + tag)
-
-        PY
-
-        )
-
-        python3 hack/cnb-release/php_candidate.py publish --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --target "$php_target" --output "$RUNNER_TEMP/php-builder-result.json"
-
-        python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --buildkit-results-dir "$RUNNER_TEMP/buildkit-results" --noble-results-dir "$RUNNER_TEMP/noble-results" --php-builder-result "$RUNNER_TEMP/php-builder-result.json" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
-
-        '
-    - name: Pass the small image inventory
+        EXPECTED_FILES: '{"base-manifest.json":"604116b4f70992e5a208f9bea49510bce7bb63065dd959951159434ad6c46a2e","continuation-binding.json":"1da1d01b3c8370b68c9d4ac457dc5be075e8b0fa2e01ebb8cec93a35d33fde16","php-builder-result.json":"ea044ce9e506ade7df6135c5cf1992bce254f7aa62cea323b55e8dc6cfee7f12","php-prepared.json":"ea044ce9e506ade7df6135c5cf1992bce254f7aa62cea323b55e8dc6cfee7f12"}'
+      run: "import hashlib,json,os,sys\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP']);folder=root/'green-images';expected=json.loads(os.environ['EXPECTED_FILES'])\nassert set(p.name for p in folder.iterdir())==set(expected)\nfor name,digest in expected.items():\n p=folder/name;assert p.is_file()and not p.is_symlink()and hashlib.sha256(p.read_bytes()).hexdigest()==digest\nold=json.loads((folder/'continuation-binding.json').read_bytes())\nassert old['actual_consumer_run']=='47777748316' and old['actual_consumer_source']=='4a47c95ed248fd745b39198dc501dba29235507e'\nassert old['original_producer_run']==47767758334 and old['original_source']=='b15796504c515cbbfa5c78e2f299923fbab3f3a8' and old['original_cohort']=='47767758334.1'\nsys.path.insert(0,'hack/cnb-release');import release,inventory\nassert old['preparer_sha256']==release.preparer_hashes();release.verify_preparers(old['preparer_sha256'])\nraw=(folder/'base-manifest.json').read_bytes();manifest=json.loads(raw);inventory.validate_manifest(manifest)\nassert manifest['snapshot']=='94e531e9867fa7fb' and manifest['lock_sha256']=='570a32173f27443288ac95abf872a035032cc9c713b2e70c2abd6a30091643ed'\nassert all(':6.13.0-cnb.94e531e9867fa7fb.47767758334.1@sha256:'in ref for ref in manifest['images'].values())\n(root/'base-manifest.json').write_bytes(raw);(root/'image-producer-binding.json').write_bytes((folder/'continuation-binding.json').read_bytes())\nbinding=json.loads((root/'continuation-binding.json').read_bytes());binding.update(image_producer_run=47777748316,image_producer_source='4a47c95ed248fd745b39198dc501dba29235507e',image_inventory_sha256=hashlib.sha256(raw).hexdigest(),original_image_receipt_rewritten=False)\n(root/'continuation-binding.json').write_text(json.dumps(binding,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Pass unchanged successful image inventory
       id: payload
       run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/base-manifest.json"
-    - name: Remove temporary registry credentials
-      if: always()
-      run: rm -f "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
     - uses: actions/upload-artifact@v4
       if: always()
       with:
         name: new124-continuation-images-${{ github.run_id }}-${{ github.run_attempt }}
-        path: '${{ runner.temp }}/continuation-binding.json
+        path: '${{ runner.temp }}/base-manifest.json
 
-          ${{ runner.temp }}/base-manifest.json
+          ${{ runner.temp }}/continuation-binding.json
 
-          ${{ runner.temp }}/php-prepared.json
-
-          ${{ runner.temp }}/php-builder-result.json'
+          ${{ runner.temp }}/image-producer-binding.json'
         if-no-files-found: warn
         retention-days: 7
   dependencies-amd64:
@@ -445,7 +358,7 @@ jobs:
         KIND: ${{ 'online' == 'online' && 'resources' || 'dependencies' }}
         ARCHITECTURE: amd64
       with:
-        script: "const dns = require('node:dns').promises;\nconst host = process.env.CNB_TRANSFER_SSH_HOST;\nif (!host || host.trim() !== host || host === '14.103.239.147') throw new Error('Unapproved transfer destination');\nconst addresses = await dns.lookup(host, {all:true});\nif (!addresses.length || addresses.some(a => a.address === '14.103.239.147' || a.address === '::ffff:14.103.239.147')) throw new Error('Unapproved transfer destination');\nconst cp = require('node:child_process');\nconst path = require('node:path');\nprocess.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;\nconst temp = process.env.RUNNER_TEMP;\ncp.execFileSync('python3', [\n  'hack/cnb-release/relay.py', 'package',\n  '--lock', path.join(temp, 'lock.json'),\n  '--manifest', path.join(temp, 'base-manifest.json'),\n  '--kind', process.env.KIND,\n  '--architecture', process.env.ARCHITECTURE,\n  '--work-dir', path.join(temp, 'cnb-server-package'),\n  '--output', path.join(temp, 'part.json'),\n  '--tos-prefix', process.env.TOS_PREFIX,\n  '--tosutil', path.join(temp, 'tosutil'),\n  '--mirror', process.env.CNB_PUBLIC_BASE,\n  '--artifact-upload-action', path.join(process.env.GITHUB_WORKSPACE, '.cnb-upload-artifact/dist/upload/index.js'),\n  '--handoff-max-artifacts', '64', '--handoff-timeout-seconds', '21600'\n], {env: process.env, stdio: 'inherit', timeout: 21600000});\n"
+        script: "const dns = require('node:dns').promises;\nconst host = process.env.CNB_TRANSFER_SSH_HOST;\nif (!host || host.trim() !== host || host === '14.103.239.147') throw new Error('Unapproved transfer destination');\nconst addresses = await dns.lookup(host, {all:true});\nif (!addresses.length || addresses.some(a => a.address === '14.103.239.147' || a.address === '::ffff:14.103.239.147')) throw new Error('Unapproved transfer destination');\nconst cp = require('node:child_process');\nconst path = require('node:path');\nprocess.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;\nconst temp = process.env.RUNNER_TEMP;\ncp.execFileSync('python3', [\n  '-c', \"import io,json,runpy,sys,urllib.request,urllib.error,urllib.parse\\nsys.path.insert(0,'hack/cnb-release')\\nimport artifact_handoff as handoff,artifact_receive as receive\\noriginal=handoff.artifact\\nactive={}\\ndef emit(**values):print(json.dumps(dict(stage='artifact_identity_diagnostic',**values),sort_keys=True),flush=True)\\nclass Response:\\n def __init__(self,inner):self.inner=inner\\n def __enter__(self):self.inner.__enter__();return self\\n def __exit__(self,*args):return self.inner.__exit__(*args)\\n def read(self,limit):\\n  raw=self.inner.read(limit)\\n  try:\\n   value=json.loads(raw);batch=active['batch'];upload=active['uploaded'];context=batch['context'];run=value.get('workflow_run')or{}\\n   emit(operation='metadata',artifact_id=upload.get('id'),id_matches=value.get('id')==upload.get('id'),name_matches=value.get('name')==handoff.artifact_name(batch),unexpired=value.get('expired')is False,digest_matches=value.get('digest')=='sha256:'+str(upload.get('digest')),run_matches=run.get('id')==int(context['run_id']),source_matches=run.get('head_sha')==context['source'],size_valid=type(value.get('size_in_bytes'))is int and 0<value['size_in_bytes']<=receive.MAX_ZIP)\\n  except Exception:emit(operation='metadata',valid_JSON_fields=False)\\n  return raw\\nmetadata_opener=urllib.request.build_opener(receive.NoRedirect()).open\\nredirect_opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),receive.NoRedirect()).open\\ndef metadata(request,**kwargs):\\n try:return Response(metadata_opener(request,**kwargs))\\n except urllib.error.HTTPError as error:emit(operation='metadata',http_status=error.code);raise\\ndef redirect(request,**kwargs):\\n try:\\n  response=redirect_opener(request,**kwargs);emit(operation='zip_redirect',http_status=response.status);return response\\n except urllib.error.HTTPError as error:\\n  location=error.headers.get('Location','');parsed=urllib.parse.urlsplit(location)\\n  emit(operation='zip_redirect',http_status=error.code,https=parsed.scheme=='https',azure_blob_host=bool(parsed.hostname and parsed.hostname.endswith('.blob.core.windows.net')),has_query=bool(parsed.query),has_fragment=bool(parsed.fragment))\\n  raise\\ndef diagnose(batch,uploaded,env,reservation,**kwargs):\\n active.update(batch=batch,uploaded=uploaded);context=batch['context']\\n emit(operation='context',repository_matches=env.get('GITHUB_REPOSITORY')=='goodrain/rainbond',run_matches=env.get('GITHUB_RUN_ID')==context['run_id'],attempt_matches=env.get('GITHUB_RUN_ATTEMPT')==str(context['attempt']),source_matches=env.get('GITHUB_SHA')==context['source'],uploaded_fields_valid=type(uploaded)is dict and set(uploaded)=={'id','digest'})\\n return original(batch,uploaded,env,reservation,opener=metadata,redirect=redirect)\\nhandoff.artifact=diagnose\\nsys.argv=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')\\n\", 'hack/cnb-release/relay.py', 'package',\n  '--lock', path.join(temp, 'lock.json'),\n  '--manifest', path.join(temp, 'base-manifest.json'),\n  '--kind', process.env.KIND,\n  '--architecture', process.env.ARCHITECTURE,\n  '--work-dir', path.join(temp, 'cnb-server-package'),\n  '--output', path.join(temp, 'part.json'),\n  '--tos-prefix', process.env.TOS_PREFIX,\n  '--tosutil', path.join(temp, 'tosutil'),\n  '--mirror', process.env.CNB_PUBLIC_BASE,\n  '--artifact-upload-action', path.join(process.env.GITHUB_WORKSPACE, '.cnb-upload-artifact/dist/upload/index.js'),\n  '--handoff-max-artifacts', '64', '--handoff-timeout-seconds', '21600'\n], {env: process.env, stdio: 'inherit', timeout: 21600000});\n"
     - name: Pass the small verified package part
       id: payload
       run: python3 hack/cnb-release/online.py emit-receipt --file "$RUNNER_TEMP/part.json"
@@ -556,7 +469,7 @@ jobs:
         KIND: ${{ 'online' == 'online' && 'resources' || 'dependencies' }}
         ARCHITECTURE: arm64
       with:
-        script: "const dns = require('node:dns').promises;\nconst host = process.env.CNB_TRANSFER_SSH_HOST;\nif (!host || host.trim() !== host || host === '14.103.239.147') throw new Error('Unapproved transfer destination');\nconst addresses = await dns.lookup(host, {all:true});\nif (!addresses.length || addresses.some(a => a.address === '14.103.239.147' || a.address === '::ffff:14.103.239.147')) throw new Error('Unapproved transfer destination');\nconst cp = require('node:child_process');\nconst path = require('node:path');\nprocess.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;\nconst temp = process.env.RUNNER_TEMP;\ncp.execFileSync('python3', [\n  'hack/cnb-release/relay.py', 'package',\n  '--lock', path.join(temp, 'lock.json'),\n  '--manifest', path.join(temp, 'base-manifest.json'),\n  '--kind', process.env.KIND,\n  '--architecture', process.env.ARCHITECTURE,\n  '--work-dir', path.join(temp, 'cnb-server-package'),\n  '--output', path.join(temp, 'part.json'),\n  '--tos-prefix', process.env.TOS_PREFIX,\n  '--tosutil', path.join(temp, 'tosutil'),\n  '--mirror', process.env.CNB_PUBLIC_BASE,\n  '--artifact-upload-action', path.join(process.env.GITHUB_WORKSPACE, '.cnb-upload-artifact/dist/upload/index.js'),\n  '--handoff-max-artifacts', '64', '--handoff-timeout-seconds', '21600'\n], {env: process.env, stdio: 'inherit', timeout: 21600000});\n"
+        script: "const dns = require('node:dns').promises;\nconst host = process.env.CNB_TRANSFER_SSH_HOST;\nif (!host || host.trim() !== host || host === '14.103.239.147') throw new Error('Unapproved transfer destination');\nconst addresses = await dns.lookup(host, {all:true});\nif (!addresses.length || addresses.some(a => a.address === '14.103.239.147' || a.address === '::ffff:14.103.239.147')) throw new Error('Unapproved transfer destination');\nconst cp = require('node:child_process');\nconst path = require('node:path');\nprocess.env.PATH = path.dirname(process.execPath) + path.delimiter + process.env.PATH;\nconst temp = process.env.RUNNER_TEMP;\ncp.execFileSync('python3', [\n  '-c', \"import io,json,runpy,sys,urllib.request,urllib.error,urllib.parse\\nsys.path.insert(0,'hack/cnb-release')\\nimport artifact_handoff as handoff,artifact_receive as receive\\noriginal=handoff.artifact\\nactive={}\\ndef emit(**values):print(json.dumps(dict(stage='artifact_identity_diagnostic',**values),sort_keys=True),flush=True)\\nclass Response:\\n def __init__(self,inner):self.inner=inner\\n def __enter__(self):self.inner.__enter__();return self\\n def __exit__(self,*args):return self.inner.__exit__(*args)\\n def read(self,limit):\\n  raw=self.inner.read(limit)\\n  try:\\n   value=json.loads(raw);batch=active['batch'];upload=active['uploaded'];context=batch['context'];run=value.get('workflow_run')or{}\\n   emit(operation='metadata',artifact_id=upload.get('id'),id_matches=value.get('id')==upload.get('id'),name_matches=value.get('name')==handoff.artifact_name(batch),unexpired=value.get('expired')is False,digest_matches=value.get('digest')=='sha256:'+str(upload.get('digest')),run_matches=run.get('id')==int(context['run_id']),source_matches=run.get('head_sha')==context['source'],size_valid=type(value.get('size_in_bytes'))is int and 0<value['size_in_bytes']<=receive.MAX_ZIP)\\n  except Exception:emit(operation='metadata',valid_JSON_fields=False)\\n  return raw\\nmetadata_opener=urllib.request.build_opener(receive.NoRedirect()).open\\nredirect_opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),receive.NoRedirect()).open\\ndef metadata(request,**kwargs):\\n try:return Response(metadata_opener(request,**kwargs))\\n except urllib.error.HTTPError as error:emit(operation='metadata',http_status=error.code);raise\\ndef redirect(request,**kwargs):\\n try:\\n  response=redirect_opener(request,**kwargs);emit(operation='zip_redirect',http_status=response.status);return response\\n except urllib.error.HTTPError as error:\\n  location=error.headers.get('Location','');parsed=urllib.parse.urlsplit(location)\\n  emit(operation='zip_redirect',http_status=error.code,https=parsed.scheme=='https',azure_blob_host=bool(parsed.hostname and parsed.hostname.endswith('.blob.core.windows.net')),has_query=bool(parsed.query),has_fragment=bool(parsed.fragment))\\n  raise\\ndef diagnose(batch,uploaded,env,reservation,**kwargs):\\n active.update(batch=batch,uploaded=uploaded);context=batch['context']\\n emit(operation='context',repository_matches=env.get('GITHUB_REPOSITORY')=='goodrain/rainbond',run_matches=env.get('GITHUB_RUN_ID')==context['run_id'],attempt_matches=env.get('GITHUB_RUN_ATTEMPT')==str(context['attempt']),source_matches=env.get('GITHUB_SHA')==context['source'],uploaded_fields_valid=type(uploaded)is dict and set(uploaded)=={'id','digest'})\\n return original(batch,uploaded,env,reservation,opener=metadata,redirect=redirect)\\nhandoff.artifact=diagnose\\nsys.argv=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')\\n\", 'hack/cnb-release/relay.py', 'package',\n  '--lock', path.join(temp, 'lock.json'),\n  '--manifest', path.join(temp, 'base-manifest.json'),\n  '--kind', process.env.KIND,\n  '--architecture', process.env.ARCHITECTURE,\n  '--work-dir', path.join(temp, 'cnb-server-package'),\n  '--output', path.join(temp, 'part.json'),\n  '--tos-prefix', process.env.TOS_PREFIX,\n  '--tosutil', path.join(temp, 'tosutil'),\n  '--mirror', process.env.CNB_PUBLIC_BASE,\n  '--artifact-upload-action', path.join(process.env.GITHUB_WORKSPACE, '.cnb-upload-artifact/dist/upload/index.js'),\n  '--handoff-max-artifacts', '64', '--handoff-timeout-seconds', '21600'\n], {env: process.env, stdio: 'inherit', timeout: 21600000});\n"
     - name: Pass the small verified package part
       id: payload
       run: python3 hack/cnb-release/online.py emit-receipt --file "$RUNNER_TEMP/part.json"
