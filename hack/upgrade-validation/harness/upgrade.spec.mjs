@@ -103,10 +103,10 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     page.on('response',observe);
     try{
     await page.goto(`${baseURL}/#/team/${team}/region/${region}/apps/${groupId}/overview?type=components&componentID=${c.alias}&tab=advancedSettings&subTab=resource`);
-    // The component drawer groups build source under Advanced. Older 6.12
-    // assets ignore subTab, so use its real menu before checking the form.
-    await page.getByRole('tab',{name:/^(?:高级|Advanced(?: Settings)?)$/i}).click({timeout:60000});
-    await page.getByRole('menuitem',{name:/^(?:构建源|Build Source)$/i}).click({timeout:60000});
+    save('progress.json',{phase:c.phase??'before',operation:'UI-assert-build-settings',component:c.name});
+    // The measured 6.12 page already opens this exact tab/menu from the URL.
+    await expect(page.locator('.ant-tabs-tab-active').filter({hasText:/^(?:高级|Advanced(?: Settings)?)$/i})).toHaveCount(1,{timeout:60000});
+    await expect(page.locator('.ant-menu-item-selected').filter({hasText:/^(?:构建源|Build Source)$/i})).toHaveCount(1,{timeout:60000});
     const radio=page.getByRole('radio',{name:new RegExp('^'+selected.replaceAll('.','\\.')+'(?:\\s|$)')});await expect(radio).toBeChecked({timeout:60000});
     const card=radio.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ant-card ")][1]');
     if(warning){
@@ -118,6 +118,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     if(c.marker==='new-default')await expect(card.getByText(/当前构建环境不支持已保存的版本|系统不会自动升级语言版本|\(不可用\)/)).toHaveCount(0);
     await page.screenshot({path:path.join(out,c.name+'-'+c.phase+'.png'),fullPage:true});
     if(saveForm){
+      save('progress.json',{phase:c.phase??'before',operation:'UI-save-build-envs',component:c.name});
       const response=page.waitForResponse(r=>r.url().includes('/build_envs')&&r.request().method()==='PUT');
       await card.getByRole('button',{name:/确认|确定|保存|Save|Confirm/i}).last().click();
       const ok=page.locator('.ant-modal-confirm .ant-btn-primary');if(await ok.isVisible().catch(()=>false))await ok.click();

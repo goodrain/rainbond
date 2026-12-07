@@ -49,13 +49,13 @@ test('failure panel evidence excludes arbitrary labels, source values and respon
   assert.deepEqual(value.build_envs_http,[{method:'GET',status:200}]);assert.equal(value.route_kind,'create-check');
   assert.deepEqual(value.active_tabs,['高级']);assert.deepEqual(value.active_menus,['构建源']);assert.equal(value.tab,'advancedSettings');assert.equal(value.subTab,'resource');
 });
-test('build settings opens Advanced and its real build-source menu before checking the saved version',async()=>{
+test('build settings verifies the measured active tab and menu without adding navigation clicks',async()=>{
   const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
   const start=source.indexOf('  async function ui('),end=source.indexOf('  async function blocked(');const calls=[];
   const radio={locator:()=>({})};
-  const page={on:()=>{},off:()=>{},goto:async()=>calls.push('navigate'),getByRole:(role,options)=>role==='tab'?{click:async()=>{assert.match('高级',options.name);calls.push('open-advanced');}}:role==='menuitem'?{click:async()=>{assert.match('构建源',options.name);calls.push('open-build-source');}}:radio,screenshot:async()=>{}};
-  await vm.runInNewContext(source.slice(start,end)+"\nui({alias:'fixture-component',name:'fixture',phase:'before'},'17',false,false);",{page,baseURL:'http://127.0.0.1:7070',team:'fixture-team',region:'rainbond',groupId:123,save:()=>{},expect:value=>({toBeChecked:async()=>{assert.equal(value,radio);calls.push('assert-saved-version');}}),path:{join:()=>'/tmp/fixture.png'},out:'/tmp'});
-  assert.deepEqual(calls,['navigate','open-advanced','open-build-source','assert-saved-version']);
+  const page={on:()=>{},off:()=>{},goto:async()=>calls.push('navigate'),locator:selector=>({filter:options=>({selector,pattern:options.hasText})}),getByRole:role=>{assert.equal(role,'radio');return radio;},screenshot:async()=>{}};
+  await vm.runInNewContext(source.slice(start,end)+"\nui({alias:'fixture-component',name:'fixture',phase:'before'},'17',false,false);",{page,baseURL:'http://127.0.0.1:7070',team:'fixture-team',region:'rainbond',groupId:123,save:()=>{},expect:value=>({toHaveCount:async count=>{assert.equal(count,1);if(value.selector==='.ant-tabs-tab-active'){assert.match('高级',value.pattern);calls.push('assert-advanced-active');}else{assert.equal(value.selector,'.ant-menu-item-selected');assert.match('构建源',value.pattern);calls.push('assert-build-source-active');}},toBeChecked:async()=>{assert.equal(value,radio);calls.push('assert-saved-version');}}),path:{join:()=>'/tmp/fixture.png'},out:'/tmp'});
+  assert.deepEqual(calls,['navigate','assert-advanced-active','assert-build-source-active','assert-saved-version']);
 });
 test('normal registration completes checked source components without deploying or substituting a build',async()=>{
   const source=fs.readFileSync(new URL('./upgrade.spec.mjs',import.meta.url),'utf8');
