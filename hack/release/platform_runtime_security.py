@@ -126,6 +126,12 @@ def scan_subject(subject,work,output,tools,env,cache,db,compile_evidence=None):
     archive_sha=verify_archive(archive,subject);flat=work/'merged.tar'
     with archive.open('rb')as stream:tools_api.command([tools['crane'],'export','-',flat],env,stdin=stream,file_limit=evidence.MAX_ROOT)
     root=work/'rootfs';inventory=evidence.materialize(flat,root);python=evidence.python_packages(root);os_packages=evidence.os_packages(root);node=evidence.node_packages(root)
+    merged_tar_sha256=evidence.file_sha(flat)
+    metadata={'schema_version':1,'kind':'rainbond-original-rootfs-tar-metadata','subject':subject,'merged_tar_sha256':merged_tar_sha256,
+        'merged_tree_sha256':inventory['tree_sha256'],'entries':inventory['archive_metadata_entries'],
+        'entries_sha256':evidence.sha(evidence.canonical(inventory['archive_metadata_entries']))}
+    evidence.verify_archive_metadata(metadata,subject,merged_tar_sha256,inventory['tree_sha256'],inventory['file_count'])
+    metadata_path=output/'archive-metadata.json';metadata_path.write_bytes(evidence.canonical(metadata));_,metadata_ref=save_raw(metadata_path,metadata_path)
     evidence.require(not any(name.endswith(('.jar','.war','.gem'))for name in inventory['files']),
                      'additional platform language footprint requires explicit scanner coverage support')
     bindings={};issues=[];reports=[]
@@ -184,7 +190,7 @@ def scan_subject(subject,work,output,tools,env,cache,db,compile_evidence=None):
     for value,ref,derivative in reports:
         remaining,assessed=applicability.decisions(value,subject,go,receipts,part,derivative=derivative,raw_sha256=ref['sha256'],root_prefix=ref.get('filesystem_root_prefix'))
         issues.extend(remaining);assessments.extend(assessed)
-    return {'subject':subject,'archive_sha256':archive_sha,'merged_tar_sha256':evidence.file_sha(flat),'merged_tree_sha256':inventory['tree_sha256'],
+    return {'subject':subject,'archive_sha256':archive_sha,'merged_tar_sha256':merged_tar_sha256,'merged_tree_sha256':inventory['tree_sha256'],'archive_metadata':metadata_ref,
             'physical_file_count':inventory['file_count'],'physical_bytes':inventory['bytes'],'OS_databases':databases,'OS_packages':os_packages,'python_packages':python,'node_packages':node,
             'go_binaries':go,'raw':bindings,'not_affected':assessments,'issues':issues,'ready':not issues}
 
@@ -205,7 +211,7 @@ def scan(env):
         shutil.rmtree(work/(target['role']+'-'+target['architecture']),ignore_errors=True)
     evidence.require(tools_api.db_manifest(cache)==db,'scanner DB changed after scanning')
     for row in rows:
-        for ref in [*row.get('raw',{}).values(),*[g['scan']for g in row.get('go_binaries',[])],*[g['compile_inventory']for g in row.get('go_binaries',[])if'compile_inventory'in g]]:
+        for ref in [*row.get('raw',{}).values(),*[g['scan']for g in row.get('go_binaries',[])],*[g['compile_inventory']for g in row.get('go_binaries',[])if'compile_inventory'in g],*([row['archive_metadata']]if'archive_metadata'in row else[])]:
             if Path(ref['file']).is_absolute():ref['file']=str(Path(ref['file']).relative_to(output))
     value={'schema_version':1,'kind':'rainbond-platform-runtime-security','version':proof['tag'],'producer':identity,
         'producer_file_sha256':reference['file_sha256'],'source_commits':commits,'tools':tool_records,'database':db,'subjects':rows,
@@ -241,6 +247,8 @@ def validate(value,proof,reference,read,read_native=None):
             data=json.loads(body);evidence.exportable(data);return data
         original=raw(row['raw']['image']);evidence.image_raw(evidence.canonical(original),subject['config_digest'],arch)
         physical=raw(row['raw']['physical-rootfs']);evidence.python_coverage(row['python_packages'],physical)
+        if'archive_metadata'in row:
+            evidence.verify_archive_metadata(raw(row['archive_metadata']),subject,row.get('merged_tar_sha256'),row['merged_tree_sha256'],row['physical_file_count'])
         evidence.os_coverage(row['OS_packages'],physical);evidence.node_coverage(row['node_packages'],physical)
         evidence.require(row['OS_databases']or row['go_binaries'],'physical platform package coverage missing')
         if row['OS_databases']:

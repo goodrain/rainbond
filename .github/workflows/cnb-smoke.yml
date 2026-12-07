@@ -113,7 +113,7 @@ jobs:
                   scan_image(lock['scanner'], image, os.environ['ARCHITECTURE'])
           PY
           scanner=$(python3 -c 'import json,os;print(json.load(open(os.environ["RUNNER_TEMP"]+"/lock.json"))["scanner"])')
-          python3 hack/cnb-release/smoke.py --lock "$RUNNER_TEMP/lock.json" --manifest "$RUNNER_TEMP/manifest.json" --architecture "$ARCHITECTURE" --scanner "$scanner"
+          python3 hack/cnb-release/smoke.py --all-versions --lock "$RUNNER_TEMP/lock.json" --manifest "$RUNNER_TEMP/manifest.json" --architecture "$ARCHITECTURE" --scanner "$scanner"
       - name: Pass the small native verification result
         id: payload
         run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
@@ -125,6 +125,7 @@ jobs:
           name: cnb-header-scan-${{ inputs.architecture }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/cnb-scan-evidence/**/*.json
+            ${{ runner.temp }}/cnb-scan-evidence/**/*.log
             !${{ runner.temp }}/cnb-scan-evidence/**/auth/**
           if-no-files-found: ignore
           retention-days: 3

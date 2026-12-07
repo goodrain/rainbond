@@ -36,7 +36,8 @@ class GateJournalTests(unittest.TestCase):
                 if '/git/'in path:return memory(method,path,body,missing)
                 self.assertEqual(method,'GET');return store.api(path)
             env={'GITHUB_REPOSITORY':state['repository'],'GITHUB_RUN_ID':'500','GITHUB_RUN_ATTEMPT':'1','GITHUB_SHA':'e'*40,
-                'GITHUB_WORKFLOW_SHA':'e'*40,'CONTINUATION_ID':state['id'],'GITHUB_OUTPUT':str(root/'outputs')}
+                'GITHUB_WORKFLOW_SHA':'e'*40,'CONTINUATION_ID':state['id'],'GITHUB_OUTPUT':str(root/'outputs'),
+                'E2E_READ_TOKEN':'test-only-fixture'}
             target=root/'gate'
             def cli(command):
                 with patch.dict(os.environ,env,clear=True),patch('sys.argv',['online_gate.py',command,'--version',state['version'],'--output',str(target)]),\

@@ -35,5 +35,6 @@ jobs:
       - name: Reconcile original release requests
         env:
           GH_TOKEN: ${{ github.token }}
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
           CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
         run: python3 hack/cnb-release/release_entry.py scan

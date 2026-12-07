@@ -106,7 +106,7 @@ class EntryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             env = {'GITHUB_REPOSITORY': 'goodrain/rainbond', 'GITHUB_RUN_ID': '999', 'GITHUB_RUN_ATTEMPT': '1',
-                   'GH_TOKEN': 'placeholder', 'CROSS_REPO_RELEASE_TOKEN': 'placeholder',
+                   'GH_TOKEN': 'placeholder', 'CROSS_REPO_RELEASE_TOKEN': 'placeholder', 'E2E_READ_TOKEN': 'placeholder',
                    'GITHUB_STEP_SUMMARY': str(folder / 'summary')}
             with patch.object(entry, 'API', return_value=api), patch.object(entry, 'observe', observed), \
                  patch.dict(os.environ, env, clear=True), patch('sys.argv', ['release_entry.py', 'scan', '--output', str(folder)]):
@@ -189,7 +189,7 @@ class EntryTests(unittest.TestCase):
             (root / 'manifest').write_bytes(manifest)
             environment = {'GITHUB_REPOSITORY': state['repository'], 'GITHUB_RUN_ID': '100',
                            'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_SHA': 'e' * 40,
-                           'GH_TOKEN': 'placeholder', 'GITHUB_OUTPUT': str(root / 'output')}
+                           'GH_TOKEN': 'placeholder', 'E2E_READ_TOKEN': 'placeholder', 'GITHUB_OUTPUT': str(root / 'output')}
             def cli(command, *args):
                 with patch.object(entry, 'API', return_value=api), patch.object(entry, 'observe', return_value=observed), \
                      patch.object(entry, 'verify_current_e2e'), \

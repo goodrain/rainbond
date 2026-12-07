@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import urllib.error
 import urllib.parse
@@ -23,6 +24,9 @@ import uuid
 
 import continuation
 import release_intent as intent
+
+sys.path.append(str(Path(__file__).resolve().parents[1]/'release'))
+from private_e2e_access import read_credential as e2e_credential
 
 FILES = {'state.json', 'lock.json', 'manifest.json'}
 PREFIX = 'automation/cnb-intents/'
@@ -419,6 +423,7 @@ def scan_error(error, stage):
             'E2E input, result or restoration mismatch': 'e2e_proof_rejected',
             'E2E workflow run mismatch': 'e2e_run_mismatch',
             'E2E run was rerun, changed or failed after the saved proof': 'e2e_run_changed',
+            'configured E2E_READ_TOKEN is missing; fixed private E2E source read remains blocked': 'e2e_credential_missing',
         }.get(str(error), 'validation')
     return row
 
@@ -459,25 +464,28 @@ def scan_intents(api, repository):
                     continue
             if state['phase'] != 'formal_handoff':
                 stage = 'observe'
-                cross_api = API(os.environ.get('CROSS_REPO_RELEASE_TOKEN'))
-                observed = observe(api, state, e2e_api=cross_api)
+                stage = 'e2e_authority'
+                _, dedicated = e2e_credential(os.environ)
+                e2e_api = API(dedicated)
+                stage = 'observe'
+                observed = observe(api, state, e2e_api=e2e_api)
                 stage = 'reconcile'
                 state = reconcile(journal, observed)
                 if state['effect'] and state['effect']['kind'] == 'e2e':
                     stage = 'e2e_run'
-                    run = find_run(cross_api, state)
+                    run = find_run(e2e_api, state)
                     if run and run['status'] == 'completed':
                         if run['conclusion'] != 'success':
                             raise ScanFailure('e2e_failed', run)
                         stage = 'e2e_proof'
-                        observed['e2e'] = read_proof(run, os.environ['CROSS_REPO_RELEASE_TOKEN'])
+                        observed['e2e'] = read_proof(run, dedicated)
                         state = reconcile(journal, observed)
                     elif run is None:
                         stage = 'e2e_dispatch'
-                        deliver(journal, lambda e: dispatch(cross_api, state, e))
+                        deliver(journal, lambda e: dispatch(e2e_api, state, e))
                 if state['effect'] and state['effect']['kind'] == 'release':
                     stage = 'formal_dispatch'
-                    verify_current_e2e(cross_api, state)
+                    verify_current_e2e(e2e_api, state)
                     deliver(journal, lambda e: dispatch(api, state, e))
             row = {'intent_id': identity, 'status': 'processed', 'phase': state['phase'], 'stage': 'done'}
             scan_audit(journal, state, row)
@@ -574,7 +582,8 @@ def main():
     else:
         intent.resume(state, args.version, repository, args.mode)
         intent.require(os.environ.get('CONTINUATION_ID') == state['id'], 'release must be resumed by its original intent')
-        e2e_api = API(os.environ.get('E2E_READ_TOKEN') or os.environ.get('GH_TOKEN'))
+        _, dedicated = e2e_credential(os.environ)
+        e2e_api = API(dedicated)
         state = continuation.advance(state, observe(api, state, e2e_api=e2e_api))
         intent.require(state['e2e'] is not None, 'exact full E2E including restoration has not completed')
         verify_current_e2e(e2e_api, state)

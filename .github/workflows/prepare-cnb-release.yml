@@ -426,8 +426,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ needs.lock.outputs.go }}
-      - name: Install native Go build dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev sshpass
+      - name: Install native Go build and signed metadata verification dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev sshpass gpgv
       - name: Restore lock and assembled manifest
         working-directory: rainbond
         env:
@@ -452,7 +452,8 @@ jobs:
           set -euo pipefail
           if [ -f hack/cnb-release/cnb-release.json ]; then cp hack/cnb-release/cnb-release.json "$RUNNER_TEMP/previous-cnb-release.json"; fi
           python3 hack/cnb-release/hosted.py merge-smoke --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
-          python3 hack/cnb-release/release.py finalize --manifest hack/cnb-release/cnb-release.json --repo . --console ../console
+          python3 hack/cnb-release/console_os_metadata.py --console ../console --work-dir "$RUNNER_TEMP/console-os-metadata" --receipt "$RUNNER_TEMP/console-os-metadata-receipt.json" --debian-keyring hack/cnb-release/os-metadata-trust/debian-archive-keyring.gpg
+          python3 hack/cnb-release/release.py finalize --manifest hack/cnb-release/cnb-release.json --repo . --console ../console --console-os-metadata "$RUNNER_TEMP/console-os-metadata-receipt.json"
           python3 hack/cnb-release/release.py summary --manifest hack/cnb-release/cnb-release.json --previous "$RUNNER_TEMP/previous-cnb-release.json" --output "$RUNNER_TEMP/cnb-summary.md"
       - name: Verify generated platform sources
         working-directory: rainbond
@@ -546,10 +547,19 @@ jobs:
           path: console
           token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
           branch: ${{ needs.lock.outputs.branch }}
-          commit-message: 'chore: synchronize CNB release image defaults'
-          title: 'chore: synchronize CNB defaults for ${{ inputs.version }}'
-          body: 'Uses the same immutable snapshot as the platform preparation PR. Merge both source updates before full prerelease E2E.'
-          add-paths: console/utils/cnb_build.py
+          commit-message: 'chore: prepare CNB defaults and signed OS metadata'
+          title: 'chore: prepare Console sources for ${{ inputs.version }}'
+          body: 'Uses the same immutable snapshot as the platform preparation PR. Signed OS metadata is refreshed only when its validity margin is below 48 hours; package bytes, pins and dependencies stay fixed. Merge both source updates before full prerelease E2E. Merged Console metadata is checked again before native image production.'
+          add-paths: |
+            console/utils/cnb_build.py
+            build/os-security/curl-package-lock.json
+            build/os-security/mariadb-package-lock.json
+            build/os-security/package-locks/curl-InRelease
+            build/os-security/package-locks/mariadb-InRelease
+            build/os-security/package-locks/curl-amd64-Packages.xz
+            build/os-security/package-locks/curl-arm64-Packages.xz
+            build/os-security/package-locks/mariadb-amd64-Packages.gz
+            build/os-security/package-locks/mariadb-arm64-Packages.gz
       - name: Open platform preparation PR
         id: platform-pr
         uses: peter-evans/create-pull-request@v7

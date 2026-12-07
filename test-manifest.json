@@ -9292,6 +9292,27 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.all-selectable-runtime-smoke",
+      "title": "Accept every published UI runtime choice on its actual native architecture",
+      "title_zh": "Accept every published UI runtime choice on its actual native architecture",
+      "interface_type": "workflow",
+      "interface": "smoke.py:all-versions",
+      "code_paths": [
+        "hack/cnb-release/selectable_smoke.py",
+        "hack/cnb-release/smoke.py",
+        "hack/cnb-release/runtime_matrix.py",
+        ".github/workflows/cnb-smoke.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/selectable_smoke_test.py",
+          "selector": "SelectableSmokeTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.calico-original-checksum-repair",
       "title": "Verify same-version Calico fallback against original checksum",
       "title_zh": "Verify same-version Calico fallback against original checksum",
@@ -9471,6 +9492,45 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.console-signed-os-metadata-normal-prepare",
+      "title": "Prepare signed Console OS metadata through reviewed source updates with fixed package policy",
+      "title_zh": "\u6b63\u5e38\u51c6\u5907\u6d41\u7a0b\u68c0\u67e5\u5e76\u8bc4\u5ba1\u5237\u65b0 Console \u7b7e\u540d\u5143\u6570\u636e\u4e14\u4fdd\u6301\u8f6f\u4ef6\u5305\u7b56\u7565\u4e0d\u53d8",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/console_os_metadata.py:prepare",
+      "code_paths": [
+        "hack/cnb-release/console_os_metadata.py",
+        "hack/cnb-release/release.py",
+        ".github/workflows/prepare-cnb-release.yml",
+        ".github/workflows/release-v6.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/console_os_metadata_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.dedicated-e2e-automation-credential",
+      "title": "Route E2E observe proof and controlled dispatch through its dedicated credential while preserving other repository credentials",
+      "title_zh": "E2E\u89c2\u5bdf\u8bc1\u660e\u4e0e\u53d7\u63a7\u89e6\u53d1\u7edf\u4e00\u4e13\u7528credential\u5e76\u4fdd\u7559\u5176\u4ed6\u4ed3\u5e93\u51ed\u636e",
+      "interface_type": "workflow",
+      "interface": "release_entry scan/gate; E2E controlled workflow dispatch; continuation environment",
+      "code_paths": [
+        "hack/cnb-release/release_entry.py",
+        ".github/workflows/release.yml",
+        ".github/workflows/cnb-release-continuation.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/e2e_credential_routing_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.docker-cli-linux-applicability",
       "title": "Bind the reviewed Windows-only Docker CLI advisory to actual Linux ELF and same-producer compilation evidence",
       "title_zh": "Windows\u9650\u5b9aDocker CLI\u6f0f\u6d1e\u7ed1\u5b9a\u5b9e\u9645Linux ELF\u4e0e\u540cproducer\u7f16\u8bd1\u8bc1\u636e",
@@ -9561,6 +9621,24 @@
       "tests": [
         {
           "path": "hack/release/offline_parallel_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.original-rootfs-permission-metadata",
+      "title": "Preserve original rootfs archive permissions ownership and link metadata while extracting only safe host data",
+      "title_zh": "\u539f\u59cbrootfs\u6743\u9650\u5c5e\u4e3b\u4e0e\u94fe\u63a5\u5143\u6570\u636e\u4fdd\u7559\u5e76\u5b89\u5168\u63d0\u53d6host\u6570\u636e",
+      "interface_type": "workflow",
+      "interface": "materialize; archive metadata sidecar; optional publication metadata verification",
+      "code_paths": [
+        "hack/release/platform_scan_evidence.py",
+        "hack/release/platform_runtime_security.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/platform_archive_metadata_test.py"
         }
       ],
       "test_type": "regression",

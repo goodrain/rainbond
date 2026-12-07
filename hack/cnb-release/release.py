@@ -25,9 +25,10 @@ import noble_selection
 import oci_archive
 import runtime_vendor
 import runtime_roles
+import console_os_metadata
 
 HERE = Path(__file__).resolve().parent
-PREPARER_FILES = ('remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json',
+PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
@@ -1224,11 +1225,18 @@ def console_files(manifest, root):
 def finalize(args):
     import platform_sync
     manifest = json.loads(Path(args.manifest).read_text())
+    metadata_hashes = {}
+    if getattr(args, 'console_os_metadata', None):
+        if not args.console:
+            raise ValueError('Console metadata receipt requires the Console source checkout')
+        metadata_hashes = console_os_metadata.verified_hashes(
+            args.console, json.loads(Path(args.console_os_metadata).read_text()))
     if args.console:
         files = console_files(manifest, Path(args.console))
         for path, content in files.items():
             (Path(args.console) / path).write_text(content)
         manifest['console_generated_files'] = {path: hashlib.sha256(content.encode()).hexdigest() for path, content in files.items()}
+        manifest['console_generated_files'].update(metadata_hashes)
     platform_sync.apply_manifest(manifest, args.repo)
     generated = platform_sync.generate_files(manifest)
     manifest['generated_files'] = {path: sha256(Path(args.repo) / path) for path in generated}
@@ -1454,6 +1462,7 @@ def main():
     p.add_argument('--manifest', required=True)
     p.add_argument('--repo', default=str(HERE.parent.parent))
     p.add_argument('--console')
+    p.add_argument('--console-os-metadata', help='verified normal-prepare Console metadata receipt')
     p.set_defaults(func=finalize)
     p = sub.add_parser('summary')
     p.add_argument('--manifest', required=True)

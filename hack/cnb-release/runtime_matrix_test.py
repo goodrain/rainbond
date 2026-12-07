@@ -5,6 +5,17 @@ from unittest.mock import patch
 import runtime_matrix as matrix
 
 class RuntimeMatrixTests(unittest.TestCase):
+ def test_all_versions_includes_unchanged_selectable_sdks_and_rejects_missing_native_sdk(self):
+  lock,manifest=self.fixture();row={'version':'22.23.5','arch':'amd64','checksum':'sha256:'+'e'*64}
+  lock['runtime_inputs']['roles']['node-engine']['amd64']['sdk_inputs'].append(row)
+  manifest['languages']['nodejs'].append({'version':'22.23.5','default':False})
+  with tempfile.TemporaryDirectory()as folder:
+   root=Path(folder);p=root/'runtime-vendor/node-port3/runtime-profile.json';p.parent.mkdir(parents=True);p.write_text(json.dumps({'sdks':{'amd64/22.23.5':{'archive_sha256':'e'*64}}}))
+   with patch.object(matrix,'HERE',root):
+    self.assertNotIn(('22.23.5','npm'),matrix.matrix_inputs(lock,manifest,'amd64'))
+    self.assertIn(('22.23.5','npm'),matrix.matrix_inputs(lock,manifest,'amd64',all_versions=True))
+  lock['runtime_inputs']['roles']['node-engine']['amd64']['sdk_inputs'].remove(row)
+  with self.assertRaisesRegex(ValueError,'selectable Node'):matrix.matrix_inputs(lock,manifest,'amd64',all_versions=True)
  def fixture(self):
   lock={'pnpm':{'version':'10.34.10'},'runtime_inputs':{'roles':{'node-engine':{'amd64':{'sdk_inputs':[{'version':'24.24.0','arch':'amd64','checksum':'sha256:'+'a'*64,'uri':'https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz'}]}}}}}
   manifest={'images':{'builder':'docker.io/example/builder:test@sha256:'+'b'*64,'run':'docker.io/example/run:test@sha256:'+'c'*64},'dependency_mirror':'https://public.example/cnb/dependencies','languages':{'nodejs':[{'version':'24.24.0','default':True}]}}

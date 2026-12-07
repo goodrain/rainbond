@@ -120,21 +120,61 @@ class RuntimeVendorTests(unittest.TestCase):
         def fixture(extra=None):
             raw=io.BytesIO()
             with tarfile.open(fileobj=raw,mode='w') as tf:
-                for name,body in [(target['image_path'].lstrip('/'),old),(prefix+'/buildpack.toml',original_meta),('unrelated-license',b'kept')]+(extra or []):
+                for name,body in [('/'+target['image_path'].lstrip('/'),old),('/'+prefix+'/buildpack.toml',original_meta),('unrelated-license',b'kept')]+(extra or []):
                     m=tarfile.TarInfo(name);m.size=len(body);m.mode=0o755 if name.endswith('/run') else 0o644;tf.addfile(m,io.BytesIO(body))
-                m=tarfile.TarInfo(prefix+'/bin/build');m.type=tarfile.SYMTYPE;m.linkname='run';tf.addfile(m)
+                m=tarfile.TarInfo('/'+prefix+'/bin/build');m.type=tarfile.SYMTYPE;m.linkname='run';tf.addfile(m)
             p=self.root/'old.tgz';p.write_bytes(gzip.compress(raw.getvalue(),mtime=0));return p
         binary=self.root/'run';binary.write_bytes(b'rebuilt binary')
         replacements={target['image_path'].lstrip('/'):str(binary),**vendor.node_package_files([target],out)}
         dest=self.root/'new.tgz';result=vendor.replace_layer(fixture(),[target],replacements,dest)
         with tarfile.open(dest) as tf:
-            self.assertEqual(tf.extractfile(prefix+'/npm-security/payload.tgz').read(),(source/'npm-security/payload.tgz').read_bytes())
-            self.assertEqual(tf.extractfile(prefix+'/buildpack.toml').read(),(source/'buildpack.toml').read_bytes())
+            self.assertEqual(tf.extractfile('/'+prefix+'/npm-security/payload.tgz').read(),(source/'npm-security/payload.tgz').read_bytes())
+            self.assertEqual(tf.extractfile('/'+prefix+'/buildpack.toml').read(),(source/'buildpack.toml').read_bytes())
             self.assertEqual(tf.extractfile('unrelated-license').read(),b'kept')
-            self.assertEqual(tf.getmember(prefix+'/bin/build').linkname,'run')
+            self.assertEqual(tf.getmember('/'+prefix+'/bin/build').linkname,'run')
         self.assertEqual(result['digest'],'sha256:'+hashlib.sha256(dest.read_bytes()).hexdigest())
         for extra in [[(prefix+'/npm-security/payload.tgz',b'injected')],[(prefix+'/npm-security/unreviewed.js',b'injected')],[(prefix,b'not a directory')],[(prefix+'/buildpack.toml',original_meta)]]:
             with self.assertRaises(ValueError):vendor.replace_layer(fixture(extra),[target],replacements,dest)
+
+    def test_generated_assets_keep_pack_absolute_header_contract_for_inherited_and_current_node(self):
+        for version in ('8.12.3','8.13.0'):
+            with self.subTest(version=version):
+                source=self.root/('node-'+version);old_meta=(source/'buildpack.toml').read_bytes()
+                output=self.root/('header-output-'+version);output.mkdir()
+                vendor.stage_node(self.targets(version),source,output)
+                target=copy.deepcopy(self.targets(version)[0]);old=b'original archive fixture'
+                target['sha256']=hashlib.sha256(old).hexdigest()
+                prefix='/'+target['image_path'].lstrip('/').rsplit('/bin/',1)[0]
+                raw=io.BytesIO()
+                with tarfile.open(fileobj=raw,mode='w') as archive:
+                    for name in (prefix.rsplit('/',1)[0],prefix,prefix+'/bin'):
+                        member=tarfile.TarInfo(name);member.type=tarfile.DIRTYPE;member.mode=0o755;archive.addfile(member)
+                    for name,body in ((prefix+'/bin/run',old),(prefix+'/buildpack.toml',old_meta)):
+                        member=tarfile.TarInfo(name);member.size=len(body);archive.addfile(member,io.BytesIO(body))
+                    # The inherited .NET Node layer shares its tar with later modules.
+                    other='/cnb/buildpacks/paketo-buildpacks_vsdbg/0.6.52'
+                    for name in (other.rsplit('/',1)[0],other):
+                        member=tarfile.TarInfo(name);member.type=tarfile.DIRTYPE;archive.addfile(member)
+                    member=tarfile.TarInfo(other+'/buildpack.toml');body=b'other module metadata'
+                    member.size=len(body);archive.addfile(member,io.BytesIO(body))
+                original=self.root/('header-original-'+version+'.tgz');original.write_bytes(gzip.compress(raw.getvalue(),mtime=0))
+                with tarfile.open(original) as archive:original_names=archive.getnames()
+                binary=self.root/('header-run-'+version);binary.write_bytes(b'replacement archive fixture')
+                replacements={target['image_path'].lstrip('/'):str(binary),**vendor.node_package_files([target],output)}
+                destination=self.root/('header-result-'+version+'.tgz')
+                vendor.replace_layer(original,[target],replacements,destination)
+                with tarfile.open(destination) as archive:
+                    headers=archive.getmembers();names=[member.name for member in headers]
+                    other_index=names.index(other.rsplit('/',1)[0])
+                    generated={prefix+'/npm-security/'+name for name in ('payload.tgz','runtime-profile.json')}
+                    self.assertEqual([name for name in names if name not in generated],original_names)
+                    for name in ('payload.tgz','runtime-profile.json'):
+                        member=archive.getmember(prefix+'/npm-security/'+name)
+                        self.assertTrue(member.isfile())
+                        self.assertLess(names.index(member.name),other_index)
+                        expected=(source/'npm-security'/name).read_bytes()
+                        self.assertEqual(member.size,len(expected))
+                        self.assertEqual(archive.extractfile(member).read(),expected)
 
     def test_normal_build_entry_prepares_pnpm_before_tests_build_vet_scan_and_package(self):
         class Packaged(Exception):pass

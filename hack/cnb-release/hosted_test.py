@@ -232,6 +232,24 @@ class HostedTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'architecture|both|duplicate'):
                 hosted.merge_smoke(args)
 
+    def test_merge_smoke_preserves_both_checked_all_version_receipts_and_rejects_mixed_coverage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path, base, _ = fixture(root)
+            results = root / 'results'; results.mkdir()
+            for arch in ('amd64', 'arm64'):
+                value = native_result(base, arch)
+                value['all_version_smoke'] = {arch: {'checked': arch}}
+                release.write_json(results / (arch + '.json'), value)
+            args = SimpleNamespace(manifest=path, results_dir=results, output=root / 'merged.json')
+            with patch('selectable_smoke.validate_receipt') as validate:
+                merged = hosted.merge_smoke(args)
+                self.assertEqual(validate.call_count, 2)
+                self.assertEqual(set(merged['all_version_smoke']), {'amd64', 'arm64'})
+                release.write_json(results / 'arm64.json', native_result(base, 'arm64'))
+                with self.assertRaisesRegex(ValueError, 'both all-version'):
+                    hosted.merge_smoke(args)
+
     def test_merge_smoke_rejects_legacy_wrong_image_architecture_and_stale_worker_proofs(self):
         for case in ('legacy', 'missing', 'extra', 'image', 'architecture', 'worker', 'kubernetes', 'kind-image', 'missing-kind'):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as folder:
