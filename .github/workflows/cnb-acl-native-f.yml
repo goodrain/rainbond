@@ -1,4 +1,4 @@
-name: F exact ACL preinstall passwd package facts
+name: F preserve original native ACL compiled payload
 'on':
   push:
     branches:
@@ -9,9 +9,9 @@ permissions:
   contents: read
   actions: read
 jobs:
-  package-facts:
+  native-compile:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -25,36 +25,57 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: ${{ github.sha }}
-        path: control
         persist-credentials: false
-        sparse-checkout: .github/cnb-test-data/acl-package-facts-f.json.gz
+        path: control
+        sparse-checkout: .github/cnb-test-data/acl-native-f.json.gz
         sparse-checkout-cone-mode: false
-    - name: Collect exact passwd binary and source tuple plus signed-deb file identities
+    - name: Restore only exact reviewed production ACL target and public build helpers
       shell: python3 {0}
       env:
-        BLOB_SHA256: 3ab6fe8850917b50c4f05ad4c4cfbc301fdb7009bcb94ddb8aef5b50efb28c5c
-        RAW_SHA256: 752f870f3670b163b3fa7638c50c02e0e11d2b3b708f6f8ed822e1e3487d59e3
-      run: "import gzip,json,base64,hashlib,os,subprocess,platform\nfrom pathlib import Path\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
-        arch=os.environ['ARCHITECTURE'];assert platform.machine()=={'amd64':'x86_64','arm64':'aarch64'}[arch]\nbody=Path('control/.github/cnb-test-data/acl-package-facts-f.json.gz').read_bytes();assert\
-        \ hashlib.sha256(body).hexdigest()==os.environ['BLOB_SHA256'];raw=gzip.decompress(body);assert hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256']\n\
-        root=Path(os.environ['RUNNER_TEMP'])/'acl-package-facts';root.mkdir();context=root/'context';context.mkdir();evidence=root/'evidence';evidence.mkdir()\n\
-        for name,row in json.loads(raw).items():\n assert'/'not in name and'..'not in name\n body=base64.b64decode(row['base64'],validate=True);assert\
-        \ hashlib.sha256(body).hexdigest()==row['sha256'];(context/name).write_bytes(body)\ntag='acl-package-f:'+arch;log=evidence/'build.log'\n\
-        with log.open('w')as stream:r=subprocess.run(['docker','build','--platform','linux/'+arch,'--progress','plain','--tag',tag,str(context)],stdout=stream,stderr=subprocess.STDOUT,timeout=900)\n\
-        if r.returncode:print(log.read_text()[-12000:]);raise SystemExit(r.returncode)\ncid=subprocess.check_output(['docker','create','--entrypoint','/bin/true',tag],text=True).strip()\n\
-        try:subprocess.run(['docker','cp',cid+':/out/package-facts.json',str(evidence/'package-facts.json')],check=True)\n\
-        finally:subprocess.run(['docker','rm','--volumes',cid],check=True,stdout=subprocess.DEVNULL)\nvalue=json.loads((evidence/'package-facts.json').read_text());value.update(control_source=os.environ['GITHUB_SHA'],run_id=int(os.environ['GITHUB_RUN_ID']),attempt=int(os.environ['GITHUB_RUN_ATTEMPT']),original_failed_full_run=47871575147)\n\
-        (evidence/'package-facts.json').write_text(json.dumps(value,indent=2)+'\\n');print(json.dumps(value['actual_tuple']))\n"
+        BLOB_SHA256: d9f76e44a8955853d3d025bcdb0253183db478c62fa0beea4248ec884539790c
+        RAW_SHA256: 634769b30dbdc847261d9a07dfdaad5e1d39fafabad67473d8929c0e76e5c794
+      run: "import base64,gzip,hashlib,json,os,platform\nfrom pathlib import Path,PurePosixPath\nassert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'and\
+        \ os.environ['RUNNER_ENVIRONMENT']=='github-hosted'\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
+        assert platform.system()=='Linux'and platform.machine()=={'amd64':'x86_64','arm64':'aarch64'}[os.environ['ARCHITECTURE']]\n\
+        p=Path('control/.github/cnb-test-data/acl-native-f.json.gz');blob=p.read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['BLOB_SHA256'];raw=gzip.decompress(blob);assert\
+        \ hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256'];value=json.loads(raw)\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-native-compile';root.mkdir();context=root/'context';context.mkdir();evidence=root/'evidence';evidence.mkdir()\n\
+        for name,row in value['files'].items():\n relative=PurePosixPath(name);assert not relative.is_absolute()and '..'not\
+        \ in relative.parts\n body=base64.b64decode(row['base64'],validate=True);assert hashlib.sha256(body).hexdigest()==row['sha256'];dest=context/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(body)\n\
+        value['files']={n:r['sha256']for n,r in value['files'].items()};value.update(actual_control_source=os.environ['GITHUB_SHA'],original_run=int(os.environ['GITHUB_RUN_ID']),original_attempt=int(os.environ['GITHUB_RUN_ATTEMPT']),architecture=os.environ['ARCHITECTURE'],test_only=True,native_runtime_installation_or_old_profile_accepted=False,formal_security_pass=False)\n\
+        (evidence/'source-identity.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\n"
+    - name: Compile only original native libacl tar cp and inspect static ELF source ABI record
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-native-compile';evidence=root/'evidence';image='acl-native-f:'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['ARCHITECTURE'];log=evidence/'native-build.log'\n\
+        with log.open('w')as out:\n result=subprocess.run(['docker','build','--platform','linux/'+os.environ['ARCHITECTURE'],'--target','acl-build','--progress','plain','--tag',image,str(root/'context')],stdout=out,stderr=subprocess.STDOUT,timeout=3000)\n\
+        record={'original_run':int(os.environ['GITHUB_RUN_ID']),'original_attempt':int(os.environ['GITHUB_RUN_ATTEMPT']),'controller_source':os.environ['GITHUB_SHA'],'architecture':os.environ['ARCHITECTURE'],'target':'acl-build','exit_code':result.returncode,'build_log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),'configure_UID':10001,'root_configure_bypass':False,'full_UI_or_Console_built':False,'installer_run_or_old_profile_validated':False,'formal_CVE_or_release_pass':False}\n\
+        if result.returncode==0:\n cid=subprocess.check_output(['docker','create','--entrypoint','/bin/true',image],text=True).strip()\n\
+        \ try:\n  for name,where in [('static-build-record.json','actual-acl-build-record.json'),('source-provenance.json','actual-source-provenance.json'),('acl-source-signature.log','actual-source-signature.log')]:\n\
+        \   subprocess.run(['docker','cp',cid+':/out/'+name,str(evidence/where)],check=True)\n  with (root/'original-payload.tar').open('wb')as\
+        \ exported:subprocess.run(['docker','cp',cid+':/out/.','-'],stdout=exported,check=True)\n finally:subprocess.run(['docker','rm','--volumes',cid],check=True,stdout=subprocess.DEVNULL)\n\
+        \ import gzip\n original=(root/'original-payload.tar').read_bytes();assert len(original)<=32*1024*1024\n (evidence/'acl-compiled-payload.tar.gz').write_bytes(gzip.compress(original,mtime=0))\n\
+        \ record['payload_tar_headers']='original stopped build-container docker-cp tar stream; never re-tar host extraction'\n\
+        \ record['payload_tar_sha256']=hashlib.sha256((evidence/'acl-compiled-payload.tar.gz').read_bytes()).hexdigest()\n\
+        \ record['payload_tar_size']=(evidence/'acl-compiled-payload.tar.gz').stat().st_size\n\n body=(evidence/'actual-acl-build-record.json').read_bytes();value=json.loads(body)\n\
+        \ assert value['architecture']==os.environ['ARCHITECTURE']and value['actual_libacl_files']==['libacl/libacl.so.1.2.2400']and'tar'in\
+        \ value['files']and'cp'in value['files']\n assert value['candidate_main_or_library_executed_by_recorder']is False\n\
+        \ record.update(actual_build_record_sha256=hashlib.sha256(body).hexdigest(),actual_static_source_ABI_output_record_verified=True,native_functional_validation_pending=True)\n\
+        \ for name in ['libacl/libacl.so.1.2.2400','tar','cp']:\n  entry=value['files'][name];print('::notice title=ACL native\
+        \ output '+os.environ['ARCHITECTURE']+'::'+json.dumps({'path':name,'sha256':entry['sha256'],'size':entry['size'],'needed':entry['needed']}))\n\
+        (evidence/'result.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\\n')\nlines=log.read_text().splitlines();selected=set()\n\
+        import re\nfor i,line in enumerate(lines):\n if re.search(r'(?i)error:|fatal:|not found|failed',line):selected.update(range(max(0,i-2),min(len(lines),i+3)))\n\
+        excerpt='\\n'.join(lines[i]for i in sorted(selected))[-16000:]\nif excerpt:print('::notice title=ACL native compile\
+        \ location '+os.environ['ARCHITECTURE']+'::'+excerpt.replace('%','%25').replace('\\r','%0D').replace('\\n','%0A'))\n\
+        print(json.dumps(record));print('\\n'.join(lines[-60:]));raise SystemExit(result.returncode)\n"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       if: always()
       with:
-        name: acl-F-package-facts-${{ matrix.architecture }}-${{ github.run_id }}
-        path: ${{ runner.temp }}/acl-package-facts/evidence
+        name: acl-native-f-payload-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/acl-native-compile/evidence
         retention-days: 5
         if-no-files-found: error
   bounded-result:
-    needs: package-facts
+    needs: native-compile
+    if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -68,25 +89,15 @@ jobs:
         persist-credentials: true
     - uses: actions/download-artifact@v4
       with:
-        pattern: acl-F-package-facts-*
-        path: ${{ runner.temp }}/facts
-    - name: Preserve exact observed tuples only
-      shell: python3 {0}
-      run: 'import os,json
-
-        from pathlib import Path
-
-        root=Path(os.environ[''RUNNER_TEMP''])/''facts'';rows=[]
-
-        for p in sorted(root.rglob(''package-facts.json'')):rows.append(json.loads(p.read_text()))
-
-        assert len(rows)==2
-
-        p=Path(''control/.github/cnb-test-results/acl-package-facts-latest.json'');p.parent.mkdir(parents=True,exist_ok=True)
-
-        p.write_text(json.dumps({''run_id'':int(os.environ[''GITHUB_RUN_ID'']),''source'':os.environ[''GITHUB_SHA''],''rows'':rows,''policy_changed'':False,''formal_pass'':False},indent=2)+''\n'')
-
-        '
+        pattern: acl-native-f-payload-*
+        path: ${{ runner.temp }}/artifacts
+    - shell: python3 {0}
+      run: "import os,json,hashlib\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'artifacts';rows=[]\nfor\
+        \ p in sorted(root.rglob('result.json')):\n d=json.loads(p.read_text());row={'artifact':p.parent.name,'result':d}\n\
+        \ for name in ['actual-acl-build-record.json','source-identity.json']:\n  q=p.parent/name\n  if q.is_file():\n   body=q.read_text();value,end=json.JSONDecoder().raw_decode(body);assert\
+        \ body[end:]in('','\\n','\\\\n');row[name]=value\n rows.append(row)\nassert len(rows)==2\nout=Path('control/.github/cnb-test-results/acl-compiled-payload-latest.json');out.parent.mkdir(parents=True,exist_ok=True)\n\
+        out.write_text(json.dumps({'run_id':int(os.environ['GITHUB_RUN_ID']),'source':os.environ['GITHUB_SHA'],'rows':rows,'normal_or_CVE_pass':False},indent=2)+'\\\
+        n')\n"
     - working-directory: control
       run: 'set -euo pipefail
 
@@ -98,11 +109,11 @@ jobs:
 
         git config user.email ''41898282+github-actions[bot]@users.noreply.github.com''
 
-        git add -- .github/cnb-test-results/acl-package-facts-latest.json
+        git add -- .github/cnb-test-results/acl-compiled-payload-latest.json
 
         git diff --cached --check
 
-        git commit -m ''test: retain actual signed passwd package facts''
+        git commit -m ''test: retain original ACL reusable payload identity''
 
         git push origin HEAD:refs/heads/codex/acl-native-f-20261207
 
