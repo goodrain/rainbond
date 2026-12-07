@@ -23,8 +23,8 @@ import (
 
 	"github.com/go-chi/chi"
 	"github.com/goodrain/rainbond/api/controller"
+	"github.com/goodrain/rainbond/api/middleware"
 	"github.com/goodrain/rainbond/pkg/component/eventlog"
-	"github.com/sirupsen/logrus"
 )
 
 // Routes routes
@@ -93,38 +93,16 @@ func packageBuildCORS(next http.Handler) http.Handler {
 // FileOperateRoutes 共享存储的文件操作路由
 func FileOperateRoutes() chi.Router {
 	r := chi.NewRouter()
-	r.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			logrus.Debugf("处理请求: %s %s", r.Method, r.URL.Path)
-
-			// 获取 Origin
-			origin := r.Header.Get("Origin")
-			if origin == "" {
-				origin = "*"
-			}
-
-			// 设置 CORS 头
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Custom-Header, X-Requested-With")
-			w.Header().Set("Access-Control-Allow-Credentials", "true")
-			w.Header().Set("Access-Control-Max-Age", "3600")
-
-			// 处理 OPTIONS 请求
-			if r.Method == "OPTIONS" {
-				logrus.Debug("处理 OPTIONS 预检请求")
-				w.WriteHeader(http.StatusOK)
-				return
-			}
-
-			next.ServeHTTP(w, r)
-		})
-	})
+	r.Use(middleware.FullToken)
+	r.Use(middleware.FileOperationScope)
 
 	r.Route("/", func(r chi.Router) {
-		r.Get("/download/{fileName}", controller.GetFileManage().DownloadFile)
-		r.Post("/upload", controller.GetFileManage().UploadFile)
-		r.Post("/mkdir", controller.GetFileManage().CreateDirectory)
+		r.Get("/list", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().ListFiles(w, r) })
+		r.Post("/archive", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().ArchiveFiles(w, r) })
+		r.Post("/delete", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().DeleteFiles(w, r) })
+		r.Get("/download/{fileName}", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().DownloadFile(w, r) })
+		r.Post("/upload", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().UploadFile(w, r) })
+		r.Post("/mkdir", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().CreateDirectory(w, r) })
 	})
 	return r
 }

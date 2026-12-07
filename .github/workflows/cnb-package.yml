@@ -1,0 +1,103 @@
+name: cnb-package
+
+on:
+  workflow_call:
+    inputs:
+      lock:
+        required: true
+        type: string
+      manifest:
+        required: true
+        type: string
+      kind:
+        required: true
+        type: string
+      architecture:
+        required: true
+        type: string
+    outputs:
+      payload:
+        description: Verified immutable package part
+        value: ${{ jobs.package.outputs.payload }}
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 180
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free unused hosted-runner SDKs
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore fixed lock and image inventory
+        env:
+          LOCK: ${{ inputs.lock }}
+          MANIFEST: ${{ inputs.manifest }}
+          KIND: ${{ inputs.kind }}
+          ARCHITECTURE: ${{ inputs.architecture }}
+        run: |
+          set -euo pipefail
+          case "$KIND/$ARCHITECTURE" in dependencies/amd64|dependencies/arm64|images/all) ;; *) exit 1 ;; esac
+          CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/lock.json"
+          CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/base-manifest.json"
+          echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/cnb-registry.json" >> "$GITHUB_ENV"
+          echo "TOSUTIL_CONFIG=$RUNNER_TEMP/cnb-package-tos.config" >> "$GITHUB_ENV"
+      - name: Install OCI archive tooling
+        if: inputs.kind == 'images'
+        run: sudo apt-get update -qq && sudo apt-get install -y skopeo
+      - name: Authenticate OCI archive reads
+        if: inputs.kind == 'images'
+        env:
+          CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+          CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: python3 hack/cnb-release/registry_auth.py --lock "$RUNNER_TEMP/lock.json" --clients skopeo --authfile "$REGISTRY_AUTH_FILE" --optional
+      - name: Install checksum-pinned TOS client
+        env:
+          TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+          TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${TOSUTIL_URL:?configure TOSUTIL_URL}"
+          : "${TOSUTIL_SHA256:?configure TOSUTIL_SHA256}"
+          [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+          printf '%s  %s\n' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tosutil"
+      - name: Stream one package to dedicated immutable CNB storage
+        env:
+          TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+          TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+          TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+          TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+          TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+          KIND: ${{ inputs.kind }}
+          ARCHITECTURE: ${{ inputs.architecture }}
+        run: |
+          set -euo pipefail
+          : "${TOS_ACCESS_KEY:?configure dedicated CNB_TOS_ACCESS_KEY in cnb-release}"
+          : "${TOS_SECRET_KEY:?configure dedicated CNB_TOS_SECRET_KEY in cnb-release}"
+          : "${TOS_ENDPOINT:?configure CNB_TOS_ENDPOINT}"
+          : "${TOS_REGION:?configure CNB_TOS_REGION}"
+          : "${TOS_PREFIX:?configure CNB_TOS_PREFIX}"
+          install -m 600 /dev/null "$TOSUTIL_CONFIG"
+          "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" >/dev/null
+          chmod 600 "$TOSUTIL_CONFIG"
+          python3 hack/cnb-release/hosted.py package --manifest "$RUNNER_TEMP/base-manifest.json" --kind "$KIND" --architecture "$ARCHITECTURE" --work-dir "$RUNNER_TEMP/cnb-package" --output "$RUNNER_TEMP/part.json" --tos-prefix "$TOS_PREFIX" --tosutil "$RUNNER_TEMP/tosutil"
+      - name: Pass the small verified package part
+        id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/part.json"
+      - name: Remove temporary credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-package-tos.config" "$RUNNER_TEMP/cnb-registry.json"

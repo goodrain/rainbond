@@ -21,16 +21,14 @@ package gc
 import (
 	"context"
 	"fmt"
-	"github.com/goodrain/rainbond-operator/util/constants"
+	"os"
+	"path"
+
 	eventutil "github.com/goodrain/rainbond/api/eventlog/util"
 	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/db"
 	"github.com/goodrain/rainbond/pkg/component/filepersistence"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
-	utils "github.com/goodrain/rainbond/util"
-	"os"
-	"path"
-	"time"
 
 	"github.com/goodrain/rainbond/worker/discover/model"
 	"github.com/sirupsen/logrus"
@@ -304,24 +302,5 @@ func (g *GarbageCollector) DelComponentPkg(serviceGCReq model.ServiceGCTaskBody)
 	pkgPath := fmt.Sprintf("/grdata/package_build/components/%s", serviceGCReq.ServiceID)
 	if err := os.RemoveAll(pkgPath); err != nil {
 		logrus.Warningf("remove component package: %v", err)
-	}
-}
-
-// DelShellPod deletes shell pod
-func (g *GarbageCollector) DelShellPod() {
-	podList, err := g.clientset.CoreV1().Pods(utils.GetenvDefault("RBD_NAMESPACE", constants.Namespace)).List(context.Background(), metav1.ListOptions{
-		LabelSelector: "app.kubernetes.io/part-of=shell-tool",
-	})
-	if err != nil {
-		logrus.Error("get shell pods error:", err)
-	}
-	for _, pod := range podList.Items {
-		duration := time.Since(pod.CreationTimestamp.Time)
-		if duration.Hours() > 6 {
-			err = g.clientset.CoreV1().Pods(utils.GetenvDefault("RBD_NAMESPACE", constants.Namespace)).Delete(context.Background(), pod.Name, metav1.DeleteOptions{})
-			if err != nil {
-				logrus.Error("delete shell pod error:", err)
-			}
-		}
 	}
 }

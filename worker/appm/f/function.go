@@ -99,7 +99,9 @@ func ApplyOne(ctx context.Context, apply apply.Applicator, clientset kubernetes.
 	} else {
 		// update service
 		for _, service := range app.GetServices(true) {
-			ensureService(service, clientset)
+			if err := ensureService(service, clientset); err != nil {
+				return fmt.Errorf("sync service %s/%s: %w", service.Namespace, service.Name, err)
+			}
 		}
 		// update secret
 		for _, secret := range app.GetSecrets(true) {
@@ -163,7 +165,7 @@ func ensureService(new *corev1.Service, clientSet kubernetes.Interface) error {
 		if k8sErrors.IsNotFound(err) {
 			_, err = clientSet.CoreV1().Services(new.Namespace).Create(context.Background(), new, metav1.CreateOptions{})
 			if err != nil && !k8sErrors.IsAlreadyExists(err) {
-				logrus.Warningf("error creating service %+v: %v", new, err)
+				return err
 			}
 			return nil
 		}
@@ -570,7 +572,8 @@ func UpgradeClaims(clientset kubernetes.Interface, as *v1.AppService, old, new [
 	}
 	for _, claim := range oldMap {
 		if claim != nil {
-			if err := clientset.CoreV1().PersistentVolumeClaims(claim.Namespace).Delete(context.Background(), claim.Name, metav1.DeleteOptions{}); err != nil {
+			// A stale claim may already have been removed by an earlier upgrade or externally.
+			if err := clientset.CoreV1().PersistentVolumeClaims(claim.Namespace).Delete(context.Background(), claim.Name, metav1.DeleteOptions{}); err != nil && !k8sErrors.IsNotFound(err) {
 				if err := handleErr(fmt.Sprintf("error deleting claim: %+v: err: %v", claim, err), err); err != nil {
 					return err
 				}

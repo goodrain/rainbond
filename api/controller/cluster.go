@@ -40,6 +40,7 @@ import (
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	utils "github.com/goodrain/rainbond/util"
+	releaseconstants "github.com/goodrain/rainbond/util/constants"
 	"github.com/jinzhu/gorm"
 	"github.com/sirupsen/logrus"
 	"k8s.io/apimachinery/pkg/types"
@@ -474,7 +475,7 @@ func (c *ClusterController) ListUpgradeStatus(w http.ResponseWriter, r *http.Req
 // ListPlugins -
 func (c *ClusterController) ListPlugins(w http.ResponseWriter, r *http.Request) {
 	official, _ := strconv.ParseBool(r.URL.Query().Get("official"))
-	res, err := handler.GetClusterHandler().ListPlugins(official)
+	res, err := handler.GetClusterHandler().ListPlugins(r.Context(), official)
 	if err != nil {
 		httputil.ReturnBcodeError(r, w, err)
 		return
@@ -566,7 +567,57 @@ func (c *ClusterController) GetLangVersion(w http.ResponseWriter, r *http.Reques
 		httputil.ReturnBcodeError(r, w, fmt.Errorf("update lang version failure: %v", err))
 		return
 	}
-	httputil.ReturnSuccess(r, w, versions)
+	httputil.ReturnSuccess(r, w, languageVersionResponses(versions))
+}
+
+// languageVersionResponse adds runtime inventory only to the response; the
+// embedded database model and its existing JSON field names remain unchanged.
+type languageVersionResponse struct {
+	*dbmodel.EnterpriseLanguageVersion
+	SupportedArchitectures *[]string `json:"supported_architectures,omitempty"`
+}
+
+func languageVersionResponses(versions []*dbmodel.EnterpriseLanguageVersion) []*languageVersionResponse {
+	if versions == nil {
+		return nil
+	}
+	result := make([]*languageVersionResponse, len(versions))
+	for i, version := range versions {
+		if version == nil {
+			continue
+		}
+		entry := &languageVersionResponse{EnterpriseLanguageVersion: version}
+		if strings.EqualFold(strings.TrimSpace(version.BuildStrategy), dbmodel.LongVersionBuildStrategyCNB) {
+			architectures := cnbArchitecturesForLanguage(version.Lang)
+			entry.SupportedArchitectures = &architectures
+		}
+		result[i] = entry
+	}
+	return result
+}
+
+func cnbArchitecturesForLanguage(language string) []string {
+	for _, part := range strings.Split(strings.ToLower(language), ",") {
+		var key string
+		switch strings.TrimSpace(part) {
+		case "nodejs", "node", "node.js", "static":
+			key = "nodejs"
+		case "java", "openjdk", "java-maven", "java-war", "java-jar", "gradle", "java-gradle", "javagradle":
+			key = "java"
+		case "go", "golang":
+			key = "golang"
+		case "python":
+			key = "python"
+		case "dotnet", "netcore", ".net", ".netcore":
+			key = "dotnet"
+		case "php":
+			key = "php"
+		}
+		if key != "" {
+			return releaseconstants.CNBArchitectures(key)
+		}
+	}
+	return []string{}
 }
 
 // UpdateLangVersion -

@@ -1,6 +1,7 @@
 package sourceutil
 
 import (
+	"errors"
 	"io/ioutil"
 	"net/url"
 	"os"
@@ -30,11 +31,17 @@ func IsLocalPackageSource(source string) bool {
 // ReadLocalPackageDir ensures the local package directory is available on disk and returns its entries.
 func ReadLocalPackageDir(sourcePath string) ([]os.FileInfo, error) {
 	fileInfos, err := ioutil.ReadDir(sourcePath)
-	if err == nil {
+	if err == nil && len(fileInfos) > 0 {
 		return fileInfos, nil
+	}
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
 	}
 
 	if storage.Default() == nil || storage.Default().StorageCli == nil {
+		if err == nil {
+			err = errors.New("local package cache is empty and storage is unavailable")
+		}
 		return nil, err
 	}
 	if downloadErr := storage.Default().StorageCli.DownloadDirToDir(sourcePath, sourcePath); downloadErr != nil {
@@ -44,6 +51,9 @@ func ReadLocalPackageDir(sourcePath string) ([]os.FileInfo, error) {
 	fileInfos, err = ioutil.ReadDir(sourcePath)
 	if err != nil {
 		return nil, err
+	}
+	if len(fileInfos) == 0 {
+		return nil, errors.New("local package cache is empty after storage download")
 	}
 	return fileInfos, nil
 }

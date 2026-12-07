@@ -23,11 +23,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
+
+	vmrestore "github.com/goodrain/rainbond/pkg/vmrestore"
 
 	apimodel "github.com/goodrain/rainbond/api/model"
+	"github.com/goodrain/rainbond/api/util/bcode"
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/worker/appm/conversion"
+	appv1 "github.com/goodrain/rainbond/worker/appm/types/v1"
 	"github.com/jinzhu/gorm"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -115,11 +120,24 @@ func (s *ServiceAction) ReviseAttributeAffinityByArch(attributeValue string, arc
 
 // GetK8sAttribute -
 func (s *ServiceAction) GetK8sAttribute(componentID, name string) (*dbmodel.ComponentK8sAttributes, error) {
-	return s.getDBManager().ComponentK8sAttributeDao().GetByComponentIDAndName(componentID, name)
+	if err := vmrestore.CheckPublicAttribute(name); err != nil {
+		return nil, err
+	}
+	attr, err := s.getDBManager().ComponentK8sAttributeDao().GetByComponentIDAndName(componentID, name)
+	if err != nil || attr == nil {
+		return attr, err
+	}
+	if err := vmrestore.CheckPublicAttribute(attr.Name); err != nil {
+		return nil, err
+	}
+	return attr, nil
 }
 
 // CreateK8sAttribute -
 func (s *ServiceAction) CreateK8sAttribute(tenantID, componentID string, k8sAttr *apimodel.ComponentK8sAttribute) error {
+	if err := normalizeVMLoginCredentialAttribute(k8sAttr); err != nil {
+		return err
+	}
 	if err := s.getDBManager().ComponentK8sAttributeDao().AddModel(k8sAttr.DbModel(tenantID, componentID)); err != nil {
 		return err
 	}
@@ -128,8 +146,17 @@ func (s *ServiceAction) CreateK8sAttribute(tenantID, componentID string, k8sAttr
 
 // UpdateK8sAttribute -
 func (s *ServiceAction) UpdateK8sAttribute(componentID string, k8sAttributes *apimodel.ComponentK8sAttribute) error {
+	if err := normalizeVMLoginCredentialAttribute(k8sAttributes); err != nil {
+		return err
+	}
 	attr, err := s.getDBManager().ComponentK8sAttributeDao().GetByComponentIDAndName(componentID, k8sAttributes.Name)
 	if err != nil {
+		return err
+	}
+	if attr == nil {
+		return gorm.ErrRecordNotFound
+	}
+	if err := vmrestore.CheckPublicAttribute(attr.Name); err != nil {
 		return err
 	}
 	if k8sAttributes.SaveType != "" {
@@ -142,12 +169,66 @@ func (s *ServiceAction) UpdateK8sAttribute(componentID string, k8sAttributes *ap
 	return s.syncVMRuntimeDevicesForAttribute(componentID, k8sAttributes.Name)
 }
 
-// DeleteK8sAttribute -
-func (s *ServiceAction) DeleteK8sAttribute(componentID, name string) error {
-	if err := s.getDBManager().ComponentK8sAttributeDao().DeleteByComponentIDAndName(componentID, name); err != nil {
+// ValidateVMLoginCredentialAttributes validates managed login inputs before request side effects.
+func ValidateVMLoginCredentialAttributes(attributes []apimodel.ComponentK8sAttribute) error {
+	return normalizeVMLoginCredentialAttributes(attributes)
+}
+
+func normalizeVMLoginCredentialAttributes(attributes []apimodel.ComponentK8sAttribute) error {
+	for i := range attributes {
+		if err := normalizeVMLoginCredentialAttribute(&attributes[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func normalizeVMLoginCredentialAttribute(attribute *apimodel.ComponentK8sAttribute) error {
+	if attribute == nil {
+		return nil
+	}
+	if err := vmrestore.CheckPublicAttribute(attribute.Name); err != nil {
 		return err
 	}
-	return s.syncVMRuntimeDevicesForAttribute(componentID, name)
+	switch attribute.Name {
+	case "vm_ssh_username":
+		username := strings.TrimSpace(attribute.AttributeValue)
+		if strings.HasPrefix(username, `"`) {
+			var decoded string
+			if json.Unmarshal([]byte(username), &decoded) == nil {
+				username = strings.TrimSpace(decoded)
+			}
+		}
+		if username == "root" {
+			return bcode.NewBadRequest(conversion.VMLoginNonRootMessage)
+		}
+	case "login_password", "vm_login_password":
+		return bcode.NewBadRequest("plain VM login password attributes are forbidden")
+	case conversion.VMLoginPasswordHashAttribute:
+		hash, err := conversion.NormalizeVMLoginPasswordHash(attribute.AttributeValue)
+		if err != nil {
+			return bcode.NewBadRequest("invalid VM login password hash attribute")
+		}
+		attribute.AttributeValue = hash
+		attribute.SaveType = "string"
+	}
+	return nil
+}
+
+// DeleteK8sAttribute -
+func (s *ServiceAction) DeleteK8sAttribute(componentID, name string) error {
+	attr, err := s.GetK8sAttribute(componentID, name)
+	if err != nil {
+		return err
+	}
+	if attr == nil {
+		// An earlier deletion may have committed before runtime synchronization failed.
+		return s.syncVMRuntimeDevicesForAttribute(componentID, name)
+	}
+	if err := vmrestore.DeletePublicAttribute(s.getDBManager().DB(), componentID, attr.ID); err != nil {
+		return err
+	}
+	return s.syncVMRuntimeDevicesForAttribute(componentID, attr.Name)
 }
 
 var vmRuntimeDeviceAttributeNames = []string{
@@ -246,7 +327,7 @@ func (s *ServiceAction) syncVMRuntimeDeviceConfig(vm *kubevirtv1.VirtualMachine,
 	if !changed {
 		return nil
 	}
-	_, err := s.kubevirtClient.VirtualMachine(updatedVM.Namespace).Update(context.Background(), updatedVM, metav1.UpdateOptions{})
+	_, err := vmrestore.UpdateObservedRuntimeVM(context.Background(), s.kubevirtClient.DynamicClient(), vm, updatedVM)
 	return err
 }
 
@@ -287,14 +368,14 @@ func (s *ServiceAction) syncVirtualMachineSpecForService(serviceID string) error
 	if shouldDeferVirtualMachineSpecSync(extensionSet) {
 		return nil
 	}
-	desiredVM, err := s.buildDesiredVirtualMachine(serviceID)
-	if err != nil || desiredVM == nil {
+	rendered, err := conversion.RenderVMForRuntimeSync(s.getDBManager(), serviceID, existingVM)
+	if err != nil || rendered == nil {
 		return err
 	}
-	if err := s.syncVirtualMachineConfigMaps(serviceID); err != nil {
+	if err := s.syncRenderedVirtualMachineConfigMaps(rendered); err != nil {
 		return err
 	}
-	return s.syncVirtualMachineSpec(existingVM, desiredVM)
+	return s.syncVirtualMachineSpec(existingVM, rendered.GetVirtualMachine())
 }
 
 func (s *ServiceAction) loadVMRuntimeSpecExtensionSet(componentID string) (map[string]string, error) {
@@ -319,33 +400,28 @@ func shouldDeferVirtualMachineSpecSync(extensionSet map[string]string) bool {
 	return false
 }
 
-func (s *ServiceAction) buildDesiredVirtualMachine(serviceID string) (*kubevirtv1.VirtualMachine, error) {
-	appService, err := conversion.InitAppService(false, s.getDBManager(), serviceID, nil)
-	if err != nil {
-		return nil, err
-	}
-	return appService.GetVirtualMachine(), nil
-}
-
-func (s *ServiceAction) syncVirtualMachineConfigMaps(serviceID string) error {
-	if s == nil || s.kubeClient == nil {
+func (s *ServiceAction) syncRenderedVirtualMachineConfigMaps(appService *appv1.AppService) error {
+	if s == nil || s.kubeClient == nil || appService == nil {
 		return nil
-	}
-	appService, err := conversion.InitAppService(false, s.getDBManager(), serviceID, nil)
-	if err != nil {
-		return err
 	}
 	vm := appService.GetVirtualMachine()
-	if vm == nil {
+	if vm == nil || vm.Spec.Template == nil {
 		return nil
+	}
+	referenced := map[string]bool{}
+	for _, volume := range vm.Spec.Template.Spec.Volumes {
+		if volume.ConfigMap != nil {
+			referenced[volume.ConfigMap.Name] = true
+		}
 	}
 	namespace := vm.Namespace
 	for _, cm := range appService.GetConfigMaps() {
-		if cm == nil {
+		if cm == nil || !referenced[cm.Name] {
 			continue
 		}
 		existing, err := s.kubeClient.CoreV1().ConfigMaps(namespace).Get(context.Background(), cm.Name, metav1.GetOptions{})
 		if err == nil && existing != nil {
+			vmrestore.PreserveStartupMediaMetadata(existing, cm)
 			cm.ResourceVersion = existing.ResourceVersion
 			cm.UID = existing.UID
 			if _, err = s.kubeClient.CoreV1().ConfigMaps(namespace).Update(context.Background(), cm, metav1.UpdateOptions{}); err != nil {
@@ -364,30 +440,93 @@ func (s *ServiceAction) syncVirtualMachineSpec(existingVM, desiredVM *kubevirtv1
 	if existingVM == nil || desiredVM == nil {
 		return nil
 	}
+	preservedVM, err := s.pinRunningVMNetworkIdentity(existingVM)
+	if err != nil {
+		return err
+	}
+	existingVM = preservedVM
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		currentVM, err := s.kubevirtClient.VirtualMachine(existingVM.Namespace).Get(context.Background(), existingVM.Name, metav1.GetOptions{})
 		if err != nil {
 			return err
 		}
+		if currentVM.UID != existingVM.UID {
+			return fmt.Errorf("VM identity changed before synchronizing its specification")
+		}
+		if !sameObservedVMStorage(existingVM, currentVM) {
+			return vmrestore.ErrConflict
+		}
 		updatedVM, changed := applyVirtualMachineSpec(currentVM, desiredVM)
 		if !changed {
 			return nil
 		}
-		_, err = s.kubevirtClient.VirtualMachine(updatedVM.Namespace).Update(context.Background(), updatedVM, metav1.UpdateOptions{})
+		_, err = vmrestore.UpdateObservedRuntimeVM(context.Background(), s.kubevirtClient.DynamicClient(), currentVM, updatedVM)
 		return err
 	})
+}
+
+func sameObservedVMStorage(observed, current *kubevirtv1.VirtualMachine) bool {
+	if observed == nil || current == nil || !reflect.DeepEqual(observed.Spec.DataVolumeTemplates, current.Spec.DataVolumeTemplates) {
+		return false
+	}
+	if observed.Spec.Template == nil || current.Spec.Template == nil {
+		return observed.Spec.Template == nil && current.Spec.Template == nil
+	}
+	persistent := func(vm *kubevirtv1.VirtualMachine) map[string]kubevirtv1.Volume {
+		result := map[string]kubevirtv1.Volume{}
+		for _, volume := range vm.Spec.Template.Spec.Volumes {
+			if volume.DataVolume != nil || volume.PersistentVolumeClaim != nil {
+				result[volume.Name] = volume
+			}
+		}
+		return result
+	}
+	return reflect.DeepEqual(persistent(observed), persistent(current)) && reflect.DeepEqual(observed.Spec.DataVolumeTemplates, current.Spec.DataVolumeTemplates)
 }
 
 func applyVirtualMachineSpec(existingVM, desiredVM *kubevirtv1.VirtualMachine) (*kubevirtv1.VirtualMachine, bool) {
 	if existingVM == nil || desiredVM == nil {
 		return existingVM, false
 	}
-	if reflect.DeepEqual(existingVM.Spec, desiredVM.Spec) {
+	updatedVM := existingVM.DeepCopy()
+	desiredSpec := desiredVM.Spec.DeepCopy()
+	desiredSpec.RunStrategy = updatedVM.Spec.RunStrategy
+	desiredSpec.Running = updatedVM.Spec.Running
+	if existingVM.Spec.Template != nil && desiredSpec.Template != nil {
+		// Resource rendering has no explicit network-edit intent. Preserve the
+		// complete stored binding, including MACs pinned before upgrading older VMs.
+		currentSpec := &updatedVM.Spec.Template.Spec
+		interfaces := currentSpec.Domain.Devices.Interfaces
+		for i := range interfaces {
+			if interfaces[i].MacAddress != "" {
+				continue
+			}
+			for _, next := range desiredSpec.Template.Spec.Domain.Devices.Interfaces {
+				if interfaces[i].Name == next.Name {
+					interfaces[i].MacAddress = next.MacAddress
+					break
+				}
+			}
+		}
+		if len(interfaces) > 0 {
+			desiredSpec.Template.Spec.Domain.Devices.Interfaces = interfaces
+		}
+		if len(currentSpec.Networks) > 0 {
+			desiredSpec.Template.Spec.Networks = currentSpec.Networks
+		}
+		currentFirmware := existingVM.Spec.Template.Spec.Domain.Firmware
+		newFirmware := desiredSpec.Template.Spec.Domain.Firmware
+		if currentFirmware != nil {
+			if newFirmware == nil {
+				desiredSpec.Template.Spec.Domain.Firmware = currentFirmware.DeepCopy()
+			} else if currentFirmware.UUID != "" && newFirmware.UUID == "" {
+				newFirmware.UUID = currentFirmware.UUID
+			}
+		}
+	}
+	if reflect.DeepEqual(existingVM.Spec, *desiredSpec) {
 		return existingVM, false
 	}
-	updatedVM := existingVM.DeepCopy()
-	updatedVM.Spec = desiredVM.Spec
-	updatedVM.Spec.RunStrategy = existingVM.Spec.RunStrategy
-	updatedVM.Spec.Running = existingVM.Spec.Running
+	updatedVM.Spec = *desiredSpec
 	return updatedVM, true
 }

@@ -251,15 +251,22 @@ func readNodeRuntimeInfoForCNB(buildPath string) (map[string]string, error) {
 	if err != nil {
 		return runtimeInfo, nil
 	}
-	if json.Get("engines") != nil {
-		if v := json.Get("engines").Get("node"); v != nil {
-			nodeVersion, _ := v.String()
+	if engines, present := json.CheckGet("engines"); present {
+		if v, declared := engines.CheckGet("node"); declared {
+			nodeVersion, valueErr := v.String()
+			if valueErr != nil {
+				return nil, ErrRuntimeNotSupport
+			}
 			nodeVersion = strings.TrimSpace(nodeVersion)
 			if nodeVersion != "" {
 				if !strings.ContainsAny(nodeVersion, "0123456789") {
 					return nil, ErrRuntimeNotSupport
 				}
-				runtimeInfo["RUNTIMES"] = MatchCNBVersion("nodejs", nodeVersion)
+				resolved := MatchCNBVersion("nodejs", nodeVersion)
+				if resolved == "" {
+					return nil, ErrRuntimeNotSupport
+				}
+				runtimeInfo["RUNTIMES"] = resolved
 				runtimeInfo["NODE_VERSION_ORIGINAL"] = nodeVersion
 				runtimeInfo["NODE_VERSION_SOURCE"] = "engines.node"
 			}
@@ -329,11 +336,12 @@ func normalizeDotnetRuntimeVersion(version string) (string, error) {
 
 func normalizePHPRuntimeVersion(version string) (string, error) {
 	version = strings.TrimSpace(version)
-	for _, prefix := range []string{">=", "<=", ">", "<", "^", "~", "="} {
-		if strings.HasPrefix(version, prefix) {
-			version = strings.TrimSpace(strings.TrimPrefix(version, prefix))
-			break
+	if strings.ContainsAny(version, "<>=^~|, *xX") {
+		resolved := MatchCNBVersion("php", version)
+		if resolved == "" {
+			return "", ErrRuntimeNotSupport
 		}
+		return resolved, nil
 	}
 	parts := strings.Split(version, ".")
 	if len(parts) < 2 {

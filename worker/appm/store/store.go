@@ -367,6 +367,7 @@ func (a *appRuntimeStore) Lister() *Lister {
 func (a *appRuntimeStore) Start() error {
 	stopch := make(chan struct{})
 	a.informers.Start(stopch)
+	a.startVMAdmissionObserver(stopch)
 	a.stopch = stopch
 	go a.clean()
 	for !a.Ready() {
@@ -784,7 +785,7 @@ func (a *appRuntimeStore) OnAdd(obj interface{}, _ bool) {
 				if err := a.reconcileStatefulVolumeClaim(a.ctx, claim); err != nil {
 					logrus.Warnf("reconcile StatefulSet volume capacity for %s/%s: %v", claim.Namespace, claim.Name, err)
 				}
-				appservice.SetClaim(claim)
+				trackPersistentVolumeClaim(appservice, claim)
 				return
 			}
 		}
@@ -1158,7 +1159,7 @@ func (a *appRuntimeStore) OnDeletes(objs ...interface{}) {
 			if serviceID != "" && createrID != "" {
 				appservice, _ := a.getAppService(serviceID, version, createrID, false)
 				if appservice != nil {
-					appservice.DeleteClaim(claim)
+					untrackPersistentVolumeClaim(appservice, claim)
 					if appservice.IsClosed() {
 						a.DeleteAppService(appservice)
 					}
@@ -1178,6 +1179,26 @@ func (a *appRuntimeStore) OnDeletes(objs ...interface{}) {
 				}
 			}
 		}
+	}
+}
+
+func trackPersistentVolumeClaim(appservice *v1.AppService, claim *corev1.PersistentVolumeClaim) {
+	if appservice == nil || claim == nil {
+		return
+	}
+	appservice.SetClaim(claim)
+	if _, manuallyManaged := claim.Labels["stateless"]; manuallyManaged {
+		appservice.SetClaimManually(claim)
+	}
+}
+
+func untrackPersistentVolumeClaim(appservice *v1.AppService, claim *corev1.PersistentVolumeClaim) {
+	if appservice == nil || claim == nil {
+		return
+	}
+	appservice.DeleteClaim(claim)
+	if _, manuallyManaged := claim.Labels["stateless"]; manuallyManaged {
+		appservice.DeleteClaimManually(claim)
 	}
 }
 

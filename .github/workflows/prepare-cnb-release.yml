@@ -1,0 +1,467 @@
+name: prepare-cnb-release
+
+# Prepare a reviewed immutable CNB snapshot before prerelease E2E. This workflow
+# neither publishes a platform release nor bypasses either release approval.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Platform version (vX.Y.Z-release)
+        required: true
+        type: string
+      refresh:
+        description: Explicitly resolve a new dependency lock instead of reusing a candidate
+        type: boolean
+        default: false
+      lock_run_id:
+        description: Reuse the dependency lock logged by a prior run of this workflow
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cnb-prepare-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  lock:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      lock: ${{ steps.payload.outputs.payload }}
+      go: ${{ steps.resolve.outputs.go }}
+      branch: ${{ steps.resolve.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+      - name: Install bootstrap registry inspector
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Resolve or restore the immutable lock
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          REFRESH: ${{ inputs.refresh }}
+          LOCK_RUN_ID: ${{ inputs.lock_run_id }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REGISTRY: ${{ vars.CNB_REGISTRY || 'docker.io/rainbond' }}
+          PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE || 'https://buildpack.rainbond.com/cnb' }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/release.py check-tag "$VERSION"
+          branch="codex/cnb-release-${VERSION}"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          if [ -n "$LOCK_RUN_ID" ]; then
+            [ "$REFRESH" != true ] || { echo '::error::refresh cannot be combined with lock_run_id'; exit 1; }
+            [[ "$LOCK_RUN_ID" =~ ^[0-9]+$ ]] || { echo '::error::lock_run_id must be numeric'; exit 1; }
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${LOCK_RUN_ID}" > "$RUNNER_TEMP/lock-run.json"
+            python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          run = json.loads((Path(os.environ['RUNNER_TEMP']) / 'lock-run.json').read_text())
+          if (run.get('path') != '.github/workflows/prepare-cnb-release.yml'
+              or run.get('head_branch') != os.environ['DEFAULT_BRANCH']
+              or run.get('repository', {}).get('full_name') != os.environ['GITHUB_REPOSITORY']
+              or run.get('event') != 'workflow_dispatch' or run.get('status') != 'completed'):
+              raise SystemExit('lock_run_id must identify a completed default-branch run of this workflow')
+          PY
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${LOCK_RUN_ID}/logs" > "$RUNNER_TEMP/lock-logs.zip"
+            python3 - <<'PY'
+          import os, re, sys, zipfile
+          from pathlib import Path
+          sys.path.insert(0, 'hack/cnb-release')
+          import payload
+          matches = set()
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP']) / 'lock-logs.zip') as logs:
+              for name in logs.namelist():
+                  if not name.endswith('.txt'):
+                      continue
+                  text = logs.read(name).decode('utf-8', errors='replace')
+                  matches.update(re.findall(r'CNB-LOCK-PAYLOAD: ([A-Za-z0-9+/=]+)', text))
+          if len(matches) != 1:
+              raise SystemExit('the selected run must contain one unique CNB lock payload')
+          Path('hack/cnb-release/lock.json').write_bytes(payload.decode(matches.pop()))
+          PY
+          elif [ "$REFRESH" != true ] && gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${branch}" > "$RUNNER_TEMP/ref.json" 2> "$RUNNER_TEMP/ref.err"; then
+            gh api "repos/${GITHUB_REPOSITORY}/contents/hack/cnb-release/lock.json?ref=${branch}" --jq .content | base64 -d > hack/cnb-release/lock.json
+          else
+            if [ "$REFRESH" != true ] && [ -s "$RUNNER_TEMP/ref.err" ] && ! grep -q 'HTTP 404' "$RUNNER_TEMP/ref.err"; then
+              echo '::error::could not inspect the candidate branch'
+              exit 1
+            fi
+            python3 hack/cnb-release/release.py resolve --release "$VERSION" --registry "$REGISTRY" --public-base "$PUBLIC_BASE" --output hack/cnb-release/lock.json
+          fi
+          python3 - <<'PY'
+          import json, os, re
+          lock = json.load(open('hack/cnb-release/lock.json'))
+          if lock['release'] != os.environ['VERSION'] or not re.fullmatch(r'\d+\.\d+\.\d+', lock['go_version']):
+              raise SystemExit('dependency lock does not match the requested version or stable Go toolchain')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('go=' + lock['go_version'] + '\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
+              output.write('Dependency snapshot: `' + lock['snapshot'] + '`\n')
+          PY
+      - name: Pass the small lock to downstream jobs and retry logs
+        id: payload
+        run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json --log-lock
+
+  buildkit-amd64:
+    needs: lock
+    uses: ./.github/workflows/cnb-buildkit-image.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      architecture: amd64
+      runner: ubuntu-24.04
+    secrets: inherit
+
+  buildkit-arm64:
+    needs: lock
+    uses: ./.github/workflows/cnb-buildkit-image.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      architecture: arm64
+      runner: ubuntu-24.04-arm
+    secrets: inherit
+
+  noble-amd64:
+    needs: lock
+    uses: ./.github/workflows/cnb-noble-buildpacks.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      architecture: amd64
+      runner: ubuntu-24.04
+    secrets: inherit
+
+  noble-arm64:
+    needs: lock
+    uses: ./.github/workflows/cnb-noble-buildpacks.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      architecture: arm64
+      runner: ubuntu-24.04-arm
+    secrets: inherit
+
+  images:
+    needs: [lock, buildkit-amd64, buildkit-arm64, noble-amd64, noble-arm64]
+    environment: release-v6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    outputs:
+      manifest: ${{ steps.payload.outputs.payload }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free unused hosted-runner SDKs
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ needs.lock.outputs.go }}
+      - name: Restore lock and initialize temporary paths
+        env:
+          CNB_PAYLOAD: ${{ needs.lock.outputs.lock }}
+        run: |
+          set -euo pipefail
+          python3 hack/cnb-release/payload.py restore --file hack/cnb-release/lock.json
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-docker" >> "$GITHUB_ENV"
+          echo "REGISTRY_AUTH_FILE=$RUNNER_TEMP/cnb-registry.json" >> "$GITHUB_ENV"
+          echo "CNB_WORK_DIR=$RUNNER_TEMP/cnb-images" >> "$GITHUB_ENV"
+      - name: Test preparation logic and install locked tools
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s hack/cnb-release -p '*_test.py'
+          python3 hack/cnb-release/release.py install-tools --lock hack/cnb-release/lock.json
+          sudo apt-get update -qq
+          sudo apt-get install -y skopeo
+      - name: Restore the two exact native BuildKit results
+        env:
+          AMD64: ${{ needs.buildkit-amd64.outputs.payload }}
+          ARM64: ${{ needs.buildkit-arm64.outputs.payload }}
+        run: |
+          CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/amd64.json"
+          CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/arm64.json"
+      - name: Rebuild and strictly scan the audited PHP source candidate without registry credentials
+        run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
+      - name: Restore the two exact native Noble source repair results
+        env:
+          AMD64: ${{ needs.noble-amd64.outputs.payload }}
+          ARM64: ${{ needs.noble-arm64.outputs.payload }}
+        run: |
+          CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/noble-results/amd64.json"
+          CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/noble-results/arm64.json"
+      - name: Authenticate the candidate registry
+        env:
+          CNB_REGISTRY_USERNAME: ${{ secrets.CNB_REGISTRY_USERNAME }}
+          CNB_REGISTRY_PASSWORD: ${{ secrets.CNB_REGISTRY_PASSWORD }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: python3 hack/cnb-release/registry_auth.py --lock hack/cnb-release/lock.json --clients docker skopeo --authfile "$REGISTRY_AUTH_FILE"
+      - name: Build immutable images and inventory only
+        env:
+          BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          php_target=$(python3 - <<'PY'
+          import json, os
+          lock = json.load(open('hack/cnb-release/lock.json'))
+          tag = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.' + os.environ['BUILD_ID']
+          print(lock['registry'] + '/builder-jammy-full:' + tag)
+          PY
+          )
+          python3 hack/cnb-release/php_candidate.py publish --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --target "$php_target" --output "$RUNNER_TEMP/php-builder-result.json"
+          python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --buildkit-results-dir "$RUNNER_TEMP/buildkit-results" --noble-results-dir "$RUNNER_TEMP/noble-results" --php-builder-result "$RUNNER_TEMP/php-builder-result.json" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
+      - name: Pass the small image inventory
+        id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/base-manifest.json"
+      - name: Remove temporary registry credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-docker/config.json" "$RUNNER_TEMP/cnb-registry.json"
+
+  dependencies-amd64:
+    needs: [lock, images]
+    uses: ./.github/workflows/cnb-package.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      manifest: ${{ needs.images.outputs.manifest }}
+      architecture: amd64
+      kind: dependencies
+    secrets: inherit
+
+  dependencies-arm64:
+    needs: [lock, images]
+    uses: ./.github/workflows/cnb-package.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      manifest: ${{ needs.images.outputs.manifest }}
+      architecture: arm64
+      kind: dependencies
+    secrets: inherit
+
+  image-package:
+    needs: [lock, images]
+    uses: ./.github/workflows/cnb-package.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      manifest: ${{ needs.images.outputs.manifest }}
+      architecture: all
+      kind: images
+    secrets: inherit
+
+  assemble:
+    needs: [images, dependencies-amd64, dependencies-arm64, image-package]
+    runs-on: ubuntu-24.04
+    outputs:
+      manifest: ${{ steps.payload.outputs.payload }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore base image inventory
+        env:
+          CNB_PAYLOAD: ${{ needs.images.outputs.manifest }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/base-manifest.json"
+      - name: Restore amd64 dependency result
+        env:
+          CNB_PAYLOAD: ${{ needs.dependencies-amd64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/deps-amd64.json"
+      - name: Restore arm64 dependency result
+        env:
+          CNB_PAYLOAD: ${{ needs.dependencies-arm64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/deps-arm64.json"
+      - name: Restore complete OCI archive result
+        env:
+          CNB_PAYLOAD: ${{ needs.image-package.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/parts/images-all.json"
+      - name: Assemble only matching complete package parts
+        run: python3 hack/cnb-release/hosted.py assemble --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
+      - id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+
+  smoke-amd64:
+    needs: [lock, assemble]
+    uses: ./.github/workflows/cnb-smoke.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      manifest: ${{ needs.assemble.outputs.manifest }}
+      architecture: amd64
+      runner: ubuntu-24.04
+    secrets: inherit
+
+  smoke-arm64:
+    needs: [lock, assemble]
+    uses: ./.github/workflows/cnb-smoke.yml
+    with:
+      lock: ${{ needs.lock.outputs.lock }}
+      manifest: ${{ needs.assemble.outputs.manifest }}
+      architecture: arm64
+      runner: ubuntu-24.04-arm
+    secrets: inherit
+
+  finalize:
+    needs: [lock, assemble, smoke-amd64, smoke-arm64]
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      CONSOLE_REPO: ${{ vars.RELEASE_CONSOLE_REPO || 'goodrain/rainbond-console' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: rainbond
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CONSOLE_REPO }}
+          ref: main
+          path: console
+          token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ needs.lock.outputs.go }}
+      - name: Install native Go build dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev
+      - name: Restore lock and assembled manifest
+        working-directory: rainbond
+        env:
+          LOCK: ${{ needs.lock.outputs.lock }}
+          MANIFEST: ${{ needs.assemble.outputs.manifest }}
+        run: |
+          CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file hack/cnb-release/lock.json
+          CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/manifest.json"
+      - name: Restore amd64 smoke result
+        working-directory: rainbond
+        env:
+          CNB_PAYLOAD: ${{ needs.smoke-amd64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/smokes/amd64.json"
+      - name: Restore arm64 smoke result
+        working-directory: rainbond
+        env:
+          CNB_PAYLOAD: ${{ needs.smoke-arm64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/smokes/arm64.json"
+      - name: Merge strictly verified smoke results and generate source changes
+        working-directory: rainbond
+        run: |
+          set -euo pipefail
+          if [ -f hack/cnb-release/cnb-release.json ]; then cp hack/cnb-release/cnb-release.json "$RUNNER_TEMP/previous-cnb-release.json"; fi
+          python3 hack/cnb-release/hosted.py merge-smoke --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
+          python3 hack/cnb-release/release.py finalize --manifest hack/cnb-release/cnb-release.json --repo . --console ../console
+          python3 hack/cnb-release/release.py summary --manifest hack/cnb-release/cnb-release.json --previous "$RUNNER_TEMP/previous-cnb-release.json" --output "$RUNNER_TEMP/cnb-summary.md"
+      - name: Verify generated platform sources
+        working-directory: rainbond
+        run: |
+          set -euo pipefail
+          go test ./builder/parser/code ./builder/build/cnb ./db/mysql ./util/constants
+          go build ./...
+          go vet ./...
+      - name: Install checksum-pinned TOS client
+        env:
+          TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+          TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${TOSUTIL_URL:?configure TOSUTIL_URL}"
+          : "${TOSUTIL_SHA256:?configure TOSUTIL_SHA256}"
+          [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+          printf '%s  %s\n' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tosutil"
+      - name: Publish only immutable readiness metadata and checksum
+        working-directory: rainbond
+        env:
+          TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+          TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+          TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+          TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+          TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+        run: |
+          set -euo pipefail
+          : "${TOS_ACCESS_KEY:?configure dedicated CNB_TOS_ACCESS_KEY in cnb-release}"
+          : "${TOS_SECRET_KEY:?configure dedicated CNB_TOS_SECRET_KEY in cnb-release}"
+          : "${TOS_ENDPOINT:?configure CNB_TOS_ENDPOINT}"
+          : "${TOS_REGION:?configure CNB_TOS_REGION}"
+          : "${TOS_PREFIX:?configure CNB_TOS_PREFIX}"
+          export TOSUTIL_CONFIG="$RUNNER_TEMP/cnb-final-tos.config"
+          install -m 600 /dev/null "$TOSUTIL_CONFIG"
+          "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" >/dev/null
+          chmod 600 "$TOSUTIL_CONFIG"
+          python3 - <<'PY'
+          import os, re, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/cnb-release')
+          import release
+          manifest = Path('hack/cnb-release/cnb-release.json')
+          import json
+          snapshot = json.loads(manifest.read_text())['snapshot']
+          prefix = os.environ['TOS_PREFIX'].rstrip('/') + '/releases/' + snapshot + '/manifests/' + release.sha256(manifest)
+          if not re.fullmatch(r'tos://[a-z0-9-]+/[A-Za-z0-9/_-]+', prefix):
+              raise SystemExit('invalid immutable TOS metadata prefix')
+          for path in (manifest, Path(str(manifest) + '.sha256')):
+              release.upload_verified(path, prefix + '/' + path.name, os.environ['RUNNER_TEMP'] + '/tosutil')
+          PY
+      - name: Open Console source update PR
+        id: console-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: console
+          token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          branch: ${{ needs.lock.outputs.branch }}
+          commit-message: 'chore: synchronize CNB release image defaults'
+          title: 'chore: synchronize CNB defaults for ${{ inputs.version }}'
+          body: 'Uses the same immutable snapshot as the platform preparation PR. Merge both source updates before full prerelease E2E.'
+          add-paths: console/utils/cnb_build.py
+      - name: Open platform preparation PR
+        id: platform-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: rainbond
+          branch: ${{ needs.lock.outputs.branch }}
+          commit-message: 'chore: prepare locked CNB release dependencies'
+          title: 'chore: prepare CNB dependencies for ${{ inputs.version }}'
+          body-path: ${{ runner.temp }}/cnb-summary.md
+          add-paths: |
+            hack/cnb-release/lock.json
+            hack/cnb-release/cnb-release.json
+            hack/cnb-release/cnb-release.json.sha256
+            util/constants/cnb_release_generated.go
+      - name: Run required checks for the generated platform PR
+        if: steps.platform-pr.outputs.pull-request-operation == 'created' || steps.platform-pr.outputs.pull-request-operation == 'updated'
+        working-directory: rainbond
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.lock.outputs.branch }}
+        run: gh workflow run pr-ci-build.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+      - name: Describe release handoff
+        env:
+          PLATFORM_PR: ${{ steps.platform-pr.outputs.pull-request-url }}
+          CONSOLE_PR: ${{ steps.console-pr.outputs.pull-request-url }}
+        run: |
+          printf 'Platform: %s\n\nConsole: %s\n\nMerge both, run full prerelease E2E, then use the existing two release approvals.\n' "$PLATFORM_PR" "$CONSOLE_PR" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove temporary TOS credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-final-tos.config"

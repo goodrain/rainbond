@@ -22,6 +22,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"reflect"
+	"strings"
+	"time"
+
 	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/config/configs/rbdcomponent"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
@@ -32,9 +36,6 @@ import (
 	yamlt "k8s.io/apimachinery/pkg/util/yaml"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/restmapper"
-	"reflect"
-	"strings"
-	"time"
 
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
@@ -98,6 +99,9 @@ func (m *Manager) AnalystToExec(task *model.Task) error {
 	}
 	if !m.store.Ready() {
 		return ErrCallback
+	}
+	if err := m.checkRecoveryTask(task); err != nil {
+		return err
 	}
 	switch task.Type {
 	case "start":
@@ -488,7 +492,6 @@ func (m *Manager) ExecServiceGCTask(task *model.Task) error {
 	m.garbageCollector.DelVolumeData(serviceGCReq)
 	m.garbageCollector.DelKubernetesObjects(serviceGCReq)
 	m.garbageCollector.DelComponentPkg(serviceGCReq)
-	m.garbageCollector.DelShellPod()
 	return nil
 }
 
@@ -687,6 +690,13 @@ func (m *Manager) DeleteK8sResource(task *model.Task) error {
 		}
 		//转化成对象
 		unstructuredObj := unstructured.Unstructured{Object: unstructuredMap}
+		recoveryNamespace := unstructuredObj.GetNamespace()
+		if unstructuredObj.GetKind() == "Namespace" {
+			recoveryNamespace = unstructuredObj.GetName()
+		}
+		if err := m.checkRecoveryResource(recoveryNamespace); err != nil {
+			return err
+		}
 		mapping, err := m.k8sComponent.Mapper.RESTMapping(gvk.GroupKind(), gvk.Version)
 		if err != nil {
 			if !meta.IsNoMatchError(err) {

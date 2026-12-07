@@ -439,6 +439,7 @@ type CodeCheckResultDao interface {
 // EventDao EventDao
 type EventDao interface {
 	Dao
+	FinalizeVMPredispatchFailure(version model.VersionInfo, message string, endedAt time.Time) error
 	CreateEventsInBatch(events []*model.ServiceEvent) error
 	GetEventByEventID(eventID string) (*model.ServiceEvent, error)
 	GetEventByEventIDs(eventIDs []string) ([]*model.ServiceEvent, error)

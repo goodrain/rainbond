@@ -3,9 +3,11 @@ package kubeidentity
 import (
 	"context"
 	"encoding/json"
+	"path"
 	"strings"
 	"testing"
 
+	"github.com/goodrain/rainbond/util/constants"
 	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -25,7 +27,12 @@ func TestPlatformDefaultsRemainReferencedWithoutActiveBuilds(t *testing.T) {
 		t.Fatal("default configuration incomplete")
 	}
 	joined := "\n" + strings.Join(result.Images, "\n") + "\n"
-	for _, image := range []string{"goodrain.me/runner:latest-amd64", "goodrain.me/builder:latest-arm64", "goodrain.me/ubuntu-noble-builder:0.0.98", "goodrain.me/run-jammy-full:0.1.141"} {
+	required := []string{"goodrain.me/runner:latest-amd64", "goodrain.me/builder:latest-arm64",
+		constants.CNBBuilderImage, constants.CNBRunImage, constants.PHPCNBBuilderImage, constants.PHPCNBRunImage, constants.CNBBuildKitImage}
+	for _, name := range []string{constants.CNBBuilderImageName, constants.CNBRunImageName, constants.PHPCNBBuilderImageName, constants.PHPCNBRunImageName, constants.CNBBuildKitImageName} {
+		required = append(required, path.Join(constants.DefImageRepository, name))
+	}
+	for _, image := range required {
 		if !strings.Contains(joined, "\n"+image+"\n") {
 			t.Fatal("required build image missing", image)
 		}
@@ -33,6 +40,28 @@ func TestPlatformDefaultsRemainReferencedWithoutActiveBuilds(t *testing.T) {
 	worker := platformHelperEnvironmentReferences("rbd-worker", nil, nil)
 	if !worker.Complete || len(worker.Images) != 2 {
 		t.Fatal("mesh/probe defaults missing", worker)
+	}
+}
+
+func TestCatalogImagesRetainOnlineAndOfflineReferencesWithCustomDomain(t *testing.T) {
+	domain := "registry.local/offline"
+	result := platformHelperEnvironmentReferences("rbd-chaos", []corev1.EnvVar{{Name: "BUILD_IMAGE_REPOSTORY_DOMAIN", Value: domain}}, nil)
+	if !result.Complete {
+		t.Fatal("custom domain configuration incomplete")
+	}
+	joined := "\n" + strings.Join(result.Images, "\n") + "\n"
+	for _, pair := range [][2]string{
+		{constants.CNBBuilderImage, constants.CNBBuilderImageName},
+		{constants.CNBRunImage, constants.CNBRunImageName},
+		{constants.PHPCNBBuilderImage, constants.PHPCNBBuilderImageName},
+		{constants.PHPCNBRunImage, constants.PHPCNBRunImageName},
+		{constants.CNBBuildKitImage, constants.CNBBuildKitImageName},
+	} {
+		for _, image := range []string{pair[0], path.Join(domain, pair[1])} {
+			if !strings.Contains(joined, "\n"+image+"\n") {
+				t.Fatal("configured catalog image missing", image)
+			}
+		}
 	}
 }
 func TestPlatformHelperOverridesNeverExposeOtherEnvironmentValues(t *testing.T) {

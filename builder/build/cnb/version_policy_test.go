@@ -7,6 +7,7 @@ import (
 
 	"github.com/goodrain/rainbond/builder/build"
 	"github.com/goodrain/rainbond/builder/parser/code"
+	"github.com/goodrain/rainbond/util/constants"
 )
 
 func TestResolveExplicitVersionUsesPolicyAndNormalization(t *testing.T) {
@@ -122,6 +123,10 @@ func TestResolveDefaultVersionWhenNoExplicitOrSourceVersion(t *testing.T) {
 }
 
 func TestResolveOSSFallbackVersionWithoutPolicy(t *testing.T) {
+	want := constants.DefaultCNBVersion("golang")
+	if want == "" {
+		t.Fatal("missing generated default for golang")
+	}
 	re := &build.Request{
 		Lang:          code.Golang,
 		BuildStrategy: "cnb",
@@ -132,12 +137,16 @@ func TestResolveOSSFallbackVersionWithoutPolicy(t *testing.T) {
 	if err := applyVersionPolicy(re); err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
-	if got := re.BuildEnvs["BP_GO_VERSION"]; got != "1.25" {
-		t.Fatalf("expected BP_GO_VERSION=1.25, got %q", got)
+	if got := re.BuildEnvs["BP_GO_VERSION"]; got != want {
+		t.Fatalf("expected BP_GO_VERSION=%q, got %q", want, got)
 	}
 }
 
 func TestResolvePythonOSSFallbackVersionWithoutPolicy(t *testing.T) {
+	want := constants.DefaultCNBVersion("python")
+	if want == "" {
+		t.Fatal("missing generated default for python")
+	}
 	re := &build.Request{
 		Lang:          code.Python,
 		BuildStrategy: "cnb",
@@ -148,11 +157,11 @@ func TestResolvePythonOSSFallbackVersionWithoutPolicy(t *testing.T) {
 	if err := applyVersionPolicy(re); err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
-	if got := re.BuildEnvs["BP_CPYTHON_VERSION"]; got != "3.14" {
-		t.Fatalf("expected BP_CPYTHON_VERSION=3.14, got %q", got)
+	if got := re.BuildEnvs["BP_CPYTHON_VERSION"]; got != want {
+		t.Fatalf("expected BP_CPYTHON_VERSION=%q, got %q", want, got)
 	}
-	if got := re.BuildEnvs["BUILD_RUNTIMES"]; got != "3.14" {
-		t.Fatalf("expected BUILD_RUNTIMES=3.14, got %q", got)
+	if got := re.BuildEnvs["BUILD_RUNTIMES"]; got != want {
+		t.Fatalf("expected BUILD_RUNTIMES=%q, got %q", want, got)
 	}
 }
 
@@ -193,6 +202,10 @@ func TestResolveDotnetVersionFromSourceAndNormalization(t *testing.T) {
 }
 
 func TestResolveDotnetOSSFallbackVersionWithoutPolicy(t *testing.T) {
+	want := constants.DefaultCNBVersion("dotnet")
+	if want == "" {
+		t.Fatal("missing generated default for dotnet")
+	}
 	re := &build.Request{
 		Lang:          code.NetCore,
 		BuildStrategy: "cnb",
@@ -203,12 +216,16 @@ func TestResolveDotnetOSSFallbackVersionWithoutPolicy(t *testing.T) {
 	if err := applyVersionPolicy(re); err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
-	if got := re.BuildEnvs["BP_DOTNET_FRAMEWORK_VERSION"]; got != "8.0" {
-		t.Fatalf("expected BP_DOTNET_FRAMEWORK_VERSION=8.0, got %q", got)
+	if got := re.BuildEnvs["BP_DOTNET_FRAMEWORK_VERSION"]; got != want {
+		t.Fatalf("expected BP_DOTNET_FRAMEWORK_VERSION=%q, got %q", want, got)
 	}
 }
 
 func TestResolvePHPOssFallbackVersionWithoutPolicy(t *testing.T) {
+	want := constants.DefaultCNBVersion("php")
+	if want == "" {
+		t.Fatal("missing generated default for php")
+	}
 	re := &build.Request{
 		Lang:          code.PHP,
 		BuildStrategy: "cnb",
@@ -219,7 +236,7 @@ func TestResolvePHPOssFallbackVersionWithoutPolicy(t *testing.T) {
 	if err := applyVersionPolicy(re); err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
-	if got := re.BuildEnvs["BP_PHP_VERSION"]; got != "8.3" {
-		t.Fatalf("expected BP_PHP_VERSION=8.3, got %q", got)
+	if got := re.BuildEnvs["BP_PHP_VERSION"]; got != want {
+		t.Fatalf("expected BP_PHP_VERSION=%q, got %q", want, got)
 	}
 }

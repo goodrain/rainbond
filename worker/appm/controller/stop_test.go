@@ -29,6 +29,7 @@ func (closedAppStore) GetCrd(string) (*apiextensionsv1.CustomResourceDefinition,
 
 // capability_id: rainbond.lifecycle.stop-preserves-service
 func TestStopPreservesGeneratedService(t *testing.T) {
+	prepareRecoveryAuthority(t)
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 

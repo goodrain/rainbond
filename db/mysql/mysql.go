@@ -29,6 +29,7 @@ import (
 
 	"github.com/goodrain/rainbond/db/config"
 	"github.com/goodrain/rainbond/db/model"
+	"github.com/goodrain/rainbond/util/constants"
 	"github.com/jinzhu/gorm"
 
 	//import sqlite
@@ -49,10 +50,7 @@ type Manager struct {
 	models  []model.Interface
 }
 
-type cnbSeedVersion struct {
-	Version string
-	Default bool
-}
+type cnbSeedVersion = constants.CNBVersion
 
 // CreateManager create manager
 func CreateManager(config config.Config) (*Manager, error) {
@@ -184,6 +182,7 @@ func (m *Manager) Print(v ...interface{}) {
 
 // RegisterTableModel register table model
 func (m *Manager) RegisterTableModel() {
+	m.models = append(m.models, &model.RecoveryObject{})
 	m.models = append(m.models, &model.Tenants{})
 	m.models = append(m.models, &model.TenantServices{})
 	m.models = append(m.models, &model.TenantServicesPort{})
@@ -476,44 +475,13 @@ func slugSeedLanguageVersions() []*model.EnterpriseLanguageVersion {
 
 func cnbSeedLanguageVersions() []*model.EnterpriseLanguageVersion {
 	var versions []*model.EnterpriseLanguageVersion
-	versions = append(versions, buildStrategySeedVersions("openJDK", model.LongVersionBuildStrategyCNB, []cnbSeedVersion{
-		{Version: "8", Default: false},
-		{Version: "11", Default: false},
-		{Version: "17", Default: true},
-		{Version: "21", Default: false},
-		{Version: "25", Default: false},
-	})...)
-	versions = append(versions, buildStrategySeedVersions("node", model.LongVersionBuildStrategyCNB, []cnbSeedVersion{
-		{Version: "18.20.7", Default: false},
-		{Version: "18.20.8", Default: false},
-		{Version: "20.19.6", Default: false},
-		{Version: "20.20.0", Default: false},
-		{Version: "22.21.1", Default: false},
-		{Version: "22.22.0", Default: false},
-		{Version: "24.12.0", Default: false},
-		{Version: "24.13.0", Default: true},
-	})...)
-	versions = append(versions, buildStrategySeedVersions("python", model.LongVersionBuildStrategyCNB, []cnbSeedVersion{
-		{Version: "3.10", Default: false},
-		{Version: "3.11", Default: false},
-		{Version: "3.12", Default: false},
-		{Version: "3.13", Default: false},
-		{Version: "3.14", Default: true},
-	})...)
-	versions = append(versions, buildStrategySeedVersions("golang", model.LongVersionBuildStrategyCNB, []cnbSeedVersion{
-		{Version: "1.24", Default: false},
-		{Version: "1.25", Default: true},
-	})...)
-	versions = append(versions, buildStrategySeedVersions("dotnet", model.LongVersionBuildStrategyCNB, []cnbSeedVersion{
-		{Version: "8.0", Default: true},
-		{Version: "9.0", Default: false},
-		{Version: "10.0", Default: false},
-	})...)
-	versions = append(versions, buildStrategySeedVersions("php", model.LongVersionBuildStrategyCNB, []cnbSeedVersion{
-		{Version: "8.1", Default: false},
-		{Version: "8.2", Default: false},
-		{Version: "8.3", Default: true},
-	})...)
+	for _, language := range []struct{ key, name string }{
+		{"java", "openJDK"}, {"nodejs", "node"}, {"python", "python"},
+		{"golang", "golang"}, {"dotnet", "dotnet"}, {"php", "php"},
+	} {
+		versions = append(versions, buildStrategySeedVersions(language.name,
+			model.LongVersionBuildStrategyCNB, constants.CNBVersions(language.key))...)
+	}
 	return versions
 }
 

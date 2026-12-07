@@ -20,6 +20,7 @@ package conversion
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +30,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/goodrain/rainbond/pkg/vmrestore"
 
 	"github.com/goodrain/rainbond/util/portprotocol"
 
@@ -101,12 +104,31 @@ func updateAPISixRoute(as *v1.AppService) error {
 
 // TenantServiceVersion service deploy version conv. define pod spec
 func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
+	return tenantServiceVersion(as, dbmanager, true)
+}
+
+func tenantServiceVersion(as *v1.AppService, dbmanager db.Manager, resolveBindings bool) error {
 	version, err := dbmanager.VersionInfoDao().GetVersionByDeployVersion(as.DeployVersion, as.ServiceID)
 	if err != nil {
 		return fmt.Errorf("get service deploy version %s failure %s", as.DeployVersion, err.Error())
 	}
 
-	go updateAPISixRoute(as)
+	media := ""
+	if as.GetVirtualMachine() != nil {
+		media, err = volume.VMSourceMedia(version, as.ServiceID, as.DeployVersion)
+		if err != nil {
+			return err
+		}
+	}
+	if resolveBindings {
+		if err := loadVMRestoreBindingView(as, dbmanager, media == "iso"); err != nil {
+			return err
+		}
+	}
+
+	if !as.RestoreRender {
+		go updateAPISixRoute(as)
+	}
 
 	envVarSecrets := as.GetEnvVarSecrets(true)
 	logrus.Debugf("[getMainContainer] %d secrets as envs were found.", len(envVarSecrets))
@@ -116,6 +138,14 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 		return fmt.Errorf("conv service envs failure %s", err.Error())
 	}
 
+	if as.GetVirtualMachine() != nil {
+		if err := hydrateVMRuntimeExtensionSet(as, dbmanager); err != nil {
+			return fmt.Errorf("hydrate vm runtime extension set failure: %v", err)
+		}
+	}
+	if err := applyEffectiveVMSourceMedia(as, version); err != nil {
+		return err
+	}
 	dv, err := createVolumes(as, version, envs, envVarSecrets, dbmanager)
 	if err != nil {
 		return fmt.Errorf("create volume in pod template error :%s", err.Error())
@@ -147,11 +177,6 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 			return fmt.Errorf("get volumeclaimtemplate failure: %v", err)
 		}
 	}
-	if as.GetVirtualMachine() != nil {
-		if err := hydrateVMRuntimeExtensionSet(as, dbmanager); err != nil {
-			return fmt.Errorf("hydrate vm runtime extension set failure: %v", err)
-		}
-	}
 	annotations, err := createPodAnnotations(as, dbmanager)
 	if err != nil {
 		return fmt.Errorf("get annotation failure: %v", err)
@@ -169,15 +194,40 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 	podtmpSpec := corev1.PodTemplateSpec{}
 	vmDataVolumeTemplates := dv.GetVMDataVolumeTemplates()
 	if as.GetVirtualMachine() != nil {
-		vmRuntime, err := buildVMRuntimeConfig(as.ExtensionSet, envs, envVarSecrets, dv.GetVMGuestFiles())
+		runtimeExtensions, runtimeEnvs, runtimeSecrets, runtimeFiles := as.ExtensionSet, envs, envVarSecrets, dv.GetVMGuestFiles()
+		runtimeExtensions = make(map[string]string, len(as.ExtensionSet)+1)
+		for key, value := range as.ExtensionSet {
+			runtimeExtensions[key] = value
+		}
+		runtimeExtensions["service_id"] = as.ServiceID
+		if as.VMRestoredRuntime != nil {
+			runtimeExtensions = vmRuntimeExtensionsForRestoredDisk(as.ExtensionSet)
+			runtimeEnvs = nil
+			runtimeSecrets = nil
+			runtimeFiles = nil
+		}
+		vmRuntime, err := buildVMRuntimeConfig(runtimeExtensions, runtimeEnvs, runtimeSecrets, runtimeFiles)
 		if err != nil {
 			return fmt.Errorf("create vm runtime config failure: %v", err)
+		}
+		as.VMStartupHints = &vmrestore.VMStartupHints{ConfigMaps: []vmrestore.VMStartupConfigMap{}}
+		for _, v := range vmRuntime.Volumes {
+			if v.CloudInitNoCloud != nil {
+				as.VMStartupHints.NoCloudVolumeName = v.Name
+				as.VMStartupHints.NoCloudDiskName = v.Name
+			}
+			if v.ConfigMap != nil {
+				as.VMStartupHints.ConfigMaps = append(as.VMStartupHints.ConfigMaps, vmrestore.VMStartupConfigMap{VolumeName: v.Name, DiskName: v.Name, Name: v.ConfigMap.Name})
+			}
 		}
 		for _, configMap := range vmRuntime.ConfigMaps {
 			as.SetConfigMap(configMap)
 		}
 		labels["kubevirt.io/domain"] = as.GetK8sWorkloadName()
 		bootPath := resolveVMBootPath(as.ExtensionSet, vmDataVolumeTemplates)
+		if as.VMRuntimeSource != nil {
+			bootPath = runtimeSyncBootPath(as)
+		}
 		if err := validateVMBootPath(as.ExtensionSet, bootPath); err != nil {
 			return fmt.Errorf("validate vm boot path failure: %v", err)
 		}
@@ -185,7 +235,7 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 		var rootBlankDataVolumeName string
 		volumes, vmDataVolumeTemplates, rootBlankDataVolumeName = prepareVMImageBootVolumes(
 			bootPath,
-			fmt.Sprintf("%v/%v", builder.REGISTRYDOMAIN, version.ImageName),
+			vmVersionImage(version),
 			volumes,
 			vmDataVolumeTemplates,
 		)
@@ -217,6 +267,7 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 			return fmt.Errorf("create vm disk layout failure: %v", err)
 		}
 		disks = layoutDisks
+		disks = applyVMLoginRootDiskBus(disks, dv.GetVMDiskMeta(), bootPath, vmRuntime.RootDiskBus)
 		layoutVolumes, err := applyVMBootVolumeLayout(as.ExtensionSet, volumes, bootPath)
 		if err != nil {
 			return fmt.Errorf("create vm volume layout failure: %v", err)
@@ -245,7 +296,7 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 			Machine:   &kubevirtv1.Machine{Type: "q35"},
 			Devices: kubevirtv1.Devices{
 				Disks:       disks,
-				Interfaces:  vmRuntime.Interfaces,
+				Interfaces:  withStableVMInterfaceMACs(vmRuntime.Interfaces, as.ServiceID),
 				GPUs:        vmRuntime.GPUs,
 				HostDevices: vmRuntime.HostDevices,
 			},
@@ -323,7 +374,7 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 		podtmpSpec = corev1.PodTemplateSpec{
 			ObjectMeta: metav1.ObjectMeta{
 				Labels:      labels,
-				Annotations: annotations,
+				Annotations: configFilePodAnnotations(annotations, as.GetConfigMaps()),
 				Name:        as.GetK8sWorkloadName() + "-pod-spec",
 			},
 			Spec: corev1.PodSpec{
@@ -387,6 +438,18 @@ func TenantServiceVersion(as *v1.AppService, dbmanager db.Manager) error {
 	as.SetPodAndVMTemplate(podtmpSpec, vmt, vct)
 	if vm := as.GetVirtualMachine(); vm != nil {
 		vm.Spec.DataVolumeTemplates = vmDataVolumeTemplates
+		if as.VMRestoredRuntime != nil {
+			clients := k8s.Default()
+			if clients == nil || clients.Clientset == nil {
+				return vmrestore.ErrReferenceUnavailable
+			}
+			projected, err := vmrestore.ProjectRestoredRuntime(context.Background(), clients.Clientset, vm, *as.VMRestoredRuntime)
+			if err != nil {
+				return err
+			}
+			*vm = *projected
+			vmDataVolumeTemplates = vm.Spec.DataVolumeTemplates
+		}
 		if manifests := buildVMArtifactImportManifests(as.GetNamespace(), vmDataVolumeTemplates); len(manifests) > 0 {
 			as.SetManifests(append(as.GetManifests(), manifests...))
 		}
@@ -734,11 +797,7 @@ func createEnv(as *v1.AppService, dbmanager db.Manager, envVarSecrets []*corev1.
 	for i, env := range envs {
 		envs[i].Value = util.ParseVariable(env.Value, config)
 	}
-	for _, sec := range envVarSecrets {
-		for i, data := range sec.Data {
-			sec.Data[i] = []byte(util.ParseVariable(string(data), config))
-		}
-	}
+	envs = appendConfigGroupEnvs(envs, envVarSecrets, config)
 	// set Extension set config item
 	for k, v := range config {
 		if strings.HasPrefix(k, "ES_") {
@@ -857,7 +916,7 @@ func createVolumes(as *v1.AppService, version *dbmodel.VersionInfo, envs []corev
 		vol := volume.NewVolumeManager(as, v, nil, version, envs, secrets, dbmanager, false)
 		if vol != nil {
 			if err = vol.CreateVolume(define); err != nil {
-				if as.GetVirtualMachine() != nil && errors.Is(err, volume.ErrInvalidVMRegistryImport) {
+				if as.GetVirtualMachine() != nil && (errors.Is(err, volume.ErrInvalidVMRegistryImport) || as.VMRuntimeSource != nil) {
 					return nil, fmt.Errorf("create VM disk import volume %q: %w", v.VolumeName, err)
 				}
 				logrus.Warningf("service: %s, create volume: %s, error: %+v \n skip it", version.ServiceID, v.VolumeName, err.Error())
@@ -876,6 +935,9 @@ func createVolumes(as *v1.AppService, version *dbmodel.VersionInfo, envs []corev
 		for _, t := range tsmr {
 			sv, err := dbmanager.TenantServiceVolumeDao().GetVolumeByServiceIDAndName(t.DependServiceID, t.VolumeName)
 			if err != nil {
+				if as.RestoreRender {
+					return nil, vmrestore.ErrReferenceUnavailable
+				}
 				if strings.Contains(err.Error(), "record not found") {
 					err := dbmanager.TenantServiceMountRelationDao().DElTenantServiceMountRelationByDepService(t.ServiceID, t.DependServiceID)
 					if err != nil {
@@ -1411,6 +1473,24 @@ func createAffinity(as *v1.AppService, dbmanager db.Manager) (*corev1.Affinity, 
 	return &affinity, nil
 }
 
+func configFilePodAnnotations(annotations map[string]string, configMaps []*corev1.ConfigMap) map[string]string {
+	files := make(map[string]map[string]string)
+	for _, config := range configMaps {
+		if config.Annotations[v1.ConfigFileScopeAnnotation] == v1.ConfigFileScopeOwned {
+			files[config.Name] = config.Data
+		}
+	}
+	if len(files) == 0 {
+		return annotations
+	}
+	if annotations == nil {
+		annotations = make(map[string]string)
+	}
+	content, _ := json.Marshal(files)
+	annotations["rainbond.io/config-file-checksum"] = fmt.Sprintf("%x", sha256.Sum256(content))
+	return annotations
+}
+
 func createPodAnnotations(as *v1.AppService, dbmanager db.Manager) (map[string]string, error) {
 	annotations := make(map[string]string)
 	annotationsAttribute, err := dbmanager.ComponentK8sAttributeDao().GetByComponentIDAndName(as.ServiceID, model.K8sAttributeNameAnnotations)
@@ -1615,6 +1695,9 @@ func vmRuntimeAttributeNames() []string {
 		"vm_usb_resources",
 		"vm_boot_mode",
 		"vm_boot_source_format",
+		vmSSHUsernameKey,
+		vmSSHPublicKeyKey,
+		vmLoginPasswordHashKey,
 		"vm_disk_layout",
 		"vm_fixed_ip_enabled",
 		"vm_fixed_ip",
@@ -1622,7 +1705,7 @@ func vmRuntimeAttributeNames() []string {
 }
 
 func vmBootSourceFormat(extensionSet map[string]string) string {
-	return strings.ToLower(strings.TrimSpace(extensionSet["vm_boot_source_format"]))
+	return strings.ToLower(strings.TrimSpace(extensionSet[vmBootSourceFormatKey]))
 }
 
 func vmBootSourceUsesCDRom(extensionSet map[string]string) bool {
@@ -1710,6 +1793,7 @@ func prepareVMImageBootDisks(path vmBootPath, disks []kubevirtv1.Disk, rootBlank
 }
 
 func appendISOInstallerDisk(disks []kubevirtv1.Disk, rootBootOrder *uint) []kubevirtv1.Disk {
+	readOnly := true
 	updated := append([]kubevirtv1.Disk(nil), disks...)
 	for i := range updated {
 		if updated[i].BootOrder == nil {
@@ -1726,7 +1810,8 @@ func appendISOInstallerDisk(disks []kubevirtv1.Disk, rootBootOrder *uint) []kube
 		BootOrder: &bootOrder,
 		DiskDevice: kubevirtv1.DiskDevice{
 			CDRom: &kubevirtv1.CDRomTarget{
-				Bus: kubevirtv1.DiskBusSATA,
+				Bus:      kubevirtv1.DiskBusSATA,
+				ReadOnly: &readOnly,
 			},
 		},
 		Name: "vmimage",
@@ -2379,4 +2464,27 @@ func adjustResource(original resource.Quantity, rate float64, cpu bool) resource
 	originalValue := original.Value()
 	adjustedValue := int64(float64(originalValue) * rate)
 	return *resource.NewQuantity(adjustedValue, original.Format)
+}
+
+// appendConfigGroupEnvs renders shared configuration templates into the component's
+// own environment. Never write component-specific values into a shared Secret.
+func appendConfigGroupEnvs(envs []corev1.EnvVar, secrets []*corev1.Secret, config map[string]string) []corev1.EnvVar {
+	existing := make(map[string]bool, len(envs))
+	for _, env := range envs {
+		existing[env.Name] = true
+	}
+	var keys []string
+	for _, secret := range secrets {
+		for key := range secret.Data {
+			if !existing[key] {
+				keys = append(keys, key)
+				existing[key] = true
+			}
+		}
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		envs = append(envs, corev1.EnvVar{Name: key, Value: util.ParseVariable(config[key], config)})
+	}
+	return envs
 }

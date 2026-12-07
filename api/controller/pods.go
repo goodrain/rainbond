@@ -19,7 +19,6 @@
 package controller
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -29,6 +28,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi"
@@ -204,176 +204,21 @@ func logs(w http.ResponseWriter, r *http.Request, podName string, namespace stri
 		return
 	}
 
-	// Use Flusher to send headers to the client
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		logrus.Errorf("Streaming not supported")
-		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
-		return
+	var heartbeat <-chan time.Time
+	if follow {
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		heartbeat = ticker.C
 	}
-
-	// Set headers for SSE
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-
-	// If single container, use original logic
-	if len(containers) == 1 {
-		streamContainerLogs(w, r, podName, namespace, containers[0], tailLines, follow, previous, flusher)
-		return
-	}
-
-	// For multiple containers, merge streams
-	logrus.Infof("Opening log streams for pod %s with %d containers", podName, len(containers))
-
-	// Create a channel to merge logs from all containers
-	logChan := make(chan string, 100)
-	doneChan := make(chan struct{})
-
-	// Start goroutine for each container
-	for _, containerName := range containers {
-		go func(cName string) {
-			req := k8s.Default().Clientset.CoreV1().Pods(namespace).GetLogs(podName, &corev1.PodLogOptions{
-				Follow:     follow,
-				Timestamps: true,
-				TailLines:  &tailLines,
-				Container:  cName,
-				Previous:   previous,
-			})
-
-			stream, err := req.Stream(r.Context())
-			if err != nil {
-				logrus.Errorf("Error opening log stream for container %s: %v", cName, err)
-				return
-			}
-			defer stream.Close()
-
-			scanner := bufio.NewScanner(stream)
-			// Increase buffer size to handle large log lines
-			buf := make([]byte, 0, 64*1024)
-			scanner.Buffer(buf, 1024*1024)
-
-			for scanner.Scan() {
-				select {
-				case <-r.Context().Done():
-					return
-				case <-doneChan:
-					return
-				default:
-					// Prefix log line with container name and sanitize non-UTF8 bytes
-					logLine := fmt.Sprintf("[%s] %s", cName, sanitizeLogLine(scanner.Text()))
-					logChan <- logLine
-				}
-			}
-			if err := scanner.Err(); err != nil {
-				if isExpectedLogStreamClose(r.Context(), err) {
-					logrus.Infof("Log stream closed for container %s in pod %s/%s: %v", cName, namespace, podName, err)
-					return
-				}
-				// Log transport errors at warning level since they're often transient
-				if isTransportError(err) {
-					logrus.Warningf("Transport error in log stream for container %s in pod %s/%s: %v", cName, namespace, podName, err)
-					return
-				}
-				logrus.Errorf("Error scanning log stream for container %s in pod %s/%s: %v", cName, namespace, podName, err)
-			} else {
-				logrus.Infof("Log stream ended for container %s in pod %s/%s", cName, namespace, podName)
-			}
-		}(containerName)
-	}
-
-	// Stream merged logs to client
-	for {
-		select {
-		case <-r.Context().Done():
-			close(doneChan)
-			logrus.Warningf("Request context done: %v", r.Context().Err())
-			return
-		case logLine, ok := <-logChan:
-			if !ok {
-				// Channel closed, all container streams ended
-				logrus.Infof("All container log streams ended for pod %s/%s", namespace, podName)
-				return
-			}
-			msg := "data: " + logLine + "\n\n"
-			_, err := fmt.Fprint(w, msg)
-			flusher.Flush()
-			if err != nil {
-				if isTransportError(err) {
-					logrus.Warningf("Client disconnected during log stream for pod %s/%s: %v", namespace, podName, err)
-					close(doneChan)
-					return
-				}
-				logrus.Errorf("Error writing to response: %v", err)
-				close(doneChan)
-				return
-			}
-		}
-	}
-}
-
-// streamContainerLogs streams logs from a single container
-func streamContainerLogs(
-	w http.ResponseWriter, r *http.Request, podName, namespace, container string, tailLines int64, follow, previous bool,
-	flusher http.Flusher,
-) {
-	req := k8s.Default().Clientset.CoreV1().Pods(namespace).GetLogs(podName, &corev1.PodLogOptions{
-		Follow:     follow,
-		Timestamps: true,
-		TailLines:  &tailLines,
-		Container:  container,
-		Previous:   previous,
+	streamPodLogs(w, r, containers, heartbeat, func(ctx context.Context, name string) (io.ReadCloser, error) {
+		return k8s.Default().Clientset.CoreV1().Pods(namespace).GetLogs(podName, &corev1.PodLogOptions{
+			Follow:     follow,
+			Timestamps: true,
+			TailLines:  &tailLines,
+			Container:  name,
+			Previous:   previous,
+		}).Stream(ctx)
 	})
-	logrus.Infof("Opening log stream for pod %s, container %s", podName, container)
-
-	stream, err := req.Stream(r.Context())
-	if err != nil {
-		logrus.Errorf("Error opening log stream: %v", err)
-		http.Error(w, "Error opening log stream", http.StatusInternalServerError)
-		return
-	}
-	defer stream.Close()
-
-	scanner := bufio.NewScanner(stream)
-	// Increase buffer size to handle large log lines
-	buf := make([]byte, 0, 64*1024)
-	scanner.Buffer(buf, 1024*1024)
-
-	for scanner.Scan() {
-		select {
-		case <-r.Context().Done():
-			logrus.Warningf("Request context done: %v", r.Context().Err())
-			return
-		default:
-			// Sanitize non-UTF8 bytes to prevent encoding errors
-			logLine := sanitizeLogLine(scanner.Text())
-			msg := "data: " + logLine + "\n\n"
-			_, err := fmt.Fprint(w, msg)
-			flusher.Flush()
-			if err != nil {
-				if isTransportError(err) {
-					logrus.Warningf("Client disconnected during log stream for pod %s/%s container %s: %v", namespace, podName, container, err)
-					return
-				}
-				logrus.Errorf("Error writing to response: %v", err)
-				return
-			}
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		if isExpectedLogStreamClose(r.Context(), err) {
-			logrus.Infof("Single-container log stream closed for pod %s/%s container %s: %v", namespace, podName, container, err)
-			return
-		}
-		// Log transport errors at warning level since they're often transient
-		if isTransportError(err) {
-			logrus.Warningf("Transport error in single-container log stream for pod %s/%s container %s: %v", namespace, podName, container, err)
-			return
-		}
-		logrus.Errorf("Error scanning single-container log stream for pod %s/%s container %s: %v", namespace, podName, container, err)
-	} else {
-		logrus.Infof("Single-container log stream ended for pod %s/%s container %s", namespace, podName, container)
-	}
 }
 
 func parseFollow(r *http.Request) (bool, error) {
@@ -468,7 +313,11 @@ func (p *PodController) SystemPodLogs(w http.ResponseWriter, r *http.Request) {
 
 // PodLogs -
 func (p *PodController) PodLogs(w http.ResponseWriter, r *http.Request) {
-	tenant := r.Context().Value(ctxutil.ContextKey("tenant")).(*model.Tenants)
+	tenant, ok := r.Context().Value(ctxutil.ContextKey("tenant")).(*model.Tenants)
+	if !ok || tenant == nil {
+		httputil.ReturnError(r, w, http.StatusBadRequest, "tenant context is required")
+		return
+	}
 	logs(w, r, chi.URLParam(r, "pod_name"), tenant.Namespace)
 }
 
