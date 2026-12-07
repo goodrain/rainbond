@@ -4,6 +4,9 @@ on:
   # exactly what E2E tested. Manual runs keep working as before.
   workflow_call:
     inputs:
+      producer_context:
+        type: string
+        default: ''
       branch:
         type: string
         default: main
@@ -31,8 +34,16 @@ on:
       operator_ref:
         type: string
         default: ""
+    outputs:
+      producer_ref_ap:
+        description: Original native producer receipt Artifact reference, A-P encoded
+        value: ${{ jobs.producer-receipt.outputs.producer_ref_ap }}
   workflow_dispatch:
     inputs:
+      producer_context:
+        description: Internal fixed release intent context; empty preserves manual mode
+        type: string
+        default: ''
       rainbond_ref:
         description: 'rainbond commit (default: branch)'
         required: false
@@ -78,12 +89,14 @@ on:
       outputs:
         description: 'outputs parameter'
         default: ''
-        type: choice
-        options:
-          - ""
-          - type=registry,oci-mediatypes=true,compression=estargz,force-compression=true
+        type: string
       
+permissions:
+  contents: read
+  actions: read
+
 env:
+  PRODUCER_CONTEXT: ${{ inputs.producer_context }}
   VERSION: ${{ inputs.version }}
   IS_MULTI_ARCH: ${{ inputs.platforms == 'linux/amd64,linux/arm64' }}
 
@@ -92,7 +105,41 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sync-matrix: ${{ steps.sync-matrix.outputs.matrix }}
+      producer_attempt_ap: ${{ steps.producer-context.outputs.attempt_ap }}
     steps:
+      - name: Checkout producer control sources
+        if: inputs.producer_context != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .release-control
+          persist-credentials: false
+      - name: Validate fixed intent context before any image production
+        if: inputs.producer_context != ''
+        id: producer-context
+        env:
+          BUILD_WHO: ${{ inputs.build-who }}
+          PLATFORMS: ${{ inputs.platforms }}
+          RAINBOND_REF: ${{ inputs.rainbond_ref }}
+          CONSOLE_REF: ${{ inputs.console_ref }}
+          UI_REF: ${{ inputs.ui_ref }}
+          OPERATOR_REF: ${{ inputs.operator_ref }}
+        run: python3 .release-control/hack/release/release_build_proof.py context --output "$RUNNER_TEMP/release-context/context.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.producer_context != ''
+        with:
+          name: release-source-context-${{ steps.producer-context.outputs.attempt_ap }}
+          path: ${{ runner.temp }}/release-context/context.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Validate the two legacy output modes
+        env:
+          OUTPUT_MODE: ${{ inputs.outputs }}
+        run: |
+          case "$OUTPUT_MODE" in
+            ''|'type=registry,oci-mediatypes=true,compression=estargz,force-compression=true') ;;
+            *) echo '::error::unsupported output mode'; exit 1 ;;
+          esac
       - name: Prepare Aliyun sync matrix
         id: sync-matrix
         env:
@@ -138,6 +185,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.rainbond_ref || inputs.branch }}
+          path: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          persist-credentials: false
 
       - name: Install native dependencies
         if: ${{ inputs.build-who == 'all' || inputs.build-who == 'region' }}
@@ -149,15 +198,17 @@ jobs:
         if: ${{ inputs.build-who == 'all' || inputs.build-who == 'region' }}
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: '1.27.4'
           cache: true
 
       - name: Run unit tests
         if: ${{ inputs.build-who == 'all' || inputs.build-who == 'region' }}
+        working-directory: ${{ inputs.producer_context != '' && 'source' || '.' }}
         run: go test -mod=mod ./... -count=1
 
       - name: Check test manifest
         if: ${{ inputs.build-who == 'all' || inputs.build-who == 'region' }}
+        working-directory: ${{ inputs.producer_context != '' && 'source' || '.' }}
         run: make test-manifest-check
 
       - name: Skip unit tests
@@ -165,6 +216,7 @@ jobs:
         run: echo "Skip Rainbond Go unit tests for build-who=${{ inputs.build-who }}"
 
   rainbond-region:
+    name: native-${{ matrix.component }}-${{ matrix.arch }}
     needs: rainbond-unit-test
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-latest' || 'ubuntu-24.04-arm' }}
     environment: release-v6
@@ -176,10 +228,35 @@ jobs:
           - arch: ${{ inputs.platforms == 'linux/amd64' && 'arm64' || 'none' }}
     if: inputs.build-who == 'all' || inputs.build-who == 'region'
     steps:
+      - name: Checkout producer control sources
+        if: inputs.producer_context != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .release-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: inputs.producer_context != ''
+        with:
+          name: release-source-context-${{ needs.rainbond-unit-test.outputs.producer_attempt_ap }}
+          path: ${{ runner.temp }}/release-context
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.rainbond_ref || inputs.branch }}
+          path: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          persist-credentials: false
+
+      - name: Bind actual native source recipe and version bytes
+        if: inputs.producer_context != ''
+        id: native-metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ${{ matrix.component }}
+          ARCHITECTURE: ${{ matrix.arch }}
+        run: |
+          args=(metadata --context "$RUNNER_TEMP/release-context/context.json" --root source --component "$COMPONENT" --arch "$ARCHITECTURE" --output "$RUNNER_TEMP/native-metadata.json")
+          python3 .release-control/hack/release/release_build_proof.py "${args[@]}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -191,6 +268,7 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Set release description
+        working-directory: ${{ inputs.producer_context != '' && 'source' || '.' }}
         run: |
           buildTime=$(date +%F-%H)
           git_commit=$(git log -n 1 --pretty --format=%h)
@@ -208,8 +286,9 @@ jobs:
             RAINBOND_ERROR_REPORTING_REGION_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_REGION_DSN }}
             RAINBOND_ERROR_REPORTING_BACKEND_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_BACKEND_DSN }}
             RAINBOND_POSTHOG_PROJECT_TOKEN=${{ secrets.RAINBOND_POSTHOG_PROJECT_TOKEN }}
-          context: .
-          file: hack/contrib/docker/${{ matrix.component }}/Dockerfile
+          labels: ${{ steps.native-metadata.outputs.labels }}
+          context: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          file: ${{ inputs.producer_context != '' && steps.native-metadata.outputs.dockerfile || 'hack/contrib/docker/${{ matrix.component }}/Dockerfile' }}
           outputs: ${{ inputs.outputs }}
           push: true
           provenance: false
@@ -229,7 +308,22 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+      - name: Record original native Buildx output
+        if: inputs.producer_context != ''
+        id: native-proof
+        env:
+          BUILDX_DIGEST: ${{ steps.build.outputs.digest }}
+        run: python3 .release-control/hack/release/release_build_proof.py record --context "$RUNNER_TEMP/release-context/context.json" --metadata "$RUNNER_TEMP/native-metadata.json" --output "$RUNNER_TEMP/native-parts"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.producer_context != ''
+        with:
+          name: release-build-part-${{ matrix.component }}-${{ matrix.arch }}-${{ steps.native-proof.outputs.attempt_ap }}
+          path: ${{ runner.temp }}/native-parts/release-native-*.json
+          retention-days: 30
+          if-no-files-found: error
+
   rainbond-operator:
+    name: native-operator-${{ matrix.arch }}
     needs: rainbond-unit-test
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-latest' || 'ubuntu-24.04-arm' }}
     environment: release-v6
@@ -240,11 +334,36 @@ jobs:
           - arch: ${{ inputs.platforms == 'linux/amd64' && 'arm64' || 'none' }}
     if: ${{ inputs.build-who == 'all' || inputs.build-who == 'operator' }}
     steps:
+      - name: Checkout producer control sources
+        if: inputs.producer_context != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .release-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: inputs.producer_context != ''
+        with:
+          name: release-source-context-${{ needs.rainbond-unit-test.outputs.producer_attempt_ap }}
+          path: ${{ runner.temp }}/release-context
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           repository: goodrain/rainbond-operator
           ref: ${{ inputs.operator_ref || inputs.branch }}
+          path: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          persist-credentials: false
+
+      - name: Bind actual native source recipe and version bytes
+        if: inputs.producer_context != ''
+        id: native-metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: operator
+          ARCHITECTURE: ${{ matrix.arch }}
+        run: |
+          args=(metadata --context "$RUNNER_TEMP/release-context/context.json" --root source --component "$COMPONENT" --arch "$ARCHITECTURE" --output "$RUNNER_TEMP/native-metadata.json")
+          python3 .release-control/hack/release/release_build_proof.py "${args[@]}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -260,8 +379,9 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           platforms: linux/${{ matrix.arch }}
-          context: .
-          file: ./Dockerfile
+          labels: ${{ steps.native-metadata.outputs.labels }}
+          context: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          file: ${{ inputs.producer_context != '' && steps.native-metadata.outputs.dockerfile || './Dockerfile' }}
           outputs: ${{ inputs.outputs }}
           push: true
           provenance: false
@@ -281,7 +401,22 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+      - name: Record original native Buildx output
+        if: inputs.producer_context != ''
+        id: native-proof
+        env:
+          BUILDX_DIGEST: ${{ steps.build.outputs.digest }}
+        run: python3 .release-control/hack/release/release_build_proof.py record --context "$RUNNER_TEMP/release-context/context.json" --metadata "$RUNNER_TEMP/native-metadata.json" --output "$RUNNER_TEMP/native-parts"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.producer_context != ''
+        with:
+          name: release-build-part-operator-${{ matrix.arch }}-${{ steps.native-proof.outputs.attempt_ap }}
+          path: ${{ runner.temp }}/native-parts/release-native-*.json
+          retention-days: 30
+          if-no-files-found: error
+
   rainbond-ui:
+    name: native-ui-${{ matrix.arch }}
     needs: rainbond-unit-test
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-latest' || 'ubuntu-24.04-arm' }}
     environment: release-v6
@@ -292,11 +427,36 @@ jobs:
           - arch: ${{ inputs.platforms == 'linux/amd64' && 'arm64' || 'none' }}
     if: ${{ inputs.build-who == 'all' || inputs.build-who == 'console' }}
     steps:
+      - name: Checkout producer control sources
+        if: inputs.producer_context != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .release-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: inputs.producer_context != ''
+        with:
+          name: release-source-context-${{ needs.rainbond-unit-test.outputs.producer_attempt_ap }}
+          path: ${{ runner.temp }}/release-context
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           repository: goodrain/rainbond-ui
           ref: ${{ inputs.ui_ref || inputs.branch }}
+          path: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          persist-credentials: false
+
+      - name: Bind actual native source recipe and version bytes
+        if: inputs.producer_context != ''
+        id: native-metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ui
+          ARCHITECTURE: ${{ matrix.arch }}
+        run: |
+          args=(metadata --context "$RUNNER_TEMP/release-context/context.json" --root source --component "$COMPONENT" --arch "$ARCHITECTURE" --output "$RUNNER_TEMP/native-metadata.json")
+          python3 .release-control/hack/release/release_build_proof.py "${args[@]}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -308,11 +468,13 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v6
         with:
           platforms: linux/${{ matrix.arch }}
-          context: .
-          file: ./Dockerfile
+          labels: ${{ steps.native-metadata.outputs.labels }}
+          context: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          file: ${{ inputs.producer_context != '' && steps.native-metadata.outputs.dockerfile || './Dockerfile' }}
           push: true
           cache-from: type=registry,ref=rainbond/rainbond-ui:buildcache-${{ matrix.arch }}-${{ hashFiles('Dockerfile', 'package.json', 'yarn.lock', '.npmrc') }}
           cache-to: type=registry,ref=rainbond/rainbond-ui:buildcache-${{ matrix.arch }}-${{ hashFiles('Dockerfile', 'package.json', 'yarn.lock', '.npmrc') }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
@@ -320,8 +482,23 @@ jobs:
           tags: |
             rainbond/rainbond-ui:${{ env.VERSION }}${{ env.IS_MULTI_ARCH == 'true' && format('-{0}', matrix.arch) || '' }}
   
+      - name: Record original native Buildx output
+        if: inputs.producer_context != ''
+        id: native-proof
+        env:
+          BUILDX_DIGEST: ${{ steps.build.outputs.digest }}
+        run: python3 .release-control/hack/release/release_build_proof.py record --context "$RUNNER_TEMP/release-context/context.json" --metadata "$RUNNER_TEMP/native-metadata.json" --output "$RUNNER_TEMP/native-parts"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.producer_context != ''
+        with:
+          name: release-build-part-ui-${{ matrix.arch }}-${{ steps.native-proof.outputs.attempt_ap }}
+          path: ${{ runner.temp }}/native-parts/release-native-*.json
+          retention-days: 30
+          if-no-files-found: error
+
   rainbond-allinone:
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-latest' || 'ubuntu-24.04-arm' }}
+    name: native-console-${{ matrix.arch }}
     needs: [rainbond-unit-test, rainbond-ui]
     environment: release-v6
     strategy:
@@ -331,11 +508,48 @@ jobs:
           - arch: ${{ inputs.platforms == 'linux/amd64' && 'arm64' || 'none' }}
     if: ${{ inputs.build-who == 'all' || inputs.build-who == 'console' }}
     steps:
+      - name: Checkout producer control sources
+        if: inputs.producer_context != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .release-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: inputs.producer_context != ''
+        with:
+          name: release-source-context-${{ needs.rainbond-unit-test.outputs.producer_attempt_ap }}
+          path: ${{ runner.temp }}/release-context
       - name: Checkout rainbond-console repository
         uses: actions/checkout@v4
         with:
           repository: goodrain/rainbond-console
           ref: ${{ inputs.console_ref || inputs.branch }}
+          path: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        if: inputs.producer_context != ''
+        with:
+          pattern: release-build-part-ui-${{ matrix.arch }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/native-ui-parts
+      - name: Restore exact original chart and Gitee SDK bytes without refetching mutable refs
+        if: inputs.producer_context != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .release-control/hack/release/release_source_assets.py restore --context "$RUNNER_TEMP/release-context/context.json" --output "$RUNNER_TEMP/release-source-assets"
+      - name: Bind actual native source recipe and version bytes
+        if: inputs.producer_context != ''
+        id: native-metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: console
+          ARCHITECTURE: ${{ matrix.arch }}
+        run: |
+          args=(metadata --context "$RUNNER_TEMP/release-context/context.json" --root source --component "$COMPONENT" --arch "$ARCHITECTURE" --output "$RUNNER_TEMP/native-metadata.json")
+          args+=(--ui "$RUNNER_TEMP/native-ui-parts" --assets "$RUNNER_TEMP/release-source-assets")
+          python3 .release-control/hack/release/release_build_proof.py "${args[@]}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -347,6 +561,7 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Set release description
+        working-directory: ${{ inputs.producer_context != '' && 'source' || '.' }}
         run: |
           buildTime=$(date +%F-%H)
           git_commit=$(git log -n 1 --pretty --format=%h)
@@ -366,8 +581,9 @@ jobs:
             RAINBOND_ERROR_REPORTING_FRONTEND_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_FRONTEND_DSN }}
             RAINBOND_ERROR_REPORTING_CONSOLE_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_CONSOLE_DSN }}
             RAINBOND_ERROR_REPORTING_BACKEND_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_BACKEND_DSN }}
-          context: .
-          file: ./Dockerfile
+          labels: ${{ steps.native-metadata.outputs.labels }}
+          context: ${{ inputs.producer_context != '' && 'source' || '.' }}
+          file: ${{ inputs.producer_context != '' && steps.native-metadata.outputs.dockerfile || './Dockerfile' }}
           outputs: ${{ inputs.outputs }}
           push: true
           cache-from: type=registry,ref=rainbond/rainbond:buildcache-${{ matrix.arch }}-${{ hashFiles('Dockerfile', 'requirements.txt', 'scripts/install_openapi_client.sh') }}
@@ -388,6 +604,20 @@ jobs:
           path: ${{ runner.temp }}/image-digest
           if-no-files-found: error
           overwrite: true
+
+      - name: Record original native Buildx output
+        if: inputs.producer_context != ''
+        id: native-proof
+        env:
+          BUILDX_DIGEST: ${{ steps.build.outputs.digest }}
+        run: python3 .release-control/hack/release/release_build_proof.py record --context "$RUNNER_TEMP/release-context/context.json" --metadata "$RUNNER_TEMP/native-metadata.json" --output "$RUNNER_TEMP/native-parts"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.producer_context != ''
+        with:
+          name: release-build-part-console-${{ matrix.arch }}-${{ steps.native-proof.outputs.attempt_ap }}
+          path: ${{ runner.temp }}/native-parts/release-native-*.json
+          retention-days: 30
+          if-no-files-found: error
 
   # Registry failures can now be rerun without recompiling any images.
   sync-aliyun:
@@ -528,3 +758,86 @@ jobs:
             publish_manifest rainbond
             publish_manifest rainbond-ui
           fi
+
+  producer-receipt:
+    needs: [rainbond-unit-test, rainbond-region, rainbond-operator, rainbond-ui, rainbond-allinone, sync-aliyun, multi-arch-manifest]
+    if: ${{ !cancelled() && inputs.producer_context != '' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.multi-arch-manifest.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      producer_ref_ap: ${{ steps.reference.outputs.producer_ref_ap }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .release-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-source-context-${{ needs.rainbond-unit-test.outputs.producer_attempt_ap }}
+          path: ${{ runner.temp }}/release-context
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-build-part-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/native-parts
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Install pinned registry metadata reader
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Use an empty public registry auth profile
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/release-public-registry
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
+      - name: Verify all original native jobs and15 published references
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCKER_CONFIG: ${{ runner.temp }}/release-public-registry
+        run: python3 .release-control/hack/release/release_build_proof.py collect --context "$RUNNER_TEMP/release-context/context.json" --parts "$RUNNER_TEMP/native-parts" --graph "$RUNNER_TEMP/release-graph" --output "$RUNNER_TEMP/release-facts.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: graph-upload
+        with:
+          name: release-original-graph-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-graph/metadata/*.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Project C v2 native parts without replacing original source records
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRAPH_ARTIFACT_ID: ${{ steps.graph-upload.outputs.artifact-id }}
+          GRAPH_ARTIFACT_DIGEST: ${{ steps.graph-upload.outputs.artifact-digest }}
+          GRAPH_ARTIFACT_NAME: release-original-graph-${{ github.run_attempt }}
+        run: python3 .release-control/hack/release/release_build_proof.py project --context "$RUNNER_TEMP/release-context/context.json" --metadata "$RUNNER_TEMP/release-facts.json" --graph "$RUNNER_TEMP/release-graph" --output "$RUNNER_TEMP/release-contract-parts"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: parts-upload
+        with:
+          name: release-contract-native-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-contract-parts/*.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Assemble the agreed normal_release_v2 producer and immutable refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARTS_ARTIFACT_ID: ${{ steps.parts-upload.outputs.artifact-id }}
+          PARTS_ARTIFACT_DIGEST: ${{ steps.parts-upload.outputs.artifact-digest }}
+          PARTS_ARTIFACT_NAME: release-contract-native-${{ github.run_attempt }}
+        run: python3 .release-control/hack/release/release_build_proof.py finish --context "$RUNNER_TEMP/release-context/context.json" --metadata "$RUNNER_TEMP/release-facts.json" --graph "$RUNNER_TEMP/release-graph" --parts "$RUNNER_TEMP/release-contract-parts" --output "$RUNNER_TEMP/release-receipt/release-provenance.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: upload
+        with:
+          name: release-producer-receipt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-receipt/release-provenance.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Return exact original receipt reference without raw numeric job outputs
+        id: reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          PRODUCER_ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+          PRODUCER_ARTIFACT_NAME: release-producer-receipt-${{ github.run_attempt }}
+        run: python3 .release-control/hack/release/release_build_proof.py reference --context "$RUNNER_TEMP/release-context/context.json" --metadata "$RUNNER_TEMP/release-receipt/release-provenance.json"

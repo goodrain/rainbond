@@ -511,6 +511,14 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 		d.errappend(ErrorAndSolve(FatalError, "代码选择的运行时版本不支持", "请参考文档查看平台各语言支持的Runtime版本"))
 		return d.errors
 	}
+	if strings.EqualFold(csi.BuildStrategy, "cnb") && len(code.GetCNBVersions(lang.String())) > 0 && runtimeInfo != nil {
+		if runtimeInfo["NODE_VERSION_SOURCE"] == "" && runtimeInfo["RUNTIMES_SOURCE"] == "" {
+			runtimeInfo["RUNTIMES_SOURCE"] = "default"
+			if runtimeInfo["RUNTIMES"] != "" || runtimeInfo["GOVERSION"] != "" {
+				runtimeInfo["RUNTIMES_SOURCE"] = "project"
+			}
+		}
+	}
 	applyRuntimeBuildEnvs(d.envs, runtimeInfo, csi.BuildStrategy)
 	// Build structured RuntimeInfo for API response
 	d.runtimeInfo = d.buildRuntimeInfo(runtimeInfo, lang)
@@ -895,6 +903,9 @@ func (d *SourceCodeParse) buildRuntimeInfo(runtimeInfo map[string]string, lang c
 	}
 
 	info := types.NewRuntimeInfo(lang.String())
+	if runtimeInfo["GOVERSION"] != "" {
+		info.LanguageVersion = runtimeInfo["GOVERSION"]
+	}
 
 	// Set language version
 	if version, ok := runtimeInfo["RUNTIMES"]; ok {
@@ -910,6 +921,9 @@ func (d *SourceCodeParse) buildRuntimeInfo(runtimeInfo map[string]string, lang c
 		info.VersionSource = source
 	} else if source, ok := runtimeInfo["RUNTIMES_SOURCE"]; ok {
 		info.VersionSource = source
+	}
+	if info.VersionSource == "default" && info.LanguageVersion == "" {
+		info.LanguageVersion = code.GetDefaultCNBVersion(lang.String())
 	}
 
 	// Build framework info if present

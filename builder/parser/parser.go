@@ -24,7 +24,7 @@ import (
 
 	dbmodel "github.com/goodrain/rainbond/db/model"
 
-	"github.com/docker/distribution/reference"
+	"github.com/distribution/reference"
 	"github.com/goodrain/rainbond/builder/parser/code"
 	"github.com/goodrain/rainbond/builder/parser/discovery"
 	"github.com/goodrain/rainbond/builder/parser/types"

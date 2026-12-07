@@ -88,7 +88,11 @@ func TestResolvePythonIgnoresRuntimeTxtAndUsesPolicyDefault(t *testing.T) {
 		},
 	}
 
-	if err := applyVersionPolicy(re); err != nil {
+	err := applyVersionPolicy(re)
+	if assertUnknownDefaultRejected(t, re, err) {
+		return
+	}
+	if err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
 	if got := re.BuildEnvs["BP_CPYTHON_VERSION"]; got != "3.10" {
@@ -114,7 +118,11 @@ func TestResolveDefaultVersionWhenNoExplicitOrSourceVersion(t *testing.T) {
 		},
 	}
 
-	if err := applyVersionPolicy(re); err != nil {
+	err := applyVersionPolicy(re)
+	if assertUnknownDefaultRejected(t, re, err) {
+		return
+	}
+	if err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
 	if got := re.BuildEnvs["BP_JVM_VERSION"]; got != "17" {
@@ -134,7 +142,11 @@ func TestResolveOSSFallbackVersionWithoutPolicy(t *testing.T) {
 		BuildEnvs:     map[string]string{},
 	}
 
-	if err := applyVersionPolicy(re); err != nil {
+	err := applyVersionPolicy(re)
+	if assertUnknownDefaultRejected(t, re, err) {
+		return
+	}
+	if err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
 	if got := re.BuildEnvs["BP_GO_VERSION"]; got != want {
@@ -154,7 +166,11 @@ func TestResolvePythonOSSFallbackVersionWithoutPolicy(t *testing.T) {
 		BuildEnvs:     map[string]string{},
 	}
 
-	if err := applyVersionPolicy(re); err != nil {
+	err := applyVersionPolicy(re)
+	if assertUnknownDefaultRejected(t, re, err) {
+		return
+	}
+	if err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
 	if got := re.BuildEnvs["BP_CPYTHON_VERSION"]; got != want {
@@ -213,7 +229,11 @@ func TestResolveDotnetOSSFallbackVersionWithoutPolicy(t *testing.T) {
 		BuildEnvs:     map[string]string{},
 	}
 
-	if err := applyVersionPolicy(re); err != nil {
+	err := applyVersionPolicy(re)
+	if assertUnknownDefaultRejected(t, re, err) {
+		return
+	}
+	if err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
 	if got := re.BuildEnvs["BP_DOTNET_FRAMEWORK_VERSION"]; got != want {
@@ -233,7 +253,11 @@ func TestResolvePHPOssFallbackVersionWithoutPolicy(t *testing.T) {
 		BuildEnvs:     map[string]string{},
 	}
 
-	if err := applyVersionPolicy(re); err != nil {
+	err := applyVersionPolicy(re)
+	if assertUnknownDefaultRejected(t, re, err) {
+		return
+	}
+	if err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
 	if got := re.BuildEnvs["BP_PHP_VERSION"]; got != want {

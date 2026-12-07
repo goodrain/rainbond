@@ -158,7 +158,7 @@ def assemble(args):
     if len(paths) != 3:
         raise ValueError('exactly three package parts are required')
     base_artifacts = {item['path']: item for item in manifest['artifacts']}
-    seen, verified, packages = set(), {}, []
+    seen, verified, packages, raw_receipts = set(), {}, [], []
     for path in paths:
         part = _load(path)
         if part.get('base_manifest_sha256') != base_hash:
@@ -199,13 +199,96 @@ def assemble(args):
             if previous is not None and previous != artifact:
                 raise ValueError('conflicting verified artifact checksums between architectures')
             verified[artifact['path']] = artifact
+        if part.get('raw_resource_receipt') is not None:
+            catalog=part['raw_resource_receipt']
+            if kind!='dependencies' or set(catalog)!={'sha256','size','url','architecture'} or catalog['architecture']!=arch or not re.fullmatch('[0-9a-f]{64}',str(catalog['sha256'])) or type(catalog['size']) is not int or catalog['size']<=0 or catalog['url']!=manifest['dependency_mirror'].removesuffix('/dependencies')+'/resources/'+catalog['sha256']+'/raw-resources.json':
+                raise ValueError('raw resource receipt does not match its current native part')
+            raw_receipts.append(copy.deepcopy(catalog))
         packages.append(record)
     if seen != SELECTORS or set(verified) != set(base_artifacts):
         raise ValueError('package parts do not cover all base manifest resources')
     result = copy.deepcopy(manifest)
     result['artifacts'] = [verified[path] for path in sorted(verified)]
+    if raw_receipts:
+        if {row['architecture']for row in raw_receipts}!={'amd64','arm64'}:raise ValueError('both raw resource receipts are required')
+        result['raw_resource_receipts']=sorted(raw_receipts,key=lambda row:row['architecture'])
     result['packages'] = sorted(packages, key=lambda package: (package['kind'] != 'dependencies', package['architecture']))
     inventory.validate_manifest(result, require_complete=True)
+    release.write_json(args.output, result)
+    return result
+
+
+def _public_resource(artifact, url):
+    digests = {name: hashlib.new(name) for name in set(inventory._checksums(artifact)) | {'sha256'}}
+    size = 0
+    with inventory._safe_open(Request(url), timeout=120) as response:
+        for chunk in iter(lambda: response.read(1024 * 1024), b''):
+            size += len(chunk)
+            for digest in digests.values(): digest.update(chunk)
+    if not size or any(digests[name].hexdigest() != checksum for name, checksum in inventory._checksums(artifact).items()):
+        raise ValueError('published online resource checksum differs: ' + artifact['path'])
+    return digests['sha256'].hexdigest(), size
+
+
+def resources(args):
+    """Read-only legacy mirror inspector; missing files require the leased raw-only relay."""
+    manifest, base_hash = _base(args.manifest)
+    if args.architecture not in ('amd64', 'arm64'): raise ValueError('native resource architecture required')
+    verified, checks = [], []
+    for artifact in manifest['artifacts']:
+        if args.architecture not in artifact['architectures']: continue
+        item = copy.deepcopy(artifact)
+        url = manifest['dependency_mirror'].rstrip('/') + '/' + item['path']
+        checksum, size = _public_resource(item, url)
+        item['sha256'] = checksum
+        verified.append(item)
+        checks.append({'path': item['path'], 'sha256': checksum, 'bytes': size, 'url': url, 'reused': True})
+    if not verified: raise ValueError('no dependencies for native resource architecture')
+    result = {'schema_version': 1, 'base_manifest_sha256': base_hash, 'kind': 'resources',
+              'architecture': args.architecture, 'artifacts': verified, 'resource_checks': checks}
+    release.write_json(args.output, result)
+    return result
+
+
+def assemble_online(args):
+    import online
+    manifest, base_hash = _base(args.manifest)
+    original = {item['path']: item for item in manifest['artifacts']}
+    verified, arches = {}, set()
+    paths = _json_files(args.parts_dir)
+    if len(paths) != 2: raise ValueError('both native raw resource parts required')
+    for path in paths:
+        part = _load(path); arch = part.get('architecture')
+        if (part.get('schema_version') != 1 or part.get('kind') != 'resources' or part.get('base_manifest_sha256') != base_hash
+            or arch not in ('amd64', 'arm64') or arch in arches): raise ValueError('online resource part identity differs')
+        arches.add(arch)
+        expected = {p for p, a in original.items() if arch in a['architectures']}
+        artifacts, checks = part.get('artifacts', []), part.get('resource_checks', [])
+        if len(artifacts) != len(expected) or {a.get('path') for a in artifacts} != expected:
+            raise ValueError('online part must cover every native dependency')
+        if len(checks) != len(expected) or {a.get('path') for a in checks} != expected:
+            raise ValueError('whole raw dependency availability evidence required')
+        rows = {row['path']: row for row in checks}
+        validation = copy.deepcopy(manifest); validation['artifacts'] = artifacts
+        inventory.validate_manifest(validation, require_complete=True)
+        for artifact in artifacts:
+            name = artifact['path']; old = original[name]; row = rows[name]
+            if {k:v for k,v in old.items() if k != 'sha256'} != {k:v for k,v in artifact.items() if k != 'sha256'}:
+                raise ValueError('online resource metadata changed')
+            if old['sha256'] and old['sha256'] != artifact['sha256']: raise ValueError('online checksum changed')
+            if name in verified and verified[name] != artifact: raise ValueError('conflicting native dependency checksums')
+            if (row.get('sha256') != artifact['sha256'] or type(row.get('bytes')) is not int or row['bytes'] <= 0
+                or row.get('url') != manifest['dependency_mirror'].rstrip('/') + '/' + name): raise ValueError('online readback differs')
+            verified[name] = artifact
+    if arches != {'amd64', 'arm64'} or set(verified) != set(original): raise ValueError('full online dependency set required')
+    result = copy.deepcopy(manifest); result['artifacts'] = [verified[p] for p in sorted(verified)]
+    result['packages'] = []
+    result['offline_evidence'] = {'status': 'pending', 'current_images_archived': False, 'original_packages': []}
+    def query(*values):
+        return subprocess.run(['crane', *values], check=True, capture_output=True, timeout=120).stdout
+    # This repeats real public availability at the assembly boundary and records all native manifests/configs.
+    result = online.capture(result, base_hash, inventory, query)
+    online.verify(result, inventory, buildkit_proof, require_native=False)
     release.write_json(args.output, result)
     return result
 
@@ -241,6 +324,8 @@ def merge_smoke(args):
     result['smoke_architectures'] = sorted(architectures)
     result['buildkit_smoke'] = proofs
     buildkit_proof.verify_ready(result)
+    if result.get('online_readiness'):
+        result['online_readiness']['state'] = 'native_verified'
     release.write_json(args.output, result)
     return result
 
@@ -252,6 +337,14 @@ def main():
     for name in ('manifest', 'kind', 'architecture', 'work-dir', 'output', 'tos-prefix', 'tosutil'):
         command.add_argument('--' + name, required=True)
     command.set_defaults(func=package)
+    command = commands.add_parser('resources')
+    for name in ('manifest', 'architecture', 'work-dir', 'output', 'tos-prefix', 'tosutil'):
+        command.add_argument('--' + name, required=True)
+    command.set_defaults(func=resources)
+    command = commands.add_parser('assemble-online')
+    for name in ('manifest', 'parts-dir', 'output'):
+        command.add_argument('--' + name, required=True)
+    command.set_defaults(func=assemble_online)
     command = commands.add_parser('assemble')
     for name in ('manifest', 'parts-dir', 'output'):
         command.add_argument('--' + name, required=True)

@@ -10,7 +10,7 @@
 # 设计要点：
 #   - 单架构 amd64 + buildx 层缓存 → 比 release 快数倍
 #   - 镜像 tag 强制 dev-*，绝不覆盖正式 release tag
-#   - 分支回退：某仓库无同名分支自动用 main（只改 console 不必给 ui 建空分支）
+#   - 缺失分支/提交立即失败；自动E2E按三仓精确提交构建并保留镜像证明
 #   - 前端按需构建：console 默认复用现成 UI 镜像；要带前端就传 ui-branch
 #
 # 典型用法（命令行触发，单 console 改动）：
@@ -18,12 +18,27 @@
 #     -f branch=dev/zhangsan/fix-x -f build-who=console -f dev-tag=dev-zhangsan-fixx
 # =============================================================================
 name: "dev-build"
+run-name: dev-build ${{ inputs.request-id || inputs.dev-tag }} ${{ inputs.build-who }}
 
 on:
   workflow_dispatch:
     inputs:
+      request-id:
+        description: Strict automated E2E request identity; empty keeps manual mode
+        type: string
+        default: ''
+      rainbond-ref:
+        description: Exact platform commit binding Console/UI version metadata
+        type: string
+        default: ''
+      manifest-sha256:
+        type: string
+        default: ''
+      lock-sha256:
+        type: string
+        default: ''
       branch:
-        description: '主特性分支（各仓库有同名分支就用，没有则回退 main）'
+        description: '要实际构建的分支或40位提交；不存在即失败'
         required: true
         default: 'main'
       build-who:
@@ -57,34 +72,68 @@ on:
         default: true
         type: boolean
 
+permissions:
+  contents: read
+  actions: read
+
 env:
+  INPUT_BRANCH: ${{ inputs.branch }}
+  INPUT_UI_BRANCH: ${{ inputs.ui-branch }}
+  INPUT_BUILD_WHO: ${{ inputs.build-who }}
+  INPUT_DEV_TAG: ${{ inputs.dev-tag }}
+  INPUT_UNIT_TEST: ${{ inputs.run-unit-test }}
+  INPUT_RAINBOND_REF: ${{ inputs.rainbond-ref }}
+  INPUT_REQUEST_ID: ${{ inputs.request-id }}
+  INPUT_MANIFEST_SHA256: ${{ inputs.manifest-sha256 }}
+  INPUT_LOCK_SHA256: ${{ inputs.lock-sha256 }}
+  GH_TOKEN: ${{ github.token }}
   # dev 镜像统一打 dev-* tag，复用 release 的 registry/namespace，
   # 这样 console 的 Dockerfile（FROM ${IMAGE_NAMESPACE}/rainbond-ui）无需改动。
   VERSION: ${{ github.event.inputs.dev-tag }}
 
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      rainbond: ${{ steps.resolve.outputs.rainbond }}
+      console: ${{ steps.resolve.outputs.console }}
+      ui: ${{ steps.resolve.outputs.ui }}
+      operator: ${{ steps.resolve.outputs.operator }}
+      attempt: ${{ steps.resolve.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .dev-control
+          persist-credentials: false
+      - name: Check exact source and original build proof guards
+        run: python3 -m unittest discover -s .dev-control/hack/release -p dev_build_proof_test.py
+      - name: Resolve every selected source without fallback
+        id: resolve
+        run: python3 .dev-control/hack/release/dev_build_proof.py resolve --output "$RUNNER_TEMP/cnb-refs/refs.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev-build-refs-${{ steps.resolve.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-refs/refs.json
+          retention-days: 7
+          if-no-files-found: error
+
   # ---------------------------------------------------------------------------
   # 0. Go 单测（仅 region/all，且 run-unit-test=true 时）
   # ---------------------------------------------------------------------------
   rainbond-unit-test:
+    needs: resolve
     runs-on: ubuntu-latest
     steps:
-      - name: Resolve rainbond ref
-        id: ref
-        run: |
-          B="${{ github.event.inputs.branch }}"
-          if git ls-remote --exit-code --heads https://github.com/goodrain/rainbond.git "$B" >/dev/null 2>&1; then
-            echo "ref=$B" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-            echo "::notice::rainbond 无分支 '$B'，回退 main"
-          fi
 
       - name: Checkout repository
         if: ${{ github.event.inputs.run-unit-test == 'true' && (github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'region') }}
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.ref.outputs.ref }}
+          ref: ${{ needs.resolve.outputs.rainbond }}
+          path: source
+          persist-credentials: false
 
       - name: Install native dependencies
         if: ${{ github.event.inputs.run-unit-test == 'true' && (github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'region') }}
@@ -96,11 +145,12 @@ jobs:
         if: ${{ github.event.inputs.run-unit-test == 'true' && (github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'region') }}
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: '1.27.4'
           cache: true
 
       - name: Run unit tests
         if: ${{ github.event.inputs.run-unit-test == 'true' && (github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'region') }}
+        working-directory: source
         run: go test -mod=mod ./... -count=1
 
       - name: Skip unit tests
@@ -111,7 +161,7 @@ jobs:
   # 1. region 组件（amd64 单架构）
   # ---------------------------------------------------------------------------
   rainbond-region:
-    needs: rainbond-unit-test
+    needs: [resolve, rainbond-unit-test]
     runs-on: ubuntu-latest
     environment: release-v6   # 复用现有 environment 以读取 DOCKER/Aliyun secrets
     strategy:
@@ -119,20 +169,30 @@ jobs:
         component: [api, chaos, worker, init-probe, mq]
     if: ${{ github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'region' }}
     steps:
-      - name: Resolve ref
-        id: ref
-        run: |
-          B="${{ github.event.inputs.branch }}"
-          if git ls-remote --exit-code --heads https://github.com/goodrain/rainbond.git "$B" >/dev/null 2>&1; then
-            echo "ref=$B" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .dev-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-build-refs-${{ needs.resolve.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-refs
 
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.ref.outputs.ref }}
+          ref: ${{ needs.resolve.outputs.rainbond }}
+          path: source
+          persist-credentials: false
+
+      - name: Bind actual checkout, generated versions and image labels
+        id: metadata
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          args=(metadata --refs "$RUNNER_TEMP/cnb-refs/refs.json" --root source --component "$COMPONENT" --output "$RUNNER_TEMP/cnb-metadata.json")
+          python3 .dev-control/hack/release/dev_build_proof.py "${args[@]}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -151,22 +211,25 @@ jobs:
           password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
 
       - name: Set release description
+        working-directory: source
         run: |
           buildTime=$(date +%F-%H)
           git_commit=$(git log -n 1 --pretty --format=%h)
           echo "release_desc=${{ env.VERSION }}-${git_commit}-${buildTime}" >> "${GITHUB_ENV}"
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v6
         with:
           platforms: linux/amd64
+          labels: ${{ steps.metadata.outputs.labels }}
           build-args: |
             RELEASE_DESC=${{ env.release_desc }}
             RAINBOND_ERROR_REPORTING_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_DSN }}
             RAINBOND_ERROR_REPORTING_REGION_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_REGION_DSN }}
             RAINBOND_ERROR_REPORTING_BACKEND_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_BACKEND_DSN }}
-          context: .
-          file: hack/contrib/docker/${{ matrix.component }}/Dockerfile
+          context: source
+          file: ${{ steps.metadata.outputs.dockerfile }}
           push: true
           cache-from: type=gha,scope=rbd-${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=rbd-${{ matrix.component }}
@@ -175,31 +238,53 @@ jobs:
             rainbond/rbd-${{ matrix.component }}:${{ env.VERSION }}
             registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-${{ matrix.component }}:${{ env.VERSION }}
 
+      - name: Save the actual published Buildx digest and checkout proof
+        id: proof
+        env:
+          OUTPUT_IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          COMPONENT: ${{ matrix.component }}
+        run: python3 .dev-control/hack/release/dev_build_proof.py record --metadata "$RUNNER_TEMP/cnb-metadata.json" --output "$RUNNER_TEMP/cnb-parts/dev-build-${COMPONENT}-$(python3 -c 'import os; print(os.environ["GITHUB_RUN_ATTEMPT"].encode().hex().translate(str.maketrans("0123456789abcdef", "ABCDEFGHIJKLMNOP")))').json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev-build-proof-${{ matrix.component }}-${{ steps.proof.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-parts/dev-build-${{ matrix.component }}-*.json
+          retention-days: 7
+          if-no-files-found: error
+
   # ---------------------------------------------------------------------------
   # 2. operator
   # ---------------------------------------------------------------------------
   rainbond-operator:
-    needs: rainbond-unit-test
+    needs: [resolve, rainbond-unit-test]
     runs-on: ubuntu-latest
     environment: release-v6
     if: ${{ github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'operator' }}
     steps:
-      - name: Resolve ref
-        id: ref
-        run: |
-          B="${{ github.event.inputs.branch }}"
-          if git ls-remote --exit-code --heads https://github.com/goodrain/rainbond-operator.git "$B" >/dev/null 2>&1; then
-            echo "ref=$B" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-            echo "::notice::rainbond-operator 无分支 '$B'，回退 main"
-          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .dev-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-build-refs-${{ needs.resolve.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-refs
 
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           repository: goodrain/rainbond-operator
-          ref: ${{ steps.ref.outputs.ref }}
+          ref: ${{ needs.resolve.outputs.operator }}
+          path: source
+          persist-credentials: false
+
+      - name: Bind actual checkout, generated versions and image labels
+        id: metadata
+        env:
+          COMPONENT: operator
+        run: |
+          args=(metadata --refs "$RUNNER_TEMP/cnb-refs/refs.json" --root source --component "$COMPONENT" --output "$RUNNER_TEMP/cnb-metadata.json")
+          python3 .dev-control/hack/release/dev_build_proof.py "${args[@]}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -218,11 +303,13 @@ jobs:
           password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v6
         with:
           platforms: linux/amd64
-          context: .
-          file: ./Dockerfile
+          labels: ${{ steps.metadata.outputs.labels }}
+          context: source
+          file: ${{ steps.metadata.outputs.dockerfile }}
           push: true
           cache-from: type=gha,scope=operator
           cache-to: type=gha,mode=max,scope=operator
@@ -231,31 +318,55 @@ jobs:
             rainbond/rainbond-operator:${{ env.VERSION }}
             registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond-operator:${{ env.VERSION }}
 
+      - name: Save the actual published Buildx digest and checkout proof
+        id: proof
+        env:
+          OUTPUT_IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          COMPONENT: operator
+        run: python3 .dev-control/hack/release/dev_build_proof.py record --metadata "$RUNNER_TEMP/cnb-metadata.json" --output "$RUNNER_TEMP/cnb-parts/dev-build-${COMPONENT}-$(python3 -c 'import os; print(os.environ["GITHUB_RUN_ATTEMPT"].encode().hex().translate(str.maketrans("0123456789abcdef", "ABCDEFGHIJKLMNOP")))').json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev-build-proof-operator-${{ steps.proof.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-parts/dev-build-operator-*.json
+          retention-days: 7
+          if-no-files-found: error
+
   # ---------------------------------------------------------------------------
   # 3. rainbond-ui —— 仅当 (build-who console/all) 且显式传了 ui-branch 才重打前端
   # ---------------------------------------------------------------------------
   rainbond-ui:
-    needs: rainbond-unit-test
+    outputs:
+      producer_attempt: ${{ steps.proof.outputs.attempt }}
+    needs: [resolve, rainbond-unit-test]
     runs-on: ubuntu-latest
     environment: release-v6
     if: ${{ (github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'console') && github.event.inputs.ui-branch != '' }}
     steps:
-      - name: Resolve ui ref
-        id: ref
-        run: |
-          B="${{ github.event.inputs.ui-branch }}"
-          if git ls-remote --exit-code --heads https://github.com/goodrain/rainbond-ui.git "$B" >/dev/null 2>&1; then
-            echo "ref=$B" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-            echo "::notice::rainbond-ui 无分支 '$B'，回退 main"
-          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .dev-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-build-refs-${{ needs.resolve.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-refs
 
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           repository: goodrain/rainbond-ui
-          ref: ${{ steps.ref.outputs.ref }}
+          ref: ${{ needs.resolve.outputs.ui }}
+          path: source
+          persist-credentials: false
+
+      - name: Bind actual checkout, generated versions and image labels
+        id: metadata
+        env:
+          COMPONENT: ui
+        run: |
+          args=(metadata --refs "$RUNNER_TEMP/cnb-refs/refs.json" --root source --component "$COMPONENT" --output "$RUNNER_TEMP/cnb-metadata.json")
+          python3 .dev-control/hack/release/dev_build_proof.py "${args[@]}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -267,17 +378,32 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v6
         with:
           platforms: linux/amd64
-          context: .
-          file: ./Dockerfile
+          labels: ${{ steps.metadata.outputs.labels }}
+          context: source
+          file: ${{ steps.metadata.outputs.dockerfile }}
           push: true
-          cache-from: type=registry,ref=rainbond/rainbond-ui:buildcache-amd64-${{ hashFiles('Dockerfile', 'package.json', 'yarn.lock', '.npmrc') }}
-          cache-to: type=registry,ref=rainbond/rainbond-ui:buildcache-amd64-${{ hashFiles('Dockerfile', 'package.json', 'yarn.lock', '.npmrc') }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+          cache-from: type=registry,ref=rainbond/rainbond-ui:buildcache-amd64-${{ hashFiles('source/Dockerfile', 'source/package.json', 'source/yarn.lock', 'source/.npmrc') }}
+          cache-to: type=registry,ref=rainbond/rainbond-ui:buildcache-amd64-${{ hashFiles('source/Dockerfile', 'source/package.json', 'source/yarn.lock', 'source/.npmrc') }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
           provenance: false
           tags: |
             rainbond/rainbond-ui:${{ env.VERSION }}
+
+      - name: Save the actual published Buildx digest and checkout proof
+        id: proof
+        env:
+          OUTPUT_IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          COMPONENT: ui
+        run: python3 .dev-control/hack/release/dev_build_proof.py record --metadata "$RUNNER_TEMP/cnb-metadata.json" --output "$RUNNER_TEMP/cnb-parts/dev-build-${COMPONENT}-$(python3 -c 'import os; print(os.environ["GITHUB_RUN_ATTEMPT"].encode().hex().translate(str.maketrans("0123456789abcdef", "ABCDEFGHIJKLMNOP")))').json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev-build-proof-ui-${{ steps.proof.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-parts/dev-build-ui-*.json
+          retention-days: 7
+          if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # 4. rainbond(allinone/console)
@@ -285,27 +411,46 @@ jobs:
   #    - IMAGE_VERSION：传了 ui-branch 用新打的 VERSION，否则复用 ui-image-tag
   # ---------------------------------------------------------------------------
   rainbond-allinone:
-    needs: [rainbond-unit-test, rainbond-ui]
+    needs: [resolve, rainbond-unit-test, rainbond-ui]
     runs-on: ubuntu-latest
     environment: release-v6
-    if: ${{ always() && needs.rainbond-ui.result != 'failure' && (github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'console') }}
+    if: ${{ always() && needs.resolve.result == 'success' && needs.rainbond-unit-test.result == 'success' && (needs.rainbond-ui.result == 'success' || (needs.rainbond-ui.result == 'skipped' && needs.resolve.outputs.ui == '')) && (inputs.build-who == 'all' || inputs.build-who == 'console') }}
     steps:
-      - name: Resolve console ref
-        id: ref
-        run: |
-          B="${{ github.event.inputs.branch }}"
-          if git ls-remote --exit-code --heads https://github.com/goodrain/rainbond-console.git "$B" >/dev/null 2>&1; then
-            echo "ref=$B" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-            echo "::notice::rainbond-console 无分支 '$B'，回退 main"
-          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .dev-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-build-refs-${{ needs.resolve.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-refs
 
       - name: Checkout rainbond-console repository
         uses: actions/checkout@v4
         with:
           repository: goodrain/rainbond-console
-          ref: ${{ steps.ref.outputs.ref }}
+          ref: ${{ needs.resolve.outputs.console }}
+          path: source
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        if: inputs.ui-branch != ''
+        with:
+          name: dev-build-proof-ui-${{ needs.rainbond-ui.outputs.producer_attempt }}
+          path: ${{ runner.temp }}/cnb-ui-proof
+      - name: Bind actual checkout, generated versions and image labels
+        id: metadata
+        env:
+          COMPONENT: console
+        run: |
+          args=(metadata --refs "$RUNNER_TEMP/cnb-refs/refs.json" --root source --component "$COMPONENT" --output "$RUNNER_TEMP/cnb-metadata.json")
+          if [ -n "$INPUT_UI_BRANCH" ]; then
+            ui_files=("$RUNNER_TEMP/cnb-ui-proof"/dev-build-ui-*.json)
+            [ "${#ui_files[@]}" -eq 1 ] || exit 1
+            args+=(--ui "${ui_files[0]}")
+          fi
+          python3 .dev-control/hack/release/dev_build_proof.py "${args[@]}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -324,15 +469,18 @@ jobs:
           password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
 
       - name: Set release description
+        working-directory: source
         run: |
           buildTime=$(date +%F-%H)
           git_commit=$(git log -n 1 --pretty --format=%h)
           echo "release_desc=${{ env.VERSION }}-${git_commit}-${buildTime}" >> "${GITHUB_ENV}"
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v6
         with:
           platforms: linux/amd64
+          labels: ${{ steps.metadata.outputs.labels }}
           build-args: |
             RELEASE_DESC=${{ env.release_desc }}
             VERSION=${{ env.VERSION }}
@@ -343,12 +491,54 @@ jobs:
             RAINBOND_ERROR_REPORTING_BACKEND_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_BACKEND_DSN }}
             PYTHON_BASE=ghcr.io/goodrain/python:3.11-bookworm
             PYTHON_SLIM_BASE=ghcr.io/goodrain/python:3.11-slim-bookworm
-          context: .
-          file: ./Dockerfile
+          context: source
+          file: ${{ steps.metadata.outputs.dockerfile }}
           push: true
-          cache-from: type=registry,ref=rainbond/rainbond:buildcache-amd64-${{ hashFiles('Dockerfile', 'requirements.txt', 'scripts/install_openapi_client.sh') }}
-          cache-to: type=registry,ref=rainbond/rainbond:buildcache-amd64-${{ hashFiles('Dockerfile', 'requirements.txt', 'scripts/install_openapi_client.sh') }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+          cache-from: type=registry,ref=rainbond/rainbond:buildcache-amd64-${{ hashFiles('source/Dockerfile', 'source/requirements.txt', 'source/scripts/install_openapi_client.sh') }}
+          cache-to: type=registry,ref=rainbond/rainbond:buildcache-amd64-${{ hashFiles('source/Dockerfile', 'source/requirements.txt', 'source/scripts/install_openapi_client.sh') }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
           provenance: false
           tags: |
             rainbond/rainbond:${{ env.VERSION }}
             registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:${{ env.VERSION }}
+
+      - name: Save the actual published Buildx digest and checkout proof
+        id: proof
+        env:
+          OUTPUT_IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          COMPONENT: console
+        run: python3 .dev-control/hack/release/dev_build_proof.py record --metadata "$RUNNER_TEMP/cnb-metadata.json" --output "$RUNNER_TEMP/cnb-parts/dev-build-${COMPONENT}-$(python3 -c 'import os; print(os.environ["GITHUB_RUN_ATTEMPT"].encode().hex().translate(str.maketrans("0123456789abcdef", "ABCDEFGHIJKLMNOP")))').json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev-build-proof-console-${{ steps.proof.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-parts/dev-build-console-*.json
+          retention-days: 7
+          if-no-files-found: error
+
+  provenance:
+    needs: [resolve, rainbond-unit-test, rainbond-region, rainbond-operator, rainbond-ui, rainbond-allinone]
+    if: ${{ always() && needs.resolve.result == 'success' && needs.rainbond-unit-test.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .dev-control
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-build-refs-${{ needs.resolve.outputs.attempt }}
+          path: ${{ runner.temp }}/cnb-refs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dev-build-proof-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/cnb-parts
+      - name: Require every selected original build proof
+        run: python3 .dev-control/hack/release/dev_build_proof.py combine --refs "$RUNNER_TEMP/cnb-refs/refs.json" --parts "$RUNNER_TEMP/cnb-parts" --output "$RUNNER_TEMP/cnb-provenance/dev-build-provenance.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev-build-provenance-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cnb-provenance/dev-build-provenance.json
+          retention-days: 14
+          if-no-files-found: error

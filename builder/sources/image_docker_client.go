@@ -4,21 +4,22 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
 	"github.com/containerd/containerd"
-	"github.com/docker/distribution/reference"
+	"github.com/distribution/reference"
 	dtypes "github.com/docker/docker/api/types"
-	regtypes "github.com/docker/docker/api/types/registry"
 	"github.com/docker/docker/api/types/filters"
+	regtypes "github.com/docker/docker/api/types/registry"
 	dockercli "github.com/docker/docker/client"
 	"github.com/goodrain/rainbond/builder"
 	"github.com/goodrain/rainbond/builder/mirror"
 	"github.com/goodrain/rainbond/event"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"github.com/sirupsen/logrus"
-	"io"
-	"os"
-	"strings"
-	"time"
 )
 
 type dockerImageCliFactory struct{}

@@ -21,13 +21,21 @@ import buildkit_proof
 import buildkit_repair
 import php_repair
 import noble_repair
+import noble_selection
+import oci_archive
+import runtime_vendor
+import runtime_roles
 
 HERE = Path(__file__).resolve().parent
-PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json',
+PREPARER_FILES = ('remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json',
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
-                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json')
+                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py',
+                  'cpython_runtime.py', 'cpython-runtime/cpython-1.19.1-hook.patch', 'cpython-runtime/cpython-1.19.2-hook.patch', 'cpython-runtime/runtime_cache_test.go.txt', 'cpython-runtime/runtime_pip.go.txt', 'cpython-runtime/runtime_pip_test.go.txt', 'cpython-runtime/runtime_sbom.go.txt', 'cpython-runtime/runtime_sbom_test.go.txt', 'python_smoke_scan.py', 'controlled_profile.py', 'controlled_applicability.py', 'setuptools_applicability.py', 'python_runtime_evidence.py', 'runtime_acceptance.py', 'check_python_runtime.py', 'python-runtime/acceptance-contract.json', 'python-runtime/assessment.json', 'python-runtime/controlled-profile-amd64.json.gz', 'python-runtime/controlled-profile-arm64.json.gz', 'python-runtime/normal-contract.json',
+                  'ssh_auth.py', 'ssh_receiver.py', 'ssh_chunks.py', 'ssh_transfer.py', 'namespace.py',
+                  'raw_plan.py', 'raw_fetch.py', 'server_resources.py', 'server_driver.py',
+                  'remote_storage.py', 'server_archive.py', 'client_config.py', 'relay_server.py', 'relay_transport.py', 'relay.py', 'phase_log.py', 'previous_ready.py', 'server_oci.py', 'registry_metadata.py', 'server_images.py', 'server_metadata.py', 'workflow_timing.py', 'noble_selection.py', 'upstream_acceptance.py', 'check_upstream_python.py', 'upstream-runtime-policy.json', *runtime_vendor.SOURCE_FILES, 'runtime_generation.py', 'runtime_roles.py', 'runtime-vendor/source-templates.json.gz', 'runtime_matrix.py', 'runtime_matrix_check.js', 'offline_port.py', 'offline_pipeline.py', 'offline_asset_prepare.py', 'calico_repair.py', 'sdk_sources.py', 'offline_sdk.py', 'offline_set.py', 'server_offline_continuation.py', 'offline_transport.py', 'continuation_contract.py', 'offline_continuation.py', 'verify_offline_set.py', 'offline_storage.py', 'platform_oci_cache.py', 'platform_test_bundle.py')
 RELEASE = re.compile(r'v\d+\.\d+\.\d+-release')
 DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
 SHA = re.compile(r'[a-f0-9]{40}')
@@ -51,7 +59,8 @@ def preparer_hashes(directory=None):
     result = {}
     for name in PREPARER_FILES:
         path = root / name
-        if path.is_symlink() or not path.is_file():
+        if (not path.is_file() or path.is_symlink()
+                or any(parent.is_symlink() for parent in path.parents if parent != root and root in parent.parents)):
             raise ValueError('preparation source is missing or linked: ' + name)
         result[name] = sha256(path)
     return result
@@ -134,6 +143,39 @@ def stable_release(repository, *, github_auth=True):
     return latest_stable([item['tag_name']])
 
 
+def public_scanner_release():
+    """Resolve GitHub's official public latest link without API credentials."""
+    endpoint = 'https://github.com/aquasecurity/trivy/releases/latest'
+
+    def checked_tag(url):
+        parsed = urllib.parse.urlsplit(url)
+        match = re.fullmatch(r'/aquasecurity/trivy/releases/tag/(v\d+\.\d+\.\d+)', parsed.path)
+        if (parsed.scheme != 'https' or parsed.netloc != 'github.com'
+                or parsed.query or parsed.fragment or not match):
+            raise ValueError('public scanner release must retain its official stable origin')
+        return match[1]
+
+    class StablePublicRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, request, fp, code, message, headers, newurl):
+            checked_tag(newurl)
+            redirected = super().redirect_request(request, fp, code, message, headers, newurl)
+            if redirected is not None:
+                redirected.remove_header('Authorization')
+                redirected.remove_header('Cookie')
+            return redirected
+
+    request = urllib.request.Request(endpoint, headers={'User-Agent': 'rainbond-cnb-release', 'Accept': 'text/html'})
+    try:
+        with urllib.request.build_opener(StablePublicRedirect()).open(request, timeout=120) as response:
+            return latest_stable([checked_tag(response.geturl())])
+    except urllib.error.HTTPError as error:
+        status = error.code
+        error.close()
+        raise ValueError(f'public scanner release HTTP {status}: github.com/aquasecurity/trivy/releases/latest') from None
+    except urllib.error.URLError:
+        raise ValueError('public scanner release transport failed') from None
+
+
 def resolve_buildkit(policy):
     bounds = policy['buildkit']
     minimum, maximum = bounds['minimum_version'], bounds['maximum_version_exclusive']
@@ -166,16 +208,8 @@ def resolve_php_repair(builder):
             'go_image': pin_image('docker.io/library/golang:1.27.4')}
 
 
-def resolve_noble_repair(buildpacks):
-    recipe = noble_repair.load_recipe()
-    upstream = {row['role'].removeprefix('buildpack-'): row['image'] for row in recipe['roles']}
-    matches = {name for name, image in upstream.items() if buildpacks.get(name, {}).get('image') == image}
-    if not matches:
-        return None
-    if matches != set(upstream):
-        raise ValueError('Noble buildpack releases changed; review the explicit source repair recipe before preparation')
-    return {'recipe_version': noble_repair.RECIPE_VERSION, 'recipe_sha256': sha256(HERE / 'noble-remediation.json'),
-            'compiler_image': recipe['compiler_image'], 'upstream_images': upstream}
+def resolve_noble_repair(buildpacks,runtime_inputs=None):
+    return noble_selection.inputs(buildpacks,runtime_inputs)
 
 
 def _php_repair_record(lock, record, target):
@@ -375,7 +409,7 @@ def verify_noble_index(image, raw, children):
 
 def create_noble_buildpacks(lock, results_dir, tag, build_id):
     """Replace only audited buildpack image bytes; retain component versions."""
-    expected = resolve_noble_repair(lock['buildpacks'])
+    expected = resolve_noble_repair(lock['buildpacks'],lock.get('runtime_inputs'))
     if expected is None:
         if lock.get('noble_repair'):
             raise ValueError('unexpected Noble source repair for different upstream releases')
@@ -434,7 +468,7 @@ def create_noble_buildpacks(lock, results_dir, tag, build_id):
 
 
 def verify_noble_repair(lock, manifest):
-    expected = resolve_noble_repair(lock.get('buildpacks', {}))
+    expected = resolve_noble_repair(lock.get('buildpacks', {}),lock.get('runtime_inputs'))
     record = manifest.get('noble_repair')
     if expected is None:
         if record is not None or lock.get('noble_repair'):
@@ -602,9 +636,6 @@ def resolve(args):
     for name in sorted(set(policy['builder_buildpacks'] + policy['node_buildpacks'])):
         version = stable_release('paketo-buildpacks/' + name).removeprefix('v')
         lock['buildpacks'][name] = {'version': version, 'image': pin_image('docker.io/paketobuildpacks/' + name + ':' + version)}
-    noble_repair_inputs = resolve_noble_repair(lock['buildpacks'])
-    if noble_repair_inputs is not None:
-        lock['noble_repair'] = noble_repair_inputs
     # Base build/run must be a matching pair. Do not independently choose two latest tags.
     build_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-build']).splitlines())
     run_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-run']).splitlines())
@@ -643,29 +674,90 @@ def resolve(args):
     lock['pnpm'] = {'version': latest_stable([pnpm['version']]), 'uri': pnpm['dist']['tarball'],
                     'checksum': 'sha512:' + base64.b64decode(integrity.split('-', 1)[1], validate=True).hex(),
                     'latest_available': request_json('https://registry.npmjs.org/pnpm/latest')['version']}
+    Path(args.output).parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='runtime-inputs-',dir=Path(args.output).parent) as runtime_work:
+        lock['runtime_inputs']=runtime_roles.capture(lock['buildpacks'],Path(runtime_work),sources=lock['sources'])
+    runtime_vendor.validate_selection(lock['buildpacks'],lock['pnpm'],lock['sources'],lock['runtime_inputs'])
+    noble_repair_inputs=resolve_noble_repair(lock['buildpacks'],lock['runtime_inputs'])
+    if noble_repair_inputs is not None:lock['noble_repair']=noble_repair_inputs
     for name, tool in policy['tools'].items():
         module, _ = tool_module(tool)
         version = request_json('https://proxy.golang.org/' + module + '/@latest')['Version']
         lock['tools'][name] = {**tool, 'version': latest_stable([version])}
-    # Public release metadata needs no token. Aqua's organization IP policy
-    # blocks the Actions installation token; other GitHub requests stay authenticated.
-    scanner_version = stable_release('aquasecurity/trivy', github_auth=False).removeprefix('v')
+    # Use the official public latest link directly. Other GitHub API requests
+    # retain their existing authentication and fail without anonymous retries.
+    scanner_version = public_scanner_release().removeprefix('v')
     lock['scanner'] = pin_image('docker.io/aquasec/trivy:' + scanner_version)
+    lock['scanner_release_source'] = {'url': 'https://github.com/aquasecurity/trivy/releases/latest', 'version': scanner_version}
     lock['preparer_sha256'] = preparer_hashes()
     lock['snapshot'] = snapshot_id(lock)
     write_json(args.output, lock)
 
 
-def apply_defaults(languages, defaults):
+def declared_builder_defaults(roots, manifest):
+    """Read only defaults from runtime providers reachable in the actual Builder order."""
+    import inventory
+    composites = {'java': 'paketo-buildpacks/java', 'nodejs': 'paketo-buildpacks/nodejs',
+                  'python': 'paketo-buildpacks/python', 'golang': 'paketo-buildpacks/go',
+                  'dotnet': 'paketo-buildpacks/dotnet-core', 'php': 'paketo-buildpacks/php'}
+    ids = {'java': {'jdk', 'jre'}, 'nodejs': {'node', 'nodejs'}, 'python': {'python', 'cpython'},
+           'golang': {'go', 'golang'}, 'dotnet': {'dotnet-runtime', 'dotnet-core-runtime', 'aspnetcore', 'dotnet-aspnetcore-runtime', 'dotnet-core-aspnet-runtime'}, 'php': {'php', 'php-dist'}}
+    result = {language: {} for language in manifest['languages']}
+    for key, supplied in sorted(roots.items()):
+        php = str(key).endswith('-php'); arch = str(key)[:-4] if php else str(key); root = Path(supplied)
+        packs = {}
+        for path in sorted(root.rglob('buildpack.toml')):
+            document = inventory._load_toml(path, root); item = document['buildpack']; identity = (item['id'], item['version'])
+            if identity in packs and packs[identity] != document: raise ValueError('conflicting declared default metadata')
+            packs[identity] = document
+        order = next((path for path in (root / 'cnb/order.toml', root / 'order.toml') if path.is_file()), None)
+        reachable = inventory._descendants(inventory._groups(inventory._load_toml(order, root)), packs) if order else set(packs)
+        for language in (['php'] if php else [name for name in result if name != 'php']):
+            if arch not in manifest['language_architectures'].get(language, []): continue
+            candidates = [identity for identity in reachable if identity[0] == composites[language]]
+            if len(candidates) > 1: raise ValueError(language + ': ambiguous declared default provider')
+            relevant = inventory._descendants(candidates, packs) if candidates else reachable
+            values = set()
+            for identity in relevant:
+                metadata = packs[identity].get('metadata', {}); declarations = metadata.get('default-versions', {})
+                artifacts = [row for row in manifest['artifacts'] if row['buildpack'] == '@'.join(identity)
+                             and row['id'] in ids[language] and arch in row['architectures']]
+                for artifact in artifacts:
+                    declared = [str(declarations[artifact['id']])] if declarations.get(artifact['id']) else []
+                    if language == 'java':
+                        declared += [str(row['default']) for row in metadata.get('configurations', [])
+                                     if row.get('name') == 'BP_JVM_VERSION' and row.get('default')]
+                    if any(inventory._default_matches(artifact['version'], value) for value in declared):
+                        value = inventory._version(artifact['version'], language)
+                        if value in {entry['version'] for entry in manifest['languages'][language]}: values.add(value)
+            result[language][arch] = sorted(values, key=numeric)
+    return result
+
+
+def apply_defaults(languages, defaults, *, declared=None, architectures=None, changes=None, eligible=None):
     result = copy.deepcopy(languages)
     for language, preferred in defaults.items():
         entries = result.get(language, [])
-        # Node follows a major release line; the other UI values are major or major.minor.
         matches = [e['version'] for e in entries if (e['version'].split('.')[0] == preferred.split('.')[0]
                    if language == 'nodejs' else e['version'] == preferred)]
-        if not matches:
-            raise ValueError(f'{language}: previous default {preferred} no longer supported; update policy explicitly')
-        chosen = max(matches, key=numeric)
+        if matches:
+            chosen = max(matches, key=numeric)
+        else:
+            scope = (architectures or {}).get(language, [])
+            observed = (declared or {}).get(language, {})
+            if not scope or set(observed) != set(scope) or any(len(observed[arch]) != 1 for arch in scope):
+                raise ValueError(f'{language}: previous default {preferred} is unavailable; a unique actual Builder-declared default is required on every supported architecture')
+            candidates = {observed[arch][0] for arch in scope}
+            if len(candidates) != 1 or not candidates.issubset({entry['version'] for entry in entries}):
+                raise ValueError(f'{language}: current declared default conflicts across supported architectures')
+            chosen = candidates.pop()
+            if changes is not None:
+                changes.append({'language': language, 'previous': preferred, 'selected': chosen,
+                                'reason': 'previous_default_missing_from_actual_builder', 'source': 'actual_builder_declared_default',
+                                'supported_architectures': list(scope)})
+        allowed_defaults = (eligible or {}).get(language)
+        if allowed_defaults is not None and chosen not in allowed_defaults:
+            raise ValueError(f'{language}: actual declared default {chosen} is not eligible under the reviewed lifecycle policy')
         for entry in entries:
             entry['default'] = entry['version'] == chosen
     return result
@@ -887,50 +979,28 @@ def require_new_image(target):
 
 
 def archive_images(images, output):
-    # Skopeo's docker transport rejects tag+digest references. Its source is
-    # canonical repo@digest; the OCI consumer name retains the original tag.
+    # Preserve Docker manifest lists as well as OCI indexes verbatim. Skopeo's
+    # OCI destination converts Docker lists and conflicts with preserve-digests.
     if not isinstance(images, dict) or not images:
         raise ValueError('image archive requires nonempty digest-pinned inputs')
-    references = []
-    for _, image in sorted(images.items()):
-        if not isinstance(image, str) or image.count('@') != 1:
+    for image in images.values():
+        if not isinstance(image, str) or image.count('@') != 1 or not DIGEST.fullmatch(image.rsplit('@', 1)[1]):
             raise ValueError('image archive input must be pinned by SHA256 digest')
-        reference, checksum = image.rsplit('@', 1)
-        if not reference or not DIGEST.fullmatch(checksum):
-            raise ValueError('image archive input must be pinned by SHA256 digest')
-        repository = reference
-        if reference.rfind(':') > reference.rfind('/'):
-            repository = reference.rsplit(':', 1)[0]
-        if not repository:
-            raise ValueError('image archive input has no repository')
-        references.append((reference, repository + '@' + checksum))
-    # The OCI layout preserves all blobs and fixed digests for containerd.
-    with tempfile.TemporaryDirectory() as tmp:
-        layout = Path(tmp) / 'oci'
-        for reference, source in references:
-            run(['skopeo', 'copy', '--all', '--preserve-digests',
-                 'docker://' + source, f'oci:{layout}:{reference}'])
-        # containerd reads io.containerd.image.name; keep the original names and
-        # index digests so mixed-architecture registries cannot overwrite a tag
-        # with the other architecture's child manifest.
-        index = json.loads((layout / 'index.json').read_text())
-        for descriptor in index['manifests']:
-            annotations = descriptor.setdefault('annotations', {})
-            annotations['io.containerd.image.name'] = annotations['org.opencontainers.image.ref.name']
-        write_json(layout / 'index.json', index)
-        with open(output, 'wb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0) as compressed:
-            with tarfile.open(fileobj=compressed, mode='w') as out:
-                for path in sorted(layout.rglob('*')):
-                    if path.is_file():
-                        entry = out.gettarinfo(path, arcname=str(path.relative_to(layout)))
-                        entry.uid = entry.gid = entry.mtime = 0
-                        entry.uname = entry.gname = ''
-                        with open(path, 'rb') as stream:
-                            out.addfile(entry, stream)
-                        # This is a private temporary layout. Release each blob
-                        # as soon as it is archived, avoiding a full second copy
-                        # on standard hosted runners.
-                        path.unlink()
+    output = Path(output)
+    if output.exists() or output.is_symlink():
+        raise ValueError('image archive output must be fresh')
+    # Normalize the host's standard temporary-directory alias, while refusing
+    # an existing output or a link at the destination itself.
+    destination = output.parent.resolve() / output.name
+    architectures = {name: image_architectures(image) for name, image in images.items()}
+    registry_environment = {'DOCKER_CONFIG': os.environ['DOCKER_CONFIG']} if os.environ.get('DOCKER_CONFIG') else None
+    oci_archive.archive(images, architectures, destination, registry_environment=registry_environment)
+
+
+def prepare_pnpm_source(source, locked_source, pnpm, runtime_inputs=None):
+    if runtime_inputs is None:runtime_vendor.stage_pnpm(source, locked_source, pnpm)
+    else:runtime_vendor.stage_pnpm_current(source,locked_source,pnpm,expected_source=runtime_inputs['pnpm_source'])
+    configure_pnpm_metadata(source, pnpm)
 
 
 def _locked_pnpm_dependency(pnpm):
@@ -996,6 +1066,7 @@ def build(args):
     lock['snapshot'] = expected
     verify_preparers(lock.get('preparer_sha256'))
     buildkit_proof.verify_sources(lock.get('worker_sha256'), HERE.parent.parent)
+    runtime_vendor.validate_selection(lock['buildpacks'],lock['pnpm'],lock['sources'],lock.get('runtime_inputs'))
     work = Path(args.work_dir).resolve()
     if work.exists() and any(work.iterdir()):
         raise ValueError('work-dir must be empty; do not reuse rewritten source or exported metadata')
@@ -1014,7 +1085,7 @@ def build(args):
         source = work / name
         version = tomllib.loads((source / 'buildpack.toml').read_text())['buildpack']['version'].split('-')[0] + '-rainbond.' + expected
         if name == 'pnpm-install':
-            configure_pnpm_metadata(source, lock['pnpm'])
+            prepare_pnpm_source(source,lock['sources'][name],lock['pnpm'],lock.get('runtime_inputs'))
         # External fork tests/scripts run in a short-lived unprivileged container.
         # Do not expose the host process environment, Docker socket, GitHub write
         # token, registry auth or later TOS credentials to source code.
@@ -1027,7 +1098,9 @@ def build(args):
                      '-e', 'HOME=/tmp/cnb-home', '-e', 'GOFLAGS=-mod=readonly', '-e', 'GOTOOLCHAIN=local', lock['go_image']]
         # The fork's own unit.sh selects Unit; its integration suite otherwise
         # inspects an implicit default Builder and pulls unpinned test fixtures.
-        run([*container, 'go', 'test', './...', '-run', 'Unit'])
+        run([*container, 'go', 'test', './...', '-run', 'Unit|Runtime'])
+        run([*container, 'go', 'build', './...'])
+        run([*container, 'go', 'vet', './...'])
         checker = lock['tools']['govulncheck']
         run([*container, 'go', 'run', checker['module'] + '@' + checker['version'], './...'])
         # Keep a report of newer Go modules; do not rewrite fork source/go.sum behind the pinned commit.
@@ -1104,7 +1177,14 @@ def build(args):
                      'offline_requirements': ['Private npm registry for application dependencies and requested pnpm overrides',
                                               'Private Maven/Gradle, pip, Go and NuGet sources for application dependencies'],
                      'dependency_mirror': lock['public_base'] + '/releases/' + expected + '/dependencies'})
-    manifest['languages'] = apply_defaults(manifest['languages'], lock['policy']['defaults'])
+    missing = any(not any((entry['version'].split('.')[0] == preferred.split('.')[0] if language == 'nodejs' else entry['version'] == preferred)
+                          for entry in manifest['languages'].get(language, [])) for language, preferred in lock['policy']['defaults'].items())
+    changes = []
+    declared = declared_builder_defaults(roots, manifest) if missing else None
+    manifest['languages'] = apply_defaults(manifest['languages'], lock['policy']['defaults'], declared=declared,
+                                           architectures=manifest['language_architectures'], changes=changes, eligible=lock['policy'].get('default_eligibility'))
+    if changes:
+        manifest['default_updates'] = changes
     if php_record is not None:
         manifest['php_repair'] = php_record
     if noble_record is not None:
@@ -1184,6 +1264,8 @@ def summary(args):
     if current.get('buildkit'):
         lines += ['', 'BuildKit: `' + current['buildkit']['image'] + '`; selected official stable release: `'
                   + current['buildkit']['latest_available'] + '`. Both native engine/Pod checks and strict vulnerability scanning gate readiness.']
+    for row in current.get('default_updates', []):
+        lines.append(row['language'] + ': default ' + row['previous'] + ' -> ' + row['selected'] + ' (declared by the actual Builder on every supported architecture)')
     Path(args.output).write_text('\n'.join(lines) + '\n')
 
 
@@ -1268,14 +1350,18 @@ def publish(args):
         upload_verified(Path(args.manifest), prefix + '/manifests/' + sha256(args.manifest) + '/cnb-release.json', args.tosutil)
 
 
-def verify_prepared(manifest, repo, release, console=None):
+def verify_prepared(manifest, repo, release, console=None, delivery="offline"):
     import inventory
     import platform_sync
     if manifest.get('schema_version') != 1 or manifest.get('release') != release or not re.fullmatch(r'[a-f0-9]{16}', manifest.get('snapshot', '')):
         raise ValueError('prepare this exact release before running prerelease E2E')
+    if delivery not in ('online', 'offline'): raise ValueError('unknown delivery contract')
+    if delivery == 'online':
+        import online
+        online.verify(manifest, inventory, buildkit_proof)
     packages = manifest.get('packages', [])
     pairs = {(p.get('architecture'), p.get('kind')) for p in packages}
-    if pairs != {('amd64', 'dependencies'), ('arm64', 'dependencies'), ('all', 'images')} or len(packages) != 3:
+    if delivery == 'offline' and (pairs != {('amd64', 'dependencies'), ('arm64', 'dependencies'), ('all', 'images')} or len(packages) != 3):
         raise ValueError('three verified CNB packages are required (dependencies x2, multi-arch images)')
     for package in packages:
         if not re.fullmatch(r'[a-f0-9]{64}', package.get('sha256', '')) or not package.get('url', '').startswith('https://'):
@@ -1379,7 +1465,8 @@ def main():
     p.add_argument('--repo', default=str(HERE.parent.parent))
     p.add_argument('--release', required=True)
     p.add_argument('--console')
-    p.set_defaults(func=lambda args: verify_prepared(json.loads(Path(args.manifest).read_text()), Path(args.repo), args.release, args.console))
+    p.add_argument('--delivery', choices=('online', 'offline'), default='offline')
+    p.set_defaults(func=lambda args: verify_prepared(json.loads(Path(args.manifest).read_text()), Path(args.repo), args.release, args.console, args.delivery))
     args = parser.parse_args()
     try:
         args.func(args)

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import inventory
-from inventory_test import base_root, dep, write_pack
+from inventory_test import base_root, dep, write_pack, write_order
 import release
 
 
@@ -99,6 +99,9 @@ class ArchitectureTests(unittest.TestCase):
             write_pack(php, 'paketo-buildpacks/php-dist', '3.0', [dep('php', '8.3.11', arch='amd64', stack='io.buildpacks.stacks.jammy')])
             # Unrelated PHP-stack leaves must never contaminate Noble Java/Node catalogs.
             write_pack(php, 'paketo-buildpacks/node-engine', '0.1', [dep('node', '99.0.0', arch='amd64')])
+            write_pack(php, 'paketo-buildpacks/php', '1.0', children=[
+                ('paketo-buildpacks/php-dist', '3.0'), ('paketo-buildpacks/node-engine', '0.1')])
+            write_order(php, [('paketo-buildpacks/php', '1.0')])
             result = inventory.inspect_roots({'amd64': root / 'amd64', 'arm64': root / 'arm64', 'amd64-php': php})
             self.assertEqual(result['language_architectures']['php'], ['amd64'])
             self.assertEqual(result['language_architectures']['nodejs'], ['amd64', 'arm64'])
