@@ -1,0 +1,165 @@
+name: Isolated upgrade current Console UI candidate
+'on':
+  push:
+    branches:
+    - codex/isolated-upgrade-console-20261207
+    paths:
+    - .github/workflows/cnb-isolated-upgrade-console.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: isolated-upgrade-console
+  cancel-in-progress: false
+jobs:
+  native-console:
+    runs-on: ${{ matrix.runner }}
+    environment: release-v6
+    timeout-minutes: 150
+    steps:
+    - name: Guard the isolated hosted native security scope
+      shell: bash
+      run: 'set -euo pipefail
+
+        [ "$GITHUB_REPOSITORY" = goodrain/rainbond ]
+
+        [ "$GITHUB_REF" = refs/heads/codex/isolated-upgrade-console-20261207 ]
+
+        [ "$RUNNER_ENVIRONMENT" = github-hosted ]
+
+        case "$MATRIX_ARCH:$(uname -m)" in amd64:x86_64|arm64:aarch64) ;; *) exit 1 ;; esac
+
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+
+        '
+    - uses: actions/checkout@v4
+      with:
+        ref: 28eba6123aa6e3956acd86d6e58c2b8896129346
+        path: .source-data
+        persist-credentials: false
+        sparse-checkout: .github/cnb-test-data/gitee-openapi-client-e559a630.tar.gz
+        sparse-checkout-cone-mode: false
+        repository: goodrain/rainbond
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: .upgrade-control
+        persist-credentials: false
+        sparse-checkout: .github/cnb-test-data/console-isolated-upgrade-kit.json.gz
+        sparse-checkout-cone-mode: false
+    - name: Restore exact D-v6 and complete Console security source contracts
+      shell: python3 {0}
+      env:
+        COMPAT_KIT_SHA256: cf340b0619e3a01bd717ac05f0c125df42ebc9d8ddc245148809102c71e1b210
+        COMPAT_KIT_GZIP_SHA256: 483c33dbf4748cd32b4e3add4d28a946e5c5f0a5d0d2601cbfed30979c2f8761
+      run: "import base64,gzip,hashlib,json,os\nfrom pathlib import Path,PurePosixPath\nkit=Path(os.environ['GITHUB_WORKSPACE'])/'.upgrade-control/.github/cnb-test-data/console-isolated-upgrade-kit.json.gz'\nassert kit.is_file()and not kit.is_symlink()\nblob=kit.read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['COMPAT_KIT_GZIP_SHA256']\nraw=gzip.decompress(blob)\nassert hashlib.sha256(raw).hexdigest()==os.environ['COMPAT_KIT_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'environment-compat'\nroot.mkdir(mode=0o700);(root/'code').mkdir();(root/'evidence').mkdir()\nfor name,text in json.loads(raw).items():\n path=PurePosixPath(name);assert len(path.parts)==1 and not path.is_absolute()\n (root/'code'/name).write_text(text)\nwith open(os.environ['GITHUB_ENV'],'a')as f:f.write('COMPAT_ROOT='+str(root)+'\\n')\n"
+    - name: Stage the unchanged real Gitee SDK archive
+      shell: python3 {0}
+      run: 'import hashlib,os
+
+        from pathlib import Path
+
+        p=Path(os.environ[''GITHUB_WORKSPACE''])/''.source-data/.github/cnb-test-data/gitee-openapi-client-e559a630.tar.gz''
+
+        assert p.is_file()and not any(x.is_symlink()for x in(p,*p.parents))
+
+        raw=p.read_bytes();assert len(raw)==480415 and hashlib.sha256(raw).hexdigest()==''e559a63078ec4837e5a85cec9ddd771f764a9fa746ef4ce7fde1ca08b3bf8dd2''
+
+        target=Path(os.environ[''COMPAT_ROOT''])/''source-assets'';target.mkdir();(target/''openapi-client.tar.gz'').write_bytes(raw)
+
+        '
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - name: Install fixed public OCI tools before registry credentials
+      run: 'set -euo pipefail
+
+        go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+
+        go install github.com/google/go-containerregistry/cmd/registry@v0.22.1
+
+        '
+    - name: Reproduce current normal-source candidates and actual policy tests
+      run: python3 -B "$COMPAT_ROOT/code/compat_images.py" source
+      id: native_source
+    - name: Verify native scanner binding strict rejection and failure evidence regressions
+      run: 'python3 -B "$COMPAT_ROOT/code/test_native_verification.py"
+
+        python3 -B "$COMPAT_ROOT/code/test_os_scope.py"'
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: '47693439842'
+        github-token: ${{ github.token }}
+        name: cnb-console-security-${{ matrix.architecture }}-47693439842-1
+        path: ${{ runner.temp }}/green-tools
+    - name: Reuse only exact previously green Go tool bytes
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" stage
+    - name: Build fresh Node22 UI and paired Python3.11 Trixie Console
+      run: python3 -B "$COMPAT_ROOT/code/compat_images.py" build
+      id: native_build
+    - name: Preserve unapproved native OCI bytes for exact diagnostic continuation
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: isolated-upgrade-unapproved-oci-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: '${{ runner.temp }}/environment-compat/oci
+
+          ${{ runner.temp }}/environment-compat/prepared.json
+
+          ${{ runner.temp }}/environment-compat/evidence/source-provenance.json'
+        compression-level: 0
+        if-no-files-found: error
+        retention-days: 1
+    - name: Bind actual fixed digest scope RECORD and native ELF dependencies
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" collect
+      id: collect
+    - name: Verify new native libraries SQLite old Fernet SSH HTTP SSE and WebSocket
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" capabilities
+      id: functional
+    - name: Require actual MariaDB client TLS positive and hostname-negative compatibility
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" mysql_tls
+      id: tls
+    - name: Require fixed SQLite SONAME loaded bytes full SQL session and old346 concurrent WAL
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/sqlite_native_acceptance.py"
+      id: sqlite
+    - name: Verify exact fixed infocmp native loader and normal i termcap terminfo samples
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_acceptance.py" native_os_cli
+      id: infocmp
+    - name: Preserve new whole image raw reports and strict unresolved finding gate
+      if: ${{ always() && steps.native_build.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/native_scan.py"
+      id: strict_scan
+    - name: Authenticate only to publish explicit isolated functional test tags
+      if: ${{ always() && steps.native_build.outcome == 'success' && steps.collect.outcome == 'success' && steps.functional.outcome == 'success' && steps.tls.outcome == 'success' && steps.sqlite.outcome == 'success' && steps.infocmp.outcome == 'success' }}
+      uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    - name: Publish exact test-only images without granting formal security approval
+      if: ${{ always() && steps.native_build.outcome == 'success' && steps.collect.outcome == 'success' && steps.functional.outcome == 'success' && steps.tls.outcome == 'success' && steps.sqlite.outcome == 'success' && steps.infocmp.outcome == 'success' }}
+      run: python3 -B "$COMPAT_ROOT/code/compat_images.py" publish
+    - name: Record original immutable fifth-role upgrade candidate
+      if: ${{ always() && steps.native_build.outcome == 'success' && steps.collect.outcome == 'success' && steps.functional.outcome == 'success' && steps.tls.outcome == 'success' && steps.sqlite.outcome == 'success' && steps.infocmp.outcome == 'success' }}
+      shell: python3 {0}
+      run: "import hashlib,json,os,subprocess,tempfile\nfrom pathlib import Path\nroot=Path(os.environ['COMPAT_ROOT']);value=json.loads((root/'published.json').read_bytes())\nassert value['test_only']is True and value['architecture']=='amd64'and value['tag'].startswith('v6.13.0-dev-cnb-isolated-upgrade-')\nwith tempfile.TemporaryDirectory(prefix='upgrade-readback-')as directory:\n Path(directory,'config.json').write_text('{\"auths\":{}}\\n');env=dict(os.environ,DOCKER_CONFIG=directory)\n for row in value['images'].values():\n  assert subprocess.check_output(['crane','digest',row['image']],env=env,text=True).strip()==row['manifest_digest']\n  raw=subprocess.check_output(['crane','manifest',row['image']],env=env);assert 'sha256:'+hashlib.sha256(raw).hexdigest()==row['manifest_digest']\n  assert json.loads(raw)['config']['digest']==row['config_digest']\nrecord={'test_only':True,'original_run':int(os.environ['GITHUB_RUN_ID']),'original_attempt':int(os.environ['GITHUB_RUN_ATTEMPT']),'controller_source':os.environ['GITHUB_SHA'],'Console_source_commit':'4220f93472cad5bc5d7e7d0cea7795c095df4a63','Console_source_tree':'483a7e0d27dddd45c89b4e6e00c7cb22583ae88f','UI_source_commit':'3cfab3f4ebf33bb5666a3c755d4dfe188185c64b','UI_source_tree':'9373eb08584d76abc66b65b2f4e87c2fcc470432','upgrade_role':{'rbd-app-ui':value['images']['rainbond']['image']},'ui_dependency':value['images']['rainbond-ui']['image'],'reported_Console_VERSION_build_arg':value['tag'],'functional_native_checks':'passed before testpublication','strict_security_gate_passed':False,'formal_release':False,'shared_or_147_access':False,'actual_upgrade_pending':True}\n(root/'evidence/isolated-upgrade-candidate.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\\n')\n"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: isolated-upgrade-console-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/environment-compat/evidence
+        if-no-files-found: warn
+        retention-days: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+    env:
+      MATRIX_ARCH: ${{ matrix.architecture }}
