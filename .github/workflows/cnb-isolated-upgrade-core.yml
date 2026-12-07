@@ -1,0 +1,123 @@
+name: Isolated upgrade current-main core candidates
+'on':
+  push:
+    branches: [codex/isolated-upgrade-core-20261207]
+    paths: [.github/workflows/cnb-isolated-upgrade-core.yml]
+permissions:
+  contents: read
+concurrency:
+  group: isolated-upgrade-core-candidates
+  cancel-in-progress: false
+jobs:
+  native-core:
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, chaos, worker, mq]
+    env:
+      COMPONENT: ${{ matrix.component }}
+      SOURCE: a98085653c7c29e1943434bd812fca8d21fc6b1b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a98085653c7c29e1943434bd812fca8d21fc6b1b
+          persist-credentials: false
+      - name: Bind actual current main and disposable native scope
+        shell: python3 {0}
+        run: |
+          import hashlib,json,os,platform,subprocess
+          from pathlib import Path
+          assert os.environ['GITHUB_REPOSITORY']=='goodrain/rainbond'
+          assert os.environ['GITHUB_REF']=='refs/heads/codex/isolated-upgrade-core-20261207'
+          assert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'
+          assert platform.system()=='Linux' and platform.machine()=='x86_64'
+          source=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          assert source==os.environ['SOURCE']
+          tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],text=True).strip()
+          assert tree=='6f9ab23426507a5d1d4ff69e6f0eebaf7de450ef'
+          role='rbd-'+os.environ['COMPONENT'];run=os.environ['GITHUB_RUN_ID'];attempt=os.environ['GITHUB_RUN_ATTEMPT']
+          version='v6.13.0-dev-cnb-upgrade-'+run+'.'+attempt
+          image='docker.io/rainbond/'+role+':dev-cnb-isolated-upgrade-'+run+'.'+attempt+'-amd64'
+          with open(os.environ['GITHUB_ENV'],'a')as out:out.write('VERSION='+version+'\nIMAGE='+image+'\n')
+          recipe=Path('hack/contrib/docker')/os.environ['COMPONENT']/'Dockerfile'
+          value={'test_only':True,'role':role,'architecture':'amd64','original_build_run':int(run),'original_build_attempt':int(attempt),'controller_source':os.environ['GITHUB_SHA'],'source_commit':source,'source_tree':tree,'source_recipe':str(recipe),'source_recipe_sha256':hashlib.sha256(recipe.read_bytes()).hexdigest(),'version':version,'image_tag':image,'formal_release':False,'security_approved':False,'shared_or_147_access':False}
+          Path(os.environ['RUNNER_TEMP'],'upgrade-core-source.json').write_text(json.dumps(value,sort_keys=True,indent=2)+'\n')
+      - name: Free disposable hosted SDK space
+        run: bash hack/cnb-release/free-space.sh
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the current-main official native recipe
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: hack/contrib/docker/${{ matrix.component }}/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          provenance: false
+          tags: ${{ env.IMAGE }}
+          build-args: |
+            TARGETARCH=amd64
+            GOPROXY=https://proxy.golang.org,direct
+            RELEASE_DESC=${{ env.VERSION }}-a9808565
+            RAINBOND_ERROR_REPORTING_DSN=
+            RAINBOND_ERROR_REPORTING_REGION_DSN=
+            RAINBOND_ERROR_REPORTING_BACKEND_DSN=
+          labels: |
+            io.rainbond.test-only=true
+            io.rainbond.isolated-upgrade=true
+            io.rainbond.source-commit=a98085653c7c29e1943434bd812fca8d21fc6b1b
+            io.rainbond.source-tree=6f9ab23426507a5d1d4ff69e6f0eebaf7de450ef
+            io.rainbond.producer-run=${{ github.run_id }}
+            io.rainbond.producer-attempt=${{ github.run_attempt }}
+      - name: Check actual native image and benign binary startup
+        shell: python3 {0}
+        run: |
+          import json,os,subprocess
+          from pathlib import Path
+          image=os.environ['IMAGE'];component=os.environ['COMPONENT']
+          config=json.loads(subprocess.check_output(['docker','image','inspect',image]))[0]
+          assert config['Os']=='linux' and config['Architecture']=='amd64'
+          assert config['Config']['Labels']['io.rainbond.test-only']=='true'
+          assert config['Config']['Labels']['io.rainbond.source-commit']==os.environ['SOURCE']
+          binary='/run/rainbond-'+component
+          result=subprocess.run(['docker','run','--rm','--network','none','--entrypoint',binary,image,'--help'],capture_output=True,timeout=60)
+          assert result.returncode in (0,2)
+          text=result.stdout+result.stderr
+          assert len(text)<=256*1024 and any(token in text.lower()for token in [b'usage',b'flags',b'help'])
+          output=Path(os.environ['RUNNER_TEMP']);record=json.loads((output/'upgrade-core-source.json').read_text())
+          record.update(native_config_digest=config['Id'],actual_help_exit_code=result.returncode,actual_help_semantics='original help0/help2; does not establish service readiness',actual_upgrade_pending=True)
+          (output/'upgrade-core-local.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\n')
+      - name: Authenticate only for isolated dev-tag publication
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Publish only this newly built isolated dev tag
+        run: docker push "$IMAGE"
+      - name: Record anonymous actual immutable image reference
+        shell: python3 {0}
+        run: |
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          image=os.environ['IMAGE'];output=Path(os.environ['RUNNER_TEMP'])
+          with tempfile.TemporaryDirectory(prefix='anonymous-upgrade-')as directory:
+              Path(directory,'config.json').write_text('{"auths":{}}\n')
+              env=dict(os.environ,DOCKER_CONFIG=directory)
+              raw=subprocess.check_output(['docker','buildx','imagetools','inspect',image,'--raw'],env=env,timeout=180)
+          digest='sha256:'+hashlib.sha256(raw).hexdigest();manifest=json.loads(raw)
+          assert 'manifests'not in manifest
+          record=json.loads((output/'upgrade-core-local.json').read_text())
+          assert manifest['config']['digest']==record['native_config_digest']
+          record.update(image=image+'@'+digest,manifest_digest=digest,anonymous_registry_manifest_verified=True,security_approved=False,formal_release=False)
+          (output/'upgrade-core-result.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\n')
+          (output/'upgrade-core-manifest.json').write_bytes(raw)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-upgrade-core-${{ matrix.component }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/upgrade-core-*.json
+          if-no-files-found: error
+          retention-days: 7
