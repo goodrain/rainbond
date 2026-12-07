@@ -1,0 +1,1140 @@
+{
+  "run_id": 47893634337,
+  "source": "9f26ad7196f6d862915e5789e2c0380f5f6ea5b2",
+  "original_image_run": 47882934434,
+  "rows": [
+    {
+      "artifact": "acl-same-OCI-raw-amd64-47893634337",
+      "binding": {
+        "architecture": "amd64",
+        "original_image_run": 47882934434,
+        "manifest": "sha256:0c512aee0bd587797b545be72a32807c72c900f1f03af226504f37b383fa621b",
+        "config": "sha256:04b7700f3427275d51283b9f494d29f2fdc2e634b4d0380c18a3f2688c799c61",
+        "probe_run": 47893634337,
+        "probe_source": "9f26ad7196f6d862915e5789e2c0380f5f6ea5b2",
+        "scanner": "docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+        "exit_code": 0,
+        "all_OCI_native_blob_hashes_verified": true,
+        "ignorefile": "/dev/null",
+        "all_original_severities_retained": true,
+        "subject_or_C_or_UI_executed": false,
+        "normal_or_formal_pass": false,
+        "raw_sha256": "5ca4264e7c2cdae45667a0e65212d2215b6e947e002b04d60286447c3a3d2d0a",
+        "image_id": "sha256:04b7700f3427275d51283b9f494d29f2fdc2e634b4d0380c18a3f2688c799c61",
+        "image_id_matched": true,
+        "high_critical": [
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "bsdutils",
+            "SrcName": null,
+            "InstalledVersion": "1:2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "bsdutils",
+            "SrcName": null,
+            "InstalledVersion": "1:2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "bsdutils",
+            "SrcName": null,
+            "InstalledVersion": "1:2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "bsdutils",
+            "SrcName": null,
+            "InstalledVersion": "1:2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-12064",
+            "PkgName": "curl",
+            "SrcName": null,
+            "InstalledVersion": "8.23.0-2~bpo13+1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-8458",
+            "PkgName": "curl",
+            "SrcName": null,
+            "InstalledVersion": "8.23.0-2~bpo13+1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-54369",
+            "PkgName": "libacl1",
+            "SrcName": null,
+            "InstalledVersion": "2.3.2-2+b1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "libblkid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "libblkid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "libblkid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "libblkid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-12064",
+            "PkgName": "libcurl4t64",
+            "SrcName": null,
+            "InstalledVersion": "8.23.0-2~bpo13+1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-8458",
+            "PkgName": "libcurl4t64",
+            "SrcName": null,
+            "InstalledVersion": "8.23.0-2~bpo13+1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "liblastlog2-2",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "liblastlog2-2",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "liblastlog2-2",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "liblastlog2-2",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "libmount1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "libmount1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "libmount1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "libmount1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "libncurses6",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "libncursesw6",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "libsmartcols1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "libsmartcols1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "libsmartcols1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "libsmartcols1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119373",
+            "PkgName": "libsqlite3-0",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119374",
+            "PkgName": "libsqlite3-0",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119379",
+            "PkgName": "libsqlite3-0",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-16742",
+            "PkgName": "libsystemd0",
+            "SrcName": null,
+            "InstalledVersion": "257.13-1~deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "libtinfo6",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-16742",
+            "PkgName": "libudev1",
+            "SrcName": null,
+            "InstalledVersion": "257.13-1~deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "libuuid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "libuuid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "libuuid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "libuuid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "login",
+            "SrcName": null,
+            "InstalledVersion": "1:4.16.0-2+really2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "login",
+            "SrcName": null,
+            "InstalledVersion": "1:4.16.0-2+really2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "login",
+            "SrcName": null,
+            "InstalledVersion": "1:4.16.0-2+really2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "login",
+            "SrcName": null,
+            "InstalledVersion": "1:4.16.0-2+really2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "mount",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "mount",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "mount",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "mount",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "ncurses-base",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "ncurses-bin",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-9538",
+            "PkgName": "perl-base",
+            "SrcName": null,
+            "InstalledVersion": "5.40.1-6+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "fix_deferred"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119373",
+            "PkgName": "sqlite3",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119374",
+            "PkgName": "sqlite3",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119379",
+            "PkgName": "sqlite3",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "util-linux",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "util-linux",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "util-linux",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "util-linux",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-47273",
+            "PkgName": "setuptools",
+            "SrcName": null,
+            "InstalledVersion": "70.3.0",
+            "FixedVersion": "78.1.1",
+            "Severity": "HIGH",
+            "Status": "fixed"
+          }
+        ],
+        "database_files": {
+          "db/metadata.json": {
+            "sha256": "4b5e30062b845c5d0916421207c9a571bcd89e955be6387cc5bf3ba20e9a3507",
+            "bytes": 152,
+            "metadata": {
+              "Version": 2,
+              "NextUpdate": "2026-12-08T13:03:22.937857818Z",
+              "UpdatedAt": "2026-12-07T13:03:22.937858219Z",
+              "DownloadedAt": "2026-12-07T18:41:59.09602686Z"
+            }
+          },
+          "db/trivy.db": {
+            "sha256": "ca3f53f24816cbbb815e3c8422463a17df32759d0b8095279eb9206428ddd91e",
+            "bytes": 1933971456
+          }
+        }
+      },
+      "retained": {
+        "raw.json": {
+          "raw_sha256": "5ca4264e7c2cdae45667a0e65212d2215b6e947e002b04d60286447c3a3d2d0a",
+          "raw_bytes": 1872353,
+          "retained_file": "acl-same-OCI-amd64-raw.json.gz"
+        },
+        "original-build-data.json": {
+          "raw_sha256": "1acb8a4155b65c49efa1ce236ffa89d83afec181b963526d06064e4fcb975007",
+          "raw_bytes": 1427540,
+          "retained_file": "acl-same-OCI-amd64-original-build-data.json.gz"
+        },
+        "original-installation.json": {
+          "raw_sha256": "a7b9db1cead5406955876bb93d02fd92dbd09c81e395681f3703733ed7f4c0fa",
+          "raw_bytes": 1000628,
+          "retained_file": "acl-same-OCI-amd64-original-installation.json.gz"
+        },
+        "original-fresh-normal.json": {
+          "raw_sha256": "798781eeff1f9b154db9d69edf36d91810fe535f31ef50fbd44c4ceb308acfa9",
+          "raw_bytes": 1404,
+          "retained_file": "acl-same-OCI-amd64-original-fresh-normal.json.gz"
+        }
+      },
+      "stderr_tail": "Unable to find image 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36' locally\ndocker.io/aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36: Pulling from aquasec/trivy\n7b229517ed22: Pulling fs layer\n82ef52dae778: Pulling fs layer\n7bf7b88f0919: Pulling fs layer\n80797454ceb7: Pulling fs layer\n80797454ceb7: Waiting\n7b229517ed22: Download complete\n82ef52dae778: Verifying Checksum\n82ef52dae778: Download complete\n80797454ceb7: Verifying Checksum\n80797454ceb7: Download complete\n7bf7b88f0919: Verifying Checksum\n7bf7b88f0919: Download complete\n7b229517ed22: Pull complete\n82ef52dae778: Pull complete\n7bf7b88f0919: Pull complete\n80797454ceb7: Pull complete\nDigest: sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36\nStatus: Downloaded newer image for aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36\n2026-12-07T18:41:54Z\tINFO\t[vulndb] Need to update DB\n2026-12-07T18:41:54Z\tINFO\t[vulndb] Downloading vulnerability DB...\n2026-12-07T18:41:54Z\tINFO\t[vulndb] Downloading artifact...\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n47.39 MiB / 144.17 MiB [------------------->________________________________________] 32.87% ? p/s ?95.20 MiB / 144.17 MiB [--------------------------------------->____________________] 66.04% ? p/s ?144.17 MiB / 144.17 MiB [--------------------------------------------------------->] 100.00% ? p/s ?144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 161.25 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 161.25 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 161.25 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 150.85 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 150.85 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 150.85 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 141.12 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 141.12 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 141.12 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 132.01 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 132.01 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 132.01 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 123.50 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 123.50 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 123.50 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 115.53 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [-----------------------------------------------] 100.00% 39.14 MiB p/s 3.9s2026-12-07T18:41:59Z\tINFO\t[vulndb] Artifact successfully downloaded\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n2026-12-07T18:41:59Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-07T18:41:59Z\tINFO\t[python] Licenses acquired from one or more METADATA files may be subject to additional terms. Use `--debug` flag to see all affected packages.\n2026-12-07T18:42:03Z\tWARN\tThird-party SBOM may lead to inaccurate vulnerability detection\n2026-12-07T18:42:03Z\tWARN\tRecommend using Trivy to generate SBOMs\n2026-12-07T18:42:03Z\tINFO\tDetected OS\tfamily=\"debian\" version=\"13.8\"\n2026-12-07T18:42:03Z\tINFO\t[debian] Detecting vulnerabilities...\tos_version=\"13\" pkg_num=115\n2026-12-07T18:42:03Z\tINFO\tNumber of language-specific files\tnum=5\n2026-12-07T18:42:03Z\tINFO\t[gobinary] Detecting vulnerabilities...\n2026-12-07T18:42:03Z\tINFO\t[node-pkg] Detecting vulnerabilities...\n2026-12-07T18:42:03Z\tINFO\t[python-pkg] Detecting vulnerabilities...\n2026-12-07T18:42:03Z\tWARN\tUsing severities from other vendors for some vulnerabilities. Read https://trivy.dev/docs/v0.77/guide/scanner/vulnerability#severity-selection for details.\n"
+    },
+    {
+      "artifact": "acl-same-OCI-raw-arm64-47893634337",
+      "binding": {
+        "architecture": "arm64",
+        "original_image_run": 47882934434,
+        "manifest": "sha256:0ab91cadb843cd5cc75a37945ad3b70b1601326637f979bc2f9553348b07d51e",
+        "config": "sha256:40e3a683ccc45404eae9b8ee7c9b191398a57d7e4d600a7b5e7110f52beef665",
+        "probe_run": 47893634337,
+        "probe_source": "9f26ad7196f6d862915e5789e2c0380f5f6ea5b2",
+        "scanner": "docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+        "exit_code": 0,
+        "all_OCI_native_blob_hashes_verified": true,
+        "ignorefile": "/dev/null",
+        "all_original_severities_retained": true,
+        "subject_or_C_or_UI_executed": false,
+        "normal_or_formal_pass": false,
+        "raw_sha256": "dc731bf4708456c5444cef4c6970d08bbff092f4ac6ec74d9321fe67e3e316b4",
+        "image_id": "sha256:40e3a683ccc45404eae9b8ee7c9b191398a57d7e4d600a7b5e7110f52beef665",
+        "image_id_matched": true,
+        "high_critical": [
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "bsdutils",
+            "SrcName": null,
+            "InstalledVersion": "1:2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "bsdutils",
+            "SrcName": null,
+            "InstalledVersion": "1:2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "bsdutils",
+            "SrcName": null,
+            "InstalledVersion": "1:2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "bsdutils",
+            "SrcName": null,
+            "InstalledVersion": "1:2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-12064",
+            "PkgName": "curl",
+            "SrcName": null,
+            "InstalledVersion": "8.23.0-2~bpo13+1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-8458",
+            "PkgName": "curl",
+            "SrcName": null,
+            "InstalledVersion": "8.23.0-2~bpo13+1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-54369",
+            "PkgName": "libacl1",
+            "SrcName": null,
+            "InstalledVersion": "2.3.2-2+b1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "libblkid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "libblkid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "libblkid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "libblkid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-12064",
+            "PkgName": "libcurl4t64",
+            "SrcName": null,
+            "InstalledVersion": "8.23.0-2~bpo13+1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-8458",
+            "PkgName": "libcurl4t64",
+            "SrcName": null,
+            "InstalledVersion": "8.23.0-2~bpo13+1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "liblastlog2-2",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "liblastlog2-2",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "liblastlog2-2",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "liblastlog2-2",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "libmount1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "libmount1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "libmount1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "libmount1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "libncurses6",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "libncursesw6",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "libsmartcols1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "libsmartcols1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "libsmartcols1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "libsmartcols1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119373",
+            "PkgName": "libsqlite3-0",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119374",
+            "PkgName": "libsqlite3-0",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119379",
+            "PkgName": "libsqlite3-0",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-16742",
+            "PkgName": "libsystemd0",
+            "SrcName": null,
+            "InstalledVersion": "257.13-1~deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "libtinfo6",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-16742",
+            "PkgName": "libudev1",
+            "SrcName": null,
+            "InstalledVersion": "257.13-1~deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "libuuid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "libuuid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "libuuid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "libuuid1",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "login",
+            "SrcName": null,
+            "InstalledVersion": "1:4.16.0-2+really2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "login",
+            "SrcName": null,
+            "InstalledVersion": "1:4.16.0-2+really2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "login",
+            "SrcName": null,
+            "InstalledVersion": "1:4.16.0-2+really2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "login",
+            "SrcName": null,
+            "InstalledVersion": "1:4.16.0-2+really2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "mount",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "mount",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "mount",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "mount",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "ncurses-base",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-69720",
+            "PkgName": "ncurses-bin",
+            "SrcName": null,
+            "InstalledVersion": "6.5+20250216-2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-9538",
+            "PkgName": "perl-base",
+            "SrcName": null,
+            "InstalledVersion": "5.40.1-6+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "fix_deferred"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119373",
+            "PkgName": "sqlite3",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119374",
+            "PkgName": "sqlite3",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-119379",
+            "PkgName": "sqlite3",
+            "SrcName": null,
+            "InstalledVersion": "3.46.1-7+deb13u2",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-76642",
+            "PkgName": "util-linux",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78408",
+            "PkgName": "util-linux",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78409",
+            "PkgName": "util-linux",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-78410",
+            "PkgName": "util-linux",
+            "SrcName": null,
+            "InstalledVersion": "2.41.5-0+deb13u1",
+            "FixedVersion": null,
+            "Severity": "HIGH",
+            "Status": "affected"
+          },
+          {
+            "VulnerabilityID": "CVE-2025-47273",
+            "PkgName": "setuptools",
+            "SrcName": null,
+            "InstalledVersion": "70.3.0",
+            "FixedVersion": "78.1.1",
+            "Severity": "HIGH",
+            "Status": "fixed"
+          }
+        ],
+        "database_files": {
+          "db/trivy.db": {
+            "sha256": "ca3f53f24816cbbb815e3c8422463a17df32759d0b8095279eb9206428ddd91e",
+            "bytes": 1933971456
+          },
+          "db/metadata.json": {
+            "sha256": "1adee5766f92fff31bbb84d8c07a7a007972953d32ec1a9549533e660f426171",
+            "bytes": 153,
+            "metadata": {
+              "Version": 2,
+              "NextUpdate": "2026-12-08T13:03:22.937857818Z",
+              "UpdatedAt": "2026-12-07T13:03:22.937858219Z",
+              "DownloadedAt": "2026-12-07T18:42:10.837486785Z"
+            }
+          }
+        }
+      },
+      "retained": {
+        "raw.json": {
+          "raw_sha256": "dc731bf4708456c5444cef4c6970d08bbff092f4ac6ec74d9321fe67e3e316b4",
+          "raw_bytes": 1873487,
+          "retained_file": "acl-same-OCI-arm64-raw.json.gz"
+        },
+        "original-build-data.json": {
+          "raw_sha256": "a79957347558b0b492ff20b5a37062cbfbfe435bf4d9103a23a7381857ad9b5c",
+          "raw_bytes": 1427031,
+          "retained_file": "acl-same-OCI-arm64-original-build-data.json.gz"
+        },
+        "original-installation.json": {
+          "raw_sha256": "853cf362856c3cf4b8a471c6629495cc93053e149c215fde34b30c32f8ae6e1c",
+          "raw_bytes": 1000640,
+          "retained_file": "acl-same-OCI-arm64-original-installation.json.gz"
+        },
+        "original-fresh-normal.json": {
+          "raw_sha256": "bf0d2b540610e6fa20013c055a39e97cff4a7e1648955550d40ab1e7a173b156",
+          "raw_bytes": 1407,
+          "retained_file": "acl-same-OCI-arm64-original-fresh-normal.json.gz"
+        }
+      },
+      "stderr_tail": "Unable to find image 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36' locally\ndocker.io/aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36: Pulling from aquasec/trivy\nd3531b7a4f21: Pulling fs layer\na8ab725f95b4: Pulling fs layer\nfaff23e638de: Pulling fs layer\nf621caeee3fa: Pulling fs layer\nf621caeee3fa: Waiting\nd3531b7a4f21: Verifying Checksum\nd3531b7a4f21: Download complete\nd3531b7a4f21: Pull complete\na8ab725f95b4: Verifying Checksum\na8ab725f95b4: Download complete\nf621caeee3fa: Download complete\nfaff23e638de: Verifying Checksum\nfaff23e638de: Download complete\na8ab725f95b4: Pull complete\nfaff23e638de: Pull complete\nf621caeee3fa: Pull complete\nDigest: sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36\nStatus: Downloaded newer image for aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36\n2026-12-07T18:42:05Z\tINFO\t[vulndb] Need to update DB\n2026-12-07T18:42:05Z\tINFO\t[vulndb] Downloading vulnerability DB...\n2026-12-07T18:42:05Z\tINFO\t[vulndb] Downloading artifact...\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n6.11 MiB / 144.17 MiB [-->___________________________________________________________] 4.24% ? p/s ?28.23 MiB / 144.17 MiB [----------->________________________________________________] 19.58% ? p/s ?54.71 MiB / 144.17 MiB [---------------------->_____________________________________] 37.95% ? p/s ?84.39 MiB / 144.17 MiB [-------------------------->___________________] 58.53% 130.47 MiB p/s ETA 0s113.55 MiB / 144.17 MiB [----------------------------------->_________] 78.76% 130.47 MiB p/s ETA 0s134.39 MiB / 144.17 MiB [----------------------------------------->___] 93.22% 130.47 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 128.47 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 128.47 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 128.47 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 120.18 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 120.18 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 120.18 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 112.43 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 112.43 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 112.43 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 105.18 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 105.18 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [------------------------------------------->] 100.00% 105.18 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [-------------------------------------------->] 100.00% 98.39 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [-------------------------------------------->] 100.00% 98.39 MiB p/s ETA 0s144.17 MiB / 144.17 MiB [-----------------------------------------------] 100.00% 36.92 MiB p/s 4.1s2026-12-07T18:42:10Z\tINFO\t[vulndb] Artifact successfully downloaded\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n2026-12-07T18:42:10Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-07T18:42:11Z\tINFO\t[python] Licenses acquired from one or more METADATA files may be subject to additional terms. Use `--debug` flag to see all affected packages.\n2026-12-07T18:42:13Z\tWARN\tThird-party SBOM may lead to inaccurate vulnerability detection\n2026-12-07T18:42:13Z\tWARN\tRecommend using Trivy to generate SBOMs\n2026-12-07T18:42:14Z\tINFO\tDetected OS\tfamily=\"debian\" version=\"13.8\"\n2026-12-07T18:42:14Z\tINFO\t[debian] Detecting vulnerabilities...\tos_version=\"13\" pkg_num=115\n2026-12-07T18:42:14Z\tINFO\tNumber of language-specific files\tnum=5\n2026-12-07T18:42:14Z\tINFO\t[gobinary] Detecting vulnerabilities...\n2026-12-07T18:42:14Z\tINFO\t[node-pkg] Detecting vulnerabilities...\n2026-12-07T18:42:14Z\tINFO\t[python-pkg] Detecting vulnerabilities...\n2026-12-07T18:42:14Z\tWARN\tUsing severities from other vendors for some vulnerabilities. Read https://trivy.dev/docs/v0.77/guide/scanner/vulnerability#severity-selection for details.\n"
+    }
+  ],
+  "normal_or_formal_or_old_profile_pass": false
+}
