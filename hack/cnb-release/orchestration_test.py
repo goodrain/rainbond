@@ -15,14 +15,11 @@ from unittest.mock import patch
 import inventory
 import buildkit_proof
 import release
+import runtime_vendor
 
 
 FORK_GO_SOURCE = 'package pnpminstall\n// Pinned fork implementation reads the declared metadata contract.\n'
-PREPARER_FILES = ('release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'hosted.py', 'policy.json',
-                  'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
-                  'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
-                  'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
-                  'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json')
+PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json', 'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py', 'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py', 'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py', 'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py', 'cpython_runtime.py', 'cpython-runtime/cpython-1.19.1-hook.patch', 'cpython-runtime/cpython-1.19.2-hook.patch', 'cpython-runtime/runtime_cache_test.go.txt', 'cpython-runtime/runtime_pip.go.txt', 'cpython-runtime/runtime_pip_test.go.txt', 'cpython-runtime/runtime_sbom.go.txt', 'cpython-runtime/runtime_sbom_test.go.txt', 'python_smoke_scan.py', 'controlled_profile.py', 'controlled_applicability.py', 'setuptools_applicability.py', 'python_runtime_evidence.py', 'runtime_acceptance.py', 'check_python_runtime.py', 'python-runtime/acceptance-contract.json', 'python-runtime/assessment.json', 'python-runtime/controlled-profile-amd64.json.gz', 'python-runtime/controlled-profile-arm64.json.gz', 'python-runtime/normal-contract.json', 'ssh_auth.py', 'ssh_receiver.py', 'ssh_chunks.py', 'ssh_transfer.py', 'namespace.py', 'raw_plan.py', 'raw_fetch.py', 'server_resources.py', 'server_driver.py', 'remote_storage.py', 'server_archive.py', 'client_config.py', 'relay_server.py', 'relay_transport.py', 'relay.py', 'phase_log.py', 'previous_ready.py', 'server_oci.py', 'registry_metadata.py', 'server_images.py', 'server_metadata.py', 'workflow_timing.py', 'noble_selection.py', 'upstream_acceptance.py', 'check_upstream_python.py', 'upstream-runtime-policy.json', *runtime_vendor.SOURCE_FILES, 'runtime_generation.py', 'runtime_roles.py', 'runtime-vendor/source-templates.json.gz', 'runtime_matrix.py', 'runtime_matrix_check.js', 'offline_port.py', 'offline_pipeline.py', 'offline_asset_prepare.py', 'calico_repair.py', 'sdk_sources.py', 'offline_sdk.py', 'offline_set.py', 'server_offline_continuation.py', 'offline_transport.py', 'continuation_contract.py', 'offline_continuation.py', 'verify_offline_set.py', 'offline_storage.py', 'platform_oci_cache.py', 'platform_test_bundle.py')
 KIND_IMAGE = 'docker.io/kindest/node:v1.30.4@sha256:' + 'a' * 64
 
 
@@ -47,7 +44,9 @@ def source_fixture(repo):
     directory = repo / 'hack/cnb-release'
     directory.mkdir(parents=True, exist_ok=True)
     for name in PREPARER_FILES:
-        (directory / name).write_text('fixed preparer ' + name)
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('fixed preparer ' + name)
     return directory
 
 
@@ -159,7 +158,11 @@ class OrchestrationTests(unittest.TestCase):
                 raise AssertionError('unexpected command: ' + str(command))
             with patch.object(release, 'HERE', here), patch.object(release, 'request_json', request), \
                     patch.object(release, 'run', run), patch.object(release, 'pin_image', side_effect=pinned), \
-                    patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']):
+                    patch.object(release, 'image_architectures', side_effect=lambda image: ['amd64'] if 'jammy-full' in image else ['amd64', 'arm64']), \
+                    patch.object(release.runtime_vendor, 'validate_selection'), \
+                    patch.object(release, 'public_scanner_release', return_value='v2.0.1') as scanner_release, \
+                    patch.object(release.runtime_roles, 'capture', return_value=None):
+                # Synthetic upstream matrix; reviewed runtime scope has separate real-source tests.
                 release.resolve(args)
             lock = json.loads(args.output.read_text())
             self.assertIn(('https://proxy.golang.org/github.com/buildpacks/pack/@latest', True), requests)
@@ -179,7 +182,9 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(lock['buildkit']['kind_image'], policy['buildkit']['kind_image'])
             self.assertEqual(lock['worker_sha256'], buildkit_proof.source_hashes(repo))
             self.assertEqual([url for url, authenticated in requests if not authenticated],
-                             ['https://api.github.com/repos/aquasecurity/trivy/releases/latest'])
+                             [])
+            scanner_release.assert_called_once_with()
+            self.assertEqual(lock['scanner_release_source'], {'url': 'https://github.com/aquasecurity/trivy/releases/latest', 'version': '2.0.1'})
             self.assertEqual(lock['scanner'], pinned('docker.io/aquasec/trivy:2.0.1'))
             content = copy.deepcopy(lock)
             snapshot = content.pop('snapshot')
@@ -315,7 +320,9 @@ class OrchestrationTests(unittest.TestCase):
                 self.assertEqual(metadata['default-versions']['pnpm'], '10.9.1')
                 self.assertEqual(metadata['dependencies'], [{'id': 'pnpm', 'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128, 'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}]}])
             return pinned(target)
-        stack = [patch.object(release, 'ensure_source', ensure_source), patch.object(release, 'run', run),
+        stack = [patch.object(release.runtime_vendor, 'validate_selection'),
+                 patch.object(release.runtime_vendor, 'stage_pnpm'),
+                 patch.object(release, 'ensure_source', ensure_source), patch.object(release, 'run', run),
                  patch.object(release, 'package_buildpack', side_effect=package_buildpack),
                  patch.object(release, 'copy_image', side_effect=lambda source, target, **kwargs: pinned(target)),
                  patch.object(release, 'pin_image', side_effect=pinned),
@@ -372,7 +379,7 @@ class OrchestrationTests(unittest.TestCase):
             self.assertFalse(any(command[0] == 'gofmt' for command in commands))
             self.assertEqual(len([item for item in result['artifacts'] if item['id'] == 'pnpm']), 1)
             isolated = [command for command in commands if command[:2] == ['docker', 'run']]
-            self.assertEqual(len(isolated), 8)
+            self.assertEqual(len(isolated), 12)
             for command in isolated:
                 self.assertIn('--cap-drop=ALL', command)
                 self.assertIn('--security-opt=no-new-privileges', command)
@@ -488,6 +495,16 @@ class OrchestrationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'changed|stale'):
                     release.verify_prepared(manifest, repo, manifest['release'])
                 network.assert_not_called()
+
+    def test_preparer_capsule_directory_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            directory = source_fixture(root / 'repo')
+            moved = root / 'outside-capsule'
+            (directory / 'cpython-runtime').rename(moved)
+            (directory / 'cpython-runtime').symlink_to(moved, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'linked'):
+                release.preparer_hashes(directory)
 
     def test_prepared_gate_rejects_current_worker_and_preparer_drift_before_http(self):
         for relative in (buildkit_proof.WORKER_FILES[0], 'hack/cnb-release/buildkit_proof.py'):
@@ -622,41 +639,22 @@ class OrchestrationTests(unittest.TestCase):
                     release.verify_prepared(manifest, root / 'repo', manifest['release'])
                 network.assert_not_called()
 
-    def test_offline_image_archive_preserves_all_platforms_and_original_names(self):
+    def test_offline_image_archive_keeps_the_fixed_inputs_and_actual_architecture_inventory(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             images = {name: pinned('registry.example.invalid/rainbond/' + name + ':1')
                       for name in ('builder', 'run', 'php_builder', 'php_run')}
-            commands = []
-            def copy(command, **kwargs):
-                commands.append(command)
-                self.assertEqual(command[:2], ['skopeo', 'copy'])
-                self.assertIn('--all', command)
-                self.assertIn('--preserve-digests', command)
-                layout, name = command[-1].removeprefix('oci:').split(':', 1)
-                layout = Path(layout)
-                blob_dir = layout / 'blobs/sha256'
-                blob_dir.mkdir(parents=True, exist_ok=True)
-                child = json.dumps({'manifests': [{'platform': {'os': 'linux', 'architecture': arch}}
-                                                   for arch in ('amd64', 'arm64')]}).encode()
-                checksum = digest(child)
-                (blob_dir / checksum).write_bytes(child)
-                index = json.loads((layout / 'index.json').read_text()) if (layout / 'index.json').exists() else {'manifests': []}
-                index['manifests'].append({'digest': 'sha256:' + checksum,
-                                          'annotations': {'org.opencontainers.image.ref.name': name}})
-                release.write_json(layout / 'index.json', index)
-                return ''
+            architectures = {name: (['amd64'] if name == 'php_builder' else ['amd64', 'arm64']) for name in images}
+            def package(selected, actual, output, **kwargs):
+                self.assertEqual(selected, images)
+                self.assertEqual(actual, architectures)
+                Path(output).write_bytes(b'verified original multi-architecture OCI bytes')
             output = root / 'images.tar.gz'
-            with patch.object(release, 'run', copy):
+            with patch.object(release, 'image_architectures', side_effect=lambda image: architectures[next(name for name,value in images.items() if value == image)]), \
+                    patch.object(release.oci_archive, 'archive', side_effect=package) as archive:
                 release.archive_images(images, output)
-            self.assertEqual(len(commands), 4)
-            with tarfile.open(output, 'r:gz') as archive:
-                index = json.load(archive.extractfile('index.json'))
-                self.assertEqual({descriptor['annotations']['io.containerd.image.name'] for descriptor in index['manifests']},
-                                 {reference.split('@')[0] for reference in images.values()})
-                for descriptor in index['manifests']:
-                    blob = json.load(archive.extractfile('blobs/sha256/' + descriptor['digest'].split(':')[1]))
-                    self.assertEqual({item['platform']['architecture'] for item in blob['manifests']}, {'amd64', 'arm64'})
+            self.assertEqual(archive.call_count, 1)
+            self.assertTrue(output.is_file())
 
     def test_tos_auth_failure_is_never_treated_as_missing_object(self):
         with tempfile.TemporaryDirectory() as folder:

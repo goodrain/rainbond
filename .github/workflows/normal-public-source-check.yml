@@ -1,0 +1,138 @@
+name: normal-public-source-check
+permissions:
+  contents: read
+concurrency:
+  group: normal-public-source-check-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  linux:
+    if: ${{ github.repository == 'goodrain/rainbond' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/codex/public-source-check-')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      ACCEPTANCE_ARCHITECTURE: ${{ matrix.architecture }}
+    steps:
+    - id: source
+      name: Fix the actual workflow source
+      env:
+        EXPECTED_SHA: ${{ inputs.expected_source_sha }}
+        WORKFLOW_SHA: ${{ github.workflow_sha }}
+      run: "python3 - <<'PY'\nimport os,re\nsha=os.environ['WORKFLOW_SHA'];expected=os.environ['EXPECTED_SHA']\nif not re.fullmatch('[0-9a-f]{40}',sha) or (expected and expected!=sha):\n    raise SystemExit('acceptance source differs from expected full SHA')\nwith open(os.environ['GITHUB_OUTPUT'],'a') as stream:stream.write('sha='+sha+'\\n')\nPY\n"
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ steps.source.outputs.sha }}
+        persist-credentials: false
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Install existing test prerequisites
+      run: 'sudo apt-get update
+
+        sudo apt-get install -y pkg-config libzmq3-dev coreutils gpgv
+
+        python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+
+        timeout --version | head -n 1
+
+        '
+    - name: Record the public fixture Go compiler
+      run: echo "GO_TEST_BINARY=$(command -v go)" >> "$GITHUB_ENV"
+    - name: Seal source and actual preparer registry
+      env:
+        EXPECTED_SHA: ${{ steps.source.outputs.sha }}
+      run: "mkdir -p \"$RUNNER_TEMP/normal-public-source-check\"\npython3 - <<'PY'\nimport hashlib,json,os,pathlib,subprocess,sys\nroot=pathlib.Path.cwd()\nif subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()!=os.environ['EXPECTED_SHA']:\n    raise SystemExit('checkout differs from the reviewed source')\nsys.path.insert(0,str(root/'hack/cnb-release'));import release\nregistry=release.preparer_hashes();release.verify_preparers(registry);assert len(registry)==124\nnames=subprocess.check_output(['git','ls-files','-z']).decode().split('\\0')\nfiles={name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in names if name and (root/name).is_file()}\nvalue={'source_sha':os.environ['EXPECTED_SHA'],'preparers':registry,'files':files,'scope':'public-source-fixtures-only','private_helper_integration_executed':False,'full_private_acceptance_pending':True,'production_ready':False}\ntarget=pathlib.Path(os.environ['RUNNER_TEMP'])/'normal-public-source-check/source-registry.json'\ntarget.write_text(json.dumps(value,sort_keys=True,indent=2)+'\\n')\nPY\n"
+    - name: Real Linux keyring and stock rejection with reviewed public Console tool
+      env:
+        FIXTURE_GZIP_SHA256: a7375dbaada3e8b1aa360f755236e20d161ffd76bfeacf1c347d50b510c47110
+        FIXTURE_RAW_SHA256: 1ce963047adea9c34529a22a408821ddc8887dd67596270a90137510baf787d6
+      run: "python3 - <<'KEYRING_CHECK'\n\"\"\"Real Linux signature check using reviewed public fixture bytes only.\"\"\"\nimport base64,gzip,hashlib,json,os,pathlib,subprocess,sys\nroot=pathlib.Path.cwd();blob=(root/'.github/cnb-test-data/console-os-keyring-fixture.json.gz').read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['FIXTURE_GZIP_SHA256'];raw=gzip.decompress(blob);assert hashlib.sha256(raw).hexdigest()==os.environ['FIXTURE_RAW_SHA256'];fixture=json.loads(raw)\npath=pathlib.Path(os.environ['RUNNER_TEMP'])/'console-os-keyring-public-fixture';path.mkdir()\nfor name,row in fixture['files'].items():\n rel=pathlib.PurePosixPath(name);assert not rel.is_absolute()and '..'not in rel.parts;body=base64.b64decode(row['base64'],validate=True);assert hashlib.sha256(body).hexdigest()==row['sha256'];target=path/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(body)\nenv={'PATH':os.environ['PATH'],'LC_ALL':'C.UTF-8','PYTHONDONTWRITEBYTECODE':'1','GIT_CONFIG_GLOBAL':'/dev/null','GIT_CONFIG_NOSYSTEM':'1'}\nsubprocess.run(['git','init',str(path)],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);subprocess.run(['git','-C',str(path),'add','.'],env=env,check=True);subprocess.run(['git','-C',str(path),'-c','user.name=Public fixture','-c','user.email=fixture@example.invalid','commit','-m','test: freeze reviewed public metadata fixture'],env=env,check=True,stdout=subprocess.DEVNULL)\ntrust=root/'hack/cnb-release/os-metadata-trust';helper=root/'hack/cnb-release/console_os_metadata.py';tool=path/'build/os-security/refresh_metadata.py';assert hashlib.sha256(tool.read_bytes()).hexdigest()==fixture['expected_tool_sha256']\npositive=subprocess.run([sys.executable,str(helper),'--console',str(path),'--check-current','--debian-keyring',str(trust/'debian-archive-keyring.gpg')],env=env,text=True,capture_output=True);accepted=json.loads(positive.stdout)\nnegative=subprocess.run([sys.executable,str(tool),'--lock-dir',str(tool.parent),'--check-current','--minimum-validity-hours','48','--groups','curl','mariadb','--debian-keyring',str(trust/'testdata/noble-2023.4ubuntu1-debian-archive-keyring.gpg')],env=env,text=True,capture_output=True);blocked=json.loads(negative.stdout)\nresult={'kind':'Linux actual reviewed public metadata/keyring fixture check','actual_Go_source':os.environ['GITHUB_SHA'],'architecture':os.environ['ACCEPTANCE_ARCHITECTURE'],'positive_returncode':positive.returncode,'positive':accepted,'old_stock_returncode':negative.returncode,'old_stock':blocked,'network_refresh':False,'private_source_or_credentials_used':False,'Console_repo_write_or_candidate_execution':False,'fixture_tool_sha256':hashlib.sha256(tool.read_bytes()).hexdigest()}\noutput=pathlib.Path(os.environ['RUNNER_TEMP'])/'normal-public-source-check/console-keyring-real-Linux.json';output.write_text(json.dumps(result,indent=2)+'\\n')\nassert positive.returncode==0 and accepted['status']=='current_metadata_ready'\nassert negative.returncode==2 and blocked['reason']=='signature_not_accepted'and'NO_PUBKEY'in blocked['status_tags']\nassert not subprocess.check_output(['git','-C',str(path),'status','--porcelain'],env=env,text=True).strip()\n\nKEYRING_CHECK\n"
+    - name: Release fixtures including real GNU timeout cases
+      run: python3 -m unittest discover -s hack/release -p '*_test.py' -v > "$RUNNER_TEMP/normal-public-source-check/release.log" 2>&1
+    - name: Public CNB fixtures; private helper integration remains pending
+      if: always()
+      run: python3 -m unittest discover -s hack/cnb-release -p '*_test.py' -v > "$RUNNER_TEMP/normal-public-source-check/cnb.log" 2>&1
+    - name: Public upgrade harness transport and policy fixtures
+      if: always()
+      run: 'python3 -B -m unittest discover -s hack/upgrade-validation/harness -p ''test_*.py'' -v > "$RUNNER_TEMP/normal-public-source-check/harness-python.log" 2>&1
+
+        node --test hack/upgrade-validation/harness/policy.test.mjs > "$RUNNER_TEMP/normal-public-source-check/harness-node.log" 2>&1
+
+        node --check hack/upgrade-validation/harness/upgrade.spec.mjs
+
+        '
+    - name: Test manifest
+      if: always()
+      run: python3 scripts/validate_test_manifest.py > "$RUNNER_TEMP/normal-public-source-check/test-manifest.log" 2>&1
+    - name: Go build
+      if: always()
+      env:
+        GOFLAGS: -p=2
+      run: go build ./... > "$RUNNER_TEMP/normal-public-source-check/go-build.log" 2>&1
+    - name: Go vet
+      if: always()
+      env:
+        GOFLAGS: -p=2
+      run: go vet ./... > "$RUNNER_TEMP/normal-public-source-check/go-vet.log" 2>&1
+    - name: Related runtime, API and catalog database Go tests
+      if: always()
+      env:
+        GOFLAGS: -p=2
+      run: go test ./api/controller ./api/handler ./builder/api/controller ./builder/build ./builder/build/cnb ./builder/parser/code ./db/mysql ./util/cnbruntime ./pkg/cleanup/... ./util/dockerfile/parser ./builder/sources ./builder/mirror -count=1 -p=1 > "$RUNNER_TEMP/normal-public-source-check/go-related-tests.log" 2>&1
+    - name: Close source hashes after all checks
+      if: always()
+      run: 'python3 - <<''PY''
+
+        import hashlib,json,os,pathlib,subprocess
+
+        root=pathlib.Path.cwd();path=pathlib.Path(os.environ[''RUNNER_TEMP''])/''normal-public-source-check/source-registry.json''
+
+        value=json.loads(path.read_text())
+
+        changed=[name for name,digest in value[''files''].items() if not (root/name).is_file() or hashlib.sha256((root/name).read_bytes()).hexdigest()!=digest]
+
+        if changed:raise SystemExit(''tracked acceptance source changed during checks'')
+
+        subprocess.run([''git'',''diff'',''--exit-code'',''HEAD'',''--''],check=True)
+
+        (path.parent/''source-closure.json'').write_text(json.dumps({''source_sha'':value[''source_sha''],''tracked_files_unchanged'':len(value[''files'']),''preparer_count'':len(value[''preparers'']),''real_GHA_source_checks_only'':True,''private_helper_integration_executed'':False,''full_private_acceptance_pending'':True,''production_ready'':False,''production_or_customer_operations'':False},indent=2)+''\n'')
+
+        PY
+
+        '
+    - name: Save bounded validation evidence
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: normal-public-source-check-${{ matrix.architecture }}-${{ github.run_id }}.${{ github.run_attempt }}
+        path: ${{ runner.temp }}/normal-public-source-check
+        if-no-files-found: warn
+        retention-days: 7
+'on':
+  workflow_dispatch:
+    inputs:
+      expected_source_sha:
+        description: Optional full SHA; must equal this workflow's actual source
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      expected_source_sha:
+        type: string
+        required: false
+        default: ''

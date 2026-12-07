@@ -10,6 +10,7 @@ import (
 )
 
 // capability_id: rainbond.cnb-release.architecture-guard
+// capability_id: rainbond.cnb-runtime.default-consistency
 func TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage(t *testing.T) {
 	t.Setenv("CNB_BUILDER_IMAGE", "registry.example.invalid/custom-builder:fixed")
 	cases := []struct {
@@ -28,6 +29,11 @@ func TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage(t 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			request := &build.Request{Lang: tc.lang, Arch: tc.arch, BuildStrategy: "cnb", SourceDir: t.TempDir(), BuildEnvs: map[string]string{}}
+			if constants.SupportsCNBArchitecture(tc.key, tc.arch) {
+				if rule, ok := versionPolicyRules[tc.lang]; ok {
+					request.BuildEnvs[rule.explicitKeys[0]] = constants.DefaultCNBVersion(tc.key)
+				}
+			}
 			originalLanguage := request.Lang
 			err := applyVersionPolicy(request)
 			if !constants.SupportsCNBArchitecture(tc.key, tc.arch) {
@@ -47,7 +53,7 @@ func TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage(t 
 		t.Fatal("case-variant CNB strategy bypassed architecture guard")
 	}
 	// Older requests may not carry a target architecture yet; preserve this path.
-	request := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", SourceDir: t.TempDir(), BuildEnvs: map[string]string{}}
+	request := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", SourceDir: t.TempDir(), BuildEnvs: map[string]string{"BP_PHP_VERSION": constants.DefaultCNBVersion("php")}}
 	if err := applyVersionPolicy(request); err != nil {
 		t.Fatalf("unknown/not-yet-selected arch rejected: %v", err)
 	}

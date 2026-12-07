@@ -40,6 +40,7 @@ import (
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	utils "github.com/goodrain/rainbond/util"
+	"github.com/goodrain/rainbond/util/cnbruntime"
 	releaseconstants "github.com/goodrain/rainbond/util/constants"
 	"github.com/jinzhu/gorm"
 	"github.com/sirupsen/logrus"
@@ -567,14 +568,20 @@ func (c *ClusterController) GetLangVersion(w http.ResponseWriter, r *http.Reques
 		httputil.ReturnBcodeError(r, w, fmt.Errorf("update lang version failure: %v", err))
 		return
 	}
-	httputil.ReturnSuccess(r, w, languageVersionResponses(versions))
+	response := languageVersionResponses(versions)
+	if buildStrategy == dbmodel.LongVersionBuildStrategyCNB {
+		bindBuilderRuntime(response, loadBuilderRuntime(r.Context()))
+	}
+	httputil.ReturnSuccess(r, w, response)
 }
 
 // languageVersionResponse adds runtime inventory only to the response; the
 // embedded database model and its existing JSON field names remain unchanged.
 type languageVersionResponse struct {
 	*dbmodel.EnterpriseLanguageVersion
-	SupportedArchitectures *[]string `json:"supported_architectures,omitempty"`
+	IsAvailable            *bool                `json:"is_available,omitempty"`
+	SupportedArchitectures *[]string            `json:"supported_architectures,omitempty"`
+	CNBRuntime             *cnbruntime.Language `json:"cnb_runtime,omitempty"`
 }
 
 func languageVersionResponses(versions []*dbmodel.EnterpriseLanguageVersion) []*languageVersionResponse {
@@ -588,6 +595,14 @@ func languageVersionResponses(versions []*dbmodel.EnterpriseLanguageVersion) []*
 		}
 		entry := &languageVersionResponse{EnterpriseLanguageVersion: version}
 		if strings.EqualFold(strings.TrimSpace(version.BuildStrategy), dbmodel.LongVersionBuildStrategyCNB) {
+			available := false
+			for _, runtime := range code.GetCNBVersions(version.Lang) {
+				if runtime.Version == version.Version {
+					available = true
+					break
+				}
+			}
+			entry.IsAvailable = &available
 			architectures := cnbArchitecturesForLanguage(version.Lang)
 			entry.SupportedArchitectures = &architectures
 		}
@@ -597,6 +612,10 @@ func languageVersionResponses(versions []*dbmodel.EnterpriseLanguageVersion) []*
 }
 
 func cnbArchitecturesForLanguage(language string) []string {
+	return releaseconstants.CNBArchitectures(cnbLanguageKey(language))
+}
+
+func cnbLanguageKey(language string) string {
 	for _, part := range strings.Split(strings.ToLower(language), ",") {
 		var key string
 		switch strings.TrimSpace(part) {
@@ -614,10 +633,10 @@ func cnbArchitecturesForLanguage(language string) []string {
 			key = "php"
 		}
 		if key != "" {
-			return releaseconstants.CNBArchitectures(key)
+			return key
 		}
 	}
-	return []string{}
+	return ""
 }
 
 // UpdateLangVersion -

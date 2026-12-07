@@ -43,11 +43,10 @@ import (
 	"github.com/containerd/containerd/namespaces"
 	"github.com/containerd/containerd/pkg/progress"
 	"github.com/containerd/containerd/platforms"
-	refdocker "github.com/containerd/containerd/reference/docker"
 	"github.com/containerd/containerd/remotes"
 	"github.com/containerd/containerd/remotes/docker"
 	"github.com/containerd/containerd/remotes/docker/config"
-	"github.com/docker/distribution/reference"
+	"github.com/distribution/reference"
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/registry"
 	"github.com/docker/docker/client"
@@ -139,7 +138,7 @@ func cleanupBuildKitJob(namespace, jobName string, waitErr error, logger event.L
 // Deprecated: use sources.ImageClient.ImagePull instead
 func ImagePull(client *containerd.Client, ref string, username, password string, logger event.Logger, timeout int) (*containerd.Image, error) {
 	printLog(logger, "info", fmt.Sprintf("start get image:%s", ref), map[string]string{"step": "pullimage"})
-	srcNamed, err := refdocker.ParseDockerRef(ref)
+	srcNamed, err := reference.ParseDockerRef(ref)
 	if err != nil {
 		return nil, err
 	}
@@ -300,12 +299,12 @@ func enhanceImagePullErrorLegacy(err error, image string, logger event.Logger) e
 // ImageTag -
 // Deprecated: use sources.ImageClient.ImagePull instead
 func ImageTag(containerdClient *containerd.Client, source, target string, logger event.Logger, timeout int) error {
-	srcNamed, err := refdocker.ParseDockerRef(source)
+	srcNamed, err := reference.ParseDockerRef(source)
 	if err != nil {
 		return err
 	}
 	srcImage := srcNamed.String()
-	targetNamed, err := refdocker.ParseDockerRef(target)
+	targetNamed, err := reference.ParseDockerRef(target)
 	if err != nil {
 		return err
 	}
@@ -405,7 +404,7 @@ func ImageNameWithNamespaceHandle(imageName string) *model.ImageName {
 // Deprecated: use sources.ImageClient.ImagePush instead
 func ImagePush(client *containerd.Client, rawRef, user, pass string, logger event.Logger, timeout int) error {
 	printLog(logger, "info", fmt.Sprintf("start push image：%s", rawRef), map[string]string{"step": "pushimage"})
-	named, err := refdocker.ParseDockerRef(rawRef)
+	named, err := reference.ParseDockerRef(rawRef)
 	if err != nil {
 		return err
 	}

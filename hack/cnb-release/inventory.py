@@ -1,6 +1,7 @@
 """Inspect exported CNB metadata and create verified dependency resource bundles.
 
-Python 3.11+; standard library only. Roots contain files safely exported from a
+Python 3.8+ validation/download; TOML inspection requires Python 3.11+.
+Standard library only. Roots contain files safely exported from a
 finished Builder image. No Builder code is executed. Downloads neither consult
 proxy/netrc credentials nor allow redirects to private network destinations.
 """
@@ -14,12 +15,13 @@ import ipaddress
 import json
 import os
 from pathlib import Path, PurePosixPath
+from typing import Dict
 import re
 import socket
 import ssl
 import tarfile
 import tempfile
-import tomllib
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, unquote, urlsplit, urlunsplit
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -29,6 +31,20 @@ LANGUAGES = ("java", "nodejs", "python", "golang", "dotnet", "php")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 VERSIONS = re.compile(r"^\d+(?:\.\d+)*(?:[+_\-][0-9A-Za-z.+_\-]+)?$")
 ALIASES = {"amd64": "amd64", "x86_64": "amd64", "x64": "amd64", "arm64": "arm64", "aarch64": "arm64"}
+
+
+def _remove_prefix(value, prefix):
+    return value[len(prefix):] if value.startswith(prefix) else value
+
+
+def _is_relative_to(path, root):
+    # Path components, including equality, match Path.is_relative_to semantics.
+    # Callers resolve first; lexical string-prefix checks are never sufficient.
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
 
 
 def _architecture(value):
@@ -84,9 +100,9 @@ def _uri(value, *, prefix=False, redirect=False):
     if prefix:
         path = parsed.path.rstrip("/")
         if path:
-            _path(path.removeprefix("/"))
+            _path(_remove_prefix(path, "/"))
     else:
-        _path(parsed.path.removeprefix("/"))
+        _path(_remove_prefix(parsed.path, "/"))
     return parsed
 
 
@@ -189,7 +205,8 @@ def _matches(dependency, buildpack, arch, platform_os, platform_version, stack):
 
 
 def _load_toml(path, root):
-    if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+    import tomllib
+    if path.is_symlink() or not _is_relative_to(path.resolve(), root.resolve()):
         raise ValueError("metadata file escapes the exported Builder root")
     with path.open("rb") as stream:
         return tomllib.load(stream)
@@ -247,7 +264,7 @@ def _sort_version(value):
     return tuple(int(part) for part in re.match(r"\d+(?:\.\d+)*", value).group(0).split("."))
 
 
-def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version="24.04") -> dict:
+def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version="24.04") -> dict:
     """Return dependencies and architecture-intersected UI language versions.
 
     Keys ``amd64-php`` / ``arm64-php`` identify the separate Ubuntu Jammy PHP
@@ -267,7 +284,7 @@ def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version
     language_architectures = {language: set() for language in LANGUAGES}
     for root_key, supplied_root in sorted(roots.items()):
         php = str(root_key).endswith("-php")
-        arch = str(root_key).removesuffix("-php")
+        arch = str(root_key)[:-4] if str(root_key).endswith("-php") else str(root_key)
         if arch not in ARCHES:
             raise ValueError("root key must be amd64/arm64, optionally suffixed -php")
         root = Path(supplied_root)
@@ -307,7 +324,7 @@ def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version
                 checksum = checksums.get("sha256", "")
                 upstream_algorithm = "sha512" if "sha512" in checksums else "sha256"
                 upstream_checksum = upstream_algorithm + ":" + checksums[upstream_algorithm]
-                path = parsed.path.removeprefix("/")
+                path = _remove_prefix(parsed.path, "/")
                 if not targeted:
                     ambiguous.setdefault((dep_id, version), set()).add((uri, upstream_checksum))
                 artifact = {"id": dep_id, "version": version, "uri": uri, "sha256": checksum,
@@ -325,9 +342,14 @@ def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version
         if not packs:
             raise ValueError("no finished buildpack metadata found in exported Builder")
         order_path = next((p for p in (root / "cnb" / "order.toml", root / "order.toml") if p.is_file()), None)
-        ordered = _groups(_load_toml(order_path, root)) if order_path else []
-        reachable = _descendants(ordered, packs) if ordered else set(packs)
-        ordinary_java = [key for key in reachable if key[0] == "paketo-buildpacks/java"]
+        if order_path is None:
+            raise ValueError(f"{root_key}: finished Builder root order is required for language selection")
+        ordered = _groups(_load_toml(order_path, root))
+        if not ordered:
+            raise ValueError(f"{root_key}: finished Builder root order must contain a buildpack group")
+        reachable = _descendants(ordered, packs)
+        primary_roots = set(ordered)
+        ordinary_java = [key for key in primary_roots if key[0] == "paketo-buildpacks/java"]
         if len(ordinary_java) > 1:
             raise ValueError("ambiguous ordinary Java buildpack in root order")
         java_path = _descendants(ordinary_java, packs) if ordinary_java else set()
@@ -341,10 +363,11 @@ def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version
                          "golang": "paketo-buildpacks/go", "dotnet": "paketo-buildpacks/dotnet-core", "php": "paketo-buildpacks/php"}
         language_paths = {"java": java_path}
         for language, composite_id in composite_ids.items():
-            composites = [key for key in reachable if key[0] == composite_id]
+            composites = [key for key in primary_roots if key[0] == composite_id]
             if len(composites) > 1:
                 raise ValueError(f"ambiguous {language} buildpack in root order")
-            language_paths[language] = _descendants(composites, packs) if composites else reachable
+            language_paths[language] = _descendants(composites, packs) if composites else set()
+        runtime_providers = {language: set() for language in LANGUAGES}
         for key, dependency, artifact in rows:
             dep_id = dependency["id"]
             language = None
@@ -360,7 +383,15 @@ def inspect_roots(roots: dict[str, Path], platform_os="ubuntu", platform_version
                 language = "dotnet"
             elif php and dep_id in ("php", "php-dist"):
                 language = "php"
+            if language and key in reachable and (not php or language == "php") and not language_paths[language]:
+                raise ValueError(f"{root_key}: primary {language} composite is absent; an auxiliary runtime cannot define language choices")
             if language and key in language_paths[language] and (not php or language == "php"):
+                runtime_providers[language].add(key)
+                # Alternative groups may use different runtime implementations.
+                # Metadata alone cannot prove a global version choice for them.
+                if len(runtime_providers[language]) > 1:
+                    provider_names = ", ".join(f"{name}@{version}" for name, version in sorted(runtime_providers[language]))
+                    raise ValueError(f"{root_key}: multiple {language} runtime providers in primary order ({provider_names}); group compatibility must be proven")
                 root_versions[language].add(_version(artifact["version"], language))
                 root_raw[language].add(artifact["version"])
                 metadata = packs[key].get("metadata", {})
@@ -427,7 +458,7 @@ def validate_manifest(manifest, *, require_complete=False):
             _required_text(artifact.get(key), f"artifact {key}")
         path = _path(artifact.get("path"))
         parsed = _uri(artifact.get("uri"))
-        if parsed.path.removeprefix("/") != path:
+        if _remove_prefix(parsed.path, "/") != path:
             raise ValueError("artifact path does not match dependency URI path")
         if not isinstance(artifact.get("sha256"), str):
             raise ValueError("invalid artifact SHA256 checksum")
@@ -503,7 +534,7 @@ def _safe_local(base, path, *, mkdir=False):
         current = current / part
         if current.is_symlink():
             raise ValueError("dependency path must not contain symlinks")
-    if not current.resolve().is_relative_to(base.resolve()):
+    if not _is_relative_to(current.resolve(), base.resolve()):
         raise ValueError("dependency path escapes destination")
     if mkdir:
         current.parent.mkdir(parents=True, exist_ok=True)
@@ -538,6 +569,31 @@ class _HashingReader:
         chunk = self.stream.read(size)
         self.digest.update(chunk)
         return chunk
+
+
+def _apache_archive(artifact):
+    """Select only the same declared Tomcat/TomEE file in the official archive."""
+    parsed = _uri(artifact["uri"])
+    path = _path(artifact["path"])
+    _checksums(artifact)
+    if (parsed.hostname not in ("downloads.apache.org", "dlcdn.apache.org")
+            or parsed.netloc != parsed.hostname or parsed.path != "/" + path):
+        return None
+    version = artifact.get("version", "")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version):
+        return None
+    if artifact.get("id") == "tomcat":
+        expected = "tomcat/tomcat-" + version.split(".")[0] + "/v" + version + "/bin/apache-tomcat-" + version + ".tar.gz"
+    elif artifact.get("id") in ("tomee-microprofile", "tomee-plume", "tomee-plus", "tomee-webprofile"):
+        flavor = _remove_prefix(artifact["id"], "tomee-")
+        expected = "tomee/tomee-" + version + "/apache-tomee-" + version + "-" + flavor + ".tar.gz"
+    else:
+        return None
+    if path != expected:
+        return None
+    url = "https://archive.apache.org/dist/" + path
+    _uri(url)
+    return url
 
 
 def download_artifacts(manifest, destination, mirror_base=None, *, opener=None, timeout=60):
@@ -576,7 +632,15 @@ def download_artifacts(manifest, destination, mirror_base=None, *, opener=None, 
             with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".cnb-download-", delete=False) as output:
                 temporary = Path(output.name)
                 digests = {algorithm: hashlib.new(algorithm) for algorithm in set(expected) | {"sha256"}}
-                with open_resource(Request(url, headers={"User-Agent": "rainbond-cnb-release/1"}), timeout=timeout) as response:
+                try:
+                    response = open_resource(Request(url, headers={"User-Agent": "rainbond-cnb-release/1"}), timeout=timeout)
+                except HTTPError as error:
+                    archive = _apache_archive(artifact) if mirror_base is None and error.code == 404 and url == artifact["uri"] else None
+                    if archive is None:
+                        raise
+                    error.close()
+                    response = open_resource(Request(archive, headers={"User-Agent": "rainbond-cnb-release/1"}), timeout=timeout)
+                with response:
                     for chunk in iter(lambda: response.read(1024 * 1024), b""):
                         output.write(chunk)
                         for digest in digests.values():

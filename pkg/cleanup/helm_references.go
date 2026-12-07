@@ -8,7 +8,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/docker/distribution/reference"
+	"github.com/distribution/reference"
 )
 
 // InspectHelmReleaseReferences reads only rendered manifests and hooks from a

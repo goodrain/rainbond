@@ -1,0 +1,34 @@
+name: cnb-release-orchestration-acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-controller:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test retries, review continuation, exact E2E and counterexamples
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+          python3 -m unittest discover -s hack/cnb-release -p 'release_intent_test.py'
+          python3 -m unittest discover -s hack/cnb-release -p 'release_entry_test.py'
+          python3 -m unittest discover -s hack/cnb-release -p 'continuation_workflow_test.py'
+          python3 -m unittest discover -s hack/cnb-release -p 'metadata_workflow_test.py'
+      - name: Exercise isolated durable journal and effect adapter
+        run: python3 hack/cnb-release/release_entry.py acceptance --output work/orchestration-evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cnb-orchestration-local-evidence
+          path: work/orchestration-evidence
+          if-no-files-found: error
+          retention-days: 7

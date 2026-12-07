@@ -6,6 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
 	"github.com/containerd/containerd"
 	ctrcontent "github.com/containerd/containerd/cmd/ctr/commands/content"
 	"github.com/containerd/containerd/content"
@@ -16,10 +21,10 @@ import (
 	"github.com/containerd/containerd/namespaces"
 	"github.com/containerd/containerd/pkg/progress"
 	"github.com/containerd/containerd/platforms"
-	refdocker "github.com/containerd/containerd/reference/docker"
 	"github.com/containerd/containerd/remotes"
 	"github.com/containerd/containerd/remotes/docker"
 	"github.com/containerd/containerd/remotes/docker/config"
+	refdocker "github.com/distribution/reference"
 	dockercli "github.com/docker/docker/client"
 	"github.com/goodrain/rainbond/builder"
 	"github.com/goodrain/rainbond/builder/mirror"
@@ -32,10 +37,6 @@ import (
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
 	runtimeapi "k8s.io/cri-api/pkg/apis/runtime/v1"
-	"os"
-	"strings"
-	"sync"
-	"time"
 )
 
 type containerdImageCliFactory struct{}
@@ -163,6 +164,7 @@ func (c *containerdImageCliImpl) ImagePull(image string, username, password stri
 		logrus.Infof("pull image failure with HTTPS, try HTTP protocol")
 		printLog(logger, "warn", fmt.Sprintf("HTTPS镜像拉取失败，尝试HTTP协议: %s", err.Error()), map[string]string{"step": "pullimage"})
 		hostOpt.DefaultScheme = "http"
+		hostOpt.DefaultTLS = nil
 		options := docker.ResolverOptions{
 			Tracker: Tracker,
 			Hosts:   mirrorRegistryHosts(dynamicMirrors, config.ConfigureHosts(pctx, hostOpt)),
@@ -615,7 +617,7 @@ outer:
 			}
 			statuses[ongoing.name] = ctrcontent.StatusInfo{
 				Ref:    ongoing.name,
-				Status: resolved,
+				Status: ctrcontent.StatusInfoStatus(resolved),
 			}
 			keys := []string{ongoing.name}
 
@@ -806,7 +808,7 @@ func Display(statuses []ctrcontent.StatusInfo, start time.Time, logger event.Log
 func containerdLogFormat(status ctrcontent.StatusInfo, barFormat string, logger event.Logger) {
 	var jm JSONMessage
 	jm = JSONMessage{
-		Status: status.Status,
+		Status: string(status.Status),
 		Progress: &JSONProgress{
 			Current: status.Offset,
 			Total:   status.Total,
