@@ -1,4 +1,4 @@
-name: F readonly ACL closure on same immutable OCI
+name: F retained ACL physical evidence and AMD compatibility test publication
 'on':
   push:
     branches:
@@ -9,64 +9,58 @@ permissions:
   contents: read
   actions: read
 jobs:
-  same-OCI-scope:
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-        - architecture: amd64
-          runner: ubuntu-24.04
-        - architecture: arm64
-          runner: ubuntu-24.04-arm
-    env:
-      ARCHITECTURE: ${{ matrix.architecture }}
-      PYTHONDONTWRITEBYTECODE: '1'
+  test-publish-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
     - uses: actions/checkout@v4
       with:
         ref: ${{ github.sha }}
         path: control
         persist-credentials: false
-        sparse-checkout: .github/cnb-test-data/acl-same-oci-scope-f.json.gz
-        sparse-checkout-cone-mode: false
     - uses: actions/download-artifact@v4
       with:
         repository: goodrain/rainbond
         run-id: 47882934434
         github-token: ${{ github.token }}
-        name: acl-native-f-full-OCI-${{ matrix.architecture }}-47882934434-1
+        name: acl-native-f-full-OCI-amd64-47882934434-1
         path: ${{ runner.temp }}/previous-OCI
-    - name: Install official packaged OCI transport reader
+    - uses: actions/download-artifact@v4
+      with:
+        repository: goodrain/rainbond
+        run-id: 47890086048
+        github-token: ${{ github.token }}
+        name: acl-F-same-OCI-scope-amd64-47890086048
+        path: ${{ runner.temp }}/previous-scope
+    - name: Install official packaged OCI transport
       run: sudo apt-get update -qq && sudo apt-get install -y skopeo
-    - name: Restore exact original subject and readonly collector inputs
+    - name: Restore exact test publication inputs
       shell: python3 {0}
       env:
-        BLOB_SHA256: 7c4fa6ce66ecab2b56183553035d06c75b2bb13d34caf6d661fe731d97dc6363
-        RAW_SHA256: 54521a67db2e11099da2c77dc4211621c58722c394abcd998df8ddce99d11a10
-      run: "import os,gzip,json,base64,hashlib\nfrom pathlib import Path\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
-        body=Path('control/.github/cnb-test-data/acl-same-oci-scope-f.json.gz').read_bytes();assert hashlib.sha256(body).hexdigest()==os.environ['BLOB_SHA256'];raw=gzip.decompress(body);assert\
-        \ hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-same-OCI-scope';root.mkdir(mode=0o700);(root/'evidence').mkdir()\n\
-        for name,row in json.loads(raw).items():\n assert'/'not in name and'..'not in name\n body=base64.b64decode(row['base64'],validate=True);assert\
-        \ hashlib.sha256(body).hexdigest()==row['sha256'];(root/name).write_bytes(body)\n"
-    - name: Collect selected native metadata and traverse stopped-export data without capabilities
-      run: "set -uo pipefail\npython3 -B \"$RUNNER_TEMP/acl-same-OCI-scope/recover_scope.py\" >\"$RUNNER_TEMP/acl-same-OCI-scope/evidence/probe-stdout.log\"\
-        \ 2>\"$RUNNER_TEMP/acl-same-OCI-scope/evidence/probe-stderr.log\"\nstatus=$?\nif [ \"$status\" -ne 0 ];\
-        \ then\n  tail -c 10000 \"$RUNNER_TEMP/acl-same-OCI-scope/evidence/probe-stderr.log\"\nfi\nexit \"$status\"\
-        \n"
+        BLOB_SHA256: e9512212001e3d5ef7788de7c741e965ac41d312650d487bb5cb8ed877c01eb1
+      run: "import os,json,gzip,base64,hashlib\nfrom pathlib import Path\nraw=Path('control/.github/cnb-test-data/acl-same-oci-scope-f.json.gz').read_bytes();assert\
+        \ hashlib.sha256(raw).hexdigest()==os.environ['BLOB_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-same-OCI-scope';root.mkdir(mode=0o700);(root/'evidence').mkdir()\n\
+        for name,row in json.loads(gzip.decompress(raw)).items():\n assert '/'not in name and'..'not in name\n data=base64.b64decode(row['base64'],validate=True);assert\
+        \ hashlib.sha256(data).hexdigest()==row['sha256'];(root/name).write_bytes(data)\n"
+    - name: Use existing test registry credential
+      uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    - name: Publish retained AMD OCI to unique test tag without rebuilding
+      run: python3 -B "$RUNNER_TEMP/acl-same-OCI-scope/publish_same_oci.py"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       if: always()
       with:
-        name: acl-F-same-OCI-scope-${{ matrix.architecture }}-${{ github.run_id }}
+        name: acl-test-image-publication-${{ github.run_id }}
         path: ${{ runner.temp }}/acl-same-OCI-scope/evidence
-        retention-days: 5
         if-no-files-found: error
+        retention-days: 5
   bounded-result:
-    needs: same-OCI-scope
+    needs: test-publish-amd64
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: write
       actions: read
@@ -78,17 +72,28 @@ jobs:
         persist-credentials: true
     - uses: actions/download-artifact@v4
       with:
+        repository: goodrain/rainbond
+        run-id: 47890086048
+        github-token: ${{ github.token }}
         pattern: acl-F-same-OCI-scope-*
         path: ${{ runner.temp }}/scope-artifacts
-    - name: Retain original subject-bound readonly scope outcomes
+    - uses: actions/download-artifact@v4
+      continue-on-error: true
+      with:
+        name: acl-test-image-publication-${{ github.run_id }}
+        path: ${{ runner.temp }}/publish-artifacts
+    - name: Retain original physical bytes and exact scanner diagnostics
       shell: python3 {0}
-      run: "import os,json,hashlib\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'scope-artifacts';rows=[]\n\
-        for folder in sorted(root.iterdir()):\n if not folder.is_dir():continue\n values={};logs={}\n for name in\
-        \ ['same-subject-scope-binding.json','same-OCI-trivy-binding.json','physical-scope-file.json','failure.json','selected-exit.json']:\n\
-        \  p=folder/name\n  if p.is_file():values[name]=json.loads(p.read_text())\n for name in ['selected-stderr.log','probe-stdout.log','probe-stderr.log']:\n\
-        \  p=folder/name\n  if p.is_file():logs[name]={'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'tail':p.read_text(errors='replace')[-16000:]}\n\
-        \ rows.append({'artifact':folder.name,'metadata':values,'logs':logs})\nassert len(rows)==2\nout=Path('control/.github/cnb-test-results/acl-same-OCI-scope-latest.json');out.parent.mkdir(parents=True,exist_ok=True)\n\
-        out.write_text(json.dumps({'run_id':int(os.environ['GITHUB_RUN_ID']),'probe_source':os.environ['GITHUB_SHA'],'original_image_run':47882934434,'rows':rows,'old_Linux5_or_normal_or_CVE_pass':False},indent=2)+'\\\
+      run: "import os,json,gzip,hashlib,shutil\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'scope-artifacts';out=Path('control/.github/cnb-test-results');out.mkdir(parents=True,exist_ok=True);rows=[]\n\
+        for folder in sorted(root.iterdir()):\n if not folder.is_dir():continue\n arch='amd64'if'-amd64-'in folder.name\
+        \ else'arm64';values={};logs={};retained={}\n for name in ['same-subject-scope-binding.json','same-OCI-trivy-binding.json','physical-scope-file.json','failure.json','selected-exit.json']:\n\
+        \  p=folder/name\n  if p.is_file():values[name]=json.loads(p.read_bytes())\n for name in ['selected-native-scope.json','acl-final-physical-scope.json']:\n\
+        \  p=folder/name;data=p.read_bytes();dest=out/('acl-'+arch+'-47890086048-'+name+'.gz');dest.write_bytes(gzip.compress(data,mtime=0));retained[name]={'raw_sha256':hashlib.sha256(data).hexdigest(),'raw_size':len(data),'retained_file':dest.name}\n\
+        \ for name in ['trivy-stdout.log','trivy-stderr.log','probe-stderr.log']:\n  p=folder/name\n  if p.is_file():logs[name]={'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'tail':p.read_text(errors='replace')[-16000:]}\n\
+        \ rows.append({'artifact':folder.name,'metadata':values,'logs':logs,'retained':retained})\nassert len(rows)==2\n\
+        published=Path(os.environ['RUNNER_TEMP'])/'publish-artifacts/published-test-image.json'\nvalue={'run_id':int(os.environ['GITHUB_RUN_ID']),'source':os.environ['GITHUB_SHA'],'original_image_run':47882934434,'physical_scope_run':47890086048,'rows':rows,'published_test_image':json.loads(published.read_bytes())if\
+        \ published.is_file()else None,'old_Linux5_or_formal_pass':False}\nfor name in ['published-manifest.json','published-config.json']:\n\
+        \ p=published.parent/name\n if p.is_file():shutil.copyfile(p,out/('acl-test-'+name))\n(out/'acl-physical-and-test-publish-latest.json').write_text(json.dumps(value,indent=2)+'\\\
         n')\n"
     - working-directory: control
       run: 'set -euo pipefail
@@ -101,11 +106,11 @@ jobs:
 
         git config user.email ''41898282+github-actions[bot]@users.noreply.github.com''
 
-        git add -- .github/cnb-test-results/acl-same-OCI-scope-latest.json
+        git add -- .github/cnb-test-results/acl-*
 
         git diff --cached --check
 
-        git commit -m ''test: retain same-image ACL readonly closure metadata''
+        git commit -m ''test: retain actual ACL scope and test image publication receipts''
 
         git push origin HEAD:refs/heads/codex/acl-native-f-20261207
 
