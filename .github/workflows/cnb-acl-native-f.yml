@@ -1,4 +1,4 @@
-name: F ACL original package metadata diagnostic
+name: F exact ACL preinstall passwd package facts
 'on':
   push:
     branches:
@@ -7,8 +7,54 @@ name: F ACL original package metadata diagnostic
     - .github/workflows/cnb-acl-native-f.yml
 permissions:
   contents: read
+  actions: read
 jobs:
-  original-package-diagnostic:
+  package-facts:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    env:
+      ARCHITECTURE: ${{ matrix.architecture }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: control
+        persist-credentials: false
+        sparse-checkout: .github/cnb-test-data/acl-package-facts-f.json.gz
+        sparse-checkout-cone-mode: false
+    - name: Collect exact passwd binary and source tuple plus signed-deb file identities
+      shell: python3 {0}
+      env:
+        BLOB_SHA256: 3ab6fe8850917b50c4f05ad4c4cfbc301fdb7009bcb94ddb8aef5b50efb28c5c
+        RAW_SHA256: 752f870f3670b163b3fa7638c50c02e0e11d2b3b708f6f8ed822e1e3487d59e3
+      run: "import gzip,json,base64,hashlib,os,subprocess,platform\nfrom pathlib import Path\nassert os.environ['GITHUB_REF']=='refs/heads/codex/acl-native-f-20261207'\n\
+        arch=os.environ['ARCHITECTURE'];assert platform.machine()=={'amd64':'x86_64','arm64':'aarch64'}[arch]\nbody=Path('control/.github/cnb-test-data/acl-package-facts-f.json.gz').read_bytes();assert\
+        \ hashlib.sha256(body).hexdigest()==os.environ['BLOB_SHA256'];raw=gzip.decompress(body);assert hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256']\n\
+        root=Path(os.environ['RUNNER_TEMP'])/'acl-package-facts';root.mkdir();context=root/'context';context.mkdir();evidence=root/'evidence';evidence.mkdir()\n\
+        for name,row in json.loads(raw).items():\n assert'/'not in name and'..'not in name\n body=base64.b64decode(row['base64'],validate=True);assert\
+        \ hashlib.sha256(body).hexdigest()==row['sha256'];(context/name).write_bytes(body)\ntag='acl-package-f:'+arch;log=evidence/'build.log'\n\
+        with log.open('w')as stream:r=subprocess.run(['docker','build','--platform','linux/'+arch,'--progress','plain','--tag',tag,str(context)],stdout=stream,stderr=subprocess.STDOUT,timeout=900)\n\
+        if r.returncode:print(log.read_text()[-12000:]);raise SystemExit(r.returncode)\ncid=subprocess.check_output(['docker','create','--entrypoint','/bin/true',tag],text=True).strip()\n\
+        try:subprocess.run(['docker','cp',cid+':/out/package-facts.json',str(evidence/'package-facts.json')],check=True)\n\
+        finally:subprocess.run(['docker','rm','--volumes',cid],check=True,stdout=subprocess.DEVNULL)\nvalue=json.loads((evidence/'package-facts.json').read_text());value.update(control_source=os.environ['GITHUB_SHA'],run_id=int(os.environ['GITHUB_RUN_ID']),attempt=int(os.environ['GITHUB_RUN_ATTEMPT']),original_failed_full_run=47871575147)\n\
+        (evidence/'package-facts.json').write_text(json.dumps(value,indent=2)+'\\n');print(json.dumps(value['actual_tuple']))\n"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
+      with:
+        name: acl-F-package-facts-${{ matrix.architecture }}-${{ github.run_id }}
+        path: ${{ runner.temp }}/acl-package-facts/evidence
+        retention-days: 5
+        if-no-files-found: error
+  bounded-result:
+    needs: package-facts
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -22,22 +68,26 @@ jobs:
         persist-credentials: true
     - uses: actions/download-artifact@v4
       with:
-        repository: goodrain/rainbond
-        run-id: 47871575147
-        github-token: ${{ github.token }}
-        pattern: acl-native-f-full-evidence-*
-        path: ${{ runner.temp }}/original-artifacts
-    - name: Read original package transition lines without changing policy
+        pattern: acl-F-package-facts-*
+        path: ${{ runner.temp }}/facts
+    - name: Preserve exact observed tuples only
       shell: python3 {0}
-      run: "import hashlib,json,os,re\nfrom pathlib import Path\nroot=Path(os.environ['RUNNER_TEMP'])/'original-artifacts';rows=[]\n\
-        for folder in sorted(root.iterdir()):\n log=folder/'full-console-build.log'\n if not log.is_file():continue\n text=log.read_text(errors='replace');lines=text.splitlines();selected=set()\n\
-        \ for i,line in enumerate(lines):\n  if re.search(r'(?i)passwd|shadow|coreutils|useradd|usermod',line):selected.update(range(max(0,i-1),min(len(lines),i+2)))\n\
-        \ rows.append({'artifact':folder.name,'original_log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),'package_lines':'\\\
-        n'.join(lines[i]for i in sorted(selected))[-35000:]})\nassert len(rows)==2\np=Path('control/.github/cnb-test-results/acl-full-package-diagnostic-47871575147.json');p.parent.mkdir(parents=True,exist_ok=True)\n\
-        p.write_text(json.dumps({'source_run':47871575147,'reader_control_source':os.environ['GITHUB_SHA'],'rows':rows,'runtime_policy_changed':False,'formal_pass':False},indent=2)+'\\\
-        n')\n"
-    - name: Store only bounded original diagnostic on F branch
-      working-directory: control
+      run: 'import os,json
+
+        from pathlib import Path
+
+        root=Path(os.environ[''RUNNER_TEMP''])/''facts'';rows=[]
+
+        for p in sorted(root.rglob(''package-facts.json'')):rows.append(json.loads(p.read_text()))
+
+        assert len(rows)==2
+
+        p=Path(''control/.github/cnb-test-results/acl-package-facts-latest.json'');p.parent.mkdir(parents=True,exist_ok=True)
+
+        p.write_text(json.dumps({''run_id'':int(os.environ[''GITHUB_RUN_ID'']),''source'':os.environ[''GITHUB_SHA''],''rows'':rows,''policy_changed'':False,''formal_pass'':False},indent=2)+''\n'')
+
+        '
+    - working-directory: control
       run: 'set -euo pipefail
 
         [ "$GITHUB_REF" = refs/heads/codex/acl-native-f-20261207 ]
@@ -48,11 +98,11 @@ jobs:
 
         git config user.email ''41898282+github-actions[bot]@users.noreply.github.com''
 
-        git add -- .github/cnb-test-results/acl-full-package-diagnostic-47871575147.json
+        git add -- .github/cnb-test-results/acl-package-facts-latest.json
 
         git diff --cached --check
 
-        git commit -m ''test: retain exact ACL preinstall package diagnostic''
+        git commit -m ''test: retain actual signed passwd package facts''
 
         git push origin HEAD:refs/heads/codex/acl-native-f-20261207
 
