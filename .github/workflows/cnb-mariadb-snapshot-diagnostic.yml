@@ -1,0 +1,69 @@
+name: MariaDB frozen APT snapshot diagnostic
+'on':
+  push:
+    branches:
+    - codex/cnb-online-test-6d76
+    paths:
+    - .github/workflows/cnb-mariadb-snapshot-diagnostic.yml
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - architecture: amd64
+          runner: ubuntu-24.04
+        - architecture: arm64
+          runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 6
+    env:
+      ARCHITECTURE: ${{ matrix.architecture }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+        persist-credentials: false
+        path: source
+        sparse-checkout: .github/cnb-test-data/mariadb-snapshot-diagnostic.json.gz
+        sparse-checkout-cone-mode: false
+    - name: Restore only hash-verified public OS snapshot inputs
+      shell: python3 {0}
+      env:
+        BLOB_SHA256: 7836383c49f16282f0447bd7d587324dfdd37f78d3d53d6b82dc4878a67dc574
+        RAW_SHA256: 6773f2aab5c733182476e9934f5df4a94be51231e2db411e2f5fc8159e60404d
+      run: "import base64,gzip,hashlib,json,os,pathlib\nblob=pathlib.Path('source/.github/cnb-test-data/mariadb-snapshot-diagnostic.json.gz').read_bytes();assert hashlib.sha256(blob).hexdigest()==os.environ['BLOB_SHA256']\nraw=gzip.decompress(blob);assert hashlib.sha256(raw).hexdigest()==os.environ['RAW_SHA256'];value=json.loads(raw)\nassert value['console_tree']=='f78107160f413988c97b4d59aee50344bacbef21'\nbase=pathlib.Path(os.environ['RUNNER_TEMP'])/'mariadb-snapshot-diagnostic';base.mkdir();source=base/'os-security';source.mkdir()\nfor name,record in value['files'].items():\n p=pathlib.PurePosixPath(name);assert not p.is_absolute() and '..' not in p.parts\n data=base64.b64decode(record['base64'],validate=True);assert hashlib.sha256(data).hexdigest()==record['sha256']\n target=source/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)\n(base/'evidence').mkdir();(base/'workspace').mkdir()\n(base/'evidence/source-identity.json').write_text(json.dumps({'workflow_sha':os.environ['GITHUB_SHA'],'original_failed_run':47744400520,'console_tree':value['console_tree'],'dockerfile_sha256':value['dockerfile_sha256'],'files':{n:r['sha256'] for n,r in value['files'].items()},'architecture':os.environ['ARCHITECTURE'],'read_only_public_source':True,'private_source_or_credentials':False},indent=2)+'\\n')\n"
+    - name: Diagnose exact native donor APT signature operation only
+      shell: python3 {0}
+      run: 'import hashlib,json,os,pathlib,subprocess
+
+        base=pathlib.Path(os.environ[''RUNNER_TEMP''])/''mariadb-snapshot-diagnostic'';source=base/''os-security'';workspace=base/''workspace'';out=base/''evidence''
+
+        image=''python:3.11.18-trixie@sha256:540a82a61964e04df689de5f0a278cf15e192b5689df41a252f76b46786c6867''
+
+        command=[''docker'',''run'',''--rm'',''--platform'',''linux/''+os.environ[''ARCHITECTURE''],''--read-only'',''--tmpfs'',''/tmp:rw,nosuid'',''-v'',str(source)+'':/usr/local/share/rainbond-os-security:ro'',''-v'',str(source/''mariadb-server-signing-key.asc'')+'':/usr/local/share/keyrings/rainbond-mariadb-server.asc:ro'',''-v'',str(workspace)+'':/diagnostic-work'',''--entrypoint'',''python'',image,''/usr/local/share/rainbond-os-security/verify_packages.py'',''prepare'',''--lock'',''/usr/local/share/rainbond-os-security/mariadb-package-lock.json'',''--role'',''build'',''--workspace'',''/diagnostic-work/prepare'']
+
+        p=subprocess.run(command,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=180)
+
+        (out/''prepare-stdout.txt'').write_text(p.stdout[-32768:]);(out/''prepare-stderr.txt'').write_text(p.stderr[-32768:])
+
+        log=workspace/''prepare/signature-verification.log'';data=log.read_bytes() if log.is_file() else b''''
+
+        (out/''signature-verification.log'').write_bytes(data[-65536:])
+
+        result={''original_failed_run'':47744400520,''architecture'':os.environ[''ARCHITECTURE''],''base_image'':image,''operation'':''verify_packages.py prepare mariadb role=build'',''exit_code'':p.returncode,''public_signature_log_exists'':log.is_file(),''public_signature_log_sha256'':hashlib.sha256(data).hexdigest(),''public_signature_log_size'':len(data),''log_truncated'':len(data)>65536,''warnings_or_errors'':[line for line in data.decode(errors=''replace'').splitlines() if line.startswith((''W:'',''E:'',''Err:''))],''signature_or_expiry_checks_changed'':False,''UI_Console_Go_SDK_rebuilt'':False}
+
+        (out/''result.json'').write_text(json.dumps(result,indent=2)+''\n'');print(json.dumps(result));print(data[-65536:].decode(errors=''replace''));print(p.stderr[-32768:])
+
+        if p.returncode:raise SystemExit(p.returncode)
+
+        '
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: mariadb-snapshot-diagnostic-${{ matrix.architecture }}-${{ github.run_id }}
+        path: ${{ runner.temp }}/mariadb-snapshot-diagnostic/evidence
+        retention-days: 5
+        if-no-files-found: error
