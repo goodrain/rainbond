@@ -5434,6 +5434,28 @@
       "status": "active"
     },
     {
+      "id": "rainbond.delivery.default-publish-registry",
+      "title": "Publish delivery artifacts to the configured registry instead of read-only sources",
+      "title_zh": "\u4ea4\u4ed8\u4ea7\u7269\u9ed8\u8ba4\u53d1\u5e03\u5230\u5e73\u53f0\u4ed3\u5e93\u800c\u975e\u53ea\u8bfb\u955c\u50cf\u6e90",
+      "interface_type": "workflow",
+      "interface": "api/handler/share.prepareArtifactShare",
+      "code_paths": [
+        "api/handler/share/artifact_share.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/share/artifact_share_test.go",
+          "selector": "TestArtifactShareUsesConfiguredRegistryInsteadOfSourceHost"
+        },
+        {
+          "path": "api/handler/share/artifact_share_test.go",
+          "selector": "TestArtifactShareDefaultRegistryDoesNotChangeSlugDestinations"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.dockerfile-build.proxy-env-inheritance",
       "title": "Dockerfile BuildKit proxy environment inheritance",
       "title_zh": "Dockerfile BuildKit proxy environment inheritance",
