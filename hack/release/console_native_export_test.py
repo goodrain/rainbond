@@ -13,6 +13,24 @@ import platform_scan_evidence as e
 
 
 class NativeExportTests(unittest.TestCase):
+    def test_failure_site_excludes_stderr_arguments_and_untrusted_frame_names(self):
+        import subprocess
+        message='PRIVATE-COMMAND-ARGUMENT-CANARY'
+        try:
+            subprocess.run(['fixture-do-not-execute'])
+        except OSError as error:
+            error.filename=message
+            record=export.failure_site(error)
+        self.assertNotIn(message,json.dumps(record))
+        self.assertEqual(record['source_frames'],[])
+        self.assertEqual(record['exception_type'],'FileNotFoundError')
+        try:
+            export.output_file('/missing-public-native-output','fixture','amd64')
+        except ValueError as error:
+            record=export.failure_site(error)
+        self.assertTrue(any(r['function']=='output_file'for r in record['source_frames']))
+        self.assertNotIn('/missing-public-native-output',json.dumps(record))
+
     def fixture(self, directory):
         base=Path(directory).resolve();root=base/'source';root.mkdir();control=base/'control';control.mkdir()
         helpers={}
