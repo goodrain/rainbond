@@ -1,0 +1,55 @@
+name: Exact operator daemon-code applicability TEST ONLY
+'on':
+  push:
+    branches:
+    - codex/operator-condition-a-20261208
+    paths:
+    - .github/workflows/cnb-operator-condition.yml
+permissions:
+  contents: read
+jobs:
+  read-only-conditions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: goodrain/rainbond-operator
+        ref: e2c7ebe9927c9133a56faf5fcd0c6570f3107a23
+        path: operator-source
+        persist-credentials: false
+    - name: Guard exact original raw reports and read-only scope
+      shell: python3 {0}
+      run: 'import hashlib,json,os,sys
+
+        from pathlib import Path
+
+        assert os.environ[''GITHUB_REPOSITORY'']==''goodrain/rainbond'' and os.environ[''GITHUB_REF'']==''refs/heads/codex/operator-condition-a-20261208''
+
+        assert os.environ[''RUNNER_ENVIRONMENT'']==''github-hosted''
+
+        expected={''amd64'': ''0c17f0da6a1d074180f5044d93bae583a7361fe93b5361922556ec7082786537'', ''arm64'': ''97a668c5214bb9c41bbde388d0cda29eb3540d3f6ca1b856a71363f627e7f02b''}
+
+        for arch,h in expected.items():assert hashlib.sha256(Path(''.github/cnb-test-data/operator-condition'',arch,''raw-trivy.json'').read_bytes()).hexdigest()==h
+
+        '
+    - uses: actions/setup-go@v5
+      with:
+        go-version: 1.27.4
+        cache: false
+    - name: Install fixed official OCI byte inspector
+      run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+    - name: Read candidate binary and original compile closure without executing or rebuilding it
+      run: python3 -B .github/cnb-test-data/operator-condition/check.py
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: operator-actual-function-closure-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/operator-condition/evidence/*.json
+        if-no-files-found: warn
+        retention-days: 14

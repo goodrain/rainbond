@@ -1,0 +1,3913 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a2523f-3cab-7094-83fc-143d0279ffad",
+  "CreatedAt": "2026-12-07T20:43:25.739040191Z",
+  "ArtifactID": "sha256:d78ad33fd4dcc12dd43429b34436b86044d3982a75cf9b8fb01740ad0439d041",
+  "ArtifactName": "docker.io/rainbond/rainbond-operator:dev-cnb-normal-preflight-47914368628.1-arm64@sha256:d4d27aae38bf327c16096457b86bffbbbe2176306d9f33138595d0353928646a",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "Size": 69216768,
+    "OS": {
+      "Family": "alpine",
+      "Name": "3.23.8"
+    },
+    "ImageID": "sha256:2e9e7a9d1b428b2fa9da45e9273efccbc4394d08964eb091cffc33d3e5e0b9bd",
+    "DiffIDs": [
+      "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd",
+      "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732",
+      "sha256:a55037c8a57e5916075a5ebab824ec4f632f2799116d6f85b967539f9238d1e4",
+      "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+    ],
+    "RepoDigests": [
+      "rainbond/rainbond-operator@sha256:d4d27aae38bf327c16096457b86bffbbbe2176306d9f33138595d0353928646a"
+    ],
+    "Reference": "rainbond/rainbond-operator@sha256:d4d27aae38bf327c16096457b86bffbbbe2176306d9f33138595d0353928646a",
+    "ImageConfig": {
+      "architecture": "arm64",
+      "created": "2026-12-07T20:43:12.392192041Z",
+      "history": [
+        {
+          "created": "2026-11-05T18:00:48.923868813Z",
+          "created_by": "ADD alpine-minirootfs-3.23.8-aarch64.tar.gz / # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-11-05T18:00:48.923868813Z",
+          "created_by": "CMD [\"/bin/sh\"]",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-07T20:42:24.775292867Z",
+          "created_by": "RUN /bin/sh -c apk update     \u0026\u0026 apk upgrade --no-cache     \u0026\u0026 apk add --no-cache ca-certificates tzdata apache2-utils     \u0026\u0026 mkdir /app # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-07T20:42:26.114312778Z",
+          "created_by": "ENV TZ=Asia/Shanghai",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-07T20:42:26.114312778Z",
+          "created_by": "WORKDIR /",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-07T20:42:26.114312778Z",
+          "created_by": "COPY config/prom config/prom/ # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-07T20:43:12.392192041Z",
+          "created_by": "COPY /workspace/manager . # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-07T20:43:12.392192041Z",
+          "created_by": "CMD [\"/manager\"]",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        }
+      ],
+      "os": "linux",
+      "rootfs": {
+        "type": "layers",
+        "diff_ids": [
+          "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd",
+          "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732",
+          "sha256:a55037c8a57e5916075a5ebab824ec4f632f2799116d6f85b967539f9238d1e4",
+          "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+        ]
+      },
+      "config": {
+        "Cmd": [
+          "/manager"
+        ],
+        "Env": [
+          "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "TZ=Asia/Shanghai"
+        ],
+        "Labels": {
+          "io.rainbond.test-only": "true",
+          "org.opencontainers.image.revision": "e2c7ebe9927c9133a56faf5fcd0c6570f3107a23"
+        },
+        "WorkingDir": "/",
+        "ArgsEscaped": true
+      }
+    },
+    "Layers": [
+      {
+        "Size": 8939008,
+        "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+        "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+      },
+      {
+        "Size": 13437440,
+        "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+        "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+      },
+      {
+        "Size": 14848,
+        "Digest": "sha256:ace7c375bf350c44d808b1d3228468acce0e25ae5e7a8f353c50b89d4e33360d",
+        "DiffID": "sha256:a55037c8a57e5916075a5ebab824ec4f632f2799116d6f85b967539f9238d1e4"
+      },
+      {
+        "Size": 46825472,
+        "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+        "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+      }
+    ]
+  },
+  "Results": [
+    {
+      "Target": "docker.io/rainbond/rainbond-operator:dev-cnb-normal-preflight-47914368628.1-arm64@sha256:d4d27aae38bf327c16096457b86bffbbbe2176306d9f33138595d0353928646a (alpine 3.23.8)",
+      "Class": "os-pkgs",
+      "Type": "alpine",
+      "Packages": [
+        {
+          "ID": "alpine-baselayout@3.7.2-r0",
+          "Name": "alpine-baselayout",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/alpine-baselayout@3.7.2-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "479f6e2c2eed7f69"
+          },
+          "Version": "3.7.2-r0",
+          "Arch": "aarch64",
+          "SrcName": "alpine-baselayout",
+          "SrcVersion": "3.7.2-r0",
+          "Licenses": [
+            "GPL-2.0-only"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "alpine-baselayout-data@3.7.2-r0",
+            "busybox-binsh@1.37.0-r31"
+          ],
+          "Layer": {
+            "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+            "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+          },
+          "Digest": "sha1:42450e283eaeed1d8d3c7d213592c8a0b0aac462",
+          "Digests": [
+            {
+              "Digest": "sha1:42450e283eaeed1d8d3c7d213592c8a0b0aac462",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "etc/motd",
+            "etc/crontabs/root",
+            "etc/modprobe.d/aliases.conf",
+            "etc/modprobe.d/blacklist.conf",
+            "etc/modprobe.d/i386.conf",
+            "etc/profile.d/20locale.sh",
+            "etc/profile.d/README",
+            "etc/profile.d/color_prompt.sh.disabled",
+            "usr/lib/sysctl.d/00-alpine.conf",
+            "var/lock",
+            "var/run",
+            "var/spool/mail",
+            "var/spool/cron/crontabs"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "alpine-baselayout-data@3.7.2-r0",
+          "Name": "alpine-baselayout-data",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/alpine-baselayout-data@3.7.2-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "fd1d0ec25f6ca7ae"
+          },
+          "Version": "3.7.2-r0",
+          "Arch": "aarch64",
+          "SrcName": "alpine-baselayout",
+          "SrcVersion": "3.7.2-r0",
+          "Licenses": [
+            "GPL-2.0-only"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "Layer": {
+            "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+            "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+          },
+          "Digest": "sha1:4fb25f406e33dcd836e41e74f1cbfacc466d8e68",
+          "Digests": [
+            {
+              "Digest": "sha1:4fb25f406e33dcd836e41e74f1cbfacc466d8e68",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "etc/fstab",
+            "etc/group",
+            "etc/hostname",
+            "etc/hosts",
+            "etc/inittab",
+            "etc/modules",
+            "etc/mtab",
+            "etc/nsswitch.conf",
+            "etc/passwd",
+            "etc/profile",
+            "etc/protocols",
+            "etc/services",
+            "etc/shadow",
+            "etc/shells",
+            "etc/sysctl.conf"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "alpine-keys@2.6-r0",
+          "Name": "alpine-keys",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/alpine-keys@2.6-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "3bdb34251be8c5fd"
+          },
+          "Version": "2.6-r0",
+          "Arch": "aarch64",
+          "SrcName": "alpine-keys",
+          "SrcVersion": "2.6-r0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "Layer": {
+            "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+            "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+          },
+          "Digest": "sha1:b6da24d59a2dd0e38032057e116957e48e72f434",
+          "Digests": [
+            {
+              "Digest": "sha1:b6da24d59a2dd0e38032057e116957e48e72f434",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "etc/apk/keys/alpine-devel@lists.alpinelinux.org-58199dcc.rsa.pub",
+            "etc/apk/keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-4a6a0840.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-5243ef4b.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-524d27bb.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-5261cecb.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-58199dcc.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-58cbb476.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-58e4f17d.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-5e69ca50.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-60ac2099.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-61666e3f.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616a9724.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616abc23.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616ac3bc.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616adfeb.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-616db30d.rsa.pub",
+            "usr/share/apk/keys/alpine-devel@lists.alpinelinux.org-66ba20fe.rsa.pub",
+            "usr/share/apk/keys/aarch64/alpine-devel@lists.alpinelinux.org-58199dcc.rsa.pub",
+            "usr/share/apk/keys/aarch64/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub",
+            "usr/share/apk/keys/armhf/alpine-devel@lists.alpinelinux.org-524d27bb.rsa.pub",
+            "usr/share/apk/keys/armhf/alpine-devel@lists.alpinelinux.org-616a9724.rsa.pub",
+            "usr/share/apk/keys/armv7/alpine-devel@lists.alpinelinux.org-524d27bb.rsa.pub",
+            "usr/share/apk/keys/armv7/alpine-devel@lists.alpinelinux.org-616adfeb.rsa.pub",
+            "usr/share/apk/keys/loongarch64/alpine-devel@lists.alpinelinux.org-66ba20fe.rsa.pub",
+            "usr/share/apk/keys/mips64/alpine-devel@lists.alpinelinux.org-5e69ca50.rsa.pub",
+            "usr/share/apk/keys/ppc64le/alpine-devel@lists.alpinelinux.org-58cbb476.rsa.pub",
+            "usr/share/apk/keys/ppc64le/alpine-devel@lists.alpinelinux.org-616abc23.rsa.pub",
+            "usr/share/apk/keys/riscv64/alpine-devel@lists.alpinelinux.org-60ac2099.rsa.pub",
+            "usr/share/apk/keys/riscv64/alpine-devel@lists.alpinelinux.org-616db30d.rsa.pub",
+            "usr/share/apk/keys/s390x/alpine-devel@lists.alpinelinux.org-58e4f17d.rsa.pub",
+            "usr/share/apk/keys/s390x/alpine-devel@lists.alpinelinux.org-616ac3bc.rsa.pub",
+            "usr/share/apk/keys/x86/alpine-devel@lists.alpinelinux.org-4a6a0840.rsa.pub",
+            "usr/share/apk/keys/x86/alpine-devel@lists.alpinelinux.org-5243ef4b.rsa.pub",
+            "usr/share/apk/keys/x86/alpine-devel@lists.alpinelinux.org-61666e3f.rsa.pub",
+            "usr/share/apk/keys/x86_64/alpine-devel@lists.alpinelinux.org-4a6a0840.rsa.pub",
+            "usr/share/apk/keys/x86_64/alpine-devel@lists.alpinelinux.org-5261cecb.rsa.pub",
+            "usr/share/apk/keys/x86_64/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "alpine-release@3.23.8-r0",
+          "Name": "alpine-release",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/alpine-release@3.23.8-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "30224bbcd4a441a4"
+          },
+          "Version": "3.23.8-r0",
+          "Arch": "aarch64",
+          "SrcName": "alpine-base",
+          "SrcVersion": "3.23.8-r0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "alpine-keys@2.6-r0"
+          ],
+          "Layer": {
+            "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+            "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+          },
+          "Digest": "sha1:83a36ba298c80111623e08c4861c5dff40610ccb",
+          "Digests": [
+            {
+              "Digest": "sha1:83a36ba298c80111623e08c4861c5dff40610ccb",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "etc/alpine-release",
+            "etc/issue",
+            "etc/os-release",
+            "etc/secfixes.d/alpine",
+            "usr/lib/os-release"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "apache2-utils@2.4.71-r0",
+          "Name": "apache2-utils",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/apache2-utils@2.4.71-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "67eef180bd36742c"
+          },
+          "Version": "2.4.71-r0",
+          "Arch": "aarch64",
+          "SrcName": "apache2",
+          "SrcVersion": "2.4.71-r0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Maintainer": "Kaarle Ritvanen \u003ckunkku@alpinelinux.org\u003e",
+          "DependsOn": [
+            "apr-util@1.6.4-r0",
+            "apr@1.7.6-r0",
+            "libcrypto3@3.5.10-r0",
+            "libssl3@3.5.10-r0",
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:4c4b245ee3ec305531a257ed6ac3c889ff882869",
+          "Digests": [
+            {
+              "Digest": "sha1:4c4b245ee3ec305531a257ed6ac3c889ff882869",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/bin/ab",
+            "usr/bin/dbmmanage",
+            "usr/bin/htdbm",
+            "usr/bin/htdigest",
+            "usr/bin/htpasswd",
+            "usr/bin/httxt2dbm",
+            "usr/bin/logresolve",
+            "usr/sbin/checkgid",
+            "usr/sbin/envvars",
+            "usr/sbin/envvars-std",
+            "usr/sbin/htcacheclean",
+            "usr/sbin/rotatelogs"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "apk-tools@3.0.11-r0",
+          "Name": "apk-tools",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/apk-tools@3.0.11-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "23a59e5509036161"
+          },
+          "Version": "3.0.11-r0",
+          "Arch": "aarch64",
+          "SrcName": "apk-tools",
+          "SrcVersion": "3.0.11-r0",
+          "Licenses": [
+            "GPL-2.0-only"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "ca-certificates-bundle@20261020-r0",
+            "libapk@3.0.11-r0",
+            "libcrypto3@3.5.10-r0",
+            "musl@1.2.5-r24",
+            "zlib@1.4-r0"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:29702d2a83aedb14f0e3c7f67c5b70fbcd258726",
+          "Digests": [
+            {
+              "Digest": "sha1:29702d2a83aedb14f0e3c7f67c5b70fbcd258726",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "sbin/apk"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "apr@1.7.6-r0",
+          "Name": "apr",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/apr@1.7.6-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "9f756ca747218580"
+          },
+          "Version": "1.7.6-r0",
+          "Arch": "aarch64",
+          "SrcName": "apr",
+          "SrcVersion": "1.7.6-r0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "libuuid@2.41.6-r1",
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:66b9065fedb403783a087cbf8dcf567ff56af093",
+          "Digests": [
+            {
+              "Digest": "sha1:66b9065fedb403783a087cbf8dcf567ff56af093",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/lib/libapr-1.so",
+            "usr/lib/libapr-1.so.0",
+            "usr/lib/libapr-1.so.0.7.6"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "apr-util@1.6.4-r0",
+          "Name": "apr-util",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/apr-util@1.6.4-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "2d8e8361d32c94be"
+          },
+          "Version": "1.6.4-r0",
+          "Arch": "aarch64",
+          "SrcName": "apr-util",
+          "SrcVersion": "1.6.4-r0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "apr@1.7.6-r0",
+            "libcrypto3@3.5.10-r0",
+            "libexpat@2.11.0-r0",
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:0ef769b9a4e0a81d772fbe649d2c1fb4805c3581",
+          "Digests": [
+            {
+              "Digest": "sha1:0ef769b9a4e0a81d772fbe649d2c1fb4805c3581",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/lib/libaprutil-1.so.0",
+            "usr/lib/libaprutil-1.so.0.6.4",
+            "usr/lib/apr-util-1/apr_crypto_openssl-1.so",
+            "usr/lib/apr-util-1/apr_crypto_openssl.so"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "busybox@1.37.0-r31",
+          "Name": "busybox",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/busybox@1.37.0-r31?arch=aarch64\u0026distro=3.23.8",
+            "UID": "f913e74ef48c5d37"
+          },
+          "Version": "1.37.0-r31",
+          "Arch": "aarch64",
+          "SrcName": "busybox",
+          "SrcVersion": "1.37.0-r31",
+          "Licenses": [
+            "GPL-2.0-only"
+          ],
+          "Maintainer": "Sören Tempel \u003csoeren+alpine@soeren-tempel.net\u003e",
+          "DependsOn": [
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:3dc4a3902fc25eacad0f8150a4cc96bf50042fa1",
+          "Digests": [
+            {
+              "Digest": "sha1:3dc4a3902fc25eacad0f8150a4cc96bf50042fa1",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "bin/busybox",
+            "etc/securetty",
+            "etc/busybox-paths.d/busybox",
+            "etc/logrotate.d/acpid",
+            "etc/network/if-up.d/dad",
+            "etc/udhcpc/udhcpc.conf",
+            "usr/share/udhcpc/default.script"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "busybox-binsh@1.37.0-r31",
+          "Name": "busybox-binsh",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/busybox-binsh@1.37.0-r31?arch=aarch64\u0026distro=3.23.8",
+            "UID": "cd7c4b21c56b230a"
+          },
+          "Version": "1.37.0-r31",
+          "Arch": "aarch64",
+          "SrcName": "busybox",
+          "SrcVersion": "1.37.0-r31",
+          "Licenses": [
+            "GPL-2.0-only"
+          ],
+          "Maintainer": "Sören Tempel \u003csoeren+alpine@soeren-tempel.net\u003e",
+          "DependsOn": [
+            "busybox@1.37.0-r31"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:4966dd48e955a333869d19aca2daba8e47f2ee2b",
+          "Digests": [
+            {
+              "Digest": "sha1:4966dd48e955a333869d19aca2daba8e47f2ee2b",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "bin/sh"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "ca-certificates@20261020-r0",
+          "Name": "ca-certificates",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/ca-certificates@20261020-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "5ea06158bd4923cd"
+          },
+          "Version": "20261020-r0",
+          "Arch": "aarch64",
+          "SrcName": "ca-certificates",
+          "SrcVersion": "20261020-r0",
+          "Licenses": [
+            "MPL-2.0",
+            "MIT"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "busybox-binsh@1.37.0-r31",
+            "libcrypto3@3.5.10-r0",
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:6bf39a60beb0e16272c465d29e0aa72a3cc94f20",
+          "Digests": [
+            {
+              "Digest": "sha1:6bf39a60beb0e16272c465d29e0aa72a3cc94f20",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "etc/ca-certificates.conf",
+            "etc/apk/protected_paths.d/ca-certificates.list",
+            "etc/ca-certificates/update.d/certhash",
+            "usr/bin/c_rehash",
+            "usr/sbin/update-ca-certificates",
+            "usr/share/ca-certificates/mozilla/ACCVRAIZ1.crt",
+            "usr/share/ca-certificates/mozilla/AC_RAIZ_FNMT-RCM.crt",
+            "usr/share/ca-certificates/mozilla/AC_RAIZ_FNMT-RCM_SERVIDORES_SEGUROS.crt",
+            "usr/share/ca-certificates/mozilla/ANF_Secure_Server_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/Actalis_Authentication_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/Amazon_Root_CA_1.crt",
+            "usr/share/ca-certificates/mozilla/Amazon_Root_CA_2.crt",
+            "usr/share/ca-certificates/mozilla/Amazon_Root_CA_3.crt",
+            "usr/share/ca-certificates/mozilla/Amazon_Root_CA_4.crt",
+            "usr/share/ca-certificates/mozilla/Atos_TrustedRoot_Root_CA_ECC_TLS_2021.crt",
+            "usr/share/ca-certificates/mozilla/Atos_TrustedRoot_Root_CA_RSA_TLS_2021.crt",
+            "usr/share/ca-certificates/mozilla/Autoridad_de_Certificacion_Firmaprofesional_CIF_A62634068.crt",
+            "usr/share/ca-certificates/mozilla/BJCA_Global_Root_CA1.crt",
+            "usr/share/ca-certificates/mozilla/BJCA_Global_Root_CA2.crt",
+            "usr/share/ca-certificates/mozilla/Buypass_Class_2_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/Buypass_Class_3_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/CA_Disig_Root_R2.crt",
+            "usr/share/ca-certificates/mozilla/CFCA_EV_ROOT.crt",
+            "usr/share/ca-certificates/mozilla/COMODO_ECC_Certification_Authority.crt",
+            "usr/share/ca-certificates/mozilla/COMODO_RSA_Certification_Authority.crt",
+            "usr/share/ca-certificates/mozilla/Certainly_Root_E1.crt",
+            "usr/share/ca-certificates/mozilla/Certainly_Root_R1.crt",
+            "usr/share/ca-certificates/mozilla/Certigna_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/Certum_EC-384_CA.crt",
+            "usr/share/ca-certificates/mozilla/Certum_Trusted_Network_CA.crt",
+            "usr/share/ca-certificates/mozilla/Certum_Trusted_Network_CA_2.crt",
+            "usr/share/ca-certificates/mozilla/Certum_Trusted_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/D-TRUST_BR_Root_CA_1_2020.crt",
+            "usr/share/ca-certificates/mozilla/D-TRUST_BR_Root_CA_2_2023.crt",
+            "usr/share/ca-certificates/mozilla/D-TRUST_EV_Root_CA_1_2020.crt",
+            "usr/share/ca-certificates/mozilla/D-TRUST_EV_Root_CA_2_2023.crt",
+            "usr/share/ca-certificates/mozilla/D-TRUST_Root_Class_3_CA_2_2009.crt",
+            "usr/share/ca-certificates/mozilla/D-TRUST_Root_Class_3_CA_2_EV_2009.crt",
+            "usr/share/ca-certificates/mozilla/DigiCert_Assured_ID_Root_G2.crt",
+            "usr/share/ca-certificates/mozilla/DigiCert_Assured_ID_Root_G3.crt",
+            "usr/share/ca-certificates/mozilla/DigiCert_Global_Root_G2.crt",
+            "usr/share/ca-certificates/mozilla/DigiCert_Global_Root_G3.crt",
+            "usr/share/ca-certificates/mozilla/DigiCert_TLS_ECC_P384_Root_G5.crt",
+            "usr/share/ca-certificates/mozilla/DigiCert_TLS_RSA4096_Root_G5.crt",
+            "usr/share/ca-certificates/mozilla/DigiCert_Trusted_Root_G4.crt",
+            "usr/share/ca-certificates/mozilla/GDCA_TrustAUTH_R5_ROOT.crt",
+            "usr/share/ca-certificates/mozilla/GTS_Root_R1.crt",
+            "usr/share/ca-certificates/mozilla/GTS_Root_R3.crt",
+            "usr/share/ca-certificates/mozilla/GTS_Root_R4.crt",
+            "usr/share/ca-certificates/mozilla/GlobalSign_ECC_Root_CA_-_R4.crt",
+            "usr/share/ca-certificates/mozilla/GlobalSign_ECC_Root_CA_-_R5.crt",
+            "usr/share/ca-certificates/mozilla/GlobalSign_Root_CA_-_R3.crt",
+            "usr/share/ca-certificates/mozilla/GlobalSign_Root_CA_-_R6.crt",
+            "usr/share/ca-certificates/mozilla/GlobalSign_Root_E46.crt",
+            "usr/share/ca-certificates/mozilla/GlobalSign_Root_R46.crt",
+            "usr/share/ca-certificates/mozilla/Go_Daddy_Root_Certificate_Authority_-_G2.crt",
+            "usr/share/ca-certificates/mozilla/HARICA_TLS_ECC_Root_CA_2021.crt",
+            "usr/share/ca-certificates/mozilla/HARICA_TLS_RSA_Root_CA_2021.crt",
+            "usr/share/ca-certificates/mozilla/Hellenic_Academic_and_Research_Institutions_ECC_RootCA_2015.crt",
+            "usr/share/ca-certificates/mozilla/Hellenic_Academic_and_Research_Institutions_RootCA_2015.crt",
+            "usr/share/ca-certificates/mozilla/HiPKI_Root_CA_-_G1.crt",
+            "usr/share/ca-certificates/mozilla/Hongkong_Post_Root_CA_3.crt",
+            "usr/share/ca-certificates/mozilla/ISRG_Root_X1.crt",
+            "usr/share/ca-certificates/mozilla/ISRG_Root_X2.crt",
+            "usr/share/ca-certificates/mozilla/IdenTrust_Commercial_Root_CA_1.crt",
+            "usr/share/ca-certificates/mozilla/IdenTrust_Public_Sector_Root_CA_1.crt",
+            "usr/share/ca-certificates/mozilla/Izenpe.com.crt",
+            "usr/share/ca-certificates/mozilla/Microsec_e-Szigno_Root_CA_2009.crt",
+            "usr/share/ca-certificates/mozilla/Microsoft_ECC_Root_Certificate_Authority_2017.crt",
+            "usr/share/ca-certificates/mozilla/Microsoft_RSA_Root_Certificate_Authority_2017.crt",
+            "usr/share/ca-certificates/mozilla/NAVER_Global_Root_Certification_Authority.crt",
+            "usr/share/ca-certificates/mozilla/NetLock_Arany_=Class_Gold=_Főtanúsítvány.crt",
+            "usr/share/ca-certificates/mozilla/OISTE_Server_Root_ECC_G1.crt",
+            "usr/share/ca-certificates/mozilla/OISTE_Server_Root_RSA_G1.crt",
+            "usr/share/ca-certificates/mozilla/OISTE_WISeKey_Global_Root_GB_CA.crt",
+            "usr/share/ca-certificates/mozilla/OISTE_WISeKey_Global_Root_GC_CA.crt",
+            "usr/share/ca-certificates/mozilla/QuoVadis_Root_CA_1_G3.crt",
+            "usr/share/ca-certificates/mozilla/QuoVadis_Root_CA_2_G3.crt",
+            "usr/share/ca-certificates/mozilla/QuoVadis_Root_CA_3_G3.crt",
+            "usr/share/ca-certificates/mozilla/SECOM_TLS_ECC_Root_CA_2024.crt",
+            "usr/share/ca-certificates/mozilla/SECOM_TLS_RSA_Root_CA_2024.crt",
+            "usr/share/ca-certificates/mozilla/SSL.com_EV_Root_Certification_Authority_ECC.crt",
+            "usr/share/ca-certificates/mozilla/SSL.com_EV_Root_Certification_Authority_RSA_R2.crt",
+            "usr/share/ca-certificates/mozilla/SSL.com_Root_Certification_Authority_ECC.crt",
+            "usr/share/ca-certificates/mozilla/SSL.com_Root_Certification_Authority_RSA.crt",
+            "usr/share/ca-certificates/mozilla/SSL.com_TLS_ECC_Root_CA_2022.crt",
+            "usr/share/ca-certificates/mozilla/SSL.com_TLS_RSA_Root_CA_2022.crt",
+            "usr/share/ca-certificates/mozilla/SZAFIR_ROOT_CA2.crt",
+            "usr/share/ca-certificates/mozilla/Sectigo_Public_Server_Authentication_Root_E46.crt",
+            "usr/share/ca-certificates/mozilla/Sectigo_Public_Server_Authentication_Root_R46.crt",
+            "usr/share/ca-certificates/mozilla/SecureSign_Root_CA14.crt",
+            "usr/share/ca-certificates/mozilla/SecureSign_Root_CA15.crt",
+            "usr/share/ca-certificates/mozilla/Security_Communication_ECC_RootCA1.crt",
+            "usr/share/ca-certificates/mozilla/Security_Communication_RootCA2.crt",
+            "usr/share/ca-certificates/mozilla/Starfield_Root_Certificate_Authority_-_G2.crt",
+            "usr/share/ca-certificates/mozilla/Starfield_Services_Root_Certificate_Authority_-_G2.crt",
+            "usr/share/ca-certificates/mozilla/SwissSign_RSA_TLS_Root_CA_2022_-_1.crt",
+            "usr/share/ca-certificates/mozilla/T-TeleSec_GlobalRoot_Class_2.crt",
+            "usr/share/ca-certificates/mozilla/T-TeleSec_GlobalRoot_Class_3.crt",
+            "usr/share/ca-certificates/mozilla/TUBITAK_Kamu_SM_SSL_Kok_Sertifikasi_-_Surum_1.crt",
+            "usr/share/ca-certificates/mozilla/TWCA_CYBER_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/TWCA_Global_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/TWCA_Root_Certification_Authority.crt",
+            "usr/share/ca-certificates/mozilla/Telekom_Security_TLS_ECC_Root_2020.crt",
+            "usr/share/ca-certificates/mozilla/Telekom_Security_TLS_RSA_Root_2023.crt",
+            "usr/share/ca-certificates/mozilla/Telia_EC_TLS_Root_CA_v3.crt",
+            "usr/share/ca-certificates/mozilla/Telia_RSA_TLS_Root_CA_v3.crt",
+            "usr/share/ca-certificates/mozilla/Telia_Root_CA_v2.crt",
+            "usr/share/ca-certificates/mozilla/TrustAsia_Global_Root_CA_G3.crt",
+            "usr/share/ca-certificates/mozilla/TrustAsia_Global_Root_CA_G4.crt",
+            "usr/share/ca-certificates/mozilla/TrustAsia_TLS_ECC_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/TrustAsia_TLS_RSA_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/TunTrust_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/UCA_Extended_Validation_Root.crt",
+            "usr/share/ca-certificates/mozilla/UCA_Global_G2_Root.crt",
+            "usr/share/ca-certificates/mozilla/USERTrust_ECC_Certification_Authority.crt",
+            "usr/share/ca-certificates/mozilla/USERTrust_RSA_Certification_Authority.crt",
+            "usr/share/ca-certificates/mozilla/certSIGN_Root_CA_G2.crt",
+            "usr/share/ca-certificates/mozilla/e-Szigno_Root_CA_2017.crt",
+            "usr/share/ca-certificates/mozilla/e-Szigno_TLS_Root_CA_2023.crt",
+            "usr/share/ca-certificates/mozilla/emSign_Root_CA_-_G1.crt",
+            "usr/share/ca-certificates/mozilla/vTrus_ECC_Root_CA.crt",
+            "usr/share/ca-certificates/mozilla/vTrus_Root_CA.crt"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "ca-certificates-bundle@20261020-r0",
+          "Name": "ca-certificates-bundle",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/ca-certificates-bundle@20261020-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "980062148830d026"
+          },
+          "Version": "20261020-r0",
+          "Arch": "aarch64",
+          "SrcName": "ca-certificates",
+          "SrcVersion": "20261020-r0",
+          "Licenses": [
+            "MPL-2.0",
+            "MIT"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "Layer": {
+            "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+            "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+          },
+          "Digest": "sha1:a48576d0d75bef34674676aaa33b1e2e3ce299dd",
+          "Digests": [
+            {
+              "Digest": "sha1:a48576d0d75bef34674676aaa33b1e2e3ce299dd",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "etc/ssl/cert.pem",
+            "etc/ssl/certs/ca-certificates.crt",
+            "etc/ssl1.1/cert.pem",
+            "etc/ssl1.1/certs"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "libapk@3.0.11-r0",
+          "Name": "libapk",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/libapk@3.0.11-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "bd3ef0edfcbf8d33"
+          },
+          "Version": "3.0.11-r0",
+          "Arch": "aarch64",
+          "SrcName": "apk-tools",
+          "SrcVersion": "3.0.11-r0",
+          "Licenses": [
+            "GPL-2.0-only"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "libcrypto3@3.5.10-r0",
+            "libssl3@3.5.10-r0",
+            "musl@1.2.5-r24",
+            "zlib@1.4-r0"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:5dbd67b4c8039f357f75ab10dabdbef7e633432b",
+          "Digests": [
+            {
+              "Digest": "sha1:5dbd67b4c8039f357f75ab10dabdbef7e633432b",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/lib/libapk.so.3.0.0"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "libcrypto3@3.5.10-r0",
+          "Name": "libcrypto3",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/libcrypto3@3.5.10-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "1dd020f6c0622ed"
+          },
+          "Version": "3.5.10-r0",
+          "Arch": "aarch64",
+          "SrcName": "openssl",
+          "SrcVersion": "3.5.10-r0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:b9749aeac521872c41c1df3408555f8598470301",
+          "Digests": [
+            {
+              "Digest": "sha1:b9749aeac521872c41c1df3408555f8598470301",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "etc/ssl/ct_log_list.cnf",
+            "etc/ssl/ct_log_list.cnf.dist",
+            "etc/ssl/openssl.cnf",
+            "etc/ssl/openssl.cnf.dist",
+            "usr/lib/libcrypto.so.3",
+            "usr/lib/engines-3/afalg.so",
+            "usr/lib/engines-3/capi.so",
+            "usr/lib/engines-3/loader_attic.so",
+            "usr/lib/engines-3/padlock.so",
+            "usr/lib/ossl-modules/legacy.so"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "libexpat@2.11.0-r0",
+          "Name": "libexpat",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/libexpat@2.11.0-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "7ce438ec09b3c8d9"
+          },
+          "Version": "2.11.0-r0",
+          "Arch": "aarch64",
+          "SrcName": "expat",
+          "SrcVersion": "2.11.0-r0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Maintainer": "Carlo Landmeter \u003cclandmeter@alpinelinux.org\u003e",
+          "DependsOn": [
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:7c4441516b3008ad181256d8f72a6d6019f77a7d",
+          "Digests": [
+            {
+              "Digest": "sha1:7c4441516b3008ad181256d8f72a6d6019f77a7d",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/lib/libexpat.so.1",
+            "usr/lib/libexpat.so.1.14.0"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "libssl3@3.5.10-r0",
+          "Name": "libssl3",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/libssl3@3.5.10-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "16c834286ca001ff"
+          },
+          "Version": "3.5.10-r0",
+          "Arch": "aarch64",
+          "SrcName": "openssl",
+          "SrcVersion": "3.5.10-r0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "libcrypto3@3.5.10-r0",
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:40682ac4551e0dfcfa022b38dab2d65008dfd345",
+          "Digests": [
+            {
+              "Digest": "sha1:40682ac4551e0dfcfa022b38dab2d65008dfd345",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/lib/libssl.so.3"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "libuuid@2.41.6-r1",
+          "Name": "libuuid",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/libuuid@2.41.6-r1?arch=aarch64\u0026distro=3.23.8",
+            "UID": "94535808ee6e7481"
+          },
+          "Version": "2.41.6-r1",
+          "Arch": "aarch64",
+          "SrcName": "util-linux",
+          "SrcVersion": "2.41.6-r1",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:1cfd681ec03ea081a48535b1cb582d6a7be0ecb8",
+          "Digests": [
+            {
+              "Digest": "sha1:1cfd681ec03ea081a48535b1cb582d6a7be0ecb8",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/lib/libuuid.so.1",
+            "usr/lib/libuuid.so.1.3.0"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "musl@1.2.5-r24",
+          "Name": "musl",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/musl@1.2.5-r24?arch=aarch64\u0026distro=3.23.8",
+            "UID": "560113d7d9b9e3d5"
+          },
+          "Version": "1.2.5-r24",
+          "Arch": "aarch64",
+          "SrcName": "musl",
+          "SrcVersion": "1.2.5-r24",
+          "Licenses": [
+            "MIT"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "Layer": {
+            "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+            "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+          },
+          "Digest": "sha1:1a99aff383f640ceeace6af100cebc87776f5554",
+          "Digests": [
+            {
+              "Digest": "sha1:1a99aff383f640ceeace6af100cebc87776f5554",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "lib/ld-musl-aarch64.so.1",
+            "lib/libc.musl-aarch64.so.1"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "musl-utils@1.2.5-r24",
+          "Name": "musl-utils",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/musl-utils@1.2.5-r24?arch=aarch64\u0026distro=3.23.8",
+            "UID": "dd013e9864009028"
+          },
+          "Version": "1.2.5-r24",
+          "Arch": "aarch64",
+          "SrcName": "musl",
+          "SrcVersion": "1.2.5-r24",
+          "Licenses": [
+            "MIT",
+            "BSD-2-Clause",
+            "GPL-2.0-or-later"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "musl@1.2.5-r24",
+            "scanelf@1.3.8-r2"
+          ],
+          "Layer": {
+            "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+            "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+          },
+          "Digest": "sha1:f566f9d3f8e2396e18dc44d6fca7b529cc881e09",
+          "Digests": [
+            {
+              "Digest": "sha1:f566f9d3f8e2396e18dc44d6fca7b529cc881e09",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "sbin/ldconfig",
+            "usr/bin/getconf",
+            "usr/bin/getent",
+            "usr/bin/iconv",
+            "usr/bin/ldd"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "scanelf@1.3.8-r2",
+          "Name": "scanelf",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/scanelf@1.3.8-r2?arch=aarch64\u0026distro=3.23.8",
+            "UID": "726337baa9aec189"
+          },
+          "Version": "1.3.8-r2",
+          "Arch": "aarch64",
+          "SrcName": "pax-utils",
+          "SrcVersion": "1.3.8-r2",
+          "Licenses": [
+            "GPL-2.0-only"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de",
+            "DiffID": "sha256:4154419d13c4db5f2e910214abf684812a6cc507f3e8d77e793da4ce07adedfd"
+          },
+          "Digest": "sha1:9fceb896b185731e010cb437b1f1d5a25ee136ac",
+          "Digests": [
+            {
+              "Digest": "sha1:9fceb896b185731e010cb437b1f1d5a25ee136ac",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/bin/scanelf"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "ssl_client@1.37.0-r31",
+          "Name": "ssl_client",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/ssl_client@1.37.0-r31?arch=aarch64\u0026distro=3.23.8",
+            "UID": "5116af42ce6a2aa9"
+          },
+          "Version": "1.37.0-r31",
+          "Arch": "aarch64",
+          "SrcName": "busybox",
+          "SrcVersion": "1.37.0-r31",
+          "Licenses": [
+            "GPL-2.0-only"
+          ],
+          "Maintainer": "Sören Tempel \u003csoeren+alpine@soeren-tempel.net\u003e",
+          "DependsOn": [
+            "libcrypto3@3.5.10-r0",
+            "libssl3@3.5.10-r0",
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:1b650eeffc9992fbde473a53866080dc82201c83",
+          "Digests": [
+            {
+              "Digest": "sha1:1b650eeffc9992fbde473a53866080dc82201c83",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/bin/ssl_client"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "tzdata@2026f-r0",
+          "Name": "tzdata",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/tzdata@2026f-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "9ce3c4dead137767"
+          },
+          "Version": "2026f-r0",
+          "Arch": "aarch64",
+          "SrcName": "tzdata",
+          "SrcVersion": "2026f-r0",
+          "Licenses": [
+            "Public-Domain"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:c1c0b3d26b237af8c97d18ead07fa07b1544b5ac",
+          "Digests": [
+            {
+              "Digest": "sha1:c1c0b3d26b237af8c97d18ead07fa07b1544b5ac",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/share/zoneinfo/CET",
+            "usr/share/zoneinfo/CST6CDT",
+            "usr/share/zoneinfo/Cuba",
+            "usr/share/zoneinfo/EET",
+            "usr/share/zoneinfo/EST",
+            "usr/share/zoneinfo/EST5EDT",
+            "usr/share/zoneinfo/Egypt",
+            "usr/share/zoneinfo/Eire",
+            "usr/share/zoneinfo/Factory",
+            "usr/share/zoneinfo/GB",
+            "usr/share/zoneinfo/GB-Eire",
+            "usr/share/zoneinfo/GMT",
+            "usr/share/zoneinfo/GMT+0",
+            "usr/share/zoneinfo/GMT-0",
+            "usr/share/zoneinfo/GMT0",
+            "usr/share/zoneinfo/Greenwich",
+            "usr/share/zoneinfo/HST",
+            "usr/share/zoneinfo/Hongkong",
+            "usr/share/zoneinfo/Iceland",
+            "usr/share/zoneinfo/Iran",
+            "usr/share/zoneinfo/Israel",
+            "usr/share/zoneinfo/Jamaica",
+            "usr/share/zoneinfo/Japan",
+            "usr/share/zoneinfo/Kwajalein",
+            "usr/share/zoneinfo/Libya",
+            "usr/share/zoneinfo/MET",
+            "usr/share/zoneinfo/MST",
+            "usr/share/zoneinfo/MST7MDT",
+            "usr/share/zoneinfo/NZ",
+            "usr/share/zoneinfo/NZ-CHAT",
+            "usr/share/zoneinfo/Navajo",
+            "usr/share/zoneinfo/PRC",
+            "usr/share/zoneinfo/PST8PDT",
+            "usr/share/zoneinfo/Poland",
+            "usr/share/zoneinfo/Portugal",
+            "usr/share/zoneinfo/ROC",
+            "usr/share/zoneinfo/ROK",
+            "usr/share/zoneinfo/Singapore",
+            "usr/share/zoneinfo/Turkey",
+            "usr/share/zoneinfo/UCT",
+            "usr/share/zoneinfo/UTC",
+            "usr/share/zoneinfo/Universal",
+            "usr/share/zoneinfo/W-SU",
+            "usr/share/zoneinfo/WET",
+            "usr/share/zoneinfo/Zulu",
+            "usr/share/zoneinfo/iso3166.tab",
+            "usr/share/zoneinfo/leap-seconds.list",
+            "usr/share/zoneinfo/posixrules",
+            "usr/share/zoneinfo/zone.tab",
+            "usr/share/zoneinfo/zone1970.tab",
+            "usr/share/zoneinfo/Africa/Abidjan",
+            "usr/share/zoneinfo/Africa/Accra",
+            "usr/share/zoneinfo/Africa/Addis_Ababa",
+            "usr/share/zoneinfo/Africa/Algiers",
+            "usr/share/zoneinfo/Africa/Asmara",
+            "usr/share/zoneinfo/Africa/Asmera",
+            "usr/share/zoneinfo/Africa/Bamako",
+            "usr/share/zoneinfo/Africa/Bangui",
+            "usr/share/zoneinfo/Africa/Banjul",
+            "usr/share/zoneinfo/Africa/Bissau",
+            "usr/share/zoneinfo/Africa/Blantyre",
+            "usr/share/zoneinfo/Africa/Brazzaville",
+            "usr/share/zoneinfo/Africa/Bujumbura",
+            "usr/share/zoneinfo/Africa/Cairo",
+            "usr/share/zoneinfo/Africa/Casablanca",
+            "usr/share/zoneinfo/Africa/Ceuta",
+            "usr/share/zoneinfo/Africa/Conakry",
+            "usr/share/zoneinfo/Africa/Dakar",
+            "usr/share/zoneinfo/Africa/Dar_es_Salaam",
+            "usr/share/zoneinfo/Africa/Djibouti",
+            "usr/share/zoneinfo/Africa/Douala",
+            "usr/share/zoneinfo/Africa/El_Aaiun",
+            "usr/share/zoneinfo/Africa/Freetown",
+            "usr/share/zoneinfo/Africa/Gaborone",
+            "usr/share/zoneinfo/Africa/Harare",
+            "usr/share/zoneinfo/Africa/Johannesburg",
+            "usr/share/zoneinfo/Africa/Juba",
+            "usr/share/zoneinfo/Africa/Kampala",
+            "usr/share/zoneinfo/Africa/Khartoum",
+            "usr/share/zoneinfo/Africa/Kigali",
+            "usr/share/zoneinfo/Africa/Kinshasa",
+            "usr/share/zoneinfo/Africa/Lagos",
+            "usr/share/zoneinfo/Africa/Libreville",
+            "usr/share/zoneinfo/Africa/Lome",
+            "usr/share/zoneinfo/Africa/Luanda",
+            "usr/share/zoneinfo/Africa/Lubumbashi",
+            "usr/share/zoneinfo/Africa/Lusaka",
+            "usr/share/zoneinfo/Africa/Malabo",
+            "usr/share/zoneinfo/Africa/Maputo",
+            "usr/share/zoneinfo/Africa/Maseru",
+            "usr/share/zoneinfo/Africa/Mbabane",
+            "usr/share/zoneinfo/Africa/Mogadishu",
+            "usr/share/zoneinfo/Africa/Monrovia",
+            "usr/share/zoneinfo/Africa/Nairobi",
+            "usr/share/zoneinfo/Africa/Ndjamena",
+            "usr/share/zoneinfo/Africa/Niamey",
+            "usr/share/zoneinfo/Africa/Nouakchott",
+            "usr/share/zoneinfo/Africa/Ouagadougou",
+            "usr/share/zoneinfo/Africa/Porto-Novo",
+            "usr/share/zoneinfo/Africa/Sao_Tome",
+            "usr/share/zoneinfo/Africa/Timbuktu",
+            "usr/share/zoneinfo/Africa/Tripoli",
+            "usr/share/zoneinfo/Africa/Tunis",
+            "usr/share/zoneinfo/Africa/Windhoek",
+            "usr/share/zoneinfo/America/Adak",
+            "usr/share/zoneinfo/America/Anchorage",
+            "usr/share/zoneinfo/America/Anguilla",
+            "usr/share/zoneinfo/America/Antigua",
+            "usr/share/zoneinfo/America/Araguaina",
+            "usr/share/zoneinfo/America/Aruba",
+            "usr/share/zoneinfo/America/Asuncion",
+            "usr/share/zoneinfo/America/Atikokan",
+            "usr/share/zoneinfo/America/Atka",
+            "usr/share/zoneinfo/America/Bahia",
+            "usr/share/zoneinfo/America/Bahia_Banderas",
+            "usr/share/zoneinfo/America/Barbados",
+            "usr/share/zoneinfo/America/Belem",
+            "usr/share/zoneinfo/America/Belize",
+            "usr/share/zoneinfo/America/Blanc-Sablon",
+            "usr/share/zoneinfo/America/Boa_Vista",
+            "usr/share/zoneinfo/America/Bogota",
+            "usr/share/zoneinfo/America/Boise",
+            "usr/share/zoneinfo/America/Buenos_Aires",
+            "usr/share/zoneinfo/America/Cambridge_Bay",
+            "usr/share/zoneinfo/America/Campo_Grande",
+            "usr/share/zoneinfo/America/Cancun",
+            "usr/share/zoneinfo/America/Caracas",
+            "usr/share/zoneinfo/America/Catamarca",
+            "usr/share/zoneinfo/America/Cayenne",
+            "usr/share/zoneinfo/America/Cayman",
+            "usr/share/zoneinfo/America/Chicago",
+            "usr/share/zoneinfo/America/Chihuahua",
+            "usr/share/zoneinfo/America/Ciudad_Juarez",
+            "usr/share/zoneinfo/America/Coral_Harbour",
+            "usr/share/zoneinfo/America/Cordoba",
+            "usr/share/zoneinfo/America/Costa_Rica",
+            "usr/share/zoneinfo/America/Coyhaique",
+            "usr/share/zoneinfo/America/Creston",
+            "usr/share/zoneinfo/America/Cuiaba",
+            "usr/share/zoneinfo/America/Curacao",
+            "usr/share/zoneinfo/America/Danmarkshavn",
+            "usr/share/zoneinfo/America/Dawson",
+            "usr/share/zoneinfo/America/Dawson_Creek",
+            "usr/share/zoneinfo/America/Denver",
+            "usr/share/zoneinfo/America/Detroit",
+            "usr/share/zoneinfo/America/Dominica",
+            "usr/share/zoneinfo/America/Edmonton",
+            "usr/share/zoneinfo/America/Eirunepe",
+            "usr/share/zoneinfo/America/El_Salvador",
+            "usr/share/zoneinfo/America/Ensenada",
+            "usr/share/zoneinfo/America/Fort_Nelson",
+            "usr/share/zoneinfo/America/Fort_Wayne",
+            "usr/share/zoneinfo/America/Fortaleza",
+            "usr/share/zoneinfo/America/Glace_Bay",
+            "usr/share/zoneinfo/America/Godthab",
+            "usr/share/zoneinfo/America/Goose_Bay",
+            "usr/share/zoneinfo/America/Grand_Turk",
+            "usr/share/zoneinfo/America/Grenada",
+            "usr/share/zoneinfo/America/Guadeloupe",
+            "usr/share/zoneinfo/America/Guatemala",
+            "usr/share/zoneinfo/America/Guayaquil",
+            "usr/share/zoneinfo/America/Guyana",
+            "usr/share/zoneinfo/America/Halifax",
+            "usr/share/zoneinfo/America/Havana",
+            "usr/share/zoneinfo/America/Hermosillo",
+            "usr/share/zoneinfo/America/Indianapolis",
+            "usr/share/zoneinfo/America/Inuvik",
+            "usr/share/zoneinfo/America/Iqaluit",
+            "usr/share/zoneinfo/America/Jamaica",
+            "usr/share/zoneinfo/America/Jujuy",
+            "usr/share/zoneinfo/America/Juneau",
+            "usr/share/zoneinfo/America/Knox_IN",
+            "usr/share/zoneinfo/America/Kralendijk",
+            "usr/share/zoneinfo/America/La_Paz",
+            "usr/share/zoneinfo/America/Lima",
+            "usr/share/zoneinfo/America/Los_Angeles",
+            "usr/share/zoneinfo/America/Louisville",
+            "usr/share/zoneinfo/America/Lower_Princes",
+            "usr/share/zoneinfo/America/Maceio",
+            "usr/share/zoneinfo/America/Managua",
+            "usr/share/zoneinfo/America/Manaus",
+            "usr/share/zoneinfo/America/Marigot",
+            "usr/share/zoneinfo/America/Martinique",
+            "usr/share/zoneinfo/America/Matamoros",
+            "usr/share/zoneinfo/America/Mazatlan",
+            "usr/share/zoneinfo/America/Mendoza",
+            "usr/share/zoneinfo/America/Menominee",
+            "usr/share/zoneinfo/America/Merida",
+            "usr/share/zoneinfo/America/Metlakatla",
+            "usr/share/zoneinfo/America/Mexico_City",
+            "usr/share/zoneinfo/America/Miquelon",
+            "usr/share/zoneinfo/America/Moncton",
+            "usr/share/zoneinfo/America/Monterrey",
+            "usr/share/zoneinfo/America/Montevideo",
+            "usr/share/zoneinfo/America/Montreal",
+            "usr/share/zoneinfo/America/Montserrat",
+            "usr/share/zoneinfo/America/Nassau",
+            "usr/share/zoneinfo/America/New_York",
+            "usr/share/zoneinfo/America/Nipigon",
+            "usr/share/zoneinfo/America/Nome",
+            "usr/share/zoneinfo/America/Noronha",
+            "usr/share/zoneinfo/America/Nuuk",
+            "usr/share/zoneinfo/America/Ojinaga",
+            "usr/share/zoneinfo/America/Panama",
+            "usr/share/zoneinfo/America/Pangnirtung",
+            "usr/share/zoneinfo/America/Paramaribo",
+            "usr/share/zoneinfo/America/Phoenix",
+            "usr/share/zoneinfo/America/Port-au-Prince",
+            "usr/share/zoneinfo/America/Port_of_Spain",
+            "usr/share/zoneinfo/America/Porto_Acre",
+            "usr/share/zoneinfo/America/Porto_Velho",
+            "usr/share/zoneinfo/America/Puerto_Rico",
+            "usr/share/zoneinfo/America/Punta_Arenas",
+            "usr/share/zoneinfo/America/Rainy_River",
+            "usr/share/zoneinfo/America/Rankin_Inlet",
+            "usr/share/zoneinfo/America/Recife",
+            "usr/share/zoneinfo/America/Regina",
+            "usr/share/zoneinfo/America/Resolute",
+            "usr/share/zoneinfo/America/Rio_Branco",
+            "usr/share/zoneinfo/America/Rosario",
+            "usr/share/zoneinfo/America/Santa_Isabel",
+            "usr/share/zoneinfo/America/Santarem",
+            "usr/share/zoneinfo/America/Santiago",
+            "usr/share/zoneinfo/America/Santo_Domingo",
+            "usr/share/zoneinfo/America/Sao_Paulo",
+            "usr/share/zoneinfo/America/Scoresbysund",
+            "usr/share/zoneinfo/America/Shiprock",
+            "usr/share/zoneinfo/America/Sitka",
+            "usr/share/zoneinfo/America/St_Barthelemy",
+            "usr/share/zoneinfo/America/St_Johns",
+            "usr/share/zoneinfo/America/St_Kitts",
+            "usr/share/zoneinfo/America/St_Lucia",
+            "usr/share/zoneinfo/America/St_Thomas",
+            "usr/share/zoneinfo/America/St_Vincent",
+            "usr/share/zoneinfo/America/Swift_Current",
+            "usr/share/zoneinfo/America/Tegucigalpa",
+            "usr/share/zoneinfo/America/Thule",
+            "usr/share/zoneinfo/America/Thunder_Bay",
+            "usr/share/zoneinfo/America/Tijuana",
+            "usr/share/zoneinfo/America/Toronto",
+            "usr/share/zoneinfo/America/Tortola",
+            "usr/share/zoneinfo/America/Vancouver",
+            "usr/share/zoneinfo/America/Virgin",
+            "usr/share/zoneinfo/America/Whitehorse",
+            "usr/share/zoneinfo/America/Winnipeg",
+            "usr/share/zoneinfo/America/Yakutat",
+            "usr/share/zoneinfo/America/Yellowknife",
+            "usr/share/zoneinfo/America/Argentina/Buenos_Aires",
+            "usr/share/zoneinfo/America/Argentina/Catamarca",
+            "usr/share/zoneinfo/America/Argentina/ComodRivadavia",
+            "usr/share/zoneinfo/America/Argentina/Cordoba",
+            "usr/share/zoneinfo/America/Argentina/Jujuy",
+            "usr/share/zoneinfo/America/Argentina/La_Rioja",
+            "usr/share/zoneinfo/America/Argentina/Mendoza",
+            "usr/share/zoneinfo/America/Argentina/Rio_Gallegos",
+            "usr/share/zoneinfo/America/Argentina/Salta",
+            "usr/share/zoneinfo/America/Argentina/San_Juan",
+            "usr/share/zoneinfo/America/Argentina/San_Luis",
+            "usr/share/zoneinfo/America/Argentina/Tucuman",
+            "usr/share/zoneinfo/America/Argentina/Ushuaia",
+            "usr/share/zoneinfo/America/Indiana/Indianapolis",
+            "usr/share/zoneinfo/America/Indiana/Knox",
+            "usr/share/zoneinfo/America/Indiana/Marengo",
+            "usr/share/zoneinfo/America/Indiana/Petersburg",
+            "usr/share/zoneinfo/America/Indiana/Tell_City",
+            "usr/share/zoneinfo/America/Indiana/Vevay",
+            "usr/share/zoneinfo/America/Indiana/Vincennes",
+            "usr/share/zoneinfo/America/Indiana/Winamac",
+            "usr/share/zoneinfo/America/Kentucky/Louisville",
+            "usr/share/zoneinfo/America/Kentucky/Monticello",
+            "usr/share/zoneinfo/America/North_Dakota/Beulah",
+            "usr/share/zoneinfo/America/North_Dakota/Center",
+            "usr/share/zoneinfo/America/North_Dakota/New_Salem",
+            "usr/share/zoneinfo/Antarctica/Casey",
+            "usr/share/zoneinfo/Antarctica/Davis",
+            "usr/share/zoneinfo/Antarctica/DumontDUrville",
+            "usr/share/zoneinfo/Antarctica/Macquarie",
+            "usr/share/zoneinfo/Antarctica/Mawson",
+            "usr/share/zoneinfo/Antarctica/McMurdo",
+            "usr/share/zoneinfo/Antarctica/Palmer",
+            "usr/share/zoneinfo/Antarctica/Rothera",
+            "usr/share/zoneinfo/Antarctica/South_Pole",
+            "usr/share/zoneinfo/Antarctica/Syowa",
+            "usr/share/zoneinfo/Antarctica/Troll",
+            "usr/share/zoneinfo/Antarctica/Vostok",
+            "usr/share/zoneinfo/Arctic/Longyearbyen",
+            "usr/share/zoneinfo/Asia/Aden",
+            "usr/share/zoneinfo/Asia/Almaty",
+            "usr/share/zoneinfo/Asia/Amman",
+            "usr/share/zoneinfo/Asia/Anadyr",
+            "usr/share/zoneinfo/Asia/Aqtau",
+            "usr/share/zoneinfo/Asia/Aqtobe",
+            "usr/share/zoneinfo/Asia/Ashgabat",
+            "usr/share/zoneinfo/Asia/Ashkhabad",
+            "usr/share/zoneinfo/Asia/Atyrau",
+            "usr/share/zoneinfo/Asia/Baghdad",
+            "usr/share/zoneinfo/Asia/Bahrain",
+            "usr/share/zoneinfo/Asia/Baku",
+            "usr/share/zoneinfo/Asia/Bangkok",
+            "usr/share/zoneinfo/Asia/Barnaul",
+            "usr/share/zoneinfo/Asia/Beirut",
+            "usr/share/zoneinfo/Asia/Bishkek",
+            "usr/share/zoneinfo/Asia/Brunei",
+            "usr/share/zoneinfo/Asia/Calcutta",
+            "usr/share/zoneinfo/Asia/Chita",
+            "usr/share/zoneinfo/Asia/Choibalsan",
+            "usr/share/zoneinfo/Asia/Chongqing",
+            "usr/share/zoneinfo/Asia/Chungking",
+            "usr/share/zoneinfo/Asia/Colombo",
+            "usr/share/zoneinfo/Asia/Dacca",
+            "usr/share/zoneinfo/Asia/Damascus",
+            "usr/share/zoneinfo/Asia/Dhaka",
+            "usr/share/zoneinfo/Asia/Dili",
+            "usr/share/zoneinfo/Asia/Dubai",
+            "usr/share/zoneinfo/Asia/Dushanbe",
+            "usr/share/zoneinfo/Asia/Famagusta",
+            "usr/share/zoneinfo/Asia/Gaza",
+            "usr/share/zoneinfo/Asia/Harbin",
+            "usr/share/zoneinfo/Asia/Hebron",
+            "usr/share/zoneinfo/Asia/Ho_Chi_Minh",
+            "usr/share/zoneinfo/Asia/Hong_Kong",
+            "usr/share/zoneinfo/Asia/Hovd",
+            "usr/share/zoneinfo/Asia/Irkutsk",
+            "usr/share/zoneinfo/Asia/Istanbul",
+            "usr/share/zoneinfo/Asia/Jakarta",
+            "usr/share/zoneinfo/Asia/Jayapura",
+            "usr/share/zoneinfo/Asia/Jerusalem",
+            "usr/share/zoneinfo/Asia/Kabul",
+            "usr/share/zoneinfo/Asia/Kamchatka",
+            "usr/share/zoneinfo/Asia/Karachi",
+            "usr/share/zoneinfo/Asia/Kashgar",
+            "usr/share/zoneinfo/Asia/Kathmandu",
+            "usr/share/zoneinfo/Asia/Katmandu",
+            "usr/share/zoneinfo/Asia/Khandyga",
+            "usr/share/zoneinfo/Asia/Kolkata",
+            "usr/share/zoneinfo/Asia/Krasnoyarsk",
+            "usr/share/zoneinfo/Asia/Kuala_Lumpur",
+            "usr/share/zoneinfo/Asia/Kuching",
+            "usr/share/zoneinfo/Asia/Kuwait",
+            "usr/share/zoneinfo/Asia/Macao",
+            "usr/share/zoneinfo/Asia/Macau",
+            "usr/share/zoneinfo/Asia/Magadan",
+            "usr/share/zoneinfo/Asia/Makassar",
+            "usr/share/zoneinfo/Asia/Manila",
+            "usr/share/zoneinfo/Asia/Muscat",
+            "usr/share/zoneinfo/Asia/Nicosia",
+            "usr/share/zoneinfo/Asia/Novokuznetsk",
+            "usr/share/zoneinfo/Asia/Novosibirsk",
+            "usr/share/zoneinfo/Asia/Omsk",
+            "usr/share/zoneinfo/Asia/Oral",
+            "usr/share/zoneinfo/Asia/Phnom_Penh",
+            "usr/share/zoneinfo/Asia/Pontianak",
+            "usr/share/zoneinfo/Asia/Pyongyang",
+            "usr/share/zoneinfo/Asia/Qatar",
+            "usr/share/zoneinfo/Asia/Qostanay",
+            "usr/share/zoneinfo/Asia/Qyzylorda",
+            "usr/share/zoneinfo/Asia/Rangoon",
+            "usr/share/zoneinfo/Asia/Riyadh",
+            "usr/share/zoneinfo/Asia/Saigon",
+            "usr/share/zoneinfo/Asia/Sakhalin",
+            "usr/share/zoneinfo/Asia/Samarkand",
+            "usr/share/zoneinfo/Asia/Seoul",
+            "usr/share/zoneinfo/Asia/Shanghai",
+            "usr/share/zoneinfo/Asia/Singapore",
+            "usr/share/zoneinfo/Asia/Srednekolymsk",
+            "usr/share/zoneinfo/Asia/Taipei",
+            "usr/share/zoneinfo/Asia/Tashkent",
+            "usr/share/zoneinfo/Asia/Tbilisi",
+            "usr/share/zoneinfo/Asia/Tehran",
+            "usr/share/zoneinfo/Asia/Tel_Aviv",
+            "usr/share/zoneinfo/Asia/Thimbu",
+            "usr/share/zoneinfo/Asia/Thimphu",
+            "usr/share/zoneinfo/Asia/Tokyo",
+            "usr/share/zoneinfo/Asia/Tomsk",
+            "usr/share/zoneinfo/Asia/Ujung_Pandang",
+            "usr/share/zoneinfo/Asia/Ulaanbaatar",
+            "usr/share/zoneinfo/Asia/Ulan_Bator",
+            "usr/share/zoneinfo/Asia/Urumqi",
+            "usr/share/zoneinfo/Asia/Ust-Nera",
+            "usr/share/zoneinfo/Asia/Vientiane",
+            "usr/share/zoneinfo/Asia/Vladivostok",
+            "usr/share/zoneinfo/Asia/Yakutsk",
+            "usr/share/zoneinfo/Asia/Yangon",
+            "usr/share/zoneinfo/Asia/Yekaterinburg",
+            "usr/share/zoneinfo/Asia/Yerevan",
+            "usr/share/zoneinfo/Atlantic/Azores",
+            "usr/share/zoneinfo/Atlantic/Bermuda",
+            "usr/share/zoneinfo/Atlantic/Canary",
+            "usr/share/zoneinfo/Atlantic/Cape_Verde",
+            "usr/share/zoneinfo/Atlantic/Faeroe",
+            "usr/share/zoneinfo/Atlantic/Faroe",
+            "usr/share/zoneinfo/Atlantic/Jan_Mayen",
+            "usr/share/zoneinfo/Atlantic/Madeira",
+            "usr/share/zoneinfo/Atlantic/Reykjavik",
+            "usr/share/zoneinfo/Atlantic/South_Georgia",
+            "usr/share/zoneinfo/Atlantic/St_Helena",
+            "usr/share/zoneinfo/Atlantic/Stanley",
+            "usr/share/zoneinfo/Australia/ACT",
+            "usr/share/zoneinfo/Australia/Adelaide",
+            "usr/share/zoneinfo/Australia/Brisbane",
+            "usr/share/zoneinfo/Australia/Broken_Hill",
+            "usr/share/zoneinfo/Australia/Canberra",
+            "usr/share/zoneinfo/Australia/Currie",
+            "usr/share/zoneinfo/Australia/Darwin",
+            "usr/share/zoneinfo/Australia/Eucla",
+            "usr/share/zoneinfo/Australia/Hobart",
+            "usr/share/zoneinfo/Australia/LHI",
+            "usr/share/zoneinfo/Australia/Lindeman",
+            "usr/share/zoneinfo/Australia/Lord_Howe",
+            "usr/share/zoneinfo/Australia/Melbourne",
+            "usr/share/zoneinfo/Australia/NSW",
+            "usr/share/zoneinfo/Australia/North",
+            "usr/share/zoneinfo/Australia/Perth",
+            "usr/share/zoneinfo/Australia/Queensland",
+            "usr/share/zoneinfo/Australia/South",
+            "usr/share/zoneinfo/Australia/Sydney",
+            "usr/share/zoneinfo/Australia/Tasmania",
+            "usr/share/zoneinfo/Australia/Victoria",
+            "usr/share/zoneinfo/Australia/West",
+            "usr/share/zoneinfo/Australia/Yancowinna",
+            "usr/share/zoneinfo/Brazil/Acre",
+            "usr/share/zoneinfo/Brazil/DeNoronha",
+            "usr/share/zoneinfo/Brazil/East",
+            "usr/share/zoneinfo/Brazil/West",
+            "usr/share/zoneinfo/Canada/Atlantic",
+            "usr/share/zoneinfo/Canada/Central",
+            "usr/share/zoneinfo/Canada/Eastern",
+            "usr/share/zoneinfo/Canada/Mountain",
+            "usr/share/zoneinfo/Canada/Newfoundland",
+            "usr/share/zoneinfo/Canada/Pacific",
+            "usr/share/zoneinfo/Canada/Saskatchewan",
+            "usr/share/zoneinfo/Canada/Yukon",
+            "usr/share/zoneinfo/Chile/Continental",
+            "usr/share/zoneinfo/Chile/EasterIsland",
+            "usr/share/zoneinfo/Etc/GMT",
+            "usr/share/zoneinfo/Etc/GMT+0",
+            "usr/share/zoneinfo/Etc/GMT+1",
+            "usr/share/zoneinfo/Etc/GMT+10",
+            "usr/share/zoneinfo/Etc/GMT+11",
+            "usr/share/zoneinfo/Etc/GMT+12",
+            "usr/share/zoneinfo/Etc/GMT+2",
+            "usr/share/zoneinfo/Etc/GMT+3",
+            "usr/share/zoneinfo/Etc/GMT+4",
+            "usr/share/zoneinfo/Etc/GMT+5",
+            "usr/share/zoneinfo/Etc/GMT+6",
+            "usr/share/zoneinfo/Etc/GMT+7",
+            "usr/share/zoneinfo/Etc/GMT+8",
+            "usr/share/zoneinfo/Etc/GMT+9",
+            "usr/share/zoneinfo/Etc/GMT-0",
+            "usr/share/zoneinfo/Etc/GMT-1",
+            "usr/share/zoneinfo/Etc/GMT-10",
+            "usr/share/zoneinfo/Etc/GMT-11",
+            "usr/share/zoneinfo/Etc/GMT-12",
+            "usr/share/zoneinfo/Etc/GMT-13",
+            "usr/share/zoneinfo/Etc/GMT-14",
+            "usr/share/zoneinfo/Etc/GMT-2",
+            "usr/share/zoneinfo/Etc/GMT-3",
+            "usr/share/zoneinfo/Etc/GMT-4",
+            "usr/share/zoneinfo/Etc/GMT-5",
+            "usr/share/zoneinfo/Etc/GMT-6",
+            "usr/share/zoneinfo/Etc/GMT-7",
+            "usr/share/zoneinfo/Etc/GMT-8",
+            "usr/share/zoneinfo/Etc/GMT-9",
+            "usr/share/zoneinfo/Etc/GMT0",
+            "usr/share/zoneinfo/Etc/Greenwich",
+            "usr/share/zoneinfo/Etc/UCT",
+            "usr/share/zoneinfo/Etc/UTC",
+            "usr/share/zoneinfo/Etc/Universal",
+            "usr/share/zoneinfo/Etc/Zulu",
+            "usr/share/zoneinfo/Europe/Amsterdam",
+            "usr/share/zoneinfo/Europe/Andorra",
+            "usr/share/zoneinfo/Europe/Astrakhan",
+            "usr/share/zoneinfo/Europe/Athens",
+            "usr/share/zoneinfo/Europe/Belfast",
+            "usr/share/zoneinfo/Europe/Belgrade",
+            "usr/share/zoneinfo/Europe/Berlin",
+            "usr/share/zoneinfo/Europe/Bratislava",
+            "usr/share/zoneinfo/Europe/Brussels",
+            "usr/share/zoneinfo/Europe/Bucharest",
+            "usr/share/zoneinfo/Europe/Budapest",
+            "usr/share/zoneinfo/Europe/Busingen",
+            "usr/share/zoneinfo/Europe/Chisinau",
+            "usr/share/zoneinfo/Europe/Copenhagen",
+            "usr/share/zoneinfo/Europe/Dublin",
+            "usr/share/zoneinfo/Europe/Gibraltar",
+            "usr/share/zoneinfo/Europe/Guernsey",
+            "usr/share/zoneinfo/Europe/Helsinki",
+            "usr/share/zoneinfo/Europe/Isle_of_Man",
+            "usr/share/zoneinfo/Europe/Istanbul",
+            "usr/share/zoneinfo/Europe/Jersey",
+            "usr/share/zoneinfo/Europe/Kaliningrad",
+            "usr/share/zoneinfo/Europe/Kiev",
+            "usr/share/zoneinfo/Europe/Kirov",
+            "usr/share/zoneinfo/Europe/Kyiv",
+            "usr/share/zoneinfo/Europe/Lisbon",
+            "usr/share/zoneinfo/Europe/Ljubljana",
+            "usr/share/zoneinfo/Europe/London",
+            "usr/share/zoneinfo/Europe/Luxembourg",
+            "usr/share/zoneinfo/Europe/Madrid",
+            "usr/share/zoneinfo/Europe/Malta",
+            "usr/share/zoneinfo/Europe/Mariehamn",
+            "usr/share/zoneinfo/Europe/Minsk",
+            "usr/share/zoneinfo/Europe/Monaco",
+            "usr/share/zoneinfo/Europe/Moscow",
+            "usr/share/zoneinfo/Europe/Nicosia",
+            "usr/share/zoneinfo/Europe/Oslo",
+            "usr/share/zoneinfo/Europe/Paris",
+            "usr/share/zoneinfo/Europe/Podgorica",
+            "usr/share/zoneinfo/Europe/Prague",
+            "usr/share/zoneinfo/Europe/Riga",
+            "usr/share/zoneinfo/Europe/Rome",
+            "usr/share/zoneinfo/Europe/Samara",
+            "usr/share/zoneinfo/Europe/San_Marino",
+            "usr/share/zoneinfo/Europe/Sarajevo",
+            "usr/share/zoneinfo/Europe/Saratov",
+            "usr/share/zoneinfo/Europe/Simferopol",
+            "usr/share/zoneinfo/Europe/Skopje",
+            "usr/share/zoneinfo/Europe/Sofia",
+            "usr/share/zoneinfo/Europe/Stockholm",
+            "usr/share/zoneinfo/Europe/Tallinn",
+            "usr/share/zoneinfo/Europe/Tirane",
+            "usr/share/zoneinfo/Europe/Tiraspol",
+            "usr/share/zoneinfo/Europe/Ulyanovsk",
+            "usr/share/zoneinfo/Europe/Uzhgorod",
+            "usr/share/zoneinfo/Europe/Vaduz",
+            "usr/share/zoneinfo/Europe/Vatican",
+            "usr/share/zoneinfo/Europe/Vienna",
+            "usr/share/zoneinfo/Europe/Vilnius",
+            "usr/share/zoneinfo/Europe/Volgograd",
+            "usr/share/zoneinfo/Europe/Warsaw",
+            "usr/share/zoneinfo/Europe/Zagreb",
+            "usr/share/zoneinfo/Europe/Zaporozhye",
+            "usr/share/zoneinfo/Europe/Zurich",
+            "usr/share/zoneinfo/Indian/Antananarivo",
+            "usr/share/zoneinfo/Indian/Chagos",
+            "usr/share/zoneinfo/Indian/Christmas",
+            "usr/share/zoneinfo/Indian/Cocos",
+            "usr/share/zoneinfo/Indian/Comoro",
+            "usr/share/zoneinfo/Indian/Kerguelen",
+            "usr/share/zoneinfo/Indian/Mahe",
+            "usr/share/zoneinfo/Indian/Maldives",
+            "usr/share/zoneinfo/Indian/Mauritius",
+            "usr/share/zoneinfo/Indian/Mayotte",
+            "usr/share/zoneinfo/Indian/Reunion",
+            "usr/share/zoneinfo/Mexico/BajaNorte",
+            "usr/share/zoneinfo/Mexico/BajaSur",
+            "usr/share/zoneinfo/Mexico/General",
+            "usr/share/zoneinfo/Pacific/Apia",
+            "usr/share/zoneinfo/Pacific/Auckland",
+            "usr/share/zoneinfo/Pacific/Bougainville",
+            "usr/share/zoneinfo/Pacific/Chatham",
+            "usr/share/zoneinfo/Pacific/Chuuk",
+            "usr/share/zoneinfo/Pacific/Easter",
+            "usr/share/zoneinfo/Pacific/Efate",
+            "usr/share/zoneinfo/Pacific/Enderbury",
+            "usr/share/zoneinfo/Pacific/Fakaofo",
+            "usr/share/zoneinfo/Pacific/Fiji",
+            "usr/share/zoneinfo/Pacific/Funafuti",
+            "usr/share/zoneinfo/Pacific/Galapagos",
+            "usr/share/zoneinfo/Pacific/Gambier",
+            "usr/share/zoneinfo/Pacific/Guadalcanal",
+            "usr/share/zoneinfo/Pacific/Guam",
+            "usr/share/zoneinfo/Pacific/Honolulu",
+            "usr/share/zoneinfo/Pacific/Johnston",
+            "usr/share/zoneinfo/Pacific/Kanton",
+            "usr/share/zoneinfo/Pacific/Kiritimati",
+            "usr/share/zoneinfo/Pacific/Kosrae",
+            "usr/share/zoneinfo/Pacific/Kwajalein",
+            "usr/share/zoneinfo/Pacific/Majuro",
+            "usr/share/zoneinfo/Pacific/Marquesas",
+            "usr/share/zoneinfo/Pacific/Midway",
+            "usr/share/zoneinfo/Pacific/Nauru",
+            "usr/share/zoneinfo/Pacific/Niue",
+            "usr/share/zoneinfo/Pacific/Norfolk",
+            "usr/share/zoneinfo/Pacific/Noumea",
+            "usr/share/zoneinfo/Pacific/Pago_Pago",
+            "usr/share/zoneinfo/Pacific/Palau",
+            "usr/share/zoneinfo/Pacific/Pitcairn",
+            "usr/share/zoneinfo/Pacific/Pohnpei",
+            "usr/share/zoneinfo/Pacific/Ponape",
+            "usr/share/zoneinfo/Pacific/Port_Moresby",
+            "usr/share/zoneinfo/Pacific/Rarotonga",
+            "usr/share/zoneinfo/Pacific/Saipan",
+            "usr/share/zoneinfo/Pacific/Samoa",
+            "usr/share/zoneinfo/Pacific/Tahiti",
+            "usr/share/zoneinfo/Pacific/Tarawa",
+            "usr/share/zoneinfo/Pacific/Tongatapu",
+            "usr/share/zoneinfo/Pacific/Truk",
+            "usr/share/zoneinfo/Pacific/Wake",
+            "usr/share/zoneinfo/Pacific/Wallis",
+            "usr/share/zoneinfo/Pacific/Yap",
+            "usr/share/zoneinfo/US/Alaska",
+            "usr/share/zoneinfo/US/Aleutian",
+            "usr/share/zoneinfo/US/Arizona",
+            "usr/share/zoneinfo/US/Central",
+            "usr/share/zoneinfo/US/East-Indiana",
+            "usr/share/zoneinfo/US/Eastern",
+            "usr/share/zoneinfo/US/Hawaii",
+            "usr/share/zoneinfo/US/Indiana-Starke",
+            "usr/share/zoneinfo/US/Michigan",
+            "usr/share/zoneinfo/US/Mountain",
+            "usr/share/zoneinfo/US/Pacific",
+            "usr/share/zoneinfo/US/Samoa"
+          ],
+          "AnalyzedBy": "apk"
+        },
+        {
+          "ID": "zlib@1.4-r0",
+          "Name": "zlib",
+          "Identifier": {
+            "PURL": "pkg:apk/alpine/zlib@1.4-r0?arch=aarch64\u0026distro=3.23.8",
+            "UID": "2fc650adde384e4"
+          },
+          "Version": "1.4-r0",
+          "Arch": "aarch64",
+          "SrcName": "zlib",
+          "SrcVersion": "1.4-r0",
+          "Licenses": [
+            "Zlib"
+          ],
+          "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
+          "DependsOn": [
+            "musl@1.2.5-r24"
+          ],
+          "Layer": {
+            "Digest": "sha256:014a41454dd4d557df375f07121b78db4c899cfb5e930a13866e8dcc47a49d09",
+            "DiffID": "sha256:5f7fca8ff0585dcc443792b0cf6fcf4aeb1e25527f1b8ff794550a2e3af6d732"
+          },
+          "Digest": "sha1:c3e6f23efe5b630bd0e785eae4468473dbf2f06a",
+          "Digests": [
+            {
+              "Digest": "sha1:c3e6f23efe5b630bd0e785eae4468473dbf2f06a",
+              "Source": "apk-installed-db"
+            }
+          ],
+          "InstalledFiles": [
+            "usr/lib/libz.so.1",
+            "usr/lib/libz.so.1.4"
+          ],
+          "AnalyzedBy": "apk"
+        }
+      ]
+    },
+    {
+      "Target": "manager",
+      "Class": "lang-pkgs",
+      "Type": "gobinary",
+      "Packages": [
+        {
+          "ID": "stdlib@v1.27.4",
+          "Name": "stdlib",
+          "Identifier": {
+            "PURL": "pkg:golang/stdlib@v1.27.4",
+            "UID": "8d4fd5abffc84d43"
+          },
+          "Version": "v1.27.4",
+          "Relationship": "direct",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "cloud.google.com/go@v0.57.0",
+          "Name": "cloud.google.com/go",
+          "Identifier": {
+            "PURL": "pkg:golang/cloud.google.com/go@v0.57.0",
+            "UID": "ca8a152331e7d372"
+          },
+          "Version": "v0.57.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:12930d554a2b2e264810b74c65b0985ff0724c509da18a296001b1686573f66b",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/Azure/go-autorest/autorest@v0.11.1",
+          "Name": "github.com/Azure/go-autorest/autorest",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/azure/go-autorest/autorest@v0.11.1",
+            "UID": "c7cc6e431d77d7b5"
+          },
+          "Version": "v0.11.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:795bc85d42a24e0bfefba62759be360d403560beea0ee82728fd079637b17674",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/Azure/go-autorest/autorest/adal@v0.9.5",
+          "Name": "github.com/Azure/go-autorest/autorest/adal",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/azure/go-autorest/autorest/adal@v0.9.5",
+            "UID": "2e59097c12b5a9a"
+          },
+          "Version": "v0.9.5",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:6376c1515e2b4eec5e9c926ce351d4dea9aab1bf9aba8f9adcbcfe3e524fa4bd",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/Azure/go-autorest/autorest/date@v0.3.0",
+          "Name": "github.com/Azure/go-autorest/autorest/date",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/azure/go-autorest/autorest/date@v0.3.0",
+            "UID": "133e2ed67b9b9926"
+          },
+          "Version": "v0.3.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:ee0524d54e4cfc241ba7d5a8aa29cdcc96abfbc298f8b3c8eb0896acffe6c87c",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/Azure/go-autorest/logger@v0.2.0",
+          "Name": "github.com/Azure/go-autorest/logger",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/azure/go-autorest/logger@v0.2.0",
+            "UID": "6e4854c8166147cb"
+          },
+          "Version": "v0.2.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:7b84551d564a0b9a7a50034b24790ce0e7d1d542993e3f16b7c3dcc7ede8aab1",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/Azure/go-autorest/tracing@v0.6.0",
+          "Name": "github.com/Azure/go-autorest/tracing",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/azure/go-autorest/tracing@v0.6.0",
+            "UID": "f53e4ed786544e22"
+          },
+          "Version": "v0.6.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:4d88b8fb79b9b7a2b8f13188f4051d6fe2336e74b1be7bd431fba2b5f81c7eea",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/beorn7/perks@v1.0.1",
+          "Name": "github.com/beorn7/perks",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/beorn7/perks@v1.0.1",
+            "UID": "fd463cc3823adf9d"
+          },
+          "Version": "v1.0.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:5656ca2a735f57c6c9cdeaa86b870e2aa3ba6d8af75a0299c4ef19d7afa1b0e3",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/cespare/xxhash/v2@v2.1.1",
+          "Name": "github.com/cespare/xxhash/v2",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/cespare/xxhash/v2@v2.1.1",
+            "UID": "aa038cf550f90c1a"
+          },
+          "Version": "v2.1.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:e8c9d137c353efe601a54216c47b5e7c564e29300f8068e9412c6a2cd9f4faa6",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/davecgh/go-spew@v1.1.1",
+          "Name": "github.com/davecgh/go-spew",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/davecgh/go-spew@v1.1.1",
+            "UID": "26e9009ce89ecec9"
+          },
+          "Version": "v1.1.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:be3f63feed5baa7bc211f24ec1486d94e011aacdfeae41d8635de36164d4f7b7",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/distribution/reference@v0.5.0",
+          "Name": "github.com/distribution/reference",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/distribution/reference@v0.5.0",
+            "UID": "2a6993f33e16360f"
+          },
+          "Version": "v0.5.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:fc5508157b5f73fc768296b9fd519f8862ee3887586b5b7ae4828ad8e146bc0d",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/docker/distribution@v2.8.3+incompatible",
+          "Name": "github.com/docker/distribution",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/docker/distribution@v2.8.3%2Bincompatible",
+            "UID": "567a39754169a70"
+          },
+          "Version": "v2.8.3+incompatible",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:02d2b1219dfa2e834ae75f99e91a732e975d062aedc499f30eb1cb10ac530189",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/docker/docker@v23.0.15+incompatible",
+          "Name": "github.com/docker/docker",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/docker/docker@v23.0.15%2Bincompatible",
+            "UID": "78d9a938d081f959"
+          },
+          "Version": "v23.0.15+incompatible",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:16700d2b0d030663527ec8af42ad3b09b3ec62f6a1c59c1dc9fce0e53b4f2564",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/docker/go-connections@v0.4.0",
+          "Name": "github.com/docker/go-connections",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/docker/go-connections@v0.4.0",
+            "UID": "469f8da201529dfa"
+          },
+          "Version": "v0.4.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:125f7154849e95107b06e16eb2b668ce39e420ce589f309588d2a884016a4494",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/docker/go-units@v0.4.0",
+          "Name": "github.com/docker/go-units",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/docker/go-units@v0.4.0",
+            "UID": "52da2857de51216"
+          },
+          "Version": "v0.4.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:dee8743e0570b379c803443e3300c2f328c43dff738d17d96565d960372ddd3c",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/evanphx/json-patch@v4.9.0+incompatible",
+          "Name": "github.com/evanphx/json-patch",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/evanphx/json-patch@v4.9.0%2Bincompatible",
+            "UID": "60f5d864f5be7367"
+          },
+          "Version": "v4.9.0+incompatible",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:90b70e3197ae2c026f2f604f58b3088f9a1a650a1bae402aacbf96159c10b1eb",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/form3tech-oss/jwt-go@v3.2.2+incompatible",
+          "Name": "github.com/form3tech-oss/jwt-go",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/form3tech-oss/jwt-go@v3.2.2%2Bincompatible",
+            "UID": "6582d983d5e908c5"
+          },
+          "Version": "v3.2.2+incompatible",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:4dc7a4204c4daae77972bcf8c43da96afc9381688fbe961ee176aedf52343d19",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/fsnotify/fsnotify@v1.4.9",
+          "Name": "github.com/fsnotify/fsnotify",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/fsnotify/fsnotify@v1.4.9",
+            "UID": "26e3021547589a91"
+          },
+          "Version": "v1.4.9",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:86c9acd50caed23827c0d5c8c5afbf57f3c3b14e827cb7fa08d3bc1fb216a12e",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/go-logr/logr@v0.3.0",
+          "Name": "github.com/go-logr/logr",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/go-logr/logr@v0.3.0",
+            "UID": "d23f32c40700435a"
+          },
+          "Version": "v0.3.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:ab873e91b711d1de6b4aeae1051f1d22089e39a6295edb1d4d87f1db60aeeabb",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/go-logr/zapr@v0.2.0",
+          "Name": "github.com/go-logr/zapr",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/go-logr/zapr@v0.2.0",
+            "UID": "e1c9eb0428c69c4"
+          },
+          "Version": "v0.2.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:bfa262f32056efba6f6ba36424a41d1cb0092ab2092911f3d115f03ea087491e",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/go-sql-driver/mysql@v1.5.0",
+          "Name": "github.com/go-sql-driver/mysql",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/go-sql-driver/mysql@v1.5.0",
+            "UID": "4d13a8fa72439dc9"
+          },
+          "Version": "v1.5.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:a33c9960d416df1dc7b6a4f58e2adad3b0cdd8f02bc76bfbfe637aea019c1ceb",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/gogo/protobuf@v1.3.2",
+          "Name": "github.com/gogo/protobuf",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/gogo/protobuf@v1.3.2",
+            "UID": "58eea5a2c08977b9"
+          },
+          "Version": "v1.3.2",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:3afd5cbdce7c505ddbe578c19d9bfbfa8a5c4dc40565e6d88d6ce2df8bdd9b84",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/golang/groupcache@v0.0.0-20200121045136-8c9f03a8e57e",
+          "Name": "github.com/golang/groupcache",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/golang/groupcache@v0.0.0-20200121045136-8c9f03a8e57e",
+            "UID": "1b9335ace84efc1c"
+          },
+          "Version": "v0.0.0-20200121045136-8c9f03a8e57e",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:d6bee952b69baa9d7c84e05cc01c224ec6e715e4d91d5f5e111fd04f92556716",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/golang/protobuf@v1.5.0",
+          "Name": "github.com/golang/protobuf",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/golang/protobuf@v1.5.0",
+            "UID": "e6e215cfcd08337d"
+          },
+          "Version": "v1.5.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:2d454a9027af88550c2aa1dae2d5c82228ff95b86731b3fb167e7029d2a4461e",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/goodrain/rainbond-operator",
+          "Name": "github.com/goodrain/rainbond-operator",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/goodrain/rainbond-operator",
+            "UID": "a48f47b04847aea5"
+          },
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/google/go-cmp@v0.6.0",
+          "Name": "github.com/google/go-cmp",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/google/go-cmp@v0.6.0",
+            "UID": "ae9f54bc672053f9"
+          },
+          "Version": "v0.6.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:a1fca1c6f5dc66132c539ba56c588b2a5fd7045a84d464aaedab6ef2d0264d12",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/google/gofuzz@v1.1.0",
+          "Name": "github.com/google/gofuzz",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/google/gofuzz@v1.1.0",
+            "UID": "254f26942bbf470c"
+          },
+          "Version": "v1.1.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:1ec6bc986d1d438ea28fc4a5d806090d4bf5a00f7f77a564fb72c6f7d39ed368",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/google/uuid@v1.6.0",
+          "Name": "github.com/google/uuid",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/google/uuid@v1.6.0",
+            "UID": "c1e12d1dc7f6249a"
+          },
+          "Version": "v1.6.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:348bda24330eb231c0f27d630212d2833ac0cf2d4782bfa136b6f9edefbde05d",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/googleapis/gnostic@v0.5.1",
+          "Name": "github.com/googleapis/gnostic",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/googleapis/gnostic@v0.5.1",
+            "UID": "cb82cb03a2827f53"
+          },
+          "Version": "v0.5.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:03c6217fa12da93bfd44cb14e8c413cabb55d538d6951eb153d06c648c2e4c23",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/hashicorp/golang-lru@v0.5.4",
+          "Name": "github.com/hashicorp/golang-lru",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/hashicorp/golang-lru@v0.5.4",
+            "UID": "4fb4f1963210c0d4"
+          },
+          "Version": "v0.5.4",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:6038eeb27dbd408fc36acda23bd3340479c86f13decae087b23316fa525fc937",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/imdario/mergo@v0.3.12",
+          "Name": "github.com/imdario/mergo",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/imdario/mergo@v0.3.12",
+            "UID": "1dc74449b3f303f9"
+          },
+          "Version": "v0.3.12",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:6fa47606c9536c8113a002ca3fb2f152f8a34ec348f5301ef34a4b58dda0fc75",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/json-iterator/go@v1.1.11",
+          "Name": "github.com/json-iterator/go",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/json-iterator/go@v1.1.11",
+            "UID": "84f23594b50cfffb"
+          },
+          "Version": "v1.1.11",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:b955005e11764e8f1c6f0ff7c4dde9c63ea493b4d82acf7c348ad3a8f94c5804",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/juju/errors@v0.0.0-20200330140219-3fe23663418f",
+          "Name": "github.com/juju/errors",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/juju/errors@v0.0.0-20200330140219-3fe23663418f",
+            "UID": "8dec7cc41e292a93"
+          },
+          "Version": "v0.0.0-20200330140219-3fe23663418f",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:3023af13118ba5a488ccb601e224171073f88d8554eaf9b32cd40f74c56bc673",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/matttproud/golang_protobuf_extensions@v1.0.2-0.20181231171920-c182affec369",
+          "Name": "github.com/matttproud/golang_protobuf_extensions",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/matttproud/golang_protobuf_extensions@v1.0.2-0.20181231171920-c182affec369",
+            "UID": "ebb31c7739a1e7ad"
+          },
+          "Version": "v1.0.2-0.20181231171920-c182affec369",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:2345d6f7e7b55d60f175c127895e2b40020e3d4183abaec94828910a018264b2",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/modern-go/concurrent@v0.0.0-20180306012644-bacd9c7ef1dd",
+          "Name": "github.com/modern-go/concurrent",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/modern-go/concurrent@v0.0.0-20180306012644-bacd9c7ef1dd",
+            "UID": "42ddd4947307932b"
+          },
+          "Version": "v0.0.0-20180306012644-bacd9c7ef1dd",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:4d12da67d703ff0f0f561f779ec3d76b556b43a8e5c0be6837c975e1095c35f8",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/modern-go/reflect2@v1.0.1",
+          "Name": "github.com/modern-go/reflect2",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/modern-go/reflect2@v1.0.1",
+            "UID": "4c63c95fb0a9f93e"
+          },
+          "Version": "v1.0.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:f5fe35dacfba4666172d665213355580f18aec2d8fa611e3e5126bbdfc7d0162",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/opencontainers/go-digest@v1.0.0",
+          "Name": "github.com/opencontainers/go-digest",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/opencontainers/go-digest@v1.0.0",
+            "UID": "5e5babb3e652b35e"
+          },
+          "Version": "v1.0.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:6a93945ace755b93e586ec86cb3f4509e78120e50303fea75bc3a2ff23a18795",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/opencontainers/image-spec@v1.0.1",
+          "Name": "github.com/opencontainers/image-spec",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/opencontainers/image-spec@v1.0.1",
+            "UID": "e4e96a8610cdf000"
+          },
+          "Version": "v1.0.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:24c7a65a44701f1e198fe7d5c56a0c0859bff2c6061ab515a23140ea1fd345c2",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/pkg/errors@v0.9.1",
+          "Name": "github.com/pkg/errors",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/pkg/errors@v0.9.1",
+            "UID": "cf9a77e3d93c6b73"
+          },
+          "Version": "v0.9.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:14404bc75cd2db5e28c298f2eeab017a2c5b51192e850030acae54c0b193c2de",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/pquerna/ffjson@v0.0.0-20190930134022-aa0246cd15f7",
+          "Name": "github.com/pquerna/ffjson",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/pquerna/ffjson@v0.0.0-20190930134022-aa0246cd15f7",
+            "UID": "865d36d6c56eb2d"
+          },
+          "Version": "v0.0.0-20190930134022-aa0246cd15f7",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:c6820ad1cb4375d04c9dcef8b9dc49601aa5a3d6259eca75c1aaa32ec9de7f6d",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/prometheus/client_golang@v1.11.1",
+          "Name": "github.com/prometheus/client_golang",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/prometheus/client_golang@v1.11.1",
+            "UID": "ba6a6da5e39fdd5a"
+          },
+          "Version": "v1.11.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:fb8790683eef019e83b1fb31075e616c4d287548c6239011b3dcac906bb5bf8b",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/prometheus/client_model@v0.2.0",
+          "Name": "github.com/prometheus/client_model",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/prometheus/client_model@v0.2.0",
+            "UID": "394142f5fd4de09c"
+          },
+          "Version": "v0.2.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:baae61d1df86bb18972c92cd001320a76a945833e22ef802cf3d9d511fbf5bf3",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/prometheus/common@v0.26.0",
+          "Name": "github.com/prometheus/common",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/prometheus/common@v0.26.0",
+            "UID": "e91a66121ddcd97"
+          },
+          "Version": "v0.26.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:88c0244b64c3a0d5a728cf8aa299f1ffcb67112b487e9600d2eaf4c50cf384c4",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/prometheus/procfs@v0.6.0",
+          "Name": "github.com/prometheus/procfs",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/prometheus/procfs@v0.6.0",
+            "UID": "516438bb07f81859"
+          },
+          "Version": "v0.6.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:9b1cb82f68cfeaa3289ea9aaf9a4ed3b1d627d5594806fd30269ed81b877c6fe",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/sirupsen/logrus@v1.9.3",
+          "Name": "github.com/sirupsen/logrus",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/sirupsen/logrus@v1.9.3",
+            "UID": "da423fdb3041a313"
+          },
+          "Version": "v1.9.3",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:76e794409d42daaf6813717bc2f992180695b539948b345ebba7e337cbaacdb4",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "github.com/spf13/pflag@v1.0.5",
+          "Name": "github.com/spf13/pflag",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/spf13/pflag@v1.0.5",
+            "UID": "41e6378abf49cce2"
+          },
+          "Version": "v1.0.5",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:8b2f951543823f56bef3216da3f76b836089e6ed3246807b7d9c370cabff2570",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "go.uber.org/atomic@v1.6.0",
+          "Name": "go.uber.org/atomic",
+          "Identifier": {
+            "PURL": "pkg:golang/go.uber.org/atomic@v1.6.0",
+            "UID": "50c5890fb26021c3"
+          },
+          "Version": "v1.6.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:1338f72469ac3a71b53284564243c1b0a2def43c160fd41e5f34d1cf395d3559",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "go.uber.org/multierr@v1.5.0",
+          "Name": "go.uber.org/multierr",
+          "Identifier": {
+            "PURL": "pkg:golang/go.uber.org/multierr@v1.5.0",
+            "UID": "b60843237147407b"
+          },
+          "Version": "v1.5.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:2826b85df33c096142a715d11a893e434492ff45c184c0db1c71800502ef0f60",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "go.uber.org/zap@v1.15.0",
+          "Name": "go.uber.org/zap",
+          "Identifier": {
+            "PURL": "pkg:golang/go.uber.org/zap@v1.15.0",
+            "UID": "fd2aaad659613795"
+          },
+          "Version": "v1.15.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:659080db6251176810139168366866adfee3789276ba1a8350d4582a6f1dbe63",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "golang.org/x/crypto@v0.58.0",
+          "Name": "golang.org/x/crypto",
+          "Identifier": {
+            "PURL": "pkg:golang/golang.org/x/crypto@v0.58.0",
+            "UID": "bd0eec46adc0c4c"
+          },
+          "Version": "v0.58.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:08e9182ebe24ee70c8e2be90b4c30bd807f3788b30587009b612d2e8afccff9e",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "golang.org/x/net@v0.62.0",
+          "Name": "golang.org/x/net",
+          "Identifier": {
+            "PURL": "pkg:golang/golang.org/x/net@v0.62.0",
+            "UID": "479a65711e2dd64b"
+          },
+          "Version": "v0.62.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:d7c10b6a57cce7e5cd470cccda762a5ec650f41c92d6e863d8efd4efee63a916",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "golang.org/x/oauth2@v0.27.0",
+          "Name": "golang.org/x/oauth2",
+          "Identifier": {
+            "PURL": "pkg:golang/golang.org/x/oauth2@v0.27.0",
+            "UID": "e6cc39edc289e190"
+          },
+          "Version": "v0.27.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:75af55a3bfed0efe511ffee7643cf578c192fead55bf537fec50ab06123d2373",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "golang.org/x/sys@v0.49.0",
+          "Name": "golang.org/x/sys",
+          "Identifier": {
+            "PURL": "pkg:golang/golang.org/x/sys@v0.49.0",
+            "UID": "581f3653540831aa"
+          },
+          "Version": "v0.49.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:5dbce481824776a87ff26d94bb45bf750bfc9e4b71c780451e9d4cd2044e4d70",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "golang.org/x/term@v0.47.0",
+          "Name": "golang.org/x/term",
+          "Identifier": {
+            "PURL": "pkg:golang/golang.org/x/term@v0.47.0",
+            "UID": "d9e4a1572d4d6221"
+          },
+          "Version": "v0.47.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:729c8ec1092bd8dcf17b6a7a2a7ad31bb122db0b738ecb928e1a575dea59fc13",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "golang.org/x/text@v0.43.0",
+          "Name": "golang.org/x/text",
+          "Identifier": {
+            "PURL": "pkg:golang/golang.org/x/text@v0.43.0",
+            "UID": "48b70d7525aa8259"
+          },
+          "Version": "v0.43.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:d508afae587002c9cc39caa039d97d9b2eecf4ec9997c3b9fd41944c9557a167",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "golang.org/x/time@v0.0.0-20200630173020-3af7569d3a1e",
+          "Name": "golang.org/x/time",
+          "Identifier": {
+            "PURL": "pkg:golang/golang.org/x/time@v0.0.0-20200630173020-3af7569d3a1e",
+            "UID": "669c78ed787aae4a"
+          },
+          "Version": "v0.0.0-20200630173020-3af7569d3a1e",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:107061712d269571005703723b674b7e34e81acc98e23db8a53b3649c1e75fbb",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "gomodules.xyz/jsonpatch/v2@v2.1.0",
+          "Name": "gomodules.xyz/jsonpatch/v2",
+          "Identifier": {
+            "PURL": "pkg:golang/gomodules.xyz/jsonpatch/v2@v2.1.0",
+            "UID": "35d16d4f01145dca"
+          },
+          "Version": "v2.1.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:3e1bdaeb0aaefb147ffcd8f0ea2a2bca5145827ff3e78eedc3935edc764f43e9",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "google.golang.org/protobuf@v1.27.1",
+          "Name": "google.golang.org/protobuf",
+          "Identifier": {
+            "PURL": "pkg:golang/google.golang.org/protobuf@v1.27.1",
+            "UID": "5ef6c321c1dc9bd5"
+          },
+          "Version": "v1.27.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:4a7a9b9c3c3557b46265c5cfc793047aa3efdacefd2fd8bb0495251bff91bab4",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "gopkg.in/inf.v0@v0.9.1",
+          "Name": "gopkg.in/inf.v0",
+          "Identifier": {
+            "PURL": "pkg:golang/gopkg.in/inf.v0@v0.9.1",
+            "UID": "ebe7313e3becf876"
+          },
+          "Version": "v0.9.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:ef73390a86728b764b30ec83950874df50b1e8df4d0c9d95bdf97be840c08037",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "gopkg.in/yaml.v2@v2.4.0",
+          "Name": "gopkg.in/yaml.v2",
+          "Identifier": {
+            "PURL": "pkg:golang/gopkg.in/yaml.v2@v2.4.0",
+            "UID": "5b1ab9597f36d531"
+          },
+          "Version": "v2.4.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:0fcc60c04098ec262fc7e6369f8b01cfddc99fd251bf1762cb2a3c0937ee29a6",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "gopkg.in/yaml.v3@v3.0.1",
+          "Name": "gopkg.in/yaml.v3",
+          "Identifier": {
+            "PURL": "pkg:golang/gopkg.in/yaml.v3@v3.0.1",
+            "UID": "978320b9d8c77b69"
+          },
+          "Version": "v3.0.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:7f1566fc6cc0cc45aa2c7baf72d23dd4a4bd8613669963a85aed174d8252ec20",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/api@v0.20.6",
+          "Name": "k8s.io/api",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/api@v0.20.6",
+            "UID": "13100c1d981bda34"
+          },
+          "Version": "v0.20.6",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:6e0759ad6fbe2ea82b2e291660daee20a02d96d5db4825f6979989bb5d61ad51",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/apiextensions-apiserver@v0.19.2",
+          "Name": "k8s.io/apiextensions-apiserver",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/apiextensions-apiserver@v0.19.2",
+            "UID": "e793b7de2b8c76cb"
+          },
+          "Version": "v0.19.2",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:a06f38530883b150eeedd96c190b391b24a64070b33219277e1144c49333f6d0",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/apimachinery@v0.20.6",
+          "Name": "k8s.io/apimachinery",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/apimachinery@v0.20.6",
+            "UID": "c92b629c57d714cf"
+          },
+          "Version": "v0.20.6",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:479a774a585a00161285048ee8ba4fb181e3574e50fbbf5e05447452dfdfe2d9",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/client-go@v0.20.6",
+          "Name": "k8s.io/client-go",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/client-go@v0.20.6",
+            "UID": "38980837ebcd8cf3"
+          },
+          "Version": "v0.20.6",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:9c964e7e8967b15b43b5b189342c733ad29402eef3bd78c1f3ea4ca3d50dc59a",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/component-base@v0.20.6",
+          "Name": "k8s.io/component-base",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/component-base@v0.20.6",
+            "UID": "53af955e533d8f05"
+          },
+          "Version": "v0.20.6",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:1b48a70124b9bc0a82a73b3b3384a9f5dbfd774684969cf7f730c76d20787f88",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/klog/v2@v2.4.0",
+          "Name": "k8s.io/klog/v2",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/klog/v2@v2.4.0",
+            "UID": "a31675182b550ab0"
+          },
+          "Version": "v2.4.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:efe5f47d482e3f2aca102e168c7f2218383795a5a0328e6d3274532064d3c464",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/kube-aggregator@v0.20.1",
+          "Name": "k8s.io/kube-aggregator",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/kube-aggregator@v0.20.1",
+            "UID": "d836996e6fcef68c"
+          },
+          "Version": "v0.20.1",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:20f88be25e0e0e6a737ed7ba2d26176d7b83cae6264c3678bd021c2d2f4d219d",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/kube-openapi@v0.0.0-20201113171705-d219536bb9fd",
+          "Name": "k8s.io/kube-openapi",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/kube-openapi@v0.0.0-20201113171705-d219536bb9fd",
+            "UID": "e6995351dce58f53"
+          },
+          "Version": "v0.0.0-20201113171705-d219536bb9fd",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:b0e1cdcc9224cad0c5eaa69d30d2a184346973a3838a4f25542ea73aeafb0767",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "k8s.io/utils@v0.0.0-20201110183641-67b214c5f920",
+          "Name": "k8s.io/utils",
+          "Identifier": {
+            "PURL": "pkg:golang/k8s.io/utils@v0.0.0-20201110183641-67b214c5f920",
+            "UID": "8f67f77c728a9c1d"
+          },
+          "Version": "v0.0.0-20201110183641-67b214c5f920",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:09b9d466c338f7b8910b940c5641f0ca5f2cdad07783bc9a4879183e4a607a5c",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "sigs.k8s.io/controller-runtime@v0.7.0",
+          "Name": "sigs.k8s.io/controller-runtime",
+          "Identifier": {
+            "PURL": "pkg:golang/sigs.k8s.io/controller-runtime@v0.7.0",
+            "UID": "84a573fb870473fa"
+          },
+          "Version": "v0.7.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:6d4db42010443dc716cf9fb35e92e7a55b20058c6a725687bb5a550e5fe012df",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "sigs.k8s.io/structured-merge-diff/v4@v4.0.3",
+          "Name": "sigs.k8s.io/structured-merge-diff/v4",
+          "Identifier": {
+            "PURL": "pkg:golang/sigs.k8s.io/structured-merge-diff/v4@v4.0.3",
+            "UID": "b09112e46703174a"
+          },
+          "Version": "v4.0.3",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:e28c98a3c351129e3d2c10612b112a0ae9458e0dbaadac182ab9c29a0f92afa7",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        },
+        {
+          "ID": "sigs.k8s.io/yaml@v1.2.0",
+          "Name": "sigs.k8s.io/yaml",
+          "Identifier": {
+            "PURL": "pkg:golang/sigs.k8s.io/yaml@v1.2.0",
+            "UID": "b3e692b87b6b1139"
+          },
+          "Version": "v1.2.0",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "Digests": [
+            {
+              "Digest": "sha256:92bfcc09e1562564f0c9a1e847d73c1231fd3ae98e9a817d60689977b9459bf4",
+              "Source": "go-module-h1"
+            }
+          ],
+          "AnalyzedBy": "gobinary"
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-85747",
+          "VendorIDs": [
+            "GHSA-685w-q87j-wqw3"
+          ],
+          "PkgID": "github.com/docker/distribution@v2.8.3+incompatible",
+          "PkgName": "github.com/docker/distribution",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/docker/distribution@v2.8.3%2Bincompatible",
+            "UID": "567a39754169a70"
+          },
+          "InstalledVersion": "v2.8.3+incompatible",
+          "Status": "affected",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-85747",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:9c6b9f17997aafb0639030b976071548cd81a1175c371b8f0e621a42d2ee6dc6",
+          "Title": "github.com/distribution/distribution: distribution: Arbitrary container manifest substitution via missing digest verification",
+          "Description": "Distribution is a toolkit to pack, ship, store, and deliver container content. Prior to 3.1.2, registry/client.(*manifests).Get() reads a manifest returned for a digest-pinned request and passes it to distribution.UnmarshalManifest without hashing the body against the requested digest, allowing a malicious or intercepted registry response to substitute attacker-chosen manifest content even when Docker-Content-Digest claims the requested value. The bundled pull-through proxy in registry/proxy/proxymanifeststore.go can cache and re-serve the substituted manifest. This issue is fixed in version 3.1.2.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-354"
+          ],
+          "VendorSeverity": {
+            "bitnami": 2,
+            "ghsa": 2,
+            "redhat": 2
+          },
+          "CVSS": {
+            "bitnami": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:N",
+              "V3Score": 6.8
+            },
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:N",
+              "V3Score": 6.8
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:N",
+              "V3Score": 6.8
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2026-85747",
+            "https://github.com/distribution/distribution",
+            "https://github.com/distribution/distribution/commit/8f91c26c8888a95a36c2357a6e30bc15d4dd76d3",
+            "https://github.com/distribution/distribution/commit/960439b09f342cdeb8f1c0e18e8c7349bdcfbf80",
+            "https://github.com/distribution/distribution/releases/tag/v3.1.2",
+            "https://github.com/distribution/distribution/security/advisories/GHSA-685w-q87j-wqw3",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-85747",
+            "https://www.cve.org/CVERecord?id=CVE-2026-85747"
+          ],
+          "PublishedDate": "2026-10-13T19:21:02.1Z",
+          "LastModifiedDate": "2026-10-18T14:16:56.91Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-41567",
+          "VendorIDs": [
+            "GHSA-x86f-5xw2-fm2r"
+          ],
+          "PkgID": "github.com/docker/docker@v23.0.15+incompatible",
+          "PkgName": "github.com/docker/docker",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/docker/docker@v23.0.15%2Bincompatible",
+            "UID": "78d9a938d081f959"
+          },
+          "InstalledVersion": "v23.0.15+incompatible",
+          "Status": "affected",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-41567",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:ed08a79cb28c83c4e588804f02753098e710c27fc395e3eb0d611bfa2315baac",
+          "Title": "docker: Moby/Docker Engine: Arbitrary Code Execution via malicious container image and compressed archive upload",
+          "Description": "Moby is an open source container framework. In versions prior to 29.5.1 and in moby/moby v2 prior to v2.0.0-beta.14, when a compressed archive is uploaded to a container via `PUT /containers/{id}/archive` or piped through `docker cp -`, the daemon resolves decompression binaries (such as `xz` or `unpigz`) from the container's filesystem rather than the host's due to incorrect ordering of operations. A malicious container image containing a trojanized decompression binary can achieve arbitrary code execution with full daemon privileges, including host root UID and unrestricted capabilities, when a user uploads a compressed (xz or gzip) archive into that container. This issue is fixed in Docker Engine 29.5.1 and moby/moby v2.0.0-beta.14. Workarounds include only running containers from trusted images, using authorization plugins to restrict access to the `PUT /containers/{id}/archive` endpoint, and avoiding piping compressed archives into containers created from untrusted images",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-427"
+          ],
+          "VendorSeverity": {
+            "alma": 3,
+            "amazon": 3,
+            "ghsa": 3,
+            "oracle-oval": 3,
+            "photon": 3,
+            "redhat": 3,
+            "rocky": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:C/C:H/I:H/A:N",
+              "V3Score": 7.2
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:C/C:H/I:H/A:H",
+              "V3Score": 7.5
+            }
+          },
+          "References": [
+            "https://access.redhat.com/errata/RHSA-2026:37387",
+            "https://access.redhat.com/errata/RHSA-2026:41030",
+            "https://access.redhat.com/errata/RHSA-2026:42852",
+            "https://access.redhat.com/errata/RHSA-2026:44622",
+            "https://access.redhat.com/errata/RHSA-2026:51057",
+            "https://access.redhat.com/errata/RHSA-2026:97229",
+            "https://access.redhat.com/errata/RHSA-2026:97562",
+            "https://access.redhat.com/security/cve/CVE-2026-41567",
+            "https://bugzilla.redhat.com/2485356",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2467822",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2485356",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-33811",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-41567",
+            "https://errata.almalinux.org/10/ALSA-2026-97229.html",
+            "https://errata.rockylinux.org/RLSA-2026:97562",
+            "https://github.com/moby/moby",
+            "https://github.com/moby/moby/security/advisories/GHSA-x86f-5xw2-fm2r",
+            "https://linux.oracle.com/cve/CVE-2026-41567.html",
+            "https://linux.oracle.com/errata/ELSA-2026-97562.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-41567",
+            "https://security.access.redhat.com/data/csaf/v2/vex/2026/cve-2026-41567.json",
+            "https://www.cve.org/CVERecord?id=CVE-2026-41567"
+          ],
+          "PublishedDate": "2026-06-05T02:17:13.817Z",
+          "LastModifiedDate": "2026-09-09T13:19:53.313Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-42306",
+          "VendorIDs": [
+            "GHSA-rg2x-37c3-w2rh"
+          ],
+          "PkgID": "github.com/docker/docker@v23.0.15+incompatible",
+          "PkgName": "github.com/docker/docker",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/docker/docker@v23.0.15%2Bincompatible",
+            "UID": "78d9a938d081f959"
+          },
+          "InstalledVersion": "v23.0.15+incompatible",
+          "Status": "affected",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-42306",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:36d85457c7e85f73ab5a1c8999f22fed306b8603e5d297ac904b2a2442e3d223",
+          "Title": "github.com/docker/docker: github.com/moby/moby: Moby container framework: Host file overwrite via race condition in docker cp mount setup",
+          "Description": "Moby is an open source container framework. In Docker Engine prior to version 29.5.1, Docker Daemon versions 28.5.2 and prior, and Moby Daemon prior to version 2.0.0-beta.14, a race condition during docker cp mount setup allows a malicious container to redirect a bind mount target to an arbitrary host path, potentially overwriting host files or causing denial of service. This issue has been patched in Docker Engine version 29.5.1 and Moby Daemon version 2.0.0-beta.14.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-61",
+            "CWE-367"
+          ],
+          "VendorSeverity": {
+            "amazon": 3,
+            "ghsa": 3,
+            "nvd": 3,
+            "photon": 3,
+            "redhat": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:C/C:N/I:H/A:H",
+              "V3Score": 7.2
+            },
+            "nvd": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:C/C:N/I:H/A:H",
+              "V3Score": 7.2
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:C/C:N/I:H/A:H",
+              "V3Score": 7.2
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2026-42306",
+            "https://github.com/moby/moby",
+            "https://github.com/moby/moby/security/advisories/GHSA-rg2x-37c3-w2rh",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-42306",
+            "https://www.cve.org/CVERecord?id=CVE-2026-42306"
+          ],
+          "PublishedDate": "2026-06-12T19:16:27.49Z",
+          "LastModifiedDate": "2026-06-17T10:47:39.96Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2024-24557",
+          "VendorIDs": [
+            "GHSA-xw73-rw38-6vjc"
+          ],
+          "PkgID": "github.com/docker/docker@v23.0.15+incompatible",
+          "PkgName": "github.com/docker/docker",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/docker/docker@v23.0.15%2Bincompatible",
+            "UID": "78d9a938d081f959"
+          },
+          "InstalledVersion": "v23.0.15+incompatible",
+          "FixedVersion": "24.0.9, 25.0.2",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2024-24557",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:f74c9842f2fea7e190947742059388d39186e5f9ac196d00f86d618acd4cc6d9",
+          "Title": "moby: classic builder cache poisoning",
+          "Description": "Moby is an open-source project created by Docker to enable software containerization. The classic builder cache system is prone to cache poisoning if the image is built FROM scratch. Also, changes to some instructions (most important being HEALTHCHECK and ONBUILD) would not cause a cache miss. An attacker with the knowledge of the Dockerfile someone is using could poison their cache by making them pull a specially crafted image that would be considered as a valid cache candidate for some build steps. 23.0+ users are only affected if they explicitly opted out of Buildkit (DOCKER_BUILDKIT=0 environment variable) or are using the /build API endpoint. All users on versions older than 23.0 could be impacted. Image build API endpoint (/build) and ImageBuild function from github.com/docker/docker/client is also affected as it the uses classic builder by default. Patches are included in 24.0.9 and 25.0.2 releases.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-345",
+            "CWE-346"
+          ],
+          "VendorSeverity": {
+            "amazon": 3,
+            "azure": 3,
+            "bottlerocket": 2,
+            "cbl-mariner": 3,
+            "ghsa": 2,
+            "nvd": 3,
+            "photon": 3,
+            "redhat": 2,
+            "ubuntu": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:N/UI:R/S:C/C:L/I:H/A:L",
+              "V3Score": 6.9
+            },
+            "nvd": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+              "V3Score": 7.8
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:N/UI:R/S:C/C:L/I:H/A:L",
+              "V3Score": 6.9
+            }
+          },
+          "References": [
+            "http://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-24557",
+            "https://access.redhat.com/security/cve/CVE-2024-24557",
+            "https://github.com/bottlerocket-os/bottlerocket/security/advisories/GHSA-wjwx-9x86-5xv2",
+            "https://github.com/moby/moby",
+            "https://github.com/moby/moby/commit/3e230cfdcc989dc524882f6579f9e0dac77400ae",
+            "https://github.com/moby/moby/commit/fca702de7f71362c8d103073c7e4a1d0a467fadd",
+            "https://github.com/moby/moby/commit/fce6e0ca9bc000888de3daa157af14fa41fcd0ff",
+            "https://github.com/moby/moby/security/advisories/GHSA-xw73-rw38-6vjc",
+            "https://nvd.nist.gov/vuln/detail/CVE-2024-24557",
+            "https://www.cve.org/CVERecord?id=CVE-2024-24557"
+          ],
+          "PublishedDate": "2024-02-01T17:15:10.953Z",
+          "LastModifiedDate": "2026-06-17T07:14:36.123Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-33997",
+          "VendorIDs": [
+            "GHSA-pxq6-2prw-chj9"
+          ],
+          "PkgID": "github.com/docker/docker@v23.0.15+incompatible",
+          "PkgName": "github.com/docker/docker",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/docker/docker@v23.0.15%2Bincompatible",
+            "UID": "78d9a938d081f959"
+          },
+          "InstalledVersion": "v23.0.15+incompatible",
+          "FixedVersion": "29.3.1",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-33997",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:5ca96280c44f7f28a0c94dcaa9fab57a00bbf6cbe221958042c8b10a0ebe61cd",
+          "Title": "moby: docker: github.com/moby/moby: Moby: Privilege validation bypass during plugin installation",
+          "Description": "Moby is an open source container framework. Prior to version 29.3.1, a security vulnerability has been detected that allows plugins privilege validation to be bypassed during docker plugin install. Due to an error in the daemon's privilege comparison logic, the daemon may incorrectly accept a privilege set that differs from the one approved by the user. Plugins that request exactly one privilege are also affected, because no comparison is performed at all. This issue has been patched in version 29.3.1.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-193",
+            "CWE-266"
+          ],
+          "VendorSeverity": {
+            "amazon": 2,
+            "ghsa": 2,
+            "nvd": 3,
+            "photon": 3,
+            "redhat": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N",
+              "V3Score": 6.8
+            },
+            "nvd": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N",
+              "V3Score": 8.1
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:R/S:C/C:H/I:H/A:H",
+              "V3Score": 8.4
+            }
+          },
+          "References": [
+            "https://access.redhat.com/errata/RHSA-2026:21769",
+            "https://access.redhat.com/errata/RHSA-2026:22347",
+            "https://access.redhat.com/errata/RHSA-2026:23345",
+            "https://access.redhat.com/security/cve/CVE-2026-33997",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2453277",
+            "https://docs.docker.com/engine/extend/legacy_plugins",
+            "https://github.com/moby/moby",
+            "https://github.com/moby/moby/commit/f4d6f25bf0c3fa12d4968320a45685947756a22a",
+            "https://github.com/moby/moby/releases/tag/docker-v29.3.1",
+            "https://github.com/moby/moby/security/advisories/GHSA-pxq6-2prw-chj9",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-33997",
+            "https://security.access.redhat.com/data/csaf/v2/vex/2026/cve-2026-33997.json",
+            "https://www.cve.org/CVERecord?id=CVE-2026-33997"
+          ],
+          "PublishedDate": "2026-03-31T03:15:57.523Z",
+          "LastModifiedDate": "2026-09-09T13:19:32.963Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-41568",
+          "VendorIDs": [
+            "GHSA-vp62-88p7-qqf5"
+          ],
+          "PkgID": "github.com/docker/docker@v23.0.15+incompatible",
+          "PkgName": "github.com/docker/docker",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/docker/docker@v23.0.15%2Bincompatible",
+            "UID": "78d9a938d081f959"
+          },
+          "InstalledVersion": "v23.0.15+incompatible",
+          "Status": "affected",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-41568",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:816bc6d7b866c51bb8622308acd6f6a388c0b47b45f4fd99af93068b0efe08f9",
+          "Title": "github.com/docker/docker: github.com/moby/moby: Moby: Denial of Service via race condition in docker cp mount setup",
+          "Description": "Moby is an open source container framework. In Docker Engine prior to version 29.5.1, Docker Daemon versions 28.5.2 and prior, and Moby Daemon prior to version 2.0.0-beta.14, a race condition during docker cp mount setup allows a malicious container to create empty files or directories at arbitrary absolute paths on the host filesystem. This issue has been patched in Docker Engine version 29.5.1 and Moby Daemon version 2.0.0-beta.14.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-81",
+            "CWE-367"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2,
+            "redhat": 1
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:C/C:N/I:L/A:H",
+              "V3Score": 6
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:C/C:N/I:L/A:L",
+              "V3Score": 3.9
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2026-41568",
+            "https://github.com/moby/moby",
+            "https://github.com/moby/moby/security/advisories/GHSA-vp62-88p7-qqf5",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-41568",
+            "https://www.cve.org/CVERecord?id=CVE-2026-41568"
+          ],
+          "PublishedDate": "2026-06-12T19:16:26.907Z",
+          "LastModifiedDate": "2026-06-17T10:46:51.787Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-92542",
+          "VendorIDs": [
+            "GHSA-6m9p-4h64-m6vh"
+          ],
+          "PkgID": "github.com/docker/docker@v23.0.15+incompatible",
+          "PkgName": "github.com/docker/docker",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/docker/docker@v23.0.15%2Bincompatible",
+            "UID": "78d9a938d081f959"
+          },
+          "InstalledVersion": "v23.0.15+incompatible",
+          "FixedVersion": "25.0.19-0.20260930191804-250d0dd1b699",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-92542",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:5e6c45015dca1a69174ac34f9c5fb23f7972fb3f37a4fe12df5be820df9add20",
+          "Title": "github.com/moby/moby: Moby: Unauthorized traffic injection via forged VXLAN datagrams",
+          "Description": "The firewall rules which mark VXLAN datagrams for encryption indiscriminately match both authentic VXLAN datagrams sent from the kernel and forged datagrams sent by user processes. Any packet sent from the host network namespace of a Linux Swarm node is encrypted with the overlay-network IPsec parameters which meets the following criteria:\n\n- UDP datagram\n- Destination port is the Swarm data-path port\n- Datagram starts with a VXLAN header for the VNI of an encrypted overlay network which any running container on the node is connected to",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-290"
+          ],
+          "VendorSeverity": {
+            "amazon": 3,
+            "azure": 2,
+            "ghsa": 2,
+            "redhat": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V40Vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N",
+              "V40Score": 6.9
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:H",
+              "V3Score": 7.1
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2026-92542",
+            "https://github.com/moby/moby",
+            "https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb",
+            "https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534",
+            "https://github.com/moby/moby/commit/7661845b294b7dc0dcfda5b755cd99a65ef511b8",
+            "https://github.com/moby/moby/releases/tag/docker-v29.8.2",
+            "https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-92542",
+            "https://www.cve.org/CVERecord?id=CVE-2026-92542"
+          ],
+          "PublishedDate": "2026-10-07T17:17:02.58Z",
+          "LastModifiedDate": "2026-10-08T20:46:35.26Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2025-54410",
+          "VendorIDs": [
+            "GHSA-4vq8-7jfc-9cvp"
+          ],
+          "PkgID": "github.com/docker/docker@v23.0.15+incompatible",
+          "PkgName": "github.com/docker/docker",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/docker/docker@v23.0.15%2Bincompatible",
+            "UID": "78d9a938d081f959"
+          },
+          "InstalledVersion": "v23.0.15+incompatible",
+          "FixedVersion": "25.0.13, 28.0.0",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2025-54410",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:1efc2472aa97927fa3f70c175b082cfb1e085659246092a35929907da0268c67",
+          "Title": "github.com/moby/moby: Moby's Firewalld reload removes bridge network isolation",
+          "Description": "Moby is an open source container framework developed by Docker Inc. that is distributed as Docker Engine, Mirantis Container Runtime, and various other downstream projects/products. A firewalld vulnerability affects Moby releases before 28.0.0. When firewalld reloads, Docker fails to re-create iptables rules that isolate bridge networks, allowing any container to access all ports on any other container across different bridge networks on the same host. This breaks network segmentation between containers that should be isolated, creating significant risk in multi-tenant environments. Only containers in --internal networks remain protected.\nWorkarounds include reloading firewalld and either restarting the docker daemon, re-creating bridge networks, or using rootless mode. Maintainers anticipate a fix for this issue in version 25.0.13.",
+          "Severity": "LOW",
+          "CweIDs": [
+            "CWE-909"
+          ],
+          "VendorSeverity": {
+            "amazon": 1,
+            "ghsa": 1,
+            "nvd": 2,
+            "redhat": 1
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N",
+              "V3Score": 3.3
+            },
+            "nvd": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:N",
+              "V3Score": 5.2
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N",
+              "V3Score": 3.3
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2025-54410",
+            "https://firewalld.org/documentation/howto/reload-firewalld.html",
+            "https://github.com/moby/moby",
+            "https://github.com/moby/moby/pull/49443",
+            "https://github.com/moby/moby/pull/49728",
+            "https://github.com/moby/moby/security/advisories/GHSA-4vq8-7jfc-9cvp",
+            "https://nvd.nist.gov/vuln/detail/CVE-2025-54410",
+            "https://www.cve.org/CVERecord?id=CVE-2025-54410"
+          ],
+          "PublishedDate": "2025-07-30T14:15:28.9Z",
+          "LastModifiedDate": "2026-06-17T09:40:02.927Z"
+        },
+        {
+          "VulnerabilityID": "GHSA-77vh-xpmg-72qh",
+          "PkgID": "github.com/opencontainers/image-spec@v1.0.1",
+          "PkgName": "github.com/opencontainers/image-spec",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/github.com/opencontainers/image-spec@v1.0.1",
+            "UID": "e4e96a8610cdf000"
+          },
+          "InstalledVersion": "v1.0.1",
+          "FixedVersion": "1.0.2",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://github.com/advisories/GHSA-77vh-xpmg-72qh",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:92d1b30f2accefa99166c84cdac4688671d4bf4840e297ec299a3db3c1a6910f",
+          "Title": "Clarify `mediaType` handling",
+          "Description": "### Impact\nIn the OCI Image Specification version 1.0.1 and prior, manifest and index documents are not self-describing and documents with a single digest could be interpreted as either a manifest or an index.\n\n### Patches\nThe Image Specification will be updated to recommend that both manifest and index documents contain a `mediaType` field to identify the type of document.\nRelease [v1.0.2](https://github.com/opencontainers/image-spec/releases/tag/v1.0.2) includes these updates.\n\n### Workarounds\nSoftware attempting to deserialize an ambiguous document may reject the document if it contains both “manifests” and “layers” fields or “manifests” and “config” fields.\n\n### References\nhttps://github.com/opencontainers/distribution-spec/security/advisories/GHSA-mc8v-mgrf-8f4m\n\n### For more information\nIf you have any questions or comments about this advisory:\n* Open an issue in https://github.com/opencontainers/image-spec\n* Email us at [security@opencontainers.org](mailto:security@opencontainers.org)\n* https://github.com/opencontainers/image-spec/commits/v1.0.2\n",
+          "Severity": "LOW",
+          "VendorSeverity": {
+            "ghsa": 1
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:C/C:N/I:L/A:N",
+              "V3Score": 3
+            }
+          },
+          "References": [
+            "https://github.com/opencontainers/distribution-spec/security/advisories/GHSA-mc8v-mgrf-8f4m",
+            "https://github.com/opencontainers/image-spec",
+            "https://github.com/opencontainers/image-spec/commit/693428a734f5bab1a84bd2f990d92ef1111cd60c",
+            "https://github.com/opencontainers/image-spec/releases/tag/v1.0.2",
+            "https://github.com/opencontainers/image-spec/security/advisories/GHSA-77vh-xpmg-72qh"
+          ],
+          "PublishedDate": "2021-11-18T16:02:41Z",
+          "LastModifiedDate": "2021-11-24T19:43:35Z"
+        },
+        {
+          "VulnerabilityID": "GO-2026-5932",
+          "PkgID": "golang.org/x/crypto@v0.58.0",
+          "PkgName": "golang.org/x/crypto",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/golang.org/x/crypto@v0.58.0",
+            "UID": "bd0eec46adc0c4c"
+          },
+          "InstalledVersion": "v0.58.0",
+          "FixedVersion": "0.58.1-0.20261009181718-2f1f834330b2",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "DataSource": {
+            "ID": "govulndb",
+            "Name": "The Go Vulnerability Database",
+            "URL": "https://pkg.go.dev/vuln/"
+          },
+          "Fingerprint": "sha256:654b1744f1856e8cf212371c6cff94f6223513b6a392cfa74da6d7fea02c1031",
+          "Title": "The golang.org/x/crypto/openpgp package is unmaintained, unsafe by design, and has known security issues",
+          "Description": "The golang.org/x/crypto/openpgp package is unsafe by design, has numerous known security issues, is not maintained, and should not be used.\n\nIf you are required to interoperate with OpenPGP systems and need a maintained package, consider github.com/ProtonMail/go-crypto/openpgp which is a maintained fork that aims to be a drop-in replacement for this package.",
+          "Severity": "UNKNOWN",
+          "References": [
+            "https://go.dev/issue/44226",
+            "https://go.dev/issue/81227",
+            "https://pkg.go.dev/vuln/GO-2026-5932"
+          ]
+        },
+        {
+          "VulnerabilityID": "CVE-2024-24786",
+          "VendorIDs": [
+            "GHSA-8r3f-844c-mc37"
+          ],
+          "PkgID": "google.golang.org/protobuf@v1.27.1",
+          "PkgName": "google.golang.org/protobuf",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/google.golang.org/protobuf@v1.27.1",
+            "UID": "5ef6c321c1dc9bd5"
+          },
+          "InstalledVersion": "v1.27.1",
+          "FixedVersion": "1.33.0",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:7eff113898b85816374a74adc4b8df3f475ba1361ce1e5fc218180426a9e522c",
+            "DiffID": "sha256:5923b5d588093de3dab47102da71a7a74681844f417284aeaf0a1ad4b292d3fc"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2024-24786",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Go",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Ago"
+          },
+          "Fingerprint": "sha256:1f4191838ea6a76f3c8538c186f60c294c057990b3be019ae02671478c9d93d9",
+          "Title": "google.golang.org/protobuf: golang-protobuf: Denial of Service via infinite loop when unmarshaling invalid JSON",
+          "Description": "The protojson.Unmarshal function can enter an infinite loop when unmarshaling certain forms of invalid JSON. This condition can occur when unmarshaling into a message which contains a google.protobuf.Any value, or when the UnmarshalOptions.DiscardUnknown option is set.",
+          "Severity": "MEDIUM",
+          "VendorSeverity": {
+            "alma": 2,
+            "amazon": 2,
+            "azure": 3,
+            "bottlerocket": 2,
+            "cbl-mariner": 3,
+            "ghsa": 2,
+            "oracle-oval": 2,
+            "redhat": 3,
+            "rocky": 2,
+            "ubuntu": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V40Vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:U",
+              "V3Score": 7.5,
+              "V40Score": 6.6
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 5.9
+            }
+          },
+          "References": [
+            "http://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-24786",
+            "http://www.openwall.com/lists/oss-security/2024/03/08/4",
+            "https://access.redhat.com/errata/RHSA-2024:2550",
+            "https://access.redhat.com/errata/RHSA-2024:4246",
+            "https://access.redhat.com/security/cve/CVE-2024-24786",
+            "https://bugzilla.redhat.com/2268046",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-24786",
+            "https://errata.almalinux.org/8/ALSA-2024-4246.html",
+            "https://errata.rockylinux.org/RLSA-2024:2550",
+            "https://github.com/bottlerocket-os/bottlerocket/security/advisories/GHSA-42j5-ff24-v534",
+            "https://github.com/protocolbuffers/protobuf-go",
+            "https://github.com/protocolbuffers/protobuf-go/commit/f01a588e5810b90996452eec4a28f22a0afae023",
+            "https://github.com/protocolbuffers/protobuf-go/releases/tag/v1.33.0",
+            "https://go-review.googlesource.com/c/protobuf/+/569356",
+            "https://go.dev/cl/569356",
+            "https://groups.google.com/g/golang-announce/c/ArQ6CDgtEjY/",
+            "https://linux.oracle.com/cve/CVE-2024-24786.html",
+            "https://linux.oracle.com/errata/ELSA-2024-4246.html",
+            "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/JDMBHAVSDU2FBDZ45U3A2VLSM35OJ2HU",
+            "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/JDMBHAVSDU2FBDZ45U3A2VLSM35OJ2HU/",
+            "https://nvd.nist.gov/vuln/detail/CVE-2024-24786",
+            "https://pkg.go.dev/vuln/GO-2024-2611",
+            "https://security.netapp.com/advisory/ntap-20240517-0002",
+            "https://security.netapp.com/advisory/ntap-20240517-0002/",
+            "https://ubuntu.com/security/notices/USN-6746-1",
+            "https://ubuntu.com/security/notices/USN-6746-2",
+            "https://www.cve.org/CVERecord?id=CVE-2024-24786"
+          ],
+          "PublishedDate": "2024-03-05T23:15:07.82Z",
+          "LastModifiedDate": "2026-09-23T14:17:06.307Z"
+        }
+      ]
+    }
+  ]
+}

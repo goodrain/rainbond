@@ -1,0 +1,78 @@
+[
+  {
+    "architecture": "amd64",
+    "image": {
+      "architecture": "amd64",
+      "attempt": "1",
+      "formal_gate_pass": false,
+      "image": "docker.io/rainbond/rainbond-operator:dev-cnb-normal-preflight-47914368628.1-amd64@sha256:fda2d3df8d4420bd6dbd41acc91a35b425fabd9bc6d871424ead6a7764f13815",
+      "native_digest": "sha256:fda2d3df8d4420bd6dbd41acc91a35b425fabd9bc6d871424ead6a7764f13815",
+      "normal_release_authority": false,
+      "role": "rainbond-operator",
+      "run": "47914368628",
+      "source_commit": "e2c7ebe9927c9133a56faf5fcd0c6570f3107a23",
+      "source_repository": "goodrain/rainbond-operator",
+      "test_only": true,
+      "workflow_source": "c8b54c6dc07f0913ebccb6ecf6ea01cfa1e403ed"
+    },
+    "HIGH_CRITICAL": [
+      {
+        "VulnerabilityID": "CVE-2026-41567",
+        "PkgName": "github.com/docker/docker",
+        "InstalledVersion": "v23.0.15+incompatible",
+        "FixedVersion": null,
+        "Severity": "HIGH",
+        "Title": "docker: Moby/Docker Engine: Arbitrary Code Execution via malicious container image and compressed archive upload"
+      },
+      {
+        "VulnerabilityID": "CVE-2026-42306",
+        "PkgName": "github.com/docker/docker",
+        "InstalledVersion": "v23.0.15+incompatible",
+        "FixedVersion": null,
+        "Severity": "HIGH",
+        "Title": "github.com/docker/docker: github.com/moby/moby: Moby container framework: Host file overwrite via race condition in docker cp mount setup"
+      }
+    ],
+    "raw_sha256": "0c17f0da6a1d074180f5044d93bae583a7361fe93b5361922556ec7082786537",
+    "ZIP_sha256": "bee24f3e3e4f7cec6a2bd7c1833726385aa3e50349552ae101add450cb7f2fa4",
+    "evidence_dir": "/Users/zhangqihang/Documents/Codex/2026-12-05/cnb-online-test-delivery/outputs/final-normal-main/operator-actual-47914368628/amd64"
+  },
+  {
+    "architecture": "arm64",
+    "image": {
+      "architecture": "arm64",
+      "attempt": "1",
+      "formal_gate_pass": false,
+      "image": "docker.io/rainbond/rainbond-operator:dev-cnb-normal-preflight-47914368628.1-arm64@sha256:d4d27aae38bf327c16096457b86bffbbbe2176306d9f33138595d0353928646a",
+      "native_digest": "sha256:d4d27aae38bf327c16096457b86bffbbbe2176306d9f33138595d0353928646a",
+      "normal_release_authority": false,
+      "role": "rainbond-operator",
+      "run": "47914368628",
+      "source_commit": "e2c7ebe9927c9133a56faf5fcd0c6570f3107a23",
+      "source_repository": "goodrain/rainbond-operator",
+      "test_only": true,
+      "workflow_source": "c8b54c6dc07f0913ebccb6ecf6ea01cfa1e403ed"
+    },
+    "HIGH_CRITICAL": [
+      {
+        "VulnerabilityID": "CVE-2026-41567",
+        "PkgName": "github.com/docker/docker",
+        "InstalledVersion": "v23.0.15+incompatible",
+        "FixedVersion": null,
+        "Severity": "HIGH",
+        "Title": "docker: Moby/Docker Engine: Arbitrary Code Execution via malicious container image and compressed archive upload"
+      },
+      {
+        "VulnerabilityID": "CVE-2026-42306",
+        "PkgName": "github.com/docker/docker",
+        "InstalledVersion": "v23.0.15+incompatible",
+        "FixedVersion": null,
+        "Severity": "HIGH",
+        "Title": "github.com/docker/docker: github.com/moby/moby: Moby container framework: Host file overwrite via race condition in docker cp mount setup"
+      }
+    ],
+    "raw_sha256": "97a668c5214bb9c41bbde388d0cda29eb3540d3f6ca1b856a71363f627e7f02b",
+    "ZIP_sha256": "9a7e7f2cf8d7ced358e4ce19c1cc112adb05cd2320d0d6e33667391667f5ef75",
+    "evidence_dir": "/Users/zhangqihang/Documents/Codex/2026-12-05/cnb-online-test-delivery/outputs/final-normal-main/operator-actual-47914368628/arm64"
+  }
+]
