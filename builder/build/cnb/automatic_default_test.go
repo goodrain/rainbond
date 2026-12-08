@@ -137,14 +137,6 @@ func TestGeneratedRuntimeCapabilitiesDriveActualAutomaticSelection(t *testing.T)
 	t.Setenv("CNB_BUILDER_IMAGE", "")
 	t.Setenv("CNB_RUN_IMAGE", "")
 	capabilities := RuntimeCapabilities()
-	if constants.CNBReleaseManifestSHA256 == "" || constants.CNBReleaseLockSHA256 == "" {
-		for key, value := range capabilities.Languages {
-			if value.State != "unknown" || value.Identity != "" {
-				t.Fatalf("legacy %s was attested: %+v", key, value)
-			}
-		}
-		return
-	}
 	for _, lang := range []code.Lang{code.JavaMaven, code.Nodejs, code.Python, code.Golang, code.NetCore, code.PHP} {
 		rule := versionPolicyRules[lang]
 		capability := capabilities.Languages[rule.policyKey]
@@ -340,5 +332,30 @@ func TestAutomaticNodeDefaultStillRejectsForbiddenOrMissingDefault(t *testing.T)
 			"nodejs": {AllowedVersions: []string{"24.23.0"}, DefaultVersion: "24.23.0"}}}}
 	if _, err := resolveVersionWithInventory(request, versionPolicyRules[code.Nodejs], []code.CNBVersion{{Version: "24.13.0"}, {Version: "24.23.0"}}); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Fatalf("explicit current selection remains forbidden: %v", err)
+	}
+}
+
+// A legacy release trusts only its compiled default images; an operator override
+// of either image leaves the catalog unknown so automatic defaults stay blocked.
+func TestLegacyReleaseVerifiesOnlyCompiledDefaultImages(t *testing.T) {
+	if constants.CNBReleaseVersion != cnbruntime.LegacyRelease {
+		t.Skip("generated release pins images by digest")
+	}
+	t.Setenv("CNB_BUILDER_IMAGE", "")
+	t.Setenv("CNB_RUN_IMAGE", "")
+	for key, value := range RuntimeCapabilities().Languages {
+		if value.State != "verified" || value.Identity == "" {
+			t.Fatalf("legacy %s with compiled defaults must be verified: %+v", key, value)
+		}
+	}
+	for _, env := range []string{"CNB_BUILDER_IMAGE", "CNB_RUN_IMAGE"} {
+		t.Run(env, func(t *testing.T) {
+			t.Setenv(env, "custom.example/changed:mutable")
+			for key, value := range RuntimeCapabilities().Languages {
+				if value.State != "unknown" || value.Identity != "" {
+					t.Fatalf("legacy %s with %s override must stay unknown: %+v", key, env, value)
+				}
+			}
+		})
 	}
 }
