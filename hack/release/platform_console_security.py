@@ -194,7 +194,7 @@ def original_native(proof, subject, read, native_jobs):
         e.require(ref['kind'] == 'github_artifact' and ref['repository'] == proof['producer']['repository']
                   and ref['run_id'] == proof['producer']['run_id'] and ref['attempt'] == proof['producer']['attempt'],
                   'Console evidence must use the same original producer attempt')
-        raw = read(ref)
+        raw = read(ref, file_limit=max_bytes)
         e.require(e.sha(raw) == ref['sha256'] and len(raw) == ref['size'], 'original native Console capture differs')
         value = json.loads(raw)
         e.require(value.get('producer') == proof['producer'] and value.get('job_id') == native_jobs[key]
