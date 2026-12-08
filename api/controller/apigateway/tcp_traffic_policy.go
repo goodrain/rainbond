@@ -46,7 +46,7 @@ func (g Struct) ConfigureTCPRouteTrafficPolicy(w http.ResponseWriter, r *http.Re
 		return
 	}
 	component, err := db.GetManager().TenantServiceDao().GetServiceByID(svc.Labels["service_id"])
-	if err != nil || component == nil || component.TenantID != tenant.UUID || (r.URL.Query().Get("appID") != "" && r.URL.Query().Get("appID") != svc.Labels["app_id"]) {
+	if err != nil || component == nil || component.TenantID != tenant.UUID || (r.URL.Query().Get("appID") != "" && (r.URL.Query().Get("appID") != svc.Labels["app_id"] || r.URL.Query().Get("appID") != component.AppID)) {
 		httputil.ReturnError(r, w, 404, "TCP mapping not found")
 		return
 	}
@@ -123,10 +123,21 @@ func enrichTCPTrafficPolicies(ctx context.Context, namespace string, items []api
 		logrus.Warnf("read TCP traffic policies: %v", err)
 		return
 	}
+	components := map[string]*dbmodel.TenantServices{}
 	needsNodes := false
 	for i := range items {
 		item := &items[i]
 		item.PolicyInfoAvailable = true
+		component, known := components[item.ServiceID]
+		if !known && db.GetManager().TenantServiceDao() != nil {
+			component, _ = db.GetManager().TenantServiceDao().GetServiceByID(item.ServiceID)
+			components[item.ServiceID] = component
+		}
+		if component != nil {
+			item.TrafficPolicySupported = component.Kind != string(dbmodel.ServiceKindThirdParty)
+			item.TrafficPolicyLocked = component.IsVM()
+		}
+
 		for _, rule := range rules {
 			if rule.ServiceID == item.ServiceID && rule.ContainerPort == int(item.ContainerPort) && rule.Port == int(item.NodePort) {
 				item.ConfiguredExternalTrafficPolicy = rule.ExternalTrafficPolicy

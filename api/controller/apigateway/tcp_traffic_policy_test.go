@@ -19,7 +19,9 @@ import (
 
 type trafficPolicyTestDAO struct {
 	*tcpRouteRuleDao
-	saveErr error
+	saveErr   error
+	listErr   error
+	afterSave func()
 }
 
 func (d *trafficPolicyTestDAO) UpdateModel(m dbmodel.Interface) error {
@@ -32,15 +34,33 @@ func (d *trafficPolicyTestDAO) UpdateModel(m dbmodel.Interface) error {
 			d.rules[i] = rule
 		}
 	}
+	if d.afterSave != nil {
+		d.afterSave()
+	}
 	return nil
+}
+
+func (d *trafficPolicyTestDAO) AddModel(m dbmodel.Interface) error {
+	if d.saveErr != nil {
+		return d.saveErr
+	}
+	d.rules = append(d.rules, m.(*dbmodel.TCPRule))
+	return nil
+}
+func (d *trafficPolicyTestDAO) ListByIPAndPort(ip string, port int) ([]*dbmodel.TCPRule, error) {
+	if d.listErr != nil {
+		return nil, d.listErr
+	}
+	return d.tcpRouteRuleDao.ListByIPAndPort(ip, port)
 }
 
 // capability_id: rainbond.gateway.configure-tcp-traffic-policy
 func TestConfigureTCPRouteTrafficPolicy(t *testing.T) {
 	for _, tc := range []struct {
-		name, body, owner, kind string
-		dbFails                 bool
-		want                    int
+		name, body, owner, kind                           string
+		noRule, duplicate, unmanaged, readFails, replaced bool
+		dbFails                                           bool
+		want                                              int
 	}{
 		{name: "enable", body: `{"externalTrafficPolicy":"Local"}`, want: 200},
 		{name: "disable", body: `{"externalTrafficPolicy":"Cluster"}`, want: 200},
@@ -49,10 +69,18 @@ func TestConfigureTCPRouteTrafficPolicy(t *testing.T) {
 		{name: "null", body: `{"externalTrafficPolicy":null}`, want: 400},
 		{name: "foreign tenant", body: `{"externalTrafficPolicy":"Local"}`, owner: "other", want: 404},
 		{name: "third party", body: `{"externalTrafficPolicy":"Local"}`, kind: "third_party", want: 400},
+		{name: "adopt legacy service", body: `{"externalTrafficPolicy":"Local"}`, noRule: true, want: 200},
+		{name: "conflicting records", body: `{"externalTrafficPolicy":"Local"}`, duplicate: true, want: 409},
+		{name: "unmanaged service", body: `{"externalTrafficPolicy":"Local"}`, unmanaged: true, want: 404},
+		{name: "database read unavailable", body: `{"externalTrafficPolicy":"Local"}`, readFails: true, want: 500},
+		{name: "save succeeds but service replaced", body: `{"externalTrafficPolicy":"Local"}`, replaced: true, want: 503},
 		{name: "database unavailable", body: `{"externalTrafficPolicy":"Local"}`, dbFails: true, want: 500},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "example-30005", Namespace: "default", Labels: map[string]string{"creator": "Rainbond", "tcp": "true", "outer": "true", "service_id": "component", "port": "9870"}}, Spec: corev1.ServiceSpec{Type: corev1.ServiceTypeNodePort, ExternalTrafficPolicy: corev1.ServiceExternalTrafficPolicyCluster, Ports: []corev1.ServicePort{{Port: 9870, NodePort: 30005, Protocol: corev1.ProtocolTCP}}}}
+			if tc.unmanaged {
+				delete(svc.Labels, "outer")
+			}
 			services := map[string]*corev1.Service{svc.Name: svc}
 			client, closeServer := newTCPRouteTestClientset(t, services)
 			defer closeServer()
@@ -62,6 +90,18 @@ func TestConfigureTCPRouteTrafficPolicy(t *testing.T) {
 				owner = tc.owner
 			}
 			dao := &trafficPolicyTestDAO{tcpRouteRuleDao: &tcpRouteRuleDao{rules: []*dbmodel.TCPRule{{Model: dbmodel.Model{ID: 1}, UUID: "rule", ServiceID: "component", ContainerPort: 9870, Port: 30005, IP: "0.0.0.0"}}}}
+			if tc.noRule {
+				dao.rules = nil
+			}
+			if tc.duplicate {
+				dao.rules = append(dao.rules, dao.rules[0])
+			}
+			if tc.readFails {
+				dao.listErr = errors.New("read failed")
+			}
+			if tc.replaced {
+				dao.afterSave = func() { replacement := svc.DeepCopy(); replacement.UID = "replaced"; services[svc.Name] = replacement }
+			}
 			if tc.dbFails {
 				dao.saveErr = errors.New("database unavailable")
 			}
@@ -78,6 +118,12 @@ func TestConfigureTCPRouteTrafficPolicy(t *testing.T) {
 			}
 			if tc.want != 200 && services[svc.Name].Spec.ExternalTrafficPolicy != corev1.ServiceExternalTrafficPolicyCluster {
 				t.Fatal("rejected request changed Service")
+			}
+			if tc.want == 503 && dao.rules[0].ExternalTrafficPolicy != "Local" {
+				t.Fatal("failed apply lost persisted policy")
+			}
+			if tc.want == 200 && !strings.Contains(w.Body.String(), `"trafficPolicySupported":true`) {
+				t.Fatalf("missing supported-policy metadata: %s", w.Body.String())
 			}
 			if tc.want == 200 && string(services[svc.Name].Spec.ExternalTrafficPolicy) != dao.rules[0].ExternalTrafficPolicy {
 				t.Fatal("saved and applied policy differ")

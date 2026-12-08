@@ -93,6 +93,8 @@ type TCPReadyNode struct {
 
 // TCPRouteServicePort includes the Kubernetes ServicePort plus Rainbond service metadata.
 type TCPRouteServicePort struct {
+	TrafficPolicySupported          bool                                    `json:"trafficPolicySupported"`
+	TrafficPolicyLocked             bool                                    `json:"trafficPolicyLocked"`
 	ExternalTrafficPolicy           corev1.ServiceExternalTrafficPolicyType `json:"externalTrafficPolicy"`
 	ConfiguredExternalTrafficPolicy string                                  `json:"configuredExternalTrafficPolicy"`
 	PolicyApplied                   *bool                                   `json:"policyApplied"`

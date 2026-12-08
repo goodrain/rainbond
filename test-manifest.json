@@ -7251,6 +7251,28 @@
       "status": "active"
     },
     {
+      "id": "rainbond.gateway.latest-tcp-traffic-policy",
+      "title": "Refresh queued Service traffic policy from the latest owned mapping",
+      "title_zh": "Refresh queued Service traffic policy from the latest owned mapping",
+      "interface_type": "package_function",
+      "interface": "trafficpolicy.Refresh",
+      "code_paths": [
+        "util/trafficpolicy/policy.go"
+      ],
+      "tests": [
+        {
+          "path": "util/trafficpolicy/policy_test.go",
+          "selector": "TestResolveTrafficPolicyDefaults"
+        },
+        {
+          "path": "util/trafficpolicy/policy_test.go",
+          "selector": "TestRefreshTrafficPolicyReadsLatestOwnedMapping"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.gateway.persist-tcp-traffic-policy",
       "title": "Persist external traffic policy across legacy rule replacement",
       "title_zh": "Persist external traffic policy across legacy rule replacement",

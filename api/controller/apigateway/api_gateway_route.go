@@ -742,6 +742,10 @@ func (g Struct) CreateTCPRoute(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if requestedPolicy != "" && rbdService != nil && r.URL.Query().Get("appID") != "" && rbdService.AppID != r.URL.Query().Get("appID") {
+		httputil.ReturnError(r, w, 404, "component is not in the requested application")
+		return
+	}
 	// If we got the service and it's a kubeblocks component, use special selector
 	if rbdService != nil && rbdService.ExtendMethod == "kubeblocks_component" {
 		spec.Selector = kbutil.GenerateKubeBlocksSelector(rbdService.K8sComponentName)

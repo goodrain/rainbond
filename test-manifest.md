@@ -370,6 +370,7 @@
 | rainbond.gateway.http-route-delete-component-event | 删除网关 HTTPRoute 时记录组件事件 | active | regression | github.com/goodrain/rainbond/api/handler.(*GatewayAction).DeleteGatewayHTTPRoute | api/handler/gateway_action_test.go::TestCreateGatewayHTTPRouteDeleteEvents |
 | rainbond.gateway.http-route-source-ip-validation | Normalize and validate HTTP route source IP restrictions | active | regression | api/controller/apigateway.Struct.CreateHTTPAPIRoute | api/controller/apigateway/api_gateway_route_remote_addrs_test.go::TestCreateHTTPAPIRouteNormalizesRemoteAddrs |
 | rainbond.gateway.http-route-stable-rule-name | Keep APISIX HTTP route rule identity stable | active | regression | api/controller/apigateway.Struct.CreateHTTPAPIRoute | api/controller/apigateway/api_gateway_route_test.go::TestStableHTTPRouteRuleName<br>api/controller/apigateway/api_gateway_route_test.go::TestHTTPRouteCreateFailure |
+| rainbond.gateway.latest-tcp-traffic-policy | Refresh queued Service traffic policy from the latest owned mapping | active | regression | trafficpolicy.Refresh | util/trafficpolicy/policy_test.go::TestResolveTrafficPolicyDefaults<br>util/trafficpolicy/policy_test.go::TestRefreshTrafficPolicyReadsLatestOwnedMapping |
 | rainbond.gateway.persist-tcp-traffic-policy | Persist external traffic policy across legacy rule replacement | active | regression | TCPRuleDaoTmpl.ReplaceByIPAndPort | db/mysql/dao/tcp_traffic_policy_test.go::TestTCPRuleTrafficPolicySurvivesLegacyReplacement |
 | rainbond.gateway.prevent-tcp-route-delete-recreation-race | Protect recreated TCP route Services with UID delete preconditions | active | regression | api/controller/apigateway.Struct.DeleteTCPRoute | api/controller/apigateway/api_gateway_route_test.go::TestDeleteTCPRouteDoesNotDeleteRecreatedServiceWithStaleUID |
 | rainbond.gateway.protect-tcp-route-service-ownership | Reject TCP route updates for missing or different Service owners | active | regression | api/controller/apigateway.Struct.CreateTCPRoute | api/controller/apigateway/api_gateway_route_test.go::TestCreateTCPRouteRejectsExistingServiceWithoutMatchingOwner |
@@ -4751,6 +4752,16 @@
 - 业务入口: `api/controller/apigateway.Struct.CreateHTTPAPIRoute`
 - 代码路径: `api/controller/apigateway/api_gateway_route.go`
 - 测试路径: `api/controller/apigateway/api_gateway_route_test.go::TestStableHTTPRouteRuleName`, `api/controller/apigateway/api_gateway_route_test.go::TestHTTPRouteCreateFailure`
+
+### Refresh queued Service traffic policy from the latest owned mapping
+
+- Capability ID: `rainbond.gateway.latest-tcp-traffic-policy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `trafficpolicy.Refresh`
+- 代码路径: `util/trafficpolicy/policy.go`
+- 测试路径: `util/trafficpolicy/policy_test.go::TestResolveTrafficPolicyDefaults`, `util/trafficpolicy/policy_test.go::TestRefreshTrafficPolicyReadsLatestOwnedMapping`
 
 ### Persist external traffic policy across legacy rule replacement
 
