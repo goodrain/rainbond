@@ -1,10 +1,12 @@
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -13,6 +15,27 @@ import private_source_command as commands
 
 
 class PrivateCommandTests(unittest.TestCase):
+    def test_only_fixed_upgrade_phase_metadata_crosses_the_protected_output_boundary(self):
+        marker='private-diagnostic-fixture';out=io.StringIO();seen=threading.Event()
+        with tempfile.TemporaryDirectory()as d:
+            progress=Path(d)/'progress.json';progress.write_text(json.dumps({'phase':'before','operation':'actual-runtime-ready','component':'java-existing','raw':marker}))
+            original=commands.upgrade_progress
+            def read(path):
+                value=original(path);seen.set();return value
+            def run(argv,**kwargs):
+                kwargs['stdout'].write(marker.encode());self.assertTrue(seen.wait(2));return SimpleNamespace(returncode=1)
+            with patch.object(commands,'upgrade_progress',side_effect=read),patch.object(commands.subprocess,'run',side_effect=run),contextlib.redirect_stdout(out):
+                with self.assertRaises(RuntimeError):commands.protected_call(['pnpm','exec','playwright'],Path(d),{'RUNNER_TEMP':d},10,progress_path=progress)
+        text=out.getvalue();self.assertIn('actual-runtime-ready',text);self.assertIn('elapsed_seconds',text);self.assertNotIn(marker,text)
+
+    def test_unknown_oversized_and_symlink_progress_never_reaches_the_public_stream(self):
+        with tempfile.TemporaryDirectory()as d:
+            progress=Path(d)/'progress.json'
+            for value in [{'phase':'before','operation':'private-output'}, {'phase':'before','operation':'runCheck','component':'private-output'}, {'phase':[],'operation':[]}]:
+                progress.write_text(json.dumps(value));self.assertIsNone(commands.upgrade_progress(progress))
+            progress.write_bytes(b'x'*1025);self.assertIsNone(commands.upgrade_progress(progress))
+            link=Path(d)/'link.json';link.symlink_to(progress);self.assertIsNone(commands.upgrade_progress(link))
+
     # capability_id: rainbond.release.private-source-log-boundary
     def test_failed_private_compiler_output_never_reaches_public_streams_or_exception(self):
         marker=b'private-diagnostic-fixture';out=io.StringIO();err=io.StringIO()

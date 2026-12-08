@@ -96,6 +96,11 @@ jobs:
         run: |
           python3 -B -m unittest discover -s harness -p 'test_*.py' -v
           node --test harness/*.test.mjs
+          PYTHONPATH=../release python3 -B -m unittest \
+            private_source_command_test.PrivateCommandTests.test_only_fixed_upgrade_phase_metadata_crosses_the_protected_output_boundary \
+            private_source_command_test.PrivateCommandTests.test_unknown_oversized_and_symlink_progress_never_reaches_the_public_stream \
+            private_source_command_test.PrivateCommandTests.test_failed_private_compiler_output_never_reaches_public_streams_or_exception \
+            private_source_command_test.PrivateCommandTests.test_timeout_diagnostics_and_credentials_are_not_forwarded
       - name: Reuse the disposable hosted SDK cleanup for the full upgrade
         if: env.ACCEPTANCE_STAGE == 'full-upgrade'
         working-directory: .

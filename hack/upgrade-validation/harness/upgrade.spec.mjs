@@ -11,6 +11,7 @@ import { LifecycleApi } from './api/lifecycle.api.ts';
 import { expectedVersion, validateImages, buildEnvs, runtimeAliases, changedParameters, changedCatalogPolicy, businessReasonMatches, buildPanelSummary } from './policy.mjs';
 import {errorSummary} from './error_summary.mjs';
 import {observeCheckGet,probeFixture} from './source_check_evidence.mjs';
+import {runtimeFailureSummary} from './runtime_failure.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'evidence');
@@ -25,7 +26,7 @@ async function boundary(context, action) {
   save('progress.json',context);
   try{return await action();}catch(error){save('failure-summary.json',errorSummary(error,context));throw error;}
 }
-function shell(argv) { return execFileSync(argv[0],argv.slice(1),{encoding:'utf8',timeout:20*60*1000,stdio:['ignore','pipe','pipe']}).trim(); }
+function shell(argv,timeout=20*60*1000) { return execFileSync(argv[0],argv.slice(1),{encoding:'utf8',timeout,stdio:['ignore','pipe','pipe']}).trim(); }
 function kc(...args) { return shell(['docker','exec',process.env.UPGRADE_CONTAINER,'/bin/k3s','kubectl',...args]); }
 function normalized(language, version) {
   const value=String(version).match(/\d+(?:\.\d+)*/)?.[0];
@@ -60,6 +61,7 @@ function gitFixture(name, language, version, hard=false) {
 test.afterEach(async({},info)=>{save('run-status.json',{status:info.status,expected_status:info.expectedStatus,actual_test_body_executed:true,upgrade_request_acknowledged:fs.existsSync(path.join(out,'upgrade-response.json')),candidate_pods_verified:fs.existsSync(path.join(out,'candidate-pods.json'))});});
 
 test('real 6.12 installation preserves build settings through the exact 6.13 candidate upgrade',async({page,request})=>{
+  save('progress.json',{phase:'before',operation:'bootstrap'});
   page.setDefaultTimeout(60000);page.setDefaultNavigationTimeout(60000);
   expect(process.env.RUNNER_ENVIRONMENT).toBe('github-hosted');expect(process.env.GITHUB_REPOSITORY).toBe('goodrain/rainbond');
   const candidate=validateImages(JSON.parse(process.env.CANDIDATE_IMAGES));
@@ -88,6 +90,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     const known=new Set((old.list??[]).map(row=>row.event_id??row.build_version));const deadline=Date.now()+25*60*1000;
     while(Date.now()<deadline){
       const data=await versions(c);const row=(data.list??[]).find(item=>!known.has(item.event_id??item.build_version));
+      if(row&&['success','failure'].includes(row.status))save(c.name+'-'+c.phase+'-build-result.json',{event_id:row.event_id,build_version:row.build_version,actual_build_status:row.status,current_version_matched:data.bean?.current_version===row.build_version,git_commit:c.commit});
       if(row?.status==='failure'){if(success)throw Error('actual build failed: '+c.name);return row;}
       if(row?.status==='success'){
         if(!success)throw Error('expected business block unexpectedly built: '+c.name);
@@ -171,16 +174,33 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     const previous=await versions(c);
     // Let this real build finish before any other asynchronous component action.
     await boundary({phase:c.phase,operation:'actual-build-request',component:c.name,endpoint_pattern:'POST /console/teams/{team}/apps/{component}/build'},()=>components.build(c.alias,{lowResources:false}));
+    save('progress.json',{phase:c.phase,operation:'actual-build-result',component:c.name});
     const actual=await newFinishedBuild(c,previous,true);
-    await components.waitComponentStatus(groupId,c.name,['running','运行中'],25*60*1000);
+    save(c.name+'-'+c.phase+'-build-result.json',{event_id:actual.event_id,build_version:actual.build_version,actual_build_status:actual.status,current_version_matched:true,git_commit:c.commit});
+    save('progress.json',{phase:c.phase,operation:'actual-runtime-ready',component:c.name});
+    try{await boundary({phase:c.phase,operation:'actual-runtime-ready',component:c.name},()=>components.waitComponentStatus(groupId,c.name,['running','运行中'],25*60*1000));}
+    catch(error){
+      try{
+        const command=(...args)=>shell(['docker','exec',process.env.UPGRADE_CONTAINER,'/bin/k3s','kubectl','--request-timeout=10s','-n','upgrade-ci',...args],20000);
+        const pods=JSON.parse(command('get','pods','-l','name='+c.alias,'-o','json')).items.filter(p=>p.metadata.namespace==='upgrade-ci'&&p.metadata.labels?.name===c.alias);
+        const logs=[];
+        for(const pod of pods.slice(0,2))for(const previous of [true,false]){
+          let text;try{text=command('logs',pod.metadata.name,'-c',c.name,'--tail=40','--limit-bytes=16384',...(previous?['--previous']:[]));}catch{}
+          logs.push({stream:previous?'previous':'current',text});
+        }
+        save(c.name+'-'+c.phase+'-runtime-failure.json',runtimeFailureSummary(pods,logs));
+      }catch{save(c.name+'-'+c.phase+'-runtime-failure.json',{diagnostic_only:true,evidence_unavailable:true});}
+      throw error;
+    }
     const detail=await sources.getComponentDetail(c.alias);
     if(c.phase==='before')c.service_id=detail.service_id;else expect(detail.service_id).toBe(c.service_id);
     const pods=JSON.parse(kc('-n','upgrade-ci','get','pods','-l','name='+c.alias,'-o','json')).items.filter(p=>!p.metadata.deletionTimestamp);
     expect(pods.length).toBeGreaterThan(0);const pod=pods.find(p=>p.status.containerStatuses?.every(x=>x.ready));expect(pod,'actual Ready application pod').toBeTruthy();
+    save('progress.json',{phase:c.phase,operation:'actual-runtime-http',component:c.name});
     const body=shell(['docker','exec',process.env.UPGRADE_CONTAINER,'curl','--fail','--max-time','20','http://'+pod.status.podIP+':8080/']);expect(body).toContain('cnb-upgrade-accept');
     const runningVersion=body.replace('cnb-upgrade-accept','').trim().split(/\s+/)[0];expect(normalized(c.language,runningVersion)).toBe(c.effective??c.saved);
     save(c.name+'-'+c.phase+'-build.json',{service_id:detail.service_id,service_alias:c.alias,git_commit:c.commit,event_id:actual.event_id,build_version:actual.build_version,actual_build_status:actual.status,actual_response:body,pod_uid:pod.metadata.uid,images:pod.status.containerStatuses.map(x=>({image:x.image,imageID:x.imageID,ready:x.ready}))});
-    await lifecycle.stop([detail.service_id]);
+    save('progress.json',{phase:c.phase,operation:'actual-stop',component:c.name});await lifecycle.stop([detail.service_id]);
     await components.waitComponentStatus(groupId,c.name,['closed','stopped','已关闭','已停止'],180000);
   }
   async function create(def,name,version,marker='user',hard=false){
@@ -236,6 +256,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   const javaRows=(await api.get(catalogPath,{params:{language:javaDefinition[1],build_strategy:'cnb'}})).list;
   const unused=javaRows.find(row=>![...cases.filter(c=>c.language==='java').map(c=>c.saved)].includes(normalized('java',row.version))&&!row.first_choice&&row.is_allowed!==false);
   expect(unused,'a non-fixture baseline version is needed to verify administrator denial persistence').toBeTruthy();
+  save('progress.json',{phase:'before',operation:'administrator-policy'});
   await api.put(catalogPath,{json:{language:javaDefinition[1],version:unused.version,show:unused.show,first_choice:false,build_strategy:'cnb',is_allowed:false}});
   for(const def of definitions)baselineCatalogs.set(def[0],(await api.get(catalogPath,{params:{language:def[1],build_strategy:'cnb'}})).list);
   save('baseline-admin-policy.json',Object.fromEntries(baselineCatalogs));
@@ -244,12 +265,14 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   save('progress.json',{phase:'upgrade',operation:'official-console-update-five-roles'});
   const upgrade=await api.post('/console/update',{json:candidate});save('upgrade-response.json',upgrade);
   for(const part of Object.values(upgrade.bean??{})){const errors=Array.isArray(part)?part:part?.bean;if(Array.isArray(errors))expect(errors,'official upgrade API per-region error list').toEqual([]);}
+  save('progress.json',{phase:'upgrade',operation:'candidate-console-version'});
   const deadline=Date.now()+25*60*1000;let upgraded=false;
   while(Date.now()<deadline){try{const r=await request.get(baseURL+'/console/config/info');const value=(await r.json()).data.bean.version.value;if(value.startsWith('v6.13.0')){upgraded=true;break;}}catch{}await new Promise(r=>setTimeout(r,10000));}
   expect(upgraded,'candidate Console must actually serve 6.13').toBeTruthy();await api.login(username,secret);
-  shell(['python3',path.join(root,'harness/runner.py'),'verify-images']);
+  save('progress.json',{phase:'upgrade',operation:'candidate-image-verification'});shell(['python3',path.join(root,'harness/runner.py'),'verify-images']);
   expect(JSON.parse(kc('get','ns','rbd-system','-o','json')).metadata.uid).toBe(install.rbd_system_uid);
   for(const def of definitions){
+    save('progress.json',{phase:'upgrade',operation:'candidate-catalog'});
     const current=(await api.get(catalogPath,{params:{language:def[1],build_strategy:'cnb'}})).list;
     const old=baselineCatalogs.get(def[0]);expect(changedCatalogPolicy(old,current),'existing administrator Show/IsAllowed changed').toEqual([]);
     const oldKeys=new Set(old.map(row=>String(row.version)));
@@ -284,6 +307,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   const freshDefinition=definitions.find(def=>def[0]==='nodejs');
   const [freshLanguage,freshLang,freshRuntime,freshKey]=freshDefinition;
   const freshName='node-after-upgrade', freshGit=gitFixture(freshName,freshLanguage,'',false);
+  save('progress.json',{phase:'after-new',operation:'fresh-default-create',component:freshName});
   const freshAlias=await sources.createSourceComponent({groupId,appName,componentName:freshName,gitUrl:freshGit.url,codeVersion:freshGit.ref,arch:architecture});
   await components.runCheck(freshAlias,10*60*1000);
   const fresh={language:freshLanguage,lang:freshLang,runtime:freshRuntime,key:freshKey,name:freshName,alias:freshAlias,commit:freshGit.commit,marker:'new-default',hard:false,phase:'after-new'};
@@ -304,6 +328,7 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   await build(fresh);results.push({...fresh,expected:{kind:'fresh-default',version:fresh.saved}});
   // Disable the exact saved Node version through the existing administrator API.
   const node=cases.find(c=>c.name==='nodejs-existing'), current=await envs(node), policy=runtime(node,current), selected=String(current[node.key]);
+  save('progress.json',{phase:'after',operation:'administrator-policy',component:node.name});
   const rows=(await api.get(catalogPath,{params:{language:node.lang,build_strategy:'cnb'}})).list;
   const row=rows.find(r=>normalized('nodejs',r.version)===selected);expect(row).toBeTruthy();
   try{
