@@ -1,0 +1,47 @@
+name: Console same-image original WAL check TEST ONLY
+'on':
+  push:
+    branches:
+    - codex/console-runtime-a-20261208
+    paths:
+    - .github/workflows/cnb-console-runtime-check.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  same-native-WAL:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - arch: amd64
+          runner: ubuntu-24.04
+          artifact_id: 16129442772
+        - arch: arm64
+          runner: ubuntu-24.04-arm
+          artifact_id: 16129476508
+    env:
+      ARCHITECTURE: ${{ matrix.arch }}
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Restore exact original compiler capture JSON without re-building
+      uses: actions/download-artifact@v4
+      with:
+        run-id: 47972922421
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/original
+        name: native-preflight-rainbond-${{ matrix.arch }}-47972922421-1
+    - name: Reproduce original benign WAL probe on the same immutable candidate
+      run: python3 -B .github/diagnostics/console_runtime_check.py
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: Console-WAL-same-original-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/console-runtime-recheck/evidence/*.json
+        retention-days: 7
+        if-no-files-found: warn
