@@ -22,7 +22,8 @@ func TestActualChaosCatalogOverridesAPIAvailabilityWithoutChangingAdminPermissio
 			t.Fatalf("actual capability must not enable an administrator-disabled version: %+v", rows[0])
 		}
 	}
-	rows := languageVersionResponses([]*dbmodel.EnterpriseLanguageVersion{{Lang: "node", Version: "24.13.0", BuildStrategy: "cnb"}, {Lang: "node", Version: "24.13.0", BuildStrategy: "slug"}})
+	current := constants.DefaultCNBVersion("nodejs")
+	rows := languageVersionResponses([]*dbmodel.EnterpriseLanguageVersion{{Lang: "node", Version: current, BuildStrategy: "cnb"}, {Lang: "node", Version: current, BuildStrategy: "slug"}})
 	bindBuilderRuntime(rows, nil)
 	if rows[0].CNBRuntime.State != "unknown" || !*rows[0].IsAvailable || rows[1].CNBRuntime != nil {
 		t.Fatalf("old chaos must remain unknown; slug unchanged: %+v", rows)
