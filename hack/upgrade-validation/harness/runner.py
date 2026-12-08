@@ -58,6 +58,17 @@ def main():
                       for s in p['status'].get('containerStatuses', [])]} for p in pods])
         except Exception:
             save('diagnostics-unavailable.json', {'container': name, 'error': 'cluster status unavailable'})
+        # Region build/check failures are only visible in these logs. Keep
+        # warning and error lines only, with credential-looking values masked.
+        secret = re.compile(r'(?i)(password|passwd|secret|token|authorization|auth)([=: ]+)\S+')
+        for workload in ('ds/rbd-chaos', 'deploy/rbd-worker', 'deploy/rbd-api'):
+            try:
+                lines = [secret.sub(r'\1\2<omitted>', line)[:400] for line in
+                         kc('-n', 'rbd-system', 'logs', workload, '--tail=3000').splitlines()
+                         if re.search(r'\b(ERROR|WARN|WARNING|error|failed)\b', line)]
+                save('logs-' + workload.split('/')[1] + '.json', lines[-200:])
+            except Exception:
+                save('logs-' + workload.split('/')[1] + '.json', ['logs unavailable'])
         return
     if args.phase == 'verify-images':
         images = json.loads(os.environ['CANDIDATE_IMAGES'])
