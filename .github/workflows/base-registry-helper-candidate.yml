@@ -162,9 +162,9 @@ jobs:
             printf '::error::helper-smoke stage=native-version exit=%s expected_exit=0\n' "$status"
             exit 1
           fi
-          if ! grep -Eq '(^|[^0-9])v?2\.6\.2([^0-9]|$)' "${RUNNER_TEMP}/native-version.txt"; then
+          if ! grep -Eq '(^|[^0-9])v?2\.8\.3([^0-9]|$)' "${RUNNER_TEMP}/native-version.txt"; then
             observed="$(grep -Eo 'v?[0-9]+\.[0-9]+\.[0-9]+' "${RUNNER_TEMP}/native-version.txt" | sort -u | head -n 3 | tr '\n' ',' || true)"
-            printf '::error::helper-smoke stage=native-version exit=0 expected_semver=2.6.2 observed_semver=%s\n' "${observed:-unrecognized}"
+            printf '::error::helper-smoke stage=native-version exit=0 expected_semver=2.8.3 observed_semver=%s\n' "${observed:-unrecognized}"
             exit 1
           fi
           # These binaries deliberately suppress help and exit 1 on ErrHelp.
@@ -231,13 +231,13 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib
           fields = dict(line.split("=", 1) for line in pathlib.Path(os.environ["RUNNER_TEMP"], "candidate-final.txt").read_text().splitlines())
-          receipt = {"source_commit": os.environ["SOURCE_COMMIT"], "native_registry_image": os.environ["NATIVE_REGISTRY_IMAGE"], "native_registry_version": "2.6.2", "candidate_image": os.environ["CANDIDATE_IMAGE"], "manifest_digest": fields["digest"], "architecture": "linux/amd64", "smoke": "network-none, read-only, no mounts; version + configuration-refusal checks", "workflow_commit": os.environ["GITHUB_SHA"], "run_id": os.environ["GITHUB_RUN_ID"]}
+          receipt = {"source_commit": os.environ["SOURCE_COMMIT"], "native_registry_image": os.environ["NATIVE_REGISTRY_IMAGE"], "native_registry_version": "2.8.3", "candidate_image": os.environ["CANDIDATE_IMAGE"], "manifest_digest": fields["digest"], "architecture": "linux/amd64", "smoke": "network-none, read-only, no mounts; version + configuration-refusal checks", "workflow_commit": os.environ["GITHUB_SHA"], "run_id": os.environ["GITHUB_RUN_ID"]}
           pathlib.Path(os.environ["RUNNER_TEMP"], "registry-helper-candidate.json").write_text(json.dumps(receipt, indent=2) + "\n")
           PY
           {
             echo '### Verified Registry helper candidate'
             echo "- source: \`${SOURCE_COMMIT}\`"
-            echo "- native Registry: \`${NATIVE_REGISTRY_IMAGE}\` (2.6.2)"
+            echo "- native Registry: \`${NATIVE_REGISTRY_IMAGE}\` (2.8.3)"
             echo "- candidate: \`${CANDIDATE_IMAGE}\`"
             grep '^digest=' "${RUNNER_TEMP}/candidate-final.txt"
             echo '- No compatibility alias, API/Worker image or cluster deployment was performed.'

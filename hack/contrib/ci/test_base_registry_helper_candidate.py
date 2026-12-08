@@ -165,14 +165,14 @@ print(messages[binary] if os.environ.get('WRONG_REFUSAL') != 'true' else 'synthe
 raise SystemExit(int(os.environ['HELPER_EXIT']))
 ''')
             docker.chmod(0o700)
-            for version, helper_exit, succeeds in (("2.6.2", "1", True), ("2.6.3", "1", False), ("2.6.2", "0", False), ("2.6.2", "127", False)):
+            for version, helper_exit, succeeds in (("2.8.3", "1", True), ("2.8.4", "1", False), ("2.6.2", "1", False), ("2.8.3", "0", False), ("2.8.3", "127", False)):
                 with self.subTest(version=version, helper_exit=helper_exit):
                     environment = {"PATH": temp + os.pathsep + os.defpath, "RUNNER_TEMP": temp, "LOCAL_IMAGE": "synthetic-local-only", "NATIVE_VERSION": version, "HELPER_EXIT": helper_exit}
                     result = subprocess.run(["bash"], input=smoke, capture_output=True, text=True, env=environment)
                     self.assertEqual(result.returncode == 0, succeeds, result.stderr)
                     if not succeeds:
                         self.assertIn("::error::helper-smoke stage=", result.stdout)
-            environment = {"PATH": temp + os.pathsep + os.defpath, "RUNNER_TEMP": temp, "LOCAL_IMAGE": "synthetic-local-only", "NATIVE_VERSION": "2.6.2", "HELPER_EXIT": "1", "NATIVE_STDERR": "true"}
+            environment = {"PATH": temp + os.pathsep + os.defpath, "RUNNER_TEMP": temp, "LOCAL_IMAGE": "synthetic-local-only", "NATIVE_VERSION": "2.8.3", "HELPER_EXIT": "1", "NATIVE_STDERR": "true"}
             result = subprocess.run(["bash"], input=smoke, capture_output=True, text=True, env=environment)
             self.assertEqual(result.returncode, 0, "A successful native version on stderr is valid.")
             for overrides, expected_stage in (({"NATIVE_EXIT": "125"}, "native-version"), ({"WRONG_REFUSAL": "true"}, "helper-message")):
