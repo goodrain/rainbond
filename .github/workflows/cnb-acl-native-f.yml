@@ -38,7 +38,7 @@ jobs:
     - name: Restore exact test publication inputs
       shell: python3 {0}
       env:
-        BLOB_SHA256: eaa11f853254e16c0f036f7403f226a003cfe832ef6e40d504ea0610428898da
+        BLOB_SHA256: bc9bdb0241d61636d640d4a85b85b6c7d318d99fb2f3720c2f647e317391e85f
       run: "import os,json,gzip,base64,hashlib\nfrom pathlib import Path\nraw=Path('control/.github/cnb-test-data/acl-same-oci-scope-f.json.gz').read_bytes();assert\
         \ hashlib.sha256(raw).hexdigest()==os.environ['BLOB_SHA256']\nroot=Path(os.environ['RUNNER_TEMP'])/'acl-same-OCI-scope';root.mkdir(mode=0o700);(root/'evidence').mkdir()\n\
         for name,row in json.loads(gzip.decompress(raw)).items():\n assert '/'not in name and'..'not in name\n data=base64.b64decode(row['base64'],validate=True);assert\
