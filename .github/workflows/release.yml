@@ -1,4 +1,4 @@
-name: Console native captures with bounded Bake writes TEST ONLY
+name: Console original native capture with safe source sites TEST ONLY
 'on':
   push:
     branches:
@@ -145,7 +145,7 @@ jobs:
         (temp/''candidate-native''/''build-inputs.json'').write_text(json.dumps({''test_only'':True,''metadata'':value,''SDK_sha256'':hashlib.sha256(sdk).hexdigest(),''chart_commit'':''1e14eedd7796688d2f158292ee6c8c9c63629335'',''chart_sha256'':hashlib.sha256(chart).hexdigest(),''original_dockerignore_sha256'':hashlib.sha256(before).hexdigest(),''actual_dockerignore_sha256'':hashlib.sha256(ignore.read_bytes()).hexdigest(),''UI'':ui}))
 
         '
-    - name: Build candidate with exact task-local Bake metadata write scope
+    - name: Capture original native outputs and retain fixed failure source coordinates
       id: build
       env:
         GH_TOKEN: ${{ github.token }}
