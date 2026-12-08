@@ -11,6 +11,11 @@ on:
         description: Also run the same upgrade on the native official ARM runner; PHP remains unsupported
         type: boolean
         default: false
+      suite:
+        description: full = every language and policy case; smoke = one Node.js component built before and after the upgrade
+        type: choice
+        options: [full, smoke]
+        default: full
 permissions:
   contents: read
 concurrency:
@@ -34,6 +39,7 @@ jobs:
       CI: 'true'
       CANDIDATE_IMAGES: ${{ inputs.candidate_images }}
       UPGRADE_CONTAINER: cnb-upgrade-${{ github.run_id }}-${{ github.run_attempt }}
+      UPGRADE_SUITE: ${{ inputs.suite }}
     steps:
       - uses: actions/checkout@v4
         with:
