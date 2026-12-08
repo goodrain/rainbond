@@ -137,7 +137,13 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   async function create(def,name,version,marker='user',hard=false){
     const [language,lang,runtimeKey,key]=def, git=gitFixture(name,language,version,hard);
     const alias=await sources.createSourceComponent({groupId,appName,componentName:name,gitUrl:git.url,codeVersion:git.ref,arch:architecture});
-    await components.runCheck(alias,10*60*1000);
+    try{await components.runCheck(alias,10*60*1000);}catch(error){
+      // Keep the platform's own check verdict; it names the source/detection reason.
+      let detail={};try{const service=await sources.getComponentDetail(alias);
+        detail=(await api.get(`/console/teams/${team}/apps/${alias}/check`,{params:{region_name:region,check_uuid:service.check_uuid}})).bean??{};}catch{}
+      save(name+'-check-failure.json',{check_status:detail.check_status,error_infos:detail.error_infos,service_info:detail.service_info?.length});
+      throw error;
+    }
     const c={language,lang,runtime:runtimeKey,key,name,alias,commit:git.commit,saved:version,marker,hard:hard||language==='dotnet',phase:'before'};
     const current=await envs(c);const clean=buildEnvs(current);
     const selected=Object.fromEntries(runtimeAliases[language].filter(alias=>alias===key||Object.hasOwn(clean,alias)).map(alias=>[alias,version]));
