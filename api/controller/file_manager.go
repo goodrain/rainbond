@@ -12,6 +12,7 @@ import (
 
 	"github.com/goodrain/rainbond/api/handler"
 	"github.com/goodrain/rainbond/pkg/filemanager"
+	"github.com/goodrain/rainbond/pkg/filetransfer"
 	httputil "github.com/goodrain/rainbond/util/http"
 	"github.com/sirupsen/logrus"
 	corev1 "k8s.io/api/core/v1"
@@ -83,7 +84,10 @@ func (f FileManage) ListFiles(w http.ResponseWriter, r *http.Request) {
 	httputil.ReturnSuccess(r, w, struct {
 		Entries []filemanager.Entry `json:"entries"`
 		Scope   filemanager.Scope   `json:"scope"`
-	}{entries, manager.Scope})
+		Limits  map[string]int64    `json:"limits"`
+	}{entries, manager.Scope, map[string]int64{
+		"max_file_bytes": transferByteLimit("RAINBOND_FILE_TRANSFER_MAX_BYTES", filetransfer.DefaultMaxFileBytes),
+	}})
 }
 
 // DeleteFiles deletes an explicitly confirmed selection and reports each result.

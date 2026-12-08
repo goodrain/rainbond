@@ -5922,6 +5922,78 @@
       "status": "active"
     },
     {
+      "id": "rainbond.file-transfer.http-protocol",
+      "title": "Component transfer HTTP protocol preserves binding and native ranges",
+      "title_zh": "Component transfer HTTP protocol preserves binding and native ranges",
+      "interface_type": "handler_method",
+      "interface": "controller.FileManage.UploadFileChunk",
+      "code_paths": [
+        "api/controller/file_transfer.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/file_transfer_test.go",
+          "selector": "TestFileTransferHTTPProtocol"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.file-transfer.immutable-download",
+      "title": "Immutable downloads support native HTTP range resume",
+      "title_zh": "Immutable downloads support native HTTP range resume",
+      "interface_type": "workflow",
+      "interface": "pkg/filetransfer.Store.Serve",
+      "code_paths": [
+        "pkg/filetransfer/store.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/filetransfer/store_test.go",
+          "selector": "TestImmutableDownloadRanges"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.file-transfer.resource-limits",
+      "title": "Transfer quotas ownership expiry and cancellation",
+      "title_zh": "Transfer quotas ownership expiry and cancellation",
+      "interface_type": "workflow",
+      "interface": "pkg/filetransfer.Store.Create",
+      "code_paths": [
+        "pkg/filetransfer/store.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/filetransfer/store_test.go",
+          "selector": "TestLimitsCleanupAndCancellation"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.file-transfer.resumable-upload",
+      "title": "Resumable upload with durable offsets and chunk integrity",
+      "title_zh": "Resumable upload with durable offsets and chunk integrity",
+      "interface_type": "workflow",
+      "interface": "pkg/filetransfer.Store.Chunk",
+      "code_paths": [
+        "pkg/filetransfer/store.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/filetransfer/store_test.go",
+          "selector": "TestResumableUpload"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.filepersistence.volcengine-client-init",
       "title": "Initialize and reuse Volcengine NAS clients idempotently",
       "title_zh": "\u5e42\u7b49\u521d\u59cb\u5316\u5e76\u590d\u7528\u706b\u5c71\u5f15\u64ce NAS \u5ba2\u6237\u7aef",

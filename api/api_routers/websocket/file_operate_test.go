@@ -10,7 +10,10 @@ import (
 func TestFileOperateRoutesRejectAnonymousRequests(t *testing.T) {
 	for _, configured := range []string{"", t.Name()} {
 		t.Setenv("TOKEN", configured)
-		for _, request := range []struct{ method, path string }{{"GET", "/download/file.txt"}, {"GET", "/list"}, {"POST", "/archive"}, {"POST", "/delete"}, {"POST", "/upload"}, {"POST", "/mkdir"}, {"OPTIONS", "/upload"}} {
+		for _, request := range []struct{ method, path string }{{"GET", "/download/file.txt"}, {"GET", "/list"}, {"POST", "/archive"}, {"POST", "/delete"}, {"POST", "/upload"}, {"POST", "/mkdir"}, {"OPTIONS", "/upload"}, {"POST", "/transfers/uploads"}, {"POST", "/transfers/downloads"},
+			{"GET", "/transfers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, {"GET", "/transfers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/content"},
+			{"HEAD", "/transfers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/content"}, {"POST", "/transfers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/chunk"},
+			{"POST", "/transfers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/complete"}, {"POST", "/transfers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cancel"}} {
 			t.Run(configured+request.method+request.path, func(t *testing.T) {
 				req := httptest.NewRequest(request.method, request.path, nil)
 				req.Header.Set("Origin", "https://untrusted.example")

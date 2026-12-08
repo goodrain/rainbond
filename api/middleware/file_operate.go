@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/goodrain/rainbond/api/handler"
 	"github.com/goodrain/rainbond/pkg/filemanager"
@@ -20,10 +21,18 @@ func fileOperationScope(validate func(string, string, string, string, string) er
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			r.Body = http.MaxBytesReader(w, r.Body, filemanager.MaxTransferBytes+(16<<20))
+			limit := filemanager.MaxTransferBytes + (16 << 20)
+			if strings.Contains(r.URL.Path, "/transfers/") {
+				limit = 10 << 20
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+			// Chunk metadata is in the query; authorize before reading its bounded body.
+			if strings.HasSuffix(r.URL.Path, "/chunk") && strings.Contains(r.URL.Path, "/transfers/") {
+				r.Form = r.URL.Query()
+			}
 			tenantID := r.Header.Get("X-Rainbond-File-Tenant")
 			serviceID := r.Header.Get("X-Rainbond-File-Service")
-			if tenantID == "" || serviceID == "" {
+			if tenantID == "" || serviceID == "" || (strings.Contains(r.URL.Path, "/transfers/") && r.Header.Get("X-Rainbond-File-Actor") == "") {
 				httputil.ReturnError(r, w, http.StatusForbidden, "file target is not authorized")
 				return
 			}
