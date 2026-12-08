@@ -60,6 +60,7 @@ function gitFixture(name, language, version, hard=false) {
 test.afterEach(async({},info)=>{save('run-status.json',{status:info.status,expected_status:info.expectedStatus,actual_test_body_executed:true,upgrade_request_acknowledged:fs.existsSync(path.join(out,'upgrade-response.json')),candidate_pods_verified:fs.existsSync(path.join(out,'candidate-pods.json'))});});
 
 test('real 6.12 installation preserves build settings through the exact 6.13 candidate upgrade',async({page,request})=>{
+  page.setDefaultTimeout(60000);page.setDefaultNavigationTimeout(60000);
   expect(process.env.RUNNER_ENVIRONMENT).toBe('github-hosted');expect(process.env.GITHUB_REPOSITORY).toBe('goodrain/rainbond');
   const candidate=validateImages(JSON.parse(process.env.CANDIDATE_IMAGES));
   const install=JSON.parse(fs.readFileSync(path.join(out,'baseline-install.json')));
@@ -107,6 +108,12 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     // The measured 6.12 page already opens this exact tab/menu from the URL.
     await expect(page.locator('.ant-tabs-tab-active').filter({hasText:/^(?:高级|Advanced(?: Settings)?)$/i})).toHaveCount(1,{timeout:60000});
     await expect(page.locator('.ant-menu-item-selected').filter({hasText:/^(?:构建源|Build Source)$/i})).toHaveCount(1,{timeout:60000});
+    // The original failed-run screenshot shows this first-visit topology guide over the form.
+    const guide=page.getByRole('dialog').filter({hasText:/组件节点|Component nodes?/i});
+    if(await guide.isVisible()){
+      await guide.getByRole('button',{name:/^(?:关闭|Close)$/i}).click();
+      await expect(guide).toBeHidden({timeout:10000});
+    }
     const radio=page.getByRole('radio',{name:new RegExp('^'+selected.replaceAll('.','\\.')+'(?:\\s|$)')});await expect(radio).toBeChecked({timeout:60000});
     const card=radio.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ant-card ")][1]');
     if(warning){
@@ -119,10 +126,15 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     await page.screenshot({path:path.join(out,c.name+'-'+c.phase+'.png'),fullPage:true});
     if(saveForm){
       save('progress.json',{phase:c.phase??'before',operation:'UI-save-build-envs',component:c.name});
-      const response=page.waitForResponse(r=>r.url().includes('/build_envs')&&r.request().method()==='PUT');
-      await card.getByRole('button',{name:/确认|确定|保存|Save|Confirm/i}).last().click();
-      const ok=page.locator('.ant-modal-confirm .ant-btn-primary');if(await ok.isVisible().catch(()=>false))await ok.click();
-      const r=await response;expect(r.ok()).toBeTruthy();expect((await r.json()).code).toBe(200);
+      const r=await boundary({phase:c.phase??'before',operation:'UI-save-build-envs',component:c.name},()=>Promise.all([
+        page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/build_envs')&&r.request().method()==='PUT',{timeout:60000}),
+        (async()=>{
+          await card.getByRole('button',{name:/确认|确定|保存|Save|Confirm/i}).last().click();
+          const ok=page.locator('.ant-modal-confirm .ant-btn-primary');
+          await expect(ok).toBeVisible({timeout:10000});await ok.click();
+        })()
+      ]).then(([response])=>response));
+      expect(r.ok()).toBeTruthy();expect((await r.json()).code).toBe(200);
     }
     }finally{
       page.off('response',observe);
