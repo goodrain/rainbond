@@ -1,0 +1,15 @@
+name: Console OS native evidence source checks
+'on':
+  push:
+    branches: [codex/public-source-check-20261207-os-evidence]
+    paths: [.github/workflows/cnb-os-native-source-check.yml, 'hack/release/**']
+permissions:
+  contents: read
+concurrency:
+  group: console-os-native-source-check
+  cancel-in-progress: false
+jobs:
+  source-check:
+    uses: ./.github/workflows/normal-public-source-check.yml
+    with:
+      expected_source_sha: ${{ github.sha }}

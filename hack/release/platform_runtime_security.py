@@ -13,6 +13,7 @@ import offline_inputs
 import platform_scan_evidence as evidence
 import platform_scan_tools as tools_api
 import platform_go_applicability as applicability
+import platform_console_security as console_security
 import upgrade_release_gate
 import workflow_receipts
 from release_build_proof import decode,ROLES,ARCHES
@@ -118,7 +119,7 @@ def save_raw(path,destination):
     return value,{'file':str(destination),'sha256':evidence.sha(raw),'size':len(raw)}
 
 
-def scan_subject(subject,work,output,tools,env,cache,db,compile_evidence=None):
+def scan_subject(subject,work,output,tools,env,cache,db,compile_evidence=None,console_native=None):
     key=subject['role']+'-'+subject['architecture'];work=Path(work)/key;work.mkdir(mode=0o700);output=Path(output)/key;output.mkdir(mode=0o700)
     evidence.require(shutil.disk_usage(work).free>=10*1024**3,'scanner workspace coverage requires10GiB free')
     evidence.require(sum(x['size']for x in subject['manifest']['layers'])<=8*1024**3,'native image download exceeds bounded scan workspace')
@@ -187,12 +188,26 @@ def scan_subject(subject,work,output,tools,env,cache,db,compile_evidence=None):
             binary['compile_inventory']=ref;receipts[binary['path']]=receipt
     for binary in go:
         evidence.go_coverage(binary['buildinfo'],json.loads(Path(binary['scan']['file']).read_bytes()),receipts.get(binary['path']))
+    report_issues=[]
     for value,ref,derivative in reports:
         remaining,assessed=applicability.decisions(value,subject,go,receipts,part,derivative=derivative,raw_sha256=ref['sha256'],root_prefix=ref.get('filesystem_root_prefix'))
-        issues.extend(remaining);assessments.extend(assessed)
+        report_issues.append((value,ref,derivative,remaining));assessments.extend(assessed)
+    console_inputs={}
+    if subject['role']=='rainbond'and(root/'var/lib/dpkg/status').is_file():
+        scope=console_security.collect(root,subject,metadata);native=None
+        if console_native is not None:
+            try:native=console_native()
+            except (ValueError,KeyError,TypeError):issues.append('original_console_native_capture_invalid')
+        inputs=console_security.inspect_candidate(subject,scope,metadata,[(value,ref['sha256'])for value,ref,derivative in reports if derivative is None],native)
+        scope_path=output/'console-physical-scope.json';scope_path.write_bytes(evidence.canonical(scope));_,scope_ref=save_raw(scope_path,scope_path)
+        console_inputs={'console_os_inputs':{'scope':scope_ref,'assessment':inputs}}
+    for value,ref,derivative,remaining in report_issues:
+        if console_inputs and derivative is None:
+            remaining=console_security.remaining_problems(value,ref['sha256'],remaining,inputs)
+        issues.extend(remaining)
     return {'subject':subject,'archive_sha256':archive_sha,'merged_tar_sha256':merged_tar_sha256,'merged_tree_sha256':inventory['tree_sha256'],'archive_metadata':metadata_ref,
             'physical_file_count':inventory['file_count'],'physical_bytes':inventory['bytes'],'OS_databases':databases,'OS_packages':os_packages,'python_packages':python,'node_packages':node,
-            'go_binaries':go,'raw':bindings,'not_affected':assessments,'issues':issues,'ready':not issues}
+            'go_binaries':go,'raw':bindings,'not_affected':assessments,'issues':issues,'ready':not issues,**console_inputs}
 
 
 def scan(env):
@@ -206,12 +221,14 @@ def scan(env):
         def compile_evidence(binary):
             part=applicability.native_part(proof,target,reader.read)
             return applicability.collect(target,binary,part,work/'compile-evidence',tools,child_env),part
-        try:rows.append(scan_subject(target,work,output,tools,child_env,cache,db,compile_evidence))
+        def console_native():
+            return console_security.original_native(proof,target,reader.read,reference['offline_inputs']['platform']['native_jobs'])
+        try:rows.append(scan_subject(target,work,output,tools,child_env,cache,db,compile_evidence,console_native))
         except (ValueError,OSError,KeyError,tarfile.TarError)as failure:rows.append({'subject':target,'ready':False,'coverage_error':type(failure).__name__})
         shutil.rmtree(work/(target['role']+'-'+target['architecture']),ignore_errors=True)
     evidence.require(tools_api.db_manifest(cache)==db,'scanner DB changed after scanning')
     for row in rows:
-        for ref in [*row.get('raw',{}).values(),*[g['scan']for g in row.get('go_binaries',[])],*[g['compile_inventory']for g in row.get('go_binaries',[])if'compile_inventory'in g],*([row['archive_metadata']]if'archive_metadata'in row else[])]:
+        for ref in [*row.get('raw',{}).values(),*[g['scan']for g in row.get('go_binaries',[])],*[g['compile_inventory']for g in row.get('go_binaries',[])if'compile_inventory'in g],*([row['archive_metadata']]if'archive_metadata'in row else[]),*([row['console_os_inputs']['scope']]if'console_os_inputs'in row else[])]:
             if Path(ref['file']).is_absolute():ref['file']=str(Path(ref['file']).relative_to(output))
     value={'schema_version':1,'kind':'rainbond-platform-runtime-security','version':proof['tag'],'producer':identity,
         'producer_file_sha256':reference['file_sha256'],'source_commits':commits,'tools':tool_records,'database':db,'subjects':rows,
@@ -249,6 +266,14 @@ def validate(value,proof,reference,read,read_native=None):
         physical=raw(row['raw']['physical-rootfs']);evidence.python_coverage(row['python_packages'],physical)
         if'archive_metadata'in row:
             evidence.verify_archive_metadata(raw(row['archive_metadata']),subject,row.get('merged_tar_sha256'),row['merged_tree_sha256'],row['physical_file_count'])
+        os_assessment=None
+        if'console_os_inputs'in row:
+            evidence.require(subject['role']=='rainbond'and'archive_metadata'in row and read_native is not None,'original Console evidence reader and metadata required')
+            native=console_security.original_native(proof,subject,read_native,reference['offline_inputs']['platform']['native_jobs'])
+            recomputed=console_security.inspect_candidate(subject,raw(row['console_os_inputs']['scope']),raw(row['archive_metadata']),
+                [(original,row['raw']['image']['sha256']),(physical,row['raw']['physical-rootfs']['sha256'])],native)
+            evidence.require(row['console_os_inputs']['assessment']==recomputed,'Console input assessment changed at publication')
+            os_assessment=recomputed
         evidence.os_coverage(row['OS_packages'],physical);evidence.node_coverage(row['node_packages'],physical)
         evidence.require(row['OS_databases']or row['go_binaries'],'physical platform package coverage missing')
         if row['OS_databases']:
@@ -269,6 +294,8 @@ def validate(value,proof,reference,read,read_native=None):
         assessments=[]
         for scanned,ref,derivative in reports:
             remaining,assessed=applicability.decisions(scanned,subject,row['go_binaries'],receipts,part,derivative=derivative,raw_sha256=ref['sha256'],root_prefix=ref.get('filesystem_root_prefix'))
+            if os_assessment is not None and derivative is None:
+                remaining=console_security.remaining_problems(scanned,ref['sha256'],remaining,os_assessment)
             evidence.require(not remaining,'HIGH/CRITICAL or unassessed coverage remains');assessments.extend(assessed)
         evidence.require(row.get('not_affected',[])==assessments,'subject/advisory assessment differs from actual evidence')
         if subject['role']in GO_ROLES:

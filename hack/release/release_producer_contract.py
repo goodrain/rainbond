@@ -130,7 +130,7 @@ def projected_images(facts):
 def project_parts(facts,graph_directory,directory,artifact=None):
     artifact=artifact or actual_artifact('GRAPH');directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     sources=dict(facts['source_origins']);sources['console-sdk']=dict(kind='archive',**facts['sdk_origin'],capture=ref(artifact,facts['sdk_capture']))
-    images,refs=projected_images(facts);items={}
+    images,refs=projected_images(facts);items={};console_evidence={}
     for key,original in facts['chosen'].items():
         row=original['record'];role=ROLES[row['component']];arch=row['architecture']
         inputs=None
@@ -143,8 +143,13 @@ def project_parts(facts,graph_directory,directory,artifact=None):
             'original_dockerfile_sha256':row['original_dockerfile_sha256'],'actual_dockerfile_sha256':row['actual_dockerfile_sha256'],
             'buildx_digest':row['buildx_digest'],'cnb_manifest_sha256':facts['context']['online_manifest_sha256'],
             'lock_sha256':facts['context']['lock_sha256'],'console_inputs':inputs}
+        if role=='rainbond'and row.get('console_os_evidence')is not None:
+            from continuation_contract import validate_ref
+            validate_ref(row['console_os_evidence'])
+            console_evidence[arch]=row['console_os_evidence']
         raw=canonical(value);file='native-'+role+'-'+arch+'.json';(directory/file).write_bytes(raw);items[key]={'file':file,'sha256':sha(raw),'size':len(raw)}
     projection={'sources':sources,'images':images,'registry_refs':refs,'native_parts':items,'graph_artifact':artifact}
+    if console_evidence:projection['console_os_evidence']=console_evidence
     write(Path(graph_directory)/'projection.json',projection);return projection
 
 
@@ -157,6 +162,9 @@ def finish(facts,graph_directory,parts_directory,output,part_artifact=None):
         'images':projection['images'],'registry_refs':projection['registry_refs'],
         'native_parts':{key:ref(artifact,item)for key,item in projection['native_parts'].items()},
         'metadata':{key:ref(graph_artifact,item)for key,item in facts['metadata'].items()}}
+    for item in projection.get('console_os_evidence',{}).values():
+        require(item['sha256']not in public['metadata'],'Console capture digest collides with existing metadata')
+        public['metadata'][item['sha256']]=item
     write(output,public)
     fields={'mode':context['mode'],'intent':{'release':context['release'],'snapshot':context['snapshot'],'platform_tag':context['version']},
         'platform':{'kind':'rainbond-normal-release-platform-producer/v2','producer':facts['producer'],'native_jobs':facts['native_jobs'],

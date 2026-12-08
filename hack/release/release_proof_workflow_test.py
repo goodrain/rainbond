@@ -21,7 +21,17 @@ class ReleaseProofWorkflowTests(unittest.TestCase):
             self.assertEqual(build['with']['labels'],'${{ steps.native-metadata.outputs.labels }}')
             record=next(s for s in steps if s.get('id')=='native-proof')
             self.assertEqual(record['if'],"inputs.producer_context != ''")
-            self.assertEqual(record['env']['BUILDX_DIGEST'],'${{ steps.build.outputs.digest }}')
+            if name=='rainbond-allinone':
+                self.assertEqual(build['if'],"inputs.producer_context == ''")
+                native=next(s for s in steps if s.get('id')=='native-build')
+                self.assertEqual(native['if'],"inputs.producer_context != ''")
+                self.assertIn('console_native_export.py build',native['run'])
+                expected="${{ inputs.producer_context != '' && steps.native-build.outputs.digest || steps.build.outputs.digest }}"
+                mirror=next(s for s in steps if s.get('name')=='Save image digest for Aliyun sync')
+                self.assertEqual(mirror['env']['IMAGE_DIGEST'],expected)
+            else:
+                expected='${{ steps.build.outputs.digest }}'
+            self.assertEqual(record['env']['BUILDX_DIGEST'],expected)
             self.assertIn('release_build_proof.py record',record['run'])
 
     def test_legacy_defaults_and_output_value_set_are_preserved(self):

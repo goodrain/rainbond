@@ -479,13 +479,20 @@
 | rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
 | rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
 | rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
+| rainbond.release.console-curl-signed-package-evidence | 对两项 Curl Debian open 记录要求独立签名固定包实物证据 | active | regression | hack/release/console_curl_evidence.py:validate | hack/release/console_curl_evidence_test.py |
+| rainbond.release.console-native-bounded-carrier-inspection | 按魔数有限递归检查嵌套载体并解析 alternatives 文本状态 | active | regression | hack/release/platform_console_scope.py:payload_members | hack/release/platform_console_carrier_test.py |
+| rainbond.release.console-os-native-evidence-boundaries | 绑定 Console 已审源码、原生构建收据及最终实物证据 | active | regression | hack/release/platform_console_security.py:inspect_candidate | hack/release/platform_console_security_test.py |
+| rainbond.release.console-os-permission-carrier-guards | 拒绝 Console 最终产物权限漂移并按魔数识别改名载体 | active | regression | hack/release/platform_console_security.py:source_inputs | hack/release/platform_boundary_guards_test.py |
 | rainbond.release.console-signed-os-metadata-normal-prepare | 正常准备流程检查并评审刷新 Console 签名元数据且保持软件包策略不变 | active | regression | hack/cnb-release/console_os_metadata.py:prepare | hack/cnb-release/console_os_metadata_test.py |
+| rainbond.release.console-sqlite-protected-runpath | SQLite 固定 RUNPATH 要求受保护原生目录链与真实 loader 证据 | active | regression | hack/release/platform_console_security.py:sqlite_runpath | hack/release/platform_sqlite_runpath_test.py |
+| rainbond.release.console-util78409-exact-source-branch | 78409 条件绑定精确 util 分支及已审维护补丁实物源码 | active | regression | hack/release/platform_console_security.py:util_source_condition | hack/release/platform_util78409_test.py |
 | rainbond.release.dedicated-e2e-automation-credential | E2E观察证明与受控触发统一专用credential并保留其他仓库凭据 | active | regression | release_entry scan/gate; E2E controlled workflow dispatch; continuation environment | hack/cnb-release/e2e_credential_routing_test.py |
 | rainbond.release.docker-cli-linux-applicability | Windows限定Docker CLI漏洞绑定实际Linux ELF与同producer编译证据 | active | regression | platform_go_applicability CLI platform condition; physical_binary; platform runtime scan and publication | hack/release/platform_cli_linux_test.py |
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
 | rainbond.release.managed-local-go-source-coverage | 受管Go本地模块绑定同producer源码archive与完整编译文件清单 | active | regression | go_info; go_coverage; platform_local_go_sources; platform_runtime_security | hack/release/platform_local_go_sources_test.py |
 | rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
 | rainbond.release.offline-upgrade-parallel-preparation | 离线并行准备保留最终父运行升级及安全发布校验 | active | regression | release offline-handoff; producer preparation-only; offline final publication | hack/release/offline_parallel_test.py |
+| rainbond.release.original-console-native-security-capture | 正常 producer 导出 Console 原始编译产物和最终安全功能收据 | active | regression | hack/release/console_native_export.py:build | hack/release/console_native_export_test.py |
 | rainbond.release.original-rootfs-permission-metadata | 原始rootfs权限属主与链接元数据保留并安全提取host数据 | active | regression | materialize; archive metadata sidecar; optional publication metadata verification | hack/release/platform_archive_metadata_test.py |
 | rainbond.release.platform-runtime-security | 平台OS语言及Go覆盖绑定实际双架构producer | active | regression | release.yml images; release_build_proof.fetch_reference; platform_runtime_security | hack/release/platform_scan_evidence_test.py<br>hack/release/platform_runtime_security_test.py<br>hack/release/platform_scan_execution_test.py<br>hack/release/platform_scan_tools_test.py |
 | rainbond.release.private-e2e-read-capability | 固定E2E helper复用既有专用只读能力并仅报告仓库与ref状态 | active | regression | fixed private E2E helper preparation and status-only read capability check | hack/release/private_e2e_access_test.py |
@@ -5659,6 +5666,46 @@
 - 代码路径: `hack/cnb-release/release.py`
 - 测试路径: `hack/cnb-release/release_test.py::SnapshotTests`
 
+### 对两项 Curl Debian open 记录要求独立签名固定包实物证据
+
+- Capability ID: `rainbond.release.console-curl-signed-package-evidence`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/console_curl_evidence.py:validate`
+- 代码路径: `hack/release/console_curl_evidence.py`, `hack/release/console_native_export.py`, `hack/release/platform_console_security.py`
+- 测试路径: `hack/release/console_curl_evidence_test.py`
+
+### 按魔数有限递归检查嵌套载体并解析 alternatives 文本状态
+
+- Capability ID: `rainbond.release.console-native-bounded-carrier-inspection`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/platform_console_scope.py:payload_members`
+- 代码路径: `hack/release/platform_console_scope.py`
+- 测试路径: `hack/release/platform_console_carrier_test.py`
+
+### 绑定 Console 已审源码、原生构建收据及最终实物证据
+
+- Capability ID: `rainbond.release.console-os-native-evidence-boundaries`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/platform_console_security.py:inspect_candidate`
+- 代码路径: `hack/release/platform_console_security.py`, `hack/release/platform_console_scope.py`, `hack/release/platform_runtime_security.py`
+- 测试路径: `hack/release/platform_console_security_test.py`
+
+### 拒绝 Console 最终产物权限漂移并按魔数识别改名载体
+
+- Capability ID: `rainbond.release.console-os-permission-carrier-guards`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/platform_console_security.py:source_inputs`
+- 代码路径: `hack/release/platform_console_security.py`, `hack/release/platform_console_scope.py`
+- 测试路径: `hack/release/platform_boundary_guards_test.py`
+
 ### 正常准备流程检查并评审刷新 Console 签名元数据且保持软件包策略不变
 
 - Capability ID: `rainbond.release.console-signed-os-metadata-normal-prepare`
@@ -5668,6 +5715,26 @@
 - 业务入口: `hack/cnb-release/console_os_metadata.py:prepare`
 - 代码路径: `hack/cnb-release/console_os_metadata.py`, `hack/cnb-release/release.py`, `.github/workflows/prepare-cnb-release.yml`, `.github/workflows/release-v6.yml`
 - 测试路径: `hack/cnb-release/console_os_metadata_test.py`
+
+### SQLite 固定 RUNPATH 要求受保护原生目录链与真实 loader 证据
+
+- Capability ID: `rainbond.release.console-sqlite-protected-runpath`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/platform_console_security.py:sqlite_runpath`
+- 代码路径: `hack/release/platform_console_security.py`, `hack/release/console_native_runtime.py`, `hack/release/console-security-probes/python_identity.py`
+- 测试路径: `hack/release/platform_sqlite_runpath_test.py`
+
+### 78409 条件绑定精确 util 分支及已审维护补丁实物源码
+
+- Capability ID: `rainbond.release.console-util78409-exact-source-branch`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/platform_console_security.py:util_source_condition`
+- 代码路径: `hack/release/platform_console_security.py`, `hack/release/console_native_export.py`, `hack/release/console-util-78409-source-condition.json`
+- 测试路径: `hack/release/platform_util78409_test.py`
 
 ### E2E观察证明与受控触发统一专用credential并保留其他仓库凭据
 
@@ -5728,6 +5795,16 @@
 - 业务入口: `release offline-handoff; producer preparation-only; offline final publication`
 - 代码路径: `hack/release/release_build_proof.py`, `hack/release/platform_runtime_security.py`, `hack/release/release_offline_publish.py`, `.github/workflows/release.yml`
 - 测试路径: `hack/release/offline_parallel_test.py`
+
+### 正常 producer 导出 Console 原始编译产物和最终安全功能收据
+
+- Capability ID: `rainbond.release.original-console-native-security-capture`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/console_native_export.py:build`
+- 代码路径: `hack/release/console_native_export.py`, `hack/release/console_native_runtime.py`, `hack/release/release_producer_contract.py`, `.github/workflows/release-v6.yml`
+- 测试路径: `hack/release/console_native_export_test.py`
 
 ### 原始rootfs权限属主与链接元数据保留并安全提取host数据
 

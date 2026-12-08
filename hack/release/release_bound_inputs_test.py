@@ -35,6 +35,10 @@ class BoundProducerInputTests(unittest.TestCase):
                 id=800+number;env.update(GITHUB_RUN_ID=str(id),GITHUB_RUN_ATTEMPT='1',GITHUB_SHA='e'*40)
                 for value in chosen.values():
                     value['record'].update(run_id=str(id),run_attempt=1,workflow_source='e'*40)
+                    if value['record']['component']=='console':
+                        value['record']['console_os_evidence']={'kind':'github_artifact','repository':'goodrain/rainbond','run_id':id,'attempt':1,
+                            'artifact_id':id*1000+80,'name':'original-console-os','file':'console-os-'+value['record']['architecture']+'.json',
+                            'sha256':build.sha(value['record']['architecture'].encode()),'size':1}
                     value['sha256']=build.sha(build.canonical(value['record']))
                 for row in jobs:row.update(id=id*1000+row['id'],run_id=id,run_attempt=1,head_sha='e'*40)
                 for arch in build.ARCHES:chosen['console',arch]['record']['nested_inputs']['offline_sources']=fixed
@@ -54,7 +58,11 @@ class BoundProducerInputTests(unittest.TestCase):
                 files={str(p.relative_to(graph)):p.read_bytes()for p in graph.rglob('*')if p.is_file()}
                 graph_refs=store.add('actual-graph-'+str(number),files,run=id);one=next(iter(graph_refs.values()))
                 graph_index={k:one[k]for k in('repository','run_id','attempt','artifact_id','name')}
-                contract.project_parts(facts,graph,parts,graph_index)
+                projection=contract.project_parts(facts,graph,parts,graph_index)
+                for arch in build.ARCHES:
+                    projected=json.loads((parts/('native-rainbond-'+arch+'.json')).read_bytes())
+                    self.assertNotIn('console_os_evidence',projected)
+                    self.assertEqual(projection['console_os_evidence'][arch],chosen['console',arch]['record']['console_os_evidence'])
                 part_refs=store.add('actual-parts-'+str(number),{p.name:p.read_bytes()for p in parts.iterdir()},run=id)
                 one=next(iter(part_refs.values()));part_index={k:one[k]for k in('repository','run_id','attempt','artifact_id','name')}
                 pub_path=current/'release-provenance.json';pub=contract.finish(facts,graph,parts,pub_path,part_index)

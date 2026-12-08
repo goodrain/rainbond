@@ -580,6 +580,7 @@ jobs:
 
       - name: Build and push to Docker Hub
         id: build
+        if: inputs.producer_context == ''
         uses: docker/build-push-action@v6
         with:
           platforms: linux/${{ matrix.arch }}
@@ -602,9 +603,54 @@ jobs:
           tags: |
             rainbond/rainbond:${{ env.VERSION }}${{ env.IS_MULTI_ARCH == 'true' && format('-{0}', matrix.arch) || '' }}
 
+      - name: Build the exact image and export its original native source outputs
+        id: native-build
+        if: inputs.producer_context != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_DESC: ${{ env.release_desc }}
+          VERSION: ${{ env.VERSION }}
+          IMAGE_VERSION: ${{ env.VERSION }}${{ env.IS_MULTI_ARCH == 'true' && format('-{0}', matrix.arch) || '' }}
+          BUILD_OUTPUTS: ${{ inputs.outputs }}
+          CACHE_FROM: type=registry,ref=rainbond/rainbond:buildcache-${{ matrix.arch }}-${{ hashFiles('Dockerfile', 'requirements.txt', 'scripts/install_openapi_client.sh') }}
+          CACHE_TO: type=registry,ref=rainbond/rainbond:buildcache-${{ matrix.arch }}-${{ hashFiles('Dockerfile', 'requirements.txt', 'scripts/install_openapi_client.sh') }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+          RAINBOND_ERROR_REPORTING_DSN: ${{ secrets.RAINBOND_ERROR_REPORTING_DSN }}
+          RAINBOND_ERROR_REPORTING_FRONTEND_DSN: ${{ secrets.RAINBOND_ERROR_REPORTING_FRONTEND_DSN }}
+          RAINBOND_ERROR_REPORTING_CONSOLE_DSN: ${{ secrets.RAINBOND_ERROR_REPORTING_CONSOLE_DSN }}
+          RAINBOND_ERROR_REPORTING_BACKEND_DSN: ${{ secrets.RAINBOND_ERROR_REPORTING_BACKEND_DSN }}
+        run: python3 .release-control/hack/release/console_native_export.py build --root source --metadata "$RUNNER_TEMP/native-metadata.json" --work "$RUNNER_TEMP/console-native-security-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.producer_context != ''
+        id: os-captures
+        with:
+          name: console-native-security-data-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/captures/*.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Bind actual native capture file references
+        if: inputs.producer_context != ''
+        env:
+          OS_CAPTURE_ARTIFACT_ID: ${{ steps.os-captures.outputs.artifact-id }}
+          OS_CAPTURE_ARTIFACT_NAME: console-native-security-data-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+        run: python3 .release-control/hack/release/console_native_export.py bind --work "$RUNNER_TEMP/console-native-security-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.producer_context != ''
+        id: os-envelope
+        with:
+          name: console-native-security-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/console-native-security-${{ matrix.arch }}/envelope/*.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Attach original native OS capture to the original image part
+        if: inputs.producer_context != ''
+        env:
+          OS_ENVELOPE_ARTIFACT_ID: ${{ steps.os-envelope.outputs.artifact-id }}
+          OS_ENVELOPE_ARTIFACT_NAME: console-native-security-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+        run: python3 .release-control/hack/release/console_native_export.py attach --metadata "$RUNNER_TEMP/native-metadata.json" --work "$RUNNER_TEMP/console-native-security-${{ matrix.arch }}"
+
       - name: Save image digest for Aliyun sync
         env:
-          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE_DIGEST: ${{ inputs.producer_context != '' && steps.native-build.outputs.digest || steps.build.outputs.digest }}
         run: printf '%s\n' "$IMAGE_DIGEST" > "$RUNNER_TEMP/image-digest"
 
       - name: Upload image digest
@@ -619,7 +665,7 @@ jobs:
         if: inputs.producer_context != ''
         id: native-proof
         env:
-          BUILDX_DIGEST: ${{ steps.build.outputs.digest }}
+          BUILDX_DIGEST: ${{ inputs.producer_context != '' && steps.native-build.outputs.digest || steps.build.outputs.digest }}
         run: python3 .release-control/hack/release/release_build_proof.py record --context "$RUNNER_TEMP/release-context/context.json" --metadata "$RUNNER_TEMP/native-metadata.json" --output "$RUNNER_TEMP/native-parts"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: inputs.producer_context != ''
@@ -628,6 +674,9 @@ jobs:
           path: ${{ runner.temp }}/native-parts/release-native-*.json
           retention-days: 30
           if-no-files-found: error
+      - name: Delete native payloads, temporary recipes and synthetic databases
+        if: always() && inputs.producer_context != ''
+        run: python3 .release-control/hack/release/console_native_export.py cleanup --work "$RUNNER_TEMP/console-native-security-${{ matrix.arch }}"
 
   # Registry failures can now be rerun without recompiling any images.
   sync-aliyun:
