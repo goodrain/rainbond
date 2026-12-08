@@ -130,6 +130,28 @@ func TestConfigureTCPRouteTrafficPolicy(t *testing.T) {
 			}
 		})
 	}
+	t.Run("creation persists requested Local policy", func(t *testing.T) {
+		services := map[string]*corev1.Service{"backend": {ObjectMeta: metav1.ObjectMeta{Name: "backend", Labels: map[string]string{"service_id": "component"}}, Spec: corev1.ServiceSpec{Ports: []corev1.ServicePort{{Port: 9870, Protocol: corev1.ProtocolTCP}}}}}
+		client, closeServer := newTCPRouteTestClientset(t, services)
+		defer closeServer()
+		k8s.New().Clientset = client
+		dao := &tcpRouteRuleDao{}
+		db.SetTestManager(tcpRouteTestManager{tcpRuleDao: dao, tenantServiceDao: &tcpRouteTenantServiceDao{servicesByID: map[string]*dbmodel.TenantServices{"component": {ServiceID: "component", ServiceAlias: "example", TenantID: "tenant"}}}})
+		defer db.SetTestManager(nil)
+		r := httptest.NewRequest("POST", "/?service_id=component", strings.NewReader(`{"protocol":"tcp","match":{"ingressPort":30005},"backend":{"serviceName":"backend","servicePort":9870},"externalTrafficPolicy":"Local"}`))
+		r = r.WithContext(context.WithValue(r.Context(), ctxutil.ContextKey("tenant"), &dbmodel.Tenants{UUID: "tenant", Namespace: "default"}))
+		w := httptest.NewRecorder()
+		Struct{}.CreateTCPRoute(w, r)
+		if w.Code != 200 {
+			t.Fatalf("create policy failed: %d %s", w.Code, w.Body.String())
+		}
+		if dao.replaced == nil || dao.replaced.ExternalTrafficPolicy != "Local" {
+			t.Fatal("create request lost persisted policy")
+		}
+		if services["backend-30005"].Spec.ExternalTrafficPolicy != "Local" {
+			t.Fatal("create request lost applied policy")
+		}
+	})
 }
 
 // capability_id: rainbond.gateway.configure-tcp-traffic-policy
