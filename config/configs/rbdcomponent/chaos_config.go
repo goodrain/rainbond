@@ -39,7 +39,7 @@ type ChaosConfig struct {
 
 // AddChaosFlags registers build and cleanup command-line options.
 func AddChaosFlags(fs *pflag.FlagSet, cc *ChaosConfig) {
-	fs.StringVar(&cc.BuildKitImage, "buildkit-image", constants.CNBBuildKitImage, "digest-pinned BuildKit release image; explicit overrides are preserved")
+	fs.StringVar(&cc.BuildKitImage, "buildkit-image", constants.CNBBuildKitImage, "BuildKit image used for source builds; explicit overrides are preserved")
 	fs.IntVar(&cc.MaxTasks, "max-tasks", 50, "Maximum number of simultaneous build tasks")
 	fs.StringVar(&cc.RunMode, "run", "sync", "sync data when worker start")
 	fs.StringVar(&cc.DockerEndpoint, "dockerd", "127.0.0.1:2376", "dockerd endpoint")
