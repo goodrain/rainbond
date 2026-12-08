@@ -154,11 +154,14 @@ assert '--mount' not in args and '-v' not in args
 binary = args[args.index('--entrypoint') + 1]
 if binary == '/bin/registry':
     assert args[-1] == '--version'
-    print('registry github.com/docker/distribution v' + os.environ['NATIVE_VERSION'])
-    raise SystemExit(0)
+    stream = sys.stderr if os.environ.get('NATIVE_STDERR') == 'true' else sys.stdout
+    print('registry github.com/docker/distribution v' + os.environ['NATIVE_VERSION'], file=stream)
+    if os.environ.get('NATIVE_EXIT', '0') != '0':
+        print('synthetic-private-content-must-not-leak', file=sys.stderr)
+    raise SystemExit(int(os.environ.get('NATIVE_EXIT', '0')))
 assert args[-1] == '--help'
 messages = {'/registry-gc': 'GC executor did not complete; inspect the recorded operation before taking further action', '/registry-coordinator': 'Registry coordinator startup or serving failed; inspect configuration and readiness'}
-print(messages[binary], file=sys.stderr)
+print(messages[binary] if os.environ.get('WRONG_REFUSAL') != 'true' else 'synthetic-private-content-must-not-leak', file=sys.stderr)
 raise SystemExit(int(os.environ['HELPER_EXIT']))
 ''')
             docker.chmod(0o700)
@@ -167,6 +170,16 @@ raise SystemExit(int(os.environ['HELPER_EXIT']))
                     environment = {"PATH": temp + os.pathsep + os.defpath, "RUNNER_TEMP": temp, "LOCAL_IMAGE": "synthetic-local-only", "NATIVE_VERSION": version, "HELPER_EXIT": helper_exit}
                     result = subprocess.run(["bash"], input=smoke, capture_output=True, text=True, env=environment)
                     self.assertEqual(result.returncode == 0, succeeds, result.stderr)
+                    if not succeeds:
+                        self.assertIn("::error::helper-smoke stage=", result.stdout)
+            environment = {"PATH": temp + os.pathsep + os.defpath, "RUNNER_TEMP": temp, "LOCAL_IMAGE": "synthetic-local-only", "NATIVE_VERSION": "2.6.2", "HELPER_EXIT": "1", "NATIVE_STDERR": "true"}
+            result = subprocess.run(["bash"], input=smoke, capture_output=True, text=True, env=environment)
+            self.assertEqual(result.returncode, 0, "A successful native version on stderr is valid.")
+            for overrides, expected_stage in (({"NATIVE_EXIT": "125"}, "native-version"), ({"WRONG_REFUSAL": "true"}, "helper-message")):
+                result = subprocess.run(["bash"], input=smoke, capture_output=True, text=True, env={**environment, **overrides})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("::error::helper-smoke stage=" + expected_stage, result.stdout)
+                self.assertNotIn("synthetic-private-content-must-not-leak", result.stdout + result.stderr)
 
     def test_receipt_rechecks_and_smokes_the_resolved_remote_digest(self):
         final = next(s["run"] for s in self.steps if s["name"] == "Verify published provenance and record immutable receipt")

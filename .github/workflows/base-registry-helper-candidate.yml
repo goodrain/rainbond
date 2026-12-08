@@ -153,9 +153,20 @@ jobs:
           set -euo pipefail
           cat > "${RUNNER_TEMP}/registry_helper_smoke.sh" <<'SH'
           set -euo pipefail
+          set +e
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
-            --entrypoint /bin/registry "${LOCAL_IMAGE}" --version > "${RUNNER_TEMP}/native-version.txt"
-          grep -Eq '(^|[^0-9])v?2\.6\.2([^0-9]|$)' "${RUNNER_TEMP}/native-version.txt"
+            --entrypoint /bin/registry "${LOCAL_IMAGE}" --version > "${RUNNER_TEMP}/native-version.txt" 2>&1
+          status=$?
+          set -e
+          if ! test "$status" -eq 0; then
+            printf '::error::helper-smoke stage=native-version exit=%s expected_exit=0\n' "$status"
+            exit 1
+          fi
+          if ! grep -Eq '(^|[^0-9])v?2\.6\.2([^0-9]|$)' "${RUNNER_TEMP}/native-version.txt"; then
+            observed="$(grep -Eo 'v?[0-9]+\.[0-9]+\.[0-9]+' "${RUNNER_TEMP}/native-version.txt" | sort -u | head -n 3 | tr '\n' ',' || true)"
+            printf '::error::helper-smoke stage=native-version exit=0 expected_semver=2.6.2 observed_semver=%s\n' "${observed:-unrecognized}"
+            exit 1
+          fi
           # These binaries deliberately suppress help and exit 1 on ErrHelp.
           # Parsing --help returns before any credentials, data or server access.
           for binary in /registry-gc /registry-coordinator; do
@@ -164,11 +175,18 @@ jobs:
               --entrypoint "${binary}" "${LOCAL_IMAGE}" --help > "${RUNNER_TEMP}/helper-smoke.txt" 2>&1
             status=$?
             set -e
-            test "$status" -eq 1
+            if ! test "$status" -eq 1; then
+              printf '::error::helper-smoke stage=helper-refusal binary=%s exit=%s expected_exit=1\n' "${binary}" "$status"
+              exit 1
+            fi
             case "${binary}" in
-              /registry-gc) grep -Fq 'GC executor did not complete; inspect the recorded operation before taking further action' "${RUNNER_TEMP}/helper-smoke.txt" ;;
-              /registry-coordinator) grep -Fq 'Registry coordinator startup or serving failed; inspect configuration and readiness' "${RUNNER_TEMP}/helper-smoke.txt" ;;
+              /registry-gc) expected='GC executor did not complete; inspect the recorded operation before taking further action' ;;
+              /registry-coordinator) expected='Registry coordinator startup or serving failed; inspect configuration and readiness' ;;
             esac
+            if ! grep -Fq "$expected" "${RUNNER_TEMP}/helper-smoke.txt"; then
+              printf '::error::helper-smoke stage=helper-message binary=%s exit=1 expected_refusal_match=false\n' "${binary}"
+              exit 1
+            fi
           done
           SH
           bash "${RUNNER_TEMP}/registry_helper_smoke.sh"
