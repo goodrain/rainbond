@@ -11,9 +11,13 @@ import platform_console_security as console
 from console_native_export import PROBES, docker_env
 
 
-def invoke(image, executable, argv, mounts, command):
+def invoke(image, executable, argv, mounts, command, *, cap_add=(), env=None):
     args = ['docker','run','--rm','--network','none','--read-only','--cap-drop','ALL',
-            '--security-opt','no-new-privileges','--tmpfs','/tmp:rw,nosuid,nodev','-e','PYTHONDONTWRITEBYTECODE=1']
+            '--user','0:0','--security-opt','no-new-privileges','--tmpfs','/tmp:rw,nosuid,nodev','-e','PYTHONDONTWRITEBYTECODE=1']
+    for name in cap_add:
+        e.require(name=='CHOWN','only the ordinary scratch owner fixture may add CHOWN');args += ['--cap-add',name]
+    for name,value in (env or {}).items():
+        e.require(name=='ARCHITECTURE'and value in ('amd64','arm64'),'unreviewed native metadata environment');args += ['--env',name+'='+value]
     for source, target, readonly in mounts:
         args += ['--mount','type=bind,src='+str(source)+',dst='+target+(',readonly' if readonly else '')]
     return command([*args,'--entrypoint',executable,image,*argv])
@@ -84,6 +88,18 @@ def collect(image, config, root, exports, work, records, arch, command):
         cases.append({'arguments':flags,'input_sha256':input_sha,'expected_sha256':e.sha(expected),'actual_sha256':e.sha(actual)})
     ncurses={'normal_infocmp_functional_samples':{'binary_sha256':records['ncurses']['fixed_ELF']['sha256'],
              'test_source_sha256':e.file_sha(Path(__file__)),'cases':cases}}
+    # Original reviewed ACL checks use only temporary scratch data and one CHOWN capability.
+    acl_work=work/'acl-fresh';acl_work.mkdir(mode=0o700);acl_work.chmod(0o777)
+    acl_mounts=[(root/'build/acl-security','/proof',True),(acl_work,'/acl-output',False)]
+    invoke(image,'/usr/local/bin/python',['-B','/proof/check_normal.py','/acl-output/normal.json'],acl_mounts,command,cap_add=('CHOWN',))
+    acl_raw=(acl_work/'normal.json').read_bytes()
+    selected_mounts=[*acl_mounts,(PROBES/'acl_selected.py','/acl-selected.py',True)]
+    invoke(image,'/usr/local/bin/python',['-B','/acl-selected.py','/acl-output/selected.json'],selected_mounts,command,env={'ARCHITECTURE':arch})
+    selected_raw=(acl_work/'selected.json').read_bytes()
+    acl={'value':json.loads(acl_raw),'raw_json':acl_raw.decode(),'sha256':e.sha(acl_raw),
+         'checker_sha256':e.file_sha(root/'build/acl-security/check_normal.py'),
+         'context':{'cap_drop':['ALL'],'cap_add':['CHOWN'],'network':'none','read_only':True,'no_new_privileges':True,'user':'0:0','seccomp':'runtime-default'},
+         'selected_native':json.loads(selected_raw),'selected_raw_json':selected_raw.decode(),'selected_sha256':e.sha(selected_raw)}
     # Export the exact stopped final image as data; no collected ELF is invoked here.
     cid=command(['docker','create','--entrypoint','/bin/true',image]).decode().strip();flat=work/'final-rootfs.tar'
     try: command(['docker','export','--output',flat,cid],capture=False)
@@ -123,7 +139,7 @@ def collect(image, config, root, exports, work, records, arch, command):
         'official_pip_wheel_sha256':'f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13',
         'pip_RECORD_inventory_sha256':e.sha(e.canonical(e.python_packages(unpacked))),
         'PackageIndex_source_classifications':[{'path':r['path'],'sha256':r['sha256'],'status':'requires_exact_code_scope_review'}for r in scope['global_static_feature_hits']if 'PackageIndex_lead'in r['feature_ids']]}}
-    value={'sqlite':sqlite,'util':util,'ncurses':ncurses,'curl':curl,'components':components,'native_scope_sha256':e.sha(e.canonical(scope)),
+    value={'sqlite':sqlite,'util':util,'ncurses':ncurses,'curl':curl,'acl':acl,'components':components,'native_scope_sha256':e.sha(e.canonical(scope)),
            'probe_source_sha256':{p.name:e.file_sha(p) for p in PROBES.iterdir() if p.is_file()}}
     console.runtime_inputs(scope,{'build_records':records,'runtime':value},arch)
     return value,{'scope':scope,'archive_metadata':metadata}

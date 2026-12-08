@@ -89,4 +89,4 @@ def trivy(tools,env,cache,kind,target,output):
           '--ignore-unfixed=false','--vex','','--exit-code','0','--output',str(output)]
     if kind=='image':args+=['--input',str(target)]
     else:args+=[str(target)]
-    command(args,env)
+    return command(args,env)

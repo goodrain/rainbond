@@ -11,6 +11,7 @@ import continuation_contract as c
 import platform_scan_evidence as e
 import platform_console_scope as scope_api
 import console_curl_evidence as curl_evidence
+import console_acl_evidence as acl_evidence
 
 scope_api.FEATURES.update({
     'SQLite_provider': re.compile(rb'sqlite(?:3)?_(?:libversion|sourceid|open_v2|version|source_id)'),
@@ -23,12 +24,13 @@ SQLITE = {'CVE-2026-119373', 'CVE-2026-119374', 'CVE-2026-119379'}
 UTIL = {'CVE-2026-76642', 'CVE-2026-78408', 'CVE-2026-78410'}
 CONDITIONS = {'CVE-2026-78409', 'CVE-2026-16742', 'CVE-2026-9538', 'CVE-2025-47273'}
 NCURSES = 'CVE-2025-69720'
-REVIEWED = SQLITE | UTIL | CONDITIONS | {NCURSES} | curl_evidence.CVES
+REVIEWED = SQLITE | UTIL | CONDITIONS | {NCURSES,acl_evidence.CVE} | curl_evidence.CVES
 PROVENANCE = {
     'sqlite': 'usr/local/share/rainbond-sqlite/actual-code-provenance.json',
     'util': 'usr/local/share/rainbond-util-linux/actual-code-provenance.json',
     'ncurses': 'usr/local/share/rainbond-ncurses/actual-code-provenance.json',
     'curl':'usr/local/share/rainbond-os-security/curl-installed-provenance.json',
+    'acl':'usr/local/share/rainbond-acl/actual-code-provenance.json',
 }
 SQLITE_ARCHIVE = '387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b'
 UTIL_ARCHIVE = 'e596083744e746be7d2823b62b43f4418dd7bf56303b4dc09e6fe8112fe3d7ed'
@@ -104,6 +106,7 @@ def collect(root, subject, metadata):
                   and path.stat().st_size <= 4 * 1024**2, 'bounded in-image OS provenance required')
         body = path.read_bytes()
         value['installer_provenance'][family] = {'path': relative, 'sha256': e.sha(body), 'raw_json': body.decode(), 'value': json.loads(body)}
+    value['ACL_lead_classifications']=acl_evidence.classify_leads(root,value)
     validate_scope(value, subject, metadata)
     return value
 
@@ -191,7 +194,7 @@ def original_native(proof, subject, read, native_jobs):
         e.require(ref['kind'] == 'github_artifact' and ref['repository'] == proof['producer']['repository']
                   and ref['run_id'] == proof['producer']['run_id'] and ref['attempt'] == proof['producer']['attempt'],
                   'Console evidence must use the same original producer attempt')
-        raw = read(ref)
+        raw = read(ref, file_limit=max_bytes)
         e.require(e.sha(raw) == ref['sha256'] and len(raw) == ref['size'], 'original native Console capture differs')
         value = json.loads(raw)
         e.require(value.get('producer') == proof['producer'] and value.get('job_id') == native_jobs[key]
@@ -202,7 +205,7 @@ def original_native(proof, subject, read, native_jobs):
               and re.fullmatch('[a-f0-9]{40}', bundle.get('source_tree', '')), 'native Console evidence envelope missing')
     e.require(all(bundle.get(k) == part[k] for k in ('original_dockerfile_sha256', 'actual_dockerfile_sha256')),
               'Console capture source recipe differs')
-    records = {}; outputs = {}; source_files={}
+    records = {}; outputs = {}; source_files={}; acl_capture=None
     for family, ref in bundle.get('build_records', {}).items():
         e.require(family in PROVENANCE, 'unreviewed Console build family')
         record = capture(ref)
@@ -218,6 +221,7 @@ def original_native(proof, subject, read, native_jobs):
             e.require(e.SHA256.fullmatch(row.get('sha256', '')) and type(row.get('size')) is int and row['size'] > 0
                       and row.get('ELF_class') == 2 and row.get('ELF_machine') == {'amd64':62,'arm64':183}[subject['architecture']],
                       'native build output bytes/size/ELF identity missing')
+        if family=='acl':acl_capture=record
         records[family] = record['record']
         outputs[family] = files
         source_files[family]=record.get('source_files',{})
@@ -231,7 +235,7 @@ def original_native(proof, subject, read, native_jobs):
         e.verify_archive_metadata(metadata,metadata['subject'],metadata['merged_tar_sha256'],metadata['merged_tree_sha256'],
                                   sum(row['path']!='.'for row in metadata['entries']))
         validate_scope(physical['scope'],subject,metadata)
-    return {'build_records': records, 'build_outputs': outputs,'source_files':source_files, 'runtime': runtime, 'physical':physical,'bundle': bundle}
+    return {'build_records': records, 'build_outputs': outputs,'source_files':source_files, 'runtime': runtime, 'physical':physical,'bundle': bundle,'acl_capture':acl_capture}
 
 
 def sqlite_runpath(scope,path,expected,context,elfs):
@@ -657,6 +661,14 @@ def inspect_candidate(subject, scope, metadata, raw_reports, native=None):
         except (ValueError, KeyError, TypeError):
             checks[family] = 'unknown'
             reasons.append(family + '_source_or_physical_output_incomplete')
+    acl_status={'status':'unknown_missing_exact_ACL_capture','old_kernel_profile':'separate_target_result_required'}
+    if any(r['finding'].get('VulnerabilityID')==acl_evidence.CVE for r in findings):
+        try:
+            acl_evidence.original_collection(scope,native['physical']['scope'])
+            acl_status=acl_evidence.qualify(scope,native,subject['architecture'])
+            checks['acl']='source_outputs_matched'
+        except (ValueError,KeyError,TypeError,AttributeError):
+            checks['acl']='unknown';reasons.append('ACL_source_physical_caller_or_fresh_ordinary_capture_incomplete')
     # Component observations are collected, not converted into absence from a marker or two paths.
     component_notes=[]
     if any(r['finding'].get('VulnerabilityID') in CONDITIONS for r in findings):
@@ -680,14 +692,15 @@ def inspect_candidate(subject, scope, metadata, raw_reports, native=None):
     for row in findings:
         finding=row['finding'];advisory=finding.get('VulnerabilityID');package=packages.get(finding.get('PkgName'),{})
         source=(package.get('Source')or package.get('Package','')).split(' ',1)[0]
-        family='sqlite'if advisory in SQLITE else'util'if advisory in UTIL|{'CVE-2026-78409'}else'ncurses'if advisory==NCURSES else'curl'if advisory in curl_evidence.CVES else None
-        expected_source={'sqlite':'sqlite3','util':'util-linux','ncurses':'ncurses','curl':'curl'}.get(family)
+        family='sqlite'if advisory in SQLITE else'util'if advisory in UTIL|{'CVE-2026-78409'}else'ncurses'if advisory==NCURSES else'curl'if advisory in curl_evidence.CVES else'acl'if advisory==acl_evidence.CVE else None
+        expected_source={'sqlite':'sqlite3','util':'util-linux','ncurses':'ncurses','curl':'curl','acl':'acl'}.get(family)
         matches=(complete and family is not None and checks.get(family)!='unknown'
                  and row['class']=='os-pkgs'and row['type']=='debian'and source==expected_source
                  and finding.get('Severity')in('HIGH','CRITICAL')
                  and package.get('Status')=='install ok installed'and package.get('Architecture')in(subject['architecture'],'all')
                  and package.get('Version')==finding.get('InstalledVersion')
-                 and finding.get('SrcName',source)==source)
+                 and finding.get('SrcName',source)==source
+                 and (family!='acl'or finding.get('PkgName')=='libacl1'))
         disposition='unknown'
         if matches:
             if advisory=='CVE-2026-78409':
@@ -708,6 +721,10 @@ def inspect_candidate(subject, scope, metadata, raw_reports, native=None):
         decision={**row,'decision':disposition}
         if advisory=='CVE-2026-78409'and disposition=='not_affected':
             decision.update(justification='vulnerable_code_not_present',source_condition_sha256=e.file_sha(Path(__file__).with_name('console-util-78409-source-condition.json')))
+        if advisory==acl_evidence.CVE and disposition=='source_fixed':
+            decision.update(justification='reviewed_fixed_provider_and_source_bound_callers',
+                            source_condition_sha256=acl_status['source_condition_sha256'],
+                            old_kernel_profile='separate_target_result_required')
         decisions.append(decision)
     qualified=bool(decisions)and all(row['decision']!='unknown'for row in decisions)
     return {'kind': 'rainbond-console-security-inputs', 'schema_version': 1, 'subject': image_binding(subject),
@@ -715,7 +732,9 @@ def inspect_candidate(subject, scope, metadata, raw_reports, native=None):
             'raw_rows': findings,'decisions':decisions,'source_checks': checks,
             'runtime_checks': runtime_status,
             'component_checks': component_inputs(scope, native),
-            'missing_or_unreviewed': sorted(set(reasons+component_notes)), 'ACL_status': 'conditional_unknown_consumers',
+            'missing_or_unreviewed': sorted(set(reasons+component_notes)),
+            'ACL_status': acl_status['status'] if checks.get('acl')=='source_outputs_matched' else 'conditional_unknown_consumers',
+            'ACL_checks':acl_status,
             'raw_findings_modified': False, 'candidate_code_executed_by_scanner': False}
 
 

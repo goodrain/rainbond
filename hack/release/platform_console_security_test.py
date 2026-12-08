@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import platform_console_security as console
 import platform_scan_evidence as e
+from offline_per_run_test import Store
 
 
 def elf(marker=b''):
@@ -130,10 +131,16 @@ class ConsoleEvidenceTests(unittest.TestCase):
 
     def native_fixture(self, include=True):
         store = {}
-        def put(value, name):
+        artifacts = Store(self.base / 'native-artifacts')
+        artifacts.run(PRODUCER['run_id'], head=PRODUCER['source_sha'])
+        self.native_artifacts = artifacts
+        def put(value, name, *, size=None):
             body = e.canonical(value); store[name] = body
-            return {'kind': 'github_artifact', 'repository': PRODUCER['repository'], 'run_id': 500, 'attempt': 1,
-                    'artifact_id': 600, 'name': 'original-console-native', 'file': name, 'sha256': e.sha(body), 'size': len(body)}
+            if size is not None:
+                # Bounded JSON whitespace exercises large capture I/O without a native build.
+                self.assertGreaterEqual(size, len(body))
+                body = body.ljust(size, b' '); store[name] = body
+            return artifacts.add('original-console-native', {name: body}, run=PRODUCER['run_id'])[name]
         capture = {'producer': PRODUCER, 'job_id': 700, 'subject': console.image_binding(SUBJECT),
                    'capture_kind': 'independent-build-output', 'record': {'fixture': True},
                    'source_helpers':json.loads(Path(console.__file__).with_name('console-os-source-helpers.json').read_text())['sqlite'],
@@ -148,7 +155,97 @@ class ConsoleEvidenceTests(unittest.TestCase):
                 'checkout': {'kind': 'git', 'repository': 'https://github.com/goodrain/rainbond-console', 'commit': SUBJECT['source_commit']},
                 'original_dockerfile_sha256': '1' * 64, 'actual_dockerfile_sha256': '2' * 64, 'console_inputs': {'fixture': 'approved assets'}}
         proof = {'producer': PRODUCER, 'native_parts': {'rainbond/arm64': put(part, 'native.json')},'metadata':{bundle_ref['sha256']:bundle_ref}if include else{}}
-        return proof, store, lambda ref: store[ref['file']], put
+        return proof, store, artifacts.reader.read, put
+
+    def static_capture_fixture(self, size=None):
+        with tempfile.TemporaryDirectory(dir=self.base) as directory, patch.object(self, 'base', Path(directory)):
+            _, metadata, scope = self.fixture()
+        proof, store, read, put = self.native_fixture()
+        capture = {'producer': PRODUCER, 'job_id': 700, 'subject': console.image_binding(SUBJECT),
+                   'capture_kind': 'final-static-rootfs', 'scope': scope, 'archive_metadata': metadata}
+        static = put(capture, 'physical.json', size=size)
+        bundle = json.loads(store['console-os-evidence-arm64.json'])
+        bundle['static_scope'] = static
+        ref = put(bundle, 'console-os-evidence-arm64.json'); proof['metadata'] = {ref['sha256']: ref}
+        return proof, store, read.__self__, put, static
+
+    # capability_id: rainbond.release.console-os-native-evidence-boundaries
+    def test_static_capture_passes_its_declared_bound_through_actual_resolver(self):
+        for size in (32505856, 32768000, 32 * 1024**2):
+            with self.subTest(size=size):
+                proof, _, reader, _, ref = self.static_capture_fixture(size)
+                self.assertTrue(console.c.validate_ref(ref, max_bytes=32 * 1024**2))
+                with self.assertRaisesRegex(ValueError, 'immutable ref exceeds bounded format'):
+                    reader.read(ref)
+                self.assertEqual(len(reader.read(ref, file_limit=32 * 1024**2)), size)
+                with patch.object(reader, 'read', wraps=reader.read) as actual_read:
+                    native = console.original_native(proof, SUBJECT, reader.read, {'rainbond/arm64': 700})
+                self.assertEqual(native['physical']['capture_kind'], 'final-static-rootfs')
+                calls = {call.args[0]['file']: call.kwargs for call in actual_read.call_args_list}
+                self.assertEqual(calls['native.json'], {})
+                self.assertEqual(calls['console-os-evidence-arm64.json'], {'file_limit': 4 * 1024**2})
+                self.assertEqual(calls['sqlite-build.json'], {'file_limit': 4 * 1024**2})
+                self.assertEqual(calls['physical.json'], {'file_limit': 32 * 1024**2})
+                # A successful large capture must not widen the Resolver's default, even when cached.
+                self.assertEqual(console.c.MAX_META, 8 * 1024**2)
+                with self.assertRaisesRegex(ValueError, 'immutable ref exceeds bounded format'):
+                    reader.read(ref)
+
+    def test_static_capture_over_32mib_is_rejected_before_reading(self):
+        proof, store, reader, put, ref = self.static_capture_fixture()
+        ref['size'] = 32 * 1024**2 + 1
+        bundle = json.loads(store['console-os-evidence-arm64.json']); bundle['static_scope'] = ref
+        envelope = put(bundle, 'console-os-evidence-arm64.json'); proof['metadata'] = {envelope['sha256']: envelope}
+        with patch.object(reader, 'read', wraps=reader.read) as actual_read:
+            with self.assertRaisesRegex(ValueError, 'immutable ref exceeds bounded format'):
+                console.original_native(proof, SUBJECT, reader.read, {'rainbond/arm64': 700})
+        self.assertNotIn('physical.json', [call.args[0]['file'] for call in actual_read.call_args_list])
+
+    def test_small_captures_keep_4mib_and_native_part_keeps_reader_default(self):
+        for kind in ('envelope', 'build', 'runtime', 'native'):
+            with self.subTest(kind=kind):
+                proof, store, read, put = self.native_fixture(); reader = read.__self__
+                bundle = json.loads(store['console-os-evidence-arm64.json'])
+                if kind == 'native':
+                    ref = put(json.loads(store['native.json']), 'native.json', size=8 * 1024**2 + 1)
+                    proof['native_parts']['rainbond/arm64'] = ref
+                elif kind == 'envelope':
+                    ref = put(bundle, 'console-os-evidence-arm64.json', size=4 * 1024**2 + 1)
+                    proof['metadata'] = {ref['sha256']: ref}
+                else:
+                    capture = json.loads(store['sqlite-build.json'])
+                    if kind == 'runtime': capture['capture_kind'] = 'final-native-runtime'
+                    ref = put(capture, kind + '.json', size=4 * 1024**2 + 1)
+                    if kind == 'build': bundle['build_records']['sqlite'] = ref
+                    else: bundle['final_runtime'] = ref
+                    envelope = put(bundle, 'console-os-evidence-arm64.json'); proof['metadata'] = {envelope['sha256']: envelope}
+                if kind != 'native': self.assertEqual(len(reader.read(ref)), ref['size'])
+                with self.assertRaisesRegex(ValueError, 'immutable ref exceeds bounded format'):
+                    console.original_native(proof, SUBJECT, reader.read, {'rainbond/arm64': 700})
+
+    def test_actual_resolver_static_capture_keeps_integrity_and_authority_checks(self):
+        for field in ('sha256', 'size', 'repository', 'run_id', 'attempt', 'producer', 'job_id', 'subject', 'source_recipe', 'source_commit'):
+            with self.subTest(field=field):
+                proof, store, reader, put, ref = self.static_capture_fixture()
+                if field == 'sha256': ref['sha256'] = '0' * 64
+                elif field == 'size': ref['size'] += 1
+                elif field in ('repository', 'run_id', 'attempt'):
+                    ref[field] = 'other/repository' if field == 'repository' else ref[field] + 1
+                elif field in ('source_recipe', 'source_commit'):
+                    part = json.loads(store['native.json'])
+                    if field == 'source_recipe': part['actual_dockerfile_sha256'] = '0' * 64
+                    else: part['checkout']['commit'] = '0' * 40
+                    proof['native_parts']['rainbond/arm64'] = put(part, 'native.json')
+                else:
+                    capture = json.loads(store['physical.json'])
+                    if field == 'producer': capture['producer']['source_sha'] = '0' * 40
+                    elif field == 'job_id': capture['job_id'] += 1
+                    else: capture['subject']['config_digest'] = 'sha256:' + '0' * 64
+                    ref = put(capture, 'physical.json')
+                bundle = json.loads(store['console-os-evidence-arm64.json']); bundle['static_scope'] = ref
+                envelope = put(bundle, 'console-os-evidence-arm64.json'); proof['metadata'] = {envelope['sha256']: envelope}
+                with self.assertRaises(ValueError):
+                    console.original_native(proof, SUBJECT, reader.read, {'rainbond/arm64': 700})
 
     def test_same_original_producer_is_required_and_console_recipe_rewrite_is_allowed(self):
         proof, store, read, put = self.native_fixture()
@@ -250,7 +347,7 @@ class ConsoleEvidenceTests(unittest.TestCase):
             with self.subTest(advisory=advisory),self.assertRaises(ValueError):
                 gate.validate(value,proof,{'file_sha256':'f'*64},raws.__getitem__)
 
-    def complete_sqlite_receipt(self):
+    def complete_sqlite_receipt(self, static_size=None):
         library=elf(b'sqlite3_sourceid compiled-fixture');cli=elf(b'sqlite3_sourceid cli-fixture')
         python=elf(b'python-fixture');extension=elf(b'sqlite3_open_v2 consumer')
         status=(b'Package: libsqlite3-0\nSource: sqlite3\nVersion: 3.46.1-7+deb13u2\nArchitecture: arm64\nStatus: install ok installed\n')
@@ -286,7 +383,7 @@ class ConsoleEvidenceTests(unittest.TestCase):
         build_capture['output_files']=[{'path':name,'sha256':e.sha(body),'size':len(body),'ELF_class':2,'ELF_machine':183}for name,body in [('lib',library),('cli',cli)]]
         bundle=json.loads(store['console-os-evidence-arm64.json']);bundle['build_records']['sqlite']=put(build_capture,'sqlite-build.json')
         bundle['final_runtime']=put({**common,'capture_kind':'final-native-runtime',**runtime},'runtime.json')
-        bundle['static_scope']=put({**common,'capture_kind':'final-static-rootfs','scope':scope,'archive_metadata':metadata},'physical.json')
+        bundle['static_scope']=put({**common,'capture_kind':'final-static-rootfs','scope':scope,'archive_metadata':metadata},'physical.json',size=static_size)
         part=json.loads(store['native.json']);ref=put(bundle,'console-os-evidence-arm64.json');proof['metadata']={ref['sha256']:ref}
         proof['native_parts']['rainbond/arm64']=put(part,'native.json')
         native=console.original_native(proof,SUBJECT,read,{'rainbond/arm64':700})
@@ -317,10 +414,10 @@ class ConsoleEvidenceTests(unittest.TestCase):
     def test_full_publication_recomputes_complete_os_receipt_and_rejects_sidecar_tamper(self):
         import platform_runtime_security as gate
         from platform_runtime_security_test import PlatformSecurityTests
-        proof,_,value,raws=PlatformSecurityTests().fixture()
+        proof,oci_reader,value,raws=PlatformSecurityTests().fixture()
         row=next(r for r in value['subjects']if r['subject']['role']=='rainbond'and r['subject']['architecture']=='arm64')
         with patch(__name__+'.SUBJECT',row['subject']),patch(__name__+'.PRODUCER',proof['producer']):
-            scope,metadata,native,reported=self.complete_sqlite_receipt()
+            scope,metadata,native,reported=self.complete_sqlite_receipt(static_size=32768000)
             def save(data,name):
                 body=e.canonical(data);raws[name]=body;return {'file':name,'sha256':e.sha(body),'size':len(body)}
             original=json.loads(raws[row['raw']['image']['file']]);original['Results']=reported['Results']
@@ -338,6 +435,13 @@ class ConsoleEvidenceTests(unittest.TestCase):
             proof['native_parts']=original_proof['native_parts'];proof['metadata'].update(original_proof['metadata'])
             reference={'file_sha256':'f'*64,'offline_inputs':{'platform':{'native_jobs':{'rainbond/arm64':700}}}}
             self.assertTrue(gate.validate(value,proof,reference,raws.__getitem__,read_native))
+            artifacts=self.native_artifacts
+            artifacts.run(PRODUCER['run_id'],head=PRODUCER['source_sha'],jobs=[{'id':90,'name':'images','run_id':500,
+                'run_attempt':1,'head_sha':PRODUCER['source_sha'],'status':'completed','conclusion':'success'}])
+            for ref in proof['metadata'].values():
+                if ref['kind']=='https':artifacts.https[ref['url']]=oci_reader.read(ref)
+            artifacts.add(gate.ARTIFACT.format(**PRODUCER),{'platform-security.json':e.canonical(value),**raws},run=PRODUCER['run_id'])
+            self.assertEqual(gate.verify_publication(reference,proof,artifacts.reader)['file'],'platform-security.json')
             row['console_os_inputs']['assessment']['decisions'][0]['finding']['Layer']={'DiffID':'sha256:'+'0'*64}
             with self.assertRaises(ValueError):gate.validate(value,proof,reference,raws.__getitem__,read_native)
 
