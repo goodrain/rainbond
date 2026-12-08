@@ -1,0 +1,233 @@
+name: Base Registry helper candidate
+
+# A narrow push trigger works before this workflow reaches the default branch.
+# Only the release coordinator pushes this branch after reviewing the commit.
+on:
+  push:
+    branches: [codex/base-helper-image-c621-20261208]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: base-registry-helper-c621-b8014b3c-amd64
+  cancel-in-progress: false
+
+env:
+  SOURCE_COMMIT: c621332e78f57f1005789b0fe518057323e5f425
+  NATIVE_REGISTRY_IMAGE: registry.cn-hangzhou.aliyuncs.com/goodrain/registry@sha256:b8014b3c3766db8e581432d79ea10efaf209e2d6025ba2e07421a1fa0fb1507c
+  CANDIDATE_IMAGE: registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-registry-gc:base-4.0.5-c621332-b8014b3c-amd64
+  LOCAL_IMAGE: base-registry-helper:c621332-b8014b3c-amd64
+
+jobs:
+  helper:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/base-helper-image-c621-20261208'
+    runs-on: ubuntu-latest
+    environment: release-v6
+    timeout-minutes: 40
+    steps:
+      - name: Check out the tested Core source
+        uses: actions/checkout@v4
+        with:
+          ref: c621332e78f57f1005789b0fe518057323e5f425
+          persist-credentials: false
+
+      - name: Verify source pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${SOURCE_COMMIT}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to the existing release registry
+        uses: docker/login-action@v3
+        with:
+          registry: registry.cn-hangzhou.aliyuncs.com
+          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+
+      - name: Prepare immutable candidate guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "${RUNNER_TEMP}/registry_helper_candidate_guard.py" <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          SOURCE = "c621332e78f57f1005789b0fe518057323e5f425"
+          NATIVE = "registry.cn-hangzhou.aliyuncs.com/goodrain/registry@sha256:b8014b3c3766db8e581432d79ea10efaf209e2d6025ba2e07421a1fa0fb1507c"
+          IMAGE = "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-registry-gc:base-4.0.5-c621332-b8014b3c-amd64"
+
+          class GuardError(RuntimeError):
+              pass
+
+          def validate_config(value):
+              if not isinstance(value, dict) or value.get("os") != "linux" or value.get("architecture") != "amd64":
+                  raise GuardError("Candidate must contain one Linux AMD64 image configuration.")
+              labels = (value.get("config") or {}).get("Labels") or {}
+              expected = {
+                  "org.opencontainers.image.revision": SOURCE,
+                  "org.opencontainers.image.source": "https://github.com/goodrain/rainbond",
+                  "org.opencontainers.image.version": IMAGE.rsplit(":", 1)[1],
+                  "io.rainbond.native-registry-image": NATIVE,
+              }
+              if any(labels.get(key) != item for key, item in expected.items()):
+                  raise GuardError("Existing candidate provenance differs; no overwrite is allowed.")
+
+          def inspect_candidate():
+              command = ["docker", "buildx", "imagetools", "inspect", IMAGE]
+              result = subprocess.run(command + ["--format", "{{json .Manifest}}"], capture_output=True, text=True, timeout=60)
+              if result.returncode:
+                  if result.stderr.strip() in ("ERROR: " + IMAGE + ": not found", IMAGE + ": not found"):
+                      return {"exists": False}
+                  raise GuardError("Registry inspection failed; authentication/network errors never permit a push.")
+              try:
+                  digest = json.loads(result.stdout).get("digest", "")
+                  if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                      raise GuardError("Candidate must resolve to a verified immutable manifest digest.")
+                  immutable = IMAGE.rsplit(":", 1)[0] + "@" + digest
+                  result = subprocess.run(command[:4] + [immutable, "--format", "{{json .Image}}"], capture_output=True, text=True, timeout=60)
+                  if result.returncode:
+                      raise GuardError("Immutable candidate configuration could not be verified.")
+                  validate_config(json.loads(result.stdout))
+              except (ValueError, AttributeError, TypeError):
+                  raise GuardError("Registry metadata was not the expected image configuration/manifest.") from None
+              return {"exists": True, "digest": digest}
+
+          if __name__ == "__main__":
+              try:
+                  if os.environ.get("SOURCE_COMMIT") != SOURCE or os.environ.get("NATIVE_REGISTRY_IMAGE") != NATIVE or os.environ.get("CANDIDATE_IMAGE") != IMAGE:
+                      raise GuardError("Workflow source, native image or candidate identity changed.")
+                  state = inspect_candidate()
+                  print("exists=" + str(state["exists"]).lower())
+                  if state["exists"]:
+                      print("digest=" + state["digest"])
+              except (GuardError, OSError, subprocess.TimeoutExpired) as error:
+                  print(str(error) if isinstance(error, GuardError) else "Registry inspection unavailable; no push permitted.", file=sys.stderr)
+                  sys.exit(1)
+          PY
+
+      - name: Inspect existing candidate
+        id: before
+        shell: bash
+        run: python3 "${RUNNER_TEMP}/registry_helper_candidate_guard.py" >> "${GITHUB_OUTPUT}"
+
+      - name: Build local candidate from the pinned native Registry
+        if: steps.before.outputs.exists == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: hack/contrib/docker/registry-gc/Dockerfile
+          platforms: linux/amd64
+          build-args: REGISTRY_IMAGE=${{ env.NATIVE_REGISTRY_IMAGE }}
+          load: true
+          push: false
+          provenance: false
+          tags: ${{ env.LOCAL_IMAGE }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/goodrain/rainbond
+            org.opencontainers.image.revision=${{ env.SOURCE_COMMIT }}
+            org.opencontainers.image.version=base-4.0.5-c621332-b8014b3c-amd64
+            io.rainbond.native-registry-image=${{ env.NATIVE_REGISTRY_IMAGE }}
+            io.rainbond.build-workflow-revision=${{ github.sha }}
+
+      - name: Load an already verified candidate by digest
+        if: steps.before.outputs.exists == 'true'
+        env:
+          DIGEST: ${{ steps.before.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          immutable="${CANDIDATE_IMAGE%:*}@${DIGEST}"
+          docker pull "${immutable}"
+          docker tag "${immutable}" "${LOCAL_IMAGE}"
+
+      - name: Smoke candidate without data or network
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "${RUNNER_TEMP}/registry_helper_smoke.sh" <<'SH'
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --entrypoint /bin/registry "${LOCAL_IMAGE}" --version > "${RUNNER_TEMP}/native-version.txt"
+          grep -Eq '(^|[^0-9])v?2\.6\.2([^0-9]|$)' "${RUNNER_TEMP}/native-version.txt"
+          # These binaries deliberately suppress help and exit 1 on ErrHelp.
+          # Parsing --help returns before any credentials, data or server access.
+          for binary in /registry-gc /registry-coordinator; do
+            set +e
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+              --entrypoint "${binary}" "${LOCAL_IMAGE}" --help > "${RUNNER_TEMP}/helper-smoke.txt" 2>&1
+            status=$?
+            set -e
+            test "$status" -eq 1
+            case "${binary}" in
+              /registry-gc) grep -Fq 'GC executor did not complete; inspect the recorded operation before taking further action' "${RUNNER_TEMP}/helper-smoke.txt" ;;
+              /registry-coordinator) grep -Fq 'Registry coordinator startup or serving failed; inspect configuration and readiness' "${RUNNER_TEMP}/helper-smoke.txt" ;;
+            esac
+          done
+          SH
+          bash "${RUNNER_TEMP}/registry_helper_smoke.sh"
+
+      - name: Recheck candidate immediately before publication
+        if: steps.before.outputs.exists == 'false'
+        id: before_publish
+        shell: bash
+        run: python3 "${RUNNER_TEMP}/registry_helper_candidate_guard.py" >> "${GITHUB_OUTPUT}"
+
+      - name: Push only a still-absent candidate
+        if: steps.before.outputs.exists == 'false' && steps.before_publish.outputs.exists == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker tag "${LOCAL_IMAGE}" "${CANDIDATE_IMAGE}"
+          docker push "${CANDIDATE_IMAGE}"
+
+      - name: Refuse a candidate created concurrently
+        if: steps.before.outputs.exists == 'false' && steps.before_publish.outputs.exists == 'true'
+        shell: bash
+        run: |
+          echo 'Candidate appeared during this build. It was not overwritten; rerun to verify and smoke that immutable digest.' >&2
+          exit 1
+
+      - name: Verify published provenance and record immutable receipt
+        id: final
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "${RUNNER_TEMP}/registry_helper_candidate_guard.py" > "${RUNNER_TEMP}/candidate-final.txt"
+          grep -Fxq 'exists=true' "${RUNNER_TEMP}/candidate-final.txt"
+          digest="$(sed -n 's/^digest=//p' "${RUNNER_TEMP}/candidate-final.txt")"
+          immutable="${CANDIDATE_IMAGE%:*}@${digest}"
+          docker pull "${immutable}"
+          docker tag "${immutable}" "${LOCAL_IMAGE}"
+          bash "${RUNNER_TEMP}/registry_helper_smoke.sh"
+          # A moved tag cannot relabel a different artifact with this receipt.
+          python3 "${RUNNER_TEMP}/registry_helper_candidate_guard.py" > "${RUNNER_TEMP}/candidate-confirmed.txt"
+          cmp "${RUNNER_TEMP}/candidate-final.txt" "${RUNNER_TEMP}/candidate-confirmed.txt"
+          cat "${RUNNER_TEMP}/candidate-confirmed.txt" >> "${GITHUB_OUTPUT}"
+          python3 - <<'PY'
+          import json, os, pathlib
+          fields = dict(line.split("=", 1) for line in pathlib.Path(os.environ["RUNNER_TEMP"], "candidate-final.txt").read_text().splitlines())
+          receipt = {"source_commit": os.environ["SOURCE_COMMIT"], "native_registry_image": os.environ["NATIVE_REGISTRY_IMAGE"], "native_registry_version": "2.6.2", "candidate_image": os.environ["CANDIDATE_IMAGE"], "manifest_digest": fields["digest"], "architecture": "linux/amd64", "smoke": "network-none, read-only, no mounts; version + configuration-refusal checks", "workflow_commit": os.environ["GITHUB_SHA"], "run_id": os.environ["GITHUB_RUN_ID"]}
+          pathlib.Path(os.environ["RUNNER_TEMP"], "registry-helper-candidate.json").write_text(json.dumps(receipt, indent=2) + "\n")
+          PY
+          {
+            echo '### Verified Registry helper candidate'
+            echo "- source: \`${SOURCE_COMMIT}\`"
+            echo "- native Registry: \`${NATIVE_REGISTRY_IMAGE}\` (2.6.2)"
+            echo "- candidate: \`${CANDIDATE_IMAGE}\`"
+            grep '^digest=' "${RUNNER_TEMP}/candidate-final.txt"
+            echo '- No compatibility alias, API/Worker image or cluster deployment was performed.'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Save non-sensitive build receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: registry-helper-candidate-c621332-b8014b3c-amd64
+          path: ${{ runner.temp }}/registry-helper-candidate.json
+          if-no-files-found: error
