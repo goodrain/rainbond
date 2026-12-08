@@ -74,6 +74,10 @@ type managedNativeFixture struct {
 }
 
 func newManagedNativeFixture(t *testing.T, readOnly ...bool) managedNativeFixture {
+	return newManagedNativeSnapshotFixture(t, false, readOnly...)
+}
+
+func newManagedNativeSnapshotFixture(t *testing.T, alreadyStopped bool, readOnly ...bool) managedNativeFixture {
 	t.Helper()
 	snapshots, b, scope := snapshotEngineFixture(t)
 	startup := testStartupPolicy("platform")
@@ -96,23 +100,38 @@ func newManagedNativeFixture(t *testing.T, readOnly ...bool) managedNativeFixtur
 		b.fixture.core, _ = SnapshotCoreHash(scope, b.fixture.intent)
 		b.fixture.snapshot.Annotations[SnapshotCoreAnnotation] = b.fixture.core
 	}
-	d := enginePrepare(t, snapshots, scope, b)
-	_, err := snapshots.mutate(scope, d.OperationID, "fixture-native-startup", strings.Repeat("c", 64), func(c Current) (Mutation, error) {
-		c.Receipt.SnapshotIdentity = &SnapshotFirmwareIdentity{VM: c.Receipt.Snapshot.SourceVM, VMResourceVersion: "1", FirmwareUUID: startup.FirmwareUUID, Pinned: true, Startup: &startup}
-		return Mutation{State: c.State, Receipt: c.Receipt}, nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	if alreadyStopped {
+		b.stopped, b.running = true, false
+		publication := wireSnapshotStartup(t, snapshots, b, scope, true)
+		var err error
+		startup, err = snapshots.store.ReadVMStartup(context.Background(), publication.core, scope, publication.vm)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err = snapshots.Halt(context.Background(), scope, engineAction("halt", d)); err != nil {
-		t.Fatal(err)
+	d := enginePrepare(t, snapshots, scope, b)
+	b.fixture.snapshot.Annotations[SnapshotCoreAnnotation] = d.CoreHash
+	var err error
+	if !alreadyStopped {
+		_, err = snapshots.mutate(scope, d.OperationID, "fixture-native-startup", strings.Repeat("c", 64), func(c Current) (Mutation, error) {
+			c.Receipt.SnapshotIdentity = &SnapshotFirmwareIdentity{VM: c.Receipt.Snapshot.SourceVM, VMResourceVersion: "1", FirmwareUUID: startup.FirmwareUUID, Pinned: true, Startup: &startup}
+			return Mutation{State: c.State, Receipt: c.Receipt}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = snapshots.Halt(context.Background(), scope, engineAction("halt", d)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	ready, err := snapshots.Create(context.Background(), scope, engineAction("create", d))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = snapshots.Resume(context.Background(), scope, readyACK("resume", ready)); err != nil {
-		t.Fatal(err)
+	if !alreadyStopped {
+		if _, err = snapshots.Resume(context.Background(), scope, readyACK("resume", ready)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err = snapshots.Finalize(context.Background(), scope, readyACK("finalize", ready)); err != nil {
 		t.Fatal(err)

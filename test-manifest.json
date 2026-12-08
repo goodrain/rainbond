@@ -17324,6 +17324,57 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-snapshot.stopped-create-startup-identity",
+      "title": "Pin startup identity before creating an already-stopped VM snapshot",
+      "title_zh": "Pin startup identity before creating an already-stopped VM snapshot",
+      "interface_type": "workflow",
+      "interface": "pkg/vmrestore.SnapshotEngine.Create",
+      "code_paths": [
+        "pkg/vmrestore/snapshot_engine.go",
+        "pkg/vmrestore/snapshot_firmware.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreateSupportsManagedNativeRestore"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreateRejectsMissingStartupBeforeNativeClaim"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreateRejectsChangedPublishedSource"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreateWaitsForUnsettledIdentity"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreatePinsOnceAndReplayStaysReadOnly"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestSnapshotCreatePreservesIdentityPinnedByHalt"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestSnapshotCreateDoesNotEnrichLegacyPinnedIdentity"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestSnapshotCreateDoesNotBackfillLegacyNativeOutcomes"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestSnapshotCreateIdentityMutationRechecksConcurrentClaimAndCancel"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-storage.existing-snapshot-capability",
       "title": "Existing VM complete snapshot participants capability",
       "title_zh": "\u5df2\u6709\u865a\u62df\u673a\u5b8c\u6574\u53c2\u4e0e\u76d8\u5feb\u7167\u80fd\u529b\u53ea\u8bfb\u67e5\u8be2",
