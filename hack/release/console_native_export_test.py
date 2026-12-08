@@ -119,6 +119,11 @@ class NativeExportTests(unittest.TestCase):
             def run(argv,**kwargs):
                 args=[str(x)for x in argv]
                 if args[:3]==['docker','buildx','bake']:
+                    # Buildx also writes buildkit.json beside the exports directory.
+                    # Authorize this exclusive workspace, never its parent or all paths.
+                    self.assertIn('--allow=fs.write='+str(work),args)
+                    self.assertNotIn('--allow=fs.write='+str(base),args)
+                    self.assertNotIn('--allow=fs.write=*',args)
                     plan=json.loads((work/'bake.json').read_bytes());self.assertEqual(plan['target']['image']['args']['RAINBOND_ERROR_REPORTING_DSN'],'$EXISTING_BUILD_ARGUMENT')
                     export.write(work/'buildkit.json',{'image':{'containerimage.digest':'sha256:'+'a'*64,'containerimage.config.digest':'sha256:'+'b'*64}})
                     for name in ('sqlite/lib/libsqlite3.so.fixture','sqlite/bin/sqlite3','util/libmount.so.1.1.0','util/nsenter','util/unshare','ncurses/infocmp','acl/libacl/libacl.so.1.2.2400','acl/tar','acl/cp'):
