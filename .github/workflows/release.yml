@@ -1,4 +1,4 @@
-name: Exact Console native captures with retained UI TEST ONLY
+name: Console native captures with bounded Bake writes TEST ONLY
 'on':
   push:
     branches:
@@ -143,7 +143,7 @@ jobs:
         (temp/''candidate-native''/''build-inputs.json'').write_text(json.dumps({''test_only'':True,''metadata'':value,''SDK_sha256'':hashlib.sha256(sdk).hexdigest(),''chart_commit'':''1e14eedd7796688d2f158292ee6c8c9c63629335'',''chart_sha256'':hashlib.sha256(chart).hexdigest(),''original_dockerignore_sha256'':hashlib.sha256(before).hexdigest(),''actual_dockerignore_sha256'':hashlib.sha256(ignore.read_bytes()).hexdigest(),''UI'':ui}))
 
         '
-    - name: Build exact candidate image with unchanged original native exporter
+    - name: Build candidate with exact task-local Bake metadata write scope
       id: build
       env:
         GH_TOKEN: ${{ github.token }}
