@@ -1,14 +1,9 @@
 name: cnb-release-continuation
 
+# Paused: the formal release no longer resumes through CNB release intents.
+# Run it by hand only while that mechanism is being retired.
 on:
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-  workflow_run:
-    workflows: [release, prepare-cnb-release]
-    types: [completed]
 
 permissions:
   contents: read
