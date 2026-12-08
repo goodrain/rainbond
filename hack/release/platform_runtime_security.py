@@ -13,6 +13,7 @@ import offline_inputs
 import platform_scan_evidence as evidence
 import platform_scan_tools as tools_api
 import platform_go_applicability as applicability
+import platform_ui_static as ui_static
 import platform_console_security as console_security
 import upgrade_release_gate
 import workflow_receipts
@@ -119,7 +120,32 @@ def save_raw(path,destination):
     return value,{'file':str(destination),'sha256':evidence.sha(raw),'size':len(raw)}
 
 
-def scan_subject(subject,work,output,tools,env,cache,db,compile_evidence=None,console_native=None):
+def scan_static_ui(subject,native,archive,root,inventory,metadata_ref,archive_sha,merged_tar_sha256,work,output,tools,env,cache,db):
+    part,producer=native;ui_static.source(subject,part,producer)
+    with tarfile.open(archive,'r:*')as tf:
+        manifest=json.load(tf.extractfile('manifest.json'))
+        config_body=tf.extractfile(evidence.relative(manifest[0]['Config'])).read()
+    config_path=output/'ui-config.json';config_path.write_bytes(config_body);_,config_ref=save_raw(config_path,config_path)
+    inventory_value=ui_static.collect_inventory(subject,inventory['archive_metadata_entries'],root)
+    inventory_path=output/'ui-static-files.json';inventory_path.write_bytes(evidence.canonical(inventory_value));_,inventory_ref=save_raw(inventory_path,inventory_path)
+    raw_refs={};reports={};executions={}
+    for kind,target,label,input_sha in [('image',archive,'image',archive_sha),('rootfs',root,'physical-rootfs',merged_tar_sha256)]:
+        path=work/(label+'.json');done=tools_api.trivy(tools,env,cache,kind,target,path)
+        evidence.require(done is not None and type(done.returncode)is int and done.returncode==0,'UI scanner completion missing')
+        _,ref=save_raw(path,output/(label+'.json'));raw_refs[label]=ref;reports[label]=path.read_bytes()
+        executions[label]={'exit_code':done.returncode,'scanner_version':'0.77.0','target':str(target),
+            'native_digest':subject['native_digest'],'config_digest':subject['config_digest'],'raw_sha256':ref['sha256'],'input_sha256':input_sha}
+    ui_static.verify(subject,part,producer,config_body,inventory['archive_metadata_entries'],inventory_value,reports,executions,
+        archive_sha256=archive_sha,merged_tar_sha256=merged_tar_sha256)
+    evidence.require(tools_api.db_manifest(cache)==db,'scanner database changed within UI subject')
+    return {'subject':subject,'archive_sha256':archive_sha,'merged_tar_sha256':merged_tar_sha256,'merged_tree_sha256':inventory['tree_sha256'],
+        'archive_metadata':metadata_ref,'physical_file_count':inventory['file_count'],'physical_bytes':inventory['bytes'],
+        'OS_databases':[],'OS_packages':[],'python_packages':[],'node_packages':[],'go_binaries':[],
+        'raw':raw_refs,'not_affected':[],'issues':[],'ready':True,
+        'static_ui':{'config':config_ref,'inventory':inventory_ref,'executions':executions}}
+
+
+def scan_subject(subject,work,output,tools,env,cache,db,compile_evidence=None,console_native=None,ui_native=None):
     key=subject['role']+'-'+subject['architecture'];work=Path(work)/key;work.mkdir(mode=0o700);output=Path(output)/key;output.mkdir(mode=0o700)
     evidence.require(shutil.disk_usage(work).free>=10*1024**3,'scanner workspace coverage requires10GiB free')
     evidence.require(sum(x['size']for x in subject['manifest']['layers'])<=8*1024**3,'native image download exceeds bounded scan workspace')
@@ -133,6 +159,8 @@ def scan_subject(subject,work,output,tools,env,cache,db,compile_evidence=None,co
         'entries_sha256':evidence.sha(evidence.canonical(inventory['archive_metadata_entries']))}
     evidence.verify_archive_metadata(metadata,subject,merged_tar_sha256,inventory['tree_sha256'],inventory['file_count'])
     metadata_path=output/'archive-metadata.json';metadata_path.write_bytes(evidence.canonical(metadata));_,metadata_ref=save_raw(metadata_path,metadata_path)
+    if subject['role']=='rainbond-ui'and ui_native is not None:
+        return scan_static_ui(subject,ui_native,archive,root,inventory,metadata_ref,archive_sha,merged_tar_sha256,work,output,tools,env,cache,db)
     evidence.require(not any(name.endswith(('.jar','.war','.gem'))for name in inventory['files']),
                      'additional platform language footprint requires explicit scanner coverage support')
     bindings={};issues=[];reports=[]
@@ -223,11 +251,16 @@ def scan(env):
             return applicability.collect(target,binary,part,work/'compile-evidence',tools,child_env),part
         def console_native():
             return console_security.original_native(proof,target,reader.read,reference['offline_inputs']['platform']['native_jobs'])
-        try:rows.append(scan_subject(target,work,output,tools,child_env,cache,db,compile_evidence,console_native))
+        try:
+            ui_native=(ui_static.native_part(proof,target,reader.read),proof['producer'])if target['role']=='rainbond-ui'else None
+            rows.append(scan_subject(target,work,output,tools,child_env,cache,db,compile_evidence,console_native,ui_native))
         except (ValueError,OSError,KeyError,tarfile.TarError)as failure:rows.append({'subject':target,'ready':False,'coverage_error':type(failure).__name__})
         shutil.rmtree(work/(target['role']+'-'+target['architecture']),ignore_errors=True)
     evidence.require(tools_api.db_manifest(cache)==db,'scanner DB changed after scanning')
     for row in rows:
+        if'static_ui'in row:
+            for name in('config','inventory'):
+                ref=row['static_ui'][name];ref['file']=str(Path(ref['file']).relative_to(output))
         for ref in [*row.get('raw',{}).values(),*[g['scan']for g in row.get('go_binaries',[])],*[g['compile_inventory']for g in row.get('go_binaries',[])if'compile_inventory'in g],*([row['archive_metadata']]if'archive_metadata'in row else[]),*([row['console_os_inputs']['scope']]if'console_os_inputs'in row else[])]:
             if Path(ref['file']).is_absolute():ref['file']=str(Path(ref['file']).relative_to(output))
     value={'schema_version':1,'kind':'rainbond-platform-runtime-security','version':proof['tag'],'producer':identity,
@@ -259,9 +292,23 @@ def validate(value,proof,reference,read,read_native=None):
         evidence.require(row.get('ready')is True and not row.get('issues')and subject['image']==image['children'][arch]
             and subject['config_digest']==image['configs'][arch]and subject['source_commit']==image['source_commit']
             and SHA.fullmatch(row.get('merged_tree_sha256',''))and row.get('physical_file_count',0)>0,'scan subject or physical coverage differs')
-        def raw(ref):
+        def body(ref):
             body=read(ref['file']);evidence.require(evidence.sha(body)==ref['sha256']and len(body)==ref['size'],'raw scan bytes changed')
-            data=json.loads(body);evidence.exportable(data);return data
+            return body
+        def raw(ref):
+            value=body(ref)
+            data=json.loads(value);evidence.exportable(data);return data
+        if'static_ui'in row:
+            evidence.require(read_native is not None,'UI original native source receipt reader missing')
+            part=ui_static.native_part(proof,subject,read_native);static=row['static_ui'];metadata=raw(row['archive_metadata'])
+            evidence.verify_archive_metadata(metadata,subject,row.get('merged_tar_sha256'),row['merged_tree_sha256'],row['physical_file_count'])
+            evidence.require(all(row.get(name)==[]for name in('OS_databases','OS_packages','python_packages','node_packages','go_binaries','not_affected'))
+                and row.get('physical_bytes')==sum(r.get('bytes',0)for r in metadata['entries']if r['type']=='file'),
+                'UI static proof has unexpected package claims or physical byte count')
+            ui_static.verify(subject,part,proof['producer'],body(static['config']),metadata['entries'],raw(static['inventory']),
+                {kind:body(ref)for kind,ref in row['raw'].items()},static['executions'],
+                archive_sha256=row.get('archive_sha256'),merged_tar_sha256=row.get('merged_tar_sha256'))
+            continue
         original=raw(row['raw']['image']);evidence.image_raw(evidence.canonical(original),subject['config_digest'],arch)
         physical=raw(row['raw']['physical-rootfs']);evidence.python_coverage(row['python_packages'],physical)
         if'archive_metadata'in row:
