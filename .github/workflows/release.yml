@@ -108,7 +108,9 @@ jobs:
 
         old=b''FROM ${IMAGE_NAMESPACE}/rainbond-ui:${IMAGE_VERSION} AS ui'';assert recipe.count(old)==1
 
-        recipe=recipe.replace(old,(''FROM ''+ui[''image'']).encode())
+        recipe=recipe.replace(old,(''FROM ''+ui[''image'']+'' AS ui'').encode())
+
+        assert sum(line.startswith(''FROM '')and line.endswith('' AS ui'')for line in recipe.decode().splitlines())==1
 
         materials=root/''.release-inputs'';materials.mkdir()
 
