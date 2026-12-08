@@ -34,6 +34,20 @@ class RunnerBoundaryTests(unittest.TestCase):
     def test_baseline_is_the_measured_official_612_index(self):
         self.assertEqual(runner.BASE, 'docker.io/rainbond/rainbond:v6.12.0-release-k3s@sha256:9fabaab5f3d8dbf11df049d96b346c12530dbaf3e39ce219d809b520a6c6f433')
 
+    def test_start_accepts_only_the_pre_install_access_record(self):
+        env = {'RUNNER_ENVIRONMENT': 'github-hosted', 'GITHUB_REPOSITORY': 'goodrain/rainbond', 'GITHUB_RUN_ID': '1', 'GITHUB_RUN_ATTEMPT': '1'}
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp, patch.object(runner, 'OUT', Path(tmp)), \
+                patch.dict(os.environ, env, clear=True), patch('sys.argv', ['runner.py', 'start']), \
+                patch.object(runner.platform, 'system', return_value='Linux'), \
+                patch.object(runner.platform, 'machine', return_value='unknown'):
+            Path(tmp, 'private-e2e-access.json').write_text('{}')
+            with self.assertRaises(SystemExit) as accepted: runner.main()
+            self.assertIn('only native', str(accepted.exception))
+            Path(tmp, 'baseline-install.json').write_text('{}')
+            with self.assertRaises(SystemExit) as refused: runner.main()
+            self.assertIn('pre-existing', str(refused.exception))
+
 
 if __name__ == '__main__':
     unittest.main()

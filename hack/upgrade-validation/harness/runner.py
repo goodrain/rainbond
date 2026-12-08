@@ -15,6 +15,7 @@ import urllib.request
 BASE = 'docker.io/rainbond/rainbond:v6.12.0-release-k3s@sha256:9fabaab5f3d8dbf11df049d96b346c12530dbaf3e39ce219d809b520a6c6f433'
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'evidence'
+PRE_INSTALL_EVIDENCE = {'private-e2e-access.json'}
 
 
 def command(args, timeout=180):
@@ -103,7 +104,9 @@ def main():
         return
     if platform.system() != 'Linux':
         raise SystemExit('native Linux runner required')
-    if OUT.exists() and any(OUT.iterdir()):
+    # The workflow records private E2E access before installation; anything else
+    # in the evidence directory belongs to an earlier attempt.
+    if OUT.exists() and any(p.name not in PRE_INSTALL_EVIDENCE for p in OUT.iterdir()):
         raise SystemExit('refusing pre-existing acceptance evidence')
     arch = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(platform.machine())
     if arch is None:
