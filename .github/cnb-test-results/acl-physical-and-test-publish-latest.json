@@ -1,6 +1,6 @@
 {
-  "run_id": 47972786354,
-  "source": "08ad002be6e258d7110de93f8bce9693fc61704e",
+  "run_id": 47976668563,
+  "source": "9a9917632b3e0a0be91db12b5c35b2dc2c954bec",
   "original_image_run": 47882934434,
   "physical_scope_run": 47890086048,
   "rows": [
@@ -207,6 +207,19 @@
       }
     }
   ],
-  "published_test_image": null,
+  "published_test_image": {
+    "image": "docker.io/rainbond/rainbond:v6.13.0-dev-cnb-acl-compat-47882934434-1-amd64@sha256:0c512aee0bd587797b545be72a32807c72c900f1f03af226504f37b383fa621b",
+    "native_manifest": "sha256:0c512aee0bd587797b545be72a32807c72c900f1f03af226504f37b383fa621b",
+    "config_digest": "sha256:04b7700f3427275d51283b9f494d29f2fdc2e634b4d0380c18a3f2688c799c61",
+    "original_image_run": 47882934434,
+    "physical_scope_run": 47890086048,
+    "publication_run": 47976668563,
+    "publication_source": "9a9917632b3e0a0be91db12b5c35b2dc2c954bec",
+    "anonymous_manifest_and_config_byte_readback": true,
+    "image_rebuilt_or_modified": false,
+    "test_only": true,
+    "formal_release_or_latest_tag": false,
+    "old_Linux5_profile_passed": false
+  },
   "old_Linux5_or_formal_pass": false
 }
