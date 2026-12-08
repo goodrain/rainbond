@@ -1,4 +1,4 @@
-name: Console same-image original WAL check TEST ONLY
+name: Console same-image WAL and exact source joins TEST ONLY
 'on':
   push:
     branches:
@@ -36,7 +36,7 @@ jobs:
         github-token: ${{ github.token }}
         path: ${{ runner.temp }}/original
         name: native-preflight-rainbond-${{ matrix.arch }}-47972922421-1
-    - name: Reproduce original benign WAL probe on the same immutable candidate
+    - name: Reproduce original WAL and exact source payload joins without rebuilding
       run: python3 -B .github/diagnostics/console_runtime_check.py
     - uses: actions/upload-artifact@v4
       if: always()

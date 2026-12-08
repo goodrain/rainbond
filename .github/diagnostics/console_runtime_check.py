@@ -41,3 +41,42 @@ finally:
  (out/'runtime-result.json').write_text(json.dumps(report,sort_keys=True,indent=2)+'\n')
  print(json.dumps(report,sort_keys=True))
 assert report['WAL_check_passed'],'original WAL check failed; exact safe phase retained'
+
+# Replay the next original source/payload joins on the same stopped image export.
+# All compiler JSON is retained from the original failed producer, not regenerated.
+import platform_console_security as console
+import platform_scan_evidence as e
+cid=exporter.command(['docker','create','--entrypoint','/bin/true',image]).decode().strip()
+flat=base/'original-image-rootfs.tar'
+try:exporter.command(['docker','export','--output',flat,cid],capture=False)
+finally:exporter.command(['docker','rm','--volumes',cid])
+unpacked=base/'rootfs';inventory=e.materialize(flat,unpacked)
+metadata={'schema_version':1,'kind':'rainbond-original-rootfs-tar-metadata','subject':subject,
+          'merged_tar_sha256':e.file_sha(flat),'merged_tree_sha256':inventory['tree_sha256'],
+          'entries':inventory['archive_metadata_entries'],'entries_sha256':e.sha(e.canonical(inventory['archive_metadata_entries']))}
+scope=console.collect(unpacked,subject,metadata)
+physical={'diagnostic_only':True,'actual_original_subject':subject,'scope':scope,'metadata':metadata}
+body=e.canonical(physical);assert len(body)<=32*1024**2
+e.exportable(physical);(out/'diagnostic-physical-scope.json').write_bytes(body)
+loader=json.loads(runtime.invoke(image,'/usr/local/bin/python',['/proof/python_identity.py'],[(Path('hack/release/console-security-probes').resolve(),'/proof',True)],exporter.command))
+results=[]
+for family in ('sqlite','util','ncurses','curl'):
+ paths=list(Path(os.environ['RUNNER_TEMP'],'original').rglob(family+'-build.json'));assert len(paths)==1
+ capture=json.loads(paths[0].read_bytes());assert capture['producer']==producer and capture['subject']==subject
+ value={'family':family,'diagnostic_only':True,'original_capture_sha256':e.file_sha(paths[0])}
+ try:
+  console.source_inputs(family,capture['record'],scope['installer_provenance'][family]['value'],scope,arch,loader)
+  value['source_inputs_passed']=True
+ except Exception as error:
+  frames=[];tb=error.__traceback__
+  while tb:
+   module=tb.tb_frame.f_globals.get('__name__','');fn=tb.tb_frame.f_code.co_name
+   if module in ('platform_console_security','console_curl_evidence','platform_scan_evidence'):
+    frames.append({'module':module,'function':fn,'line':tb.tb_lineno})
+   tb=tb.tb_next
+  value.update(source_inputs_passed=False,exception_type=type(error).__name__,source_frames=frames[-8:])
+ results.append(value)
+report['source_input_results']=results;report['original_loader']=loader
+(out/'runtime-result.json').write_text(json.dumps(report,sort_keys=True,indent=2)+'\n')
+print(json.dumps({'diagnostic_only':True,'architecture':arch,'source_input_results':results},sort_keys=True))
+assert all(r['source_inputs_passed']for r in results),'original source input join failed; exact family/source sites retained'
