@@ -71,7 +71,11 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   await page.goto(baseURL);await page.locator('#nick_name').fill(username);await page.locator('#password').fill(secret);await page.locator('button[type="submit"]').click();await page.waitForURL('**/#/**',{timeout:60000});
   async function envs(c){return (await api.get(`/console/teams/${team}/apps/${c.alias}/build_envs`,{params:{region_name:region}})).bean;}
   function runtime(c,env){const p=env.cnb_version_policy?.[c.language]?.[c.runtime];if(!p)throw Error('actual runtime policy missing for '+c.language);return p;}
-  async function versions(c){return api.get(`/console/teams/${team}/apps/${c.alias}/version`,{params:{region_name:region,page_num:1,page_size:100}});}
+  async function versions(c){
+    // A component that has never been built has no Region version record yet.
+    try{return await api.get(`/console/teams/${team}/apps/${c.alias}/version`,{params:{region_name:region,page_num:1,page_size:100}});}
+    catch(error){if(error instanceof ApiError&&error.status===404)return {list:[]};throw error;}
+  }
   async function newFinishedBuild(c,old,success){
     const known=new Set((old.list??[]).map(row=>row.event_id??row.build_version));const deadline=Date.now()+25*60*1000;
     while(Date.now()<deadline){
