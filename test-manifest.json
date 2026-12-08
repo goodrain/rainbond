@@ -612,6 +612,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.builder.build-observability",
+      "title": "Build startup status, silence reminders and resilient log collection",
+      "title_zh": "Build startup status, silence reminders and resilient log collection",
+      "interface_type": "workflow",
+      "interface": "builder.job.ExecJob",
+      "code_paths": [
+        "builder/job/job.go",
+        "builder/job/observability.go",
+        "builder/job/log_stream.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/job/observability_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.builder.build-pod-resources",
       "title": "Build pod CPU and memory from chaos environment",
       "title_zh": "Chaos \u73af\u5883\u53d8\u91cf\u63a7\u5236\u6784\u5efa Pod CPU \u548c\u5185\u5b58",
@@ -4306,6 +4325,24 @@
         {
           "path": "builder/build/cnb/cnb_test.go",
           "selector": "TestRunCNBBuildJob"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.build-startup-observability",
+      "title": "CNB permission preparation logs and cancellation propagation",
+      "title_zh": "CNB permission preparation logs and cancellation propagation",
+      "interface_type": "workflow",
+      "interface": "builder.build.cnb.runCNBBuildJob",
+      "code_paths": [
+        "builder/build/cnb/job.go",
+        "builder/build/cnb/build.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/startup_test.go"
         }
       ],
       "test_type": "regression",
