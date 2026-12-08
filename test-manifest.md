@@ -37,6 +37,7 @@
 | rainbond.application.delete-config-secrets | Delete config group Secrets with applications | active | regression | api/handler.ApplicationAction.deleteApplicationConfigSecrets | api/handler/application_handler_test.go::TestApplicationActionDeleteApplicationConfigSecrets |
 | rainbond.build.select-builder-by-language | 按源码语言和构建类型选择构建器 | active | regression | builder/build.GetBuildByType | builder/build/build_type_matrix_test.go::TestGetBuildByType_SourceBuildLanguageMatrix |
 | rainbond.builder.bounded-readiness | 构建组件就绪检查遵循截止时间 | active | regression | builder/api/controller.checkBuilderMQ | builder/api/controller/health_test.go |
+| rainbond.builder.build-observability | Build startup status, silence reminders and resilient log collection | active | regression | builder.job.ExecJob | builder/job/observability_test.go |
 | rainbond.builder.build-pod-resources | Chaos 环境变量控制构建 Pod CPU 和内存 | active | regression | builder/job.controller.ExecJob | builder/job/resources_test.go::TestApplyBuildPodResourcesFromEnv<br>builder/job/resources_test.go::TestApplyBuildPodResourcesRejectsInvalidConfig<br>builder/job/resources_test.go::TestExecJobAppliesResourcesBeforeCreate<br>builder/job/resources_test.go::TestExecJobReusesExistingPodWithoutApplyingResources |
 | rainbond.builder.dockerfile-job-name | Bound build container names while retaining full source and capture identity | active | regression | builder/sources.dockerfileBuildJobName | builder/sources/image_job_name_test.go::TestDockerfileBuildJobNameFitsKubernetesContainerName<br>builder/sources/image_job_name_test.go::TestDockerfileBuildJobNameRetainsFullCaptureIdentity |
 | rainbond.builder.dynamic-mirror-config | Dynamic mirror config defaults and env overrides | active | unit | builder/mirror.LoadConfig | builder/mirror/config_test.go::TestLoadConfigDefaults |
@@ -221,6 +222,7 @@
 | rainbond.cnb.annotation-key-encode | 将 BP 环境变量名编码为 CNB 注解键 | active | regression | builder/build/cnb.bpEnvToAnnotationKey | builder/build/cnb/cnb_test.go::TestBpEnvToAnnotationKey |
 | rainbond.cnb.bp-annotation-priority | 显式 CNB 注解优先于 BP 透传值 | active | regression | builder/build/cnb.Builder.buildPlatformAnnotations | builder/build/cnb/cnb_test.go::TestBuildPlatformAnnotationsBPNoOverride |
 | rainbond.cnb.build-job-execution | 执行 CNB 构建任务全流程 | active | regression | builder/build/cnb.Builder.runCNBBuildJob | builder/build/cnb/cnb_test.go::TestRunCNBBuildJob |
+| rainbond.cnb.build-startup-observability | CNB permission preparation logs and cancellation propagation | active | regression | builder.build.cnb.runCNBBuildJob | builder/build/cnb/startup_test.go |
 | rainbond.cnb.builder-image | 解析 CNB builder 镜像 | active | regression | builder/build/cnb.GetCNBBuilderImage | builder/build/cnb/cnb_test.go::TestGetCNBBuilderImage |
 | rainbond.cnb.config-file | 注入指定的 CNB 配置文件内容 | active | regression | builder/build/cnb.injectConfigFile | builder/build/cnb/cnb_test.go::TestInjectConfigFile |
 | rainbond.cnb.creator-args | 生成 CNB creator 命令参数 | active | regression | builder/build/cnb.Builder.buildCreatorArgs | builder/build/cnb/cnb_test.go::TestBuildCreatorArgs |
@@ -1249,6 +1251,16 @@
 - 业务入口: `builder/api/controller.checkBuilderMQ`
 - 代码路径: `builder/api/controller/checkController.go`
 - 测试路径: `builder/api/controller/health_test.go`
+
+### Build startup status, silence reminders and resilient log collection
+
+- Capability ID: `rainbond.builder.build-observability`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder.job.ExecJob`
+- 代码路径: `builder/job/job.go`, `builder/job/observability.go`, `builder/job/log_stream.go`
+- 测试路径: `builder/job/observability_test.go`
 
 ### Chaos 环境变量控制构建 Pod CPU 和内存
 
@@ -3089,6 +3101,16 @@
 - 业务入口: `builder/build/cnb.Builder.runCNBBuildJob`
 - 代码路径: `builder/build/cnb/build.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestRunCNBBuildJob`
+
+### CNB permission preparation logs and cancellation propagation
+
+- Capability ID: `rainbond.cnb.build-startup-observability`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder.build.cnb.runCNBBuildJob`
+- 代码路径: `builder/build/cnb/job.go`, `builder/build/cnb/build.go`
+- 测试路径: `builder/build/cnb/startup_test.go`
 
 ### 解析 CNB builder 镜像
 

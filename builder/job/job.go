@@ -19,7 +19,6 @@
 package job
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -55,6 +54,7 @@ type controller struct {
 	namespace          string
 	subJobStatus       sync.Map
 	jobContainerStatus sync.Map
+	jobLogs            sync.Map
 }
 
 var jobController *controller
@@ -70,56 +70,23 @@ func InitJobController(rbdNamespace string, stop chan struct{}, kubeClient kuber
 		AddFunc: func(obj interface{}) {
 			job, _ := obj.(*corev1.Pod)
 			logrus.Infof("[Watch] Build job pod %s created", job.Name)
+			jobController.publishPodState(job)
 		},
 		DeleteFunc: func(obj interface{}) {
-			job, _ := obj.(*corev1.Pod)
-			if val, exist := jobController.subJobStatus.Load(job.Name); exist {
-				ch := val.(*channels.RingChannel)
-				ch.In() <- "cancel"
+			job, ok := obj.(*corev1.Pod)
+			if !ok {
+				if tombstone, valid := obj.(cache.DeletedFinalStateUnknown); valid {
+					job, _ = tombstone.Obj.(*corev1.Pod)
+				}
 			}
-
+			if job == nil {
+				return
+			}
+			jobController.publishJobDeletion(job.Name)
 			logrus.Infof("[Watch] Build job pod %s deleted", job.Name)
 		},
 		UpdateFunc: func(old, cur interface{}) {
-			job, _ := cur.(*corev1.Pod)
-			if len(job.Status.ContainerStatuses) > 0 {
-				buildContainer := job.Status.ContainerStatuses[0]
-				terminated := buildContainer.State.Terminated
-				if terminated != nil && terminated.ExitCode == 0 {
-					if val, exist := jobController.subJobStatus.Load(job.Name); exist {
-						logrus.Infof("job %s container exit 0 and complete", job.Name)
-						ch := val.(*channels.RingChannel)
-						ch.In() <- "complete"
-					}
-				}
-				if terminated != nil && terminated.ExitCode > 0 {
-					if val, exist := jobController.subJobStatus.Load(job.Name); exist {
-						logrus.Infof("job[%s] container exit %d and failed", job.Name, terminated.ExitCode)
-						ch := val.(*channels.RingChannel)
-						ch.In() <- "failed"
-					}
-				}
-				waiting := buildContainer.State.Waiting
-				if waiting != nil && waiting.Reason == "CrashLoopBackOff" {
-					logrus.Infof("job %s container status is waiting and reason is CrashLoopBackOff", job.Name)
-					if val, exist := jobController.subJobStatus.Load(job.Name); exist {
-						ch := val.(*channels.RingChannel)
-						ch.In() <- "failed"
-					}
-				}
-				if buildContainer.State.Running != nil || terminated != nil || (waiting != nil && waiting.Reason == "CrashLoopBackOff") {
-					// job container is ready
-					if val, exist := jobController.jobContainerStatus.Load(job.Name); exist {
-						jobContainerCh := val.(chan struct{})
-						// no block channel write
-						select {
-						case jobContainerCh <- struct{}{}:
-						default:
-							// if channel is block, ignore it
-						}
-					}
-				}
-			}
+			jobController.publishPodState(cur.(*corev1.Pod))
 		},
 	}
 	infFactory := informers.NewSharedInformerFactoryWithOptions(
@@ -156,102 +123,157 @@ func (c *controller) GetServiceJobs(serviceID string) ([]*corev1.Pod, error) {
 }
 
 func (c *controller) ExecJob(ctx context.Context, job *corev1.Pod, logger io.Writer, result *channels.RingChannel) error {
-	// one job, one job container channel
+	existing, _ := c.GetJob(job.Name)
+	if existing == nil {
+		if err := applyBuildPodResources(job); err != nil {
+			return fmt.Errorf("configure build pod resources: %w", err)
+		}
+	}
+	output := newBuildLogWriter(logger, time.Now())
 	jobContainerCh := make(chan struct{}, 1)
-	if j, _ := c.GetJob(job.Name); j != nil {
-		c.jobContainerStatus.Store(job.Name, jobContainerCh)
-		go c.getLogger(ctx, job.Name, logger, result, jobContainerCh)
-		c.subJobStatus.Store(job.Name, result)
-		return nil
-	}
-	if err := applyBuildPodResources(job); err != nil {
-		return fmt.Errorf("configure build pod resources: %w", err)
-	}
+	c.jobLogs.Store(job.Name, output)
 	c.jobContainerStatus.Store(job.Name, jobContainerCh)
-	_, err := c.KubeClient.CoreV1().Pods(c.namespace).Create(ctx, job, metav1.CreateOptions{})
-	if err != nil {
-		return err
+	if result != nil {
+		c.subJobStatus.Store(job.Name, result)
 	}
+	if existing == nil {
+		created, err := c.KubeClient.CoreV1().Pods(c.namespace).Create(ctx, job, metav1.CreateOptions{})
+		if err != nil {
+			c.jobLogs.Delete(job.Name)
+			c.jobContainerStatus.Delete(job.Name)
+			c.subJobStatus.Delete(job.Name)
+			return err
+		}
+		existing = created
+		output.message("build container created; waiting for scheduling and image preparation")
+	}
+	go c.getLogger(ctx, job.Name, output, result, jobContainerCh)
+	if ctx.Err() == nil {
+		c.publishPodState(existing)
+		go c.monitorJob(ctx, job.Name, output)
+	}
+	return nil
+}
 
-	// 检查 Pod 是否成功创建并运行
-	go func() {
-		// 最多检查 30 次，每次间隔 2 秒
-		for i := 0; i < 30; i++ {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-				time.Sleep(2 * time.Second)
-				pod, err := c.KubeClient.CoreV1().Pods(c.namespace).Get(ctx, job.Name, metav1.GetOptions{})
-				if err != nil {
-					if i == 29 { // 最后一次检查仍然失败
-						logrus.Errorf("[BUILD JOB CHECK] Failed to get pod %s: %v", job.Name, err)
-						if logger != nil {
-							fmt.Fprintf(logger, "[BUILD JOB CHECK] Failed to get pod %s: %v\n", job.Name, err)
-						}
-						if result != nil {
-							result.In() <- "failed"
-						}
-					}
-					continue
-				}
-
-				// 检查 Pod 状态
-				switch pod.Status.Phase {
-				case corev1.PodRunning:
-					logrus.Infof("[BUILD JOB CHECK] Pod %s is now running", job.Name)
-					if logger != nil {
-						fmt.Fprintf(logger, "[BUILD JOB CHECK] Pod %s is now running\n", job.Name)
-					}
-					return
-				case corev1.PodFailed, corev1.PodUnknown:
-					logrus.Errorf("[BUILD JOB CHECK] Pod %s is in %s state", job.Name, pod.Status.Phase)
-					if logger != nil {
-						fmt.Fprintf(logger, "[BUILD JOB CHECK] Pod %s is in %s state\n", job.Name, pod.Status.Phase)
-						// 输出 Pod 事件信息
-						events, err := c.KubeClient.CoreV1().Events(c.namespace).List(ctx, metav1.ListOptions{
-							FieldSelector: fmt.Sprintf("involvedObject.name=%s,involvedObject.kind=Pod", job.Name),
-						})
-						if err == nil && len(events.Items) > 0 {
-							for _, event := range events.Items {
-								fmt.Fprintf(logger, "[BUILD JOB CHECK] Event: %s - %s\n", event.Reason, event.Message)
-							}
-						}
-					}
-					if result != nil {
-						result.In() <- "failed"
-					}
-					return
-				case corev1.PodSucceeded:
-					logrus.Infof("[BUILD JOB CHECK] Pod %s has completed successfully", job.Name)
-					if logger != nil {
-						fmt.Fprintf(logger, "[BUILD JOB CHECK] Pod %s has completed successfully\n", job.Name)
-					}
-					return
-				default: // PodPending or other states
-					if i == 29 { // 最后一次检查仍然处于 Pending 状态
-						logrus.Warnf("[BUILD JOB CHECK] Pod %s is still in %s state after multiple checks", job.Name, pod.Status.Phase)
-						if logger != nil {
-							fmt.Fprintf(logger, "[BUILD JOB CHECK] Pod %s is still in %s state after multiple checks\n", job.Name, pod.Status.Phase)
-							// 输出 Pod 事件信息，可能有调度失败等原因
-							events, err := c.KubeClient.CoreV1().Events(c.namespace).List(ctx, metav1.ListOptions{
-								FieldSelector: fmt.Sprintf("involvedObject.name=%s,involvedObject.kind=Pod", job.Name),
-							})
-							if err == nil && len(events.Items) > 0 {
-								for _, event := range events.Items {
-									fmt.Fprintf(logger, "[BUILD JOB CHECK] Event: %s - %s\n", event.Reason, event.Message)
-								}
-							}
-						}
-					}
+// publishPodState is shared by informer add/update events and the bounded poll
+// fallback, so fast-starting and already-running containers cannot miss logging.
+func (c *controller) publishPodState(pod *corev1.Pod) {
+	value, ok := c.jobLogs.Load(pod.Name)
+	if !ok {
+		return
+	}
+	output := value.(*buildLogWriter)
+	output.observePod(pod, time.Now())
+	ready := pod.Status.Phase == corev1.PodRunning || pod.Status.Phase == corev1.PodSucceeded || pod.Status.Phase == corev1.PodFailed
+	status := ""
+	if pod.Status.Phase == corev1.PodSucceeded {
+		status = "complete"
+	}
+	if pod.Status.Phase == corev1.PodFailed {
+		status = "failed"
+	}
+	// Only the requested build container determines the build outcome; injected
+	// sidecars must not turn a successful build into an indefinite wait.
+	if len(pod.Spec.Containers) > 0 {
+		for _, container := range pod.Status.ContainerStatuses {
+			if container.Name != pod.Spec.Containers[0].Name {
+				continue
+			}
+			if container.State.Running != nil {
+				ready = true
+			}
+			if waiting := container.State.Waiting; waiting != nil && waiting.Reason == "CrashLoopBackOff" {
+				ready, status = true, "failed"
+			}
+			if terminated := container.State.Terminated; terminated != nil {
+				ready, status = true, "complete"
+				if terminated.ExitCode != 0 {
+					status = "failed"
 				}
 			}
 		}
-	}()
+	}
+	if ready {
+		if ch, ok := c.jobContainerStatus.Load(pod.Name); ok {
+			select {
+			case ch.(chan struct{}) <- struct{}{}:
+			default:
+			}
+		}
+	}
+	if status != "" {
+		output.terminalSent.Do(func() {
+			if ch, ok := c.subJobStatus.Load(pod.Name); ok {
+				ch.(*channels.RingChannel).In() <- status
+			}
+		})
+	}
+}
 
-	go c.getLogger(ctx, job.Name, logger, result, jobContainerCh)
-	c.subJobStatus.Store(job.Name, result)
-	return nil
+func (c *controller) publishJobDeletion(name string) {
+	if value, ok := c.jobLogs.Load(name); ok {
+		output := value.(*buildLogWriter)
+		output.message("build container was deleted; build execution canceled")
+		output.terminalSent.Do(func() {
+			if ch, ok := c.subJobStatus.Load(name); ok {
+				ch.(*channels.RingChannel).In() <- "cancel"
+			}
+		})
+	}
+	// Wake log collection even if the container was deleted before it started.
+	if value, ok := c.jobContainerStatus.Load(name); ok {
+		select {
+		case value.(chan struct{}) <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (c *controller) monitorJob(ctx context.Context, name string, output *buildLogWriter) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	lastError := ""
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			readCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			pod, err := c.KubeClient.CoreV1().Pods(c.namespace).Get(readCtx, name, metav1.GetOptions{})
+			if err == nil {
+				c.publishPodState(pod)
+				// Expand events only while waiting or after an abnormal exit.
+				if pod.Status.Phase != corev1.PodRunning && pod.Status.Phase != corev1.PodSucceeded {
+					c.reportJobEvents(readCtx, pod, output)
+				}
+			} else if ctx.Err() == nil && err.Error() != lastError {
+				lastError = err.Error()
+				output.message(fmt.Sprintf("unable to refresh build container state: %v", err))
+			}
+			cancel()
+			output.reportSilence(now)
+			if err == nil && (pod.Status.Phase == corev1.PodFailed || pod.Status.Phase == corev1.PodSucceeded) {
+				return
+			}
+		}
+	}
+}
+
+func (c *controller) reportJobEvents(ctx context.Context, pod *corev1.Pod, output *buildLogWriter) {
+	selector := fmt.Sprintf("involvedObject.name=%s,involvedObject.kind=Pod", pod.Name)
+	if pod.UID != "" {
+		selector += ",involvedObject.uid=" + string(pod.UID)
+	}
+	events, err := c.KubeClient.CoreV1().Events(c.namespace).List(ctx, metav1.ListOptions{FieldSelector: selector})
+	if err != nil {
+		output.message(fmt.Sprintf("unable to read build container events: %v", err))
+		return
+	}
+	items := events.Items
+	if len(items) > 10 {
+		items = items[len(items)-10:]
+	}
+	output.observeEvents(items)
 }
 
 func (c *controller) Start(stop chan struct{}) error {
@@ -264,43 +286,65 @@ func (c *controller) Start(stop chan struct{}) error {
 
 func (c *controller) getLogger(ctx context.Context, job string, writer io.Writer, result *channels.RingChannel, jobContainerCh chan struct{}) {
 	defer func() {
-		logrus.Infof("job[%s] get log complete", job)
-		result.In() <- "logcomplete"
+		if result != nil {
+			result.In() <- "logcomplete"
+		}
 	}()
-	for {
-		select {
-		case <-ctx.Done():
-			logrus.Debugf("job[%s] task is done, exit get log func", job)
-			return
-		case <-jobContainerCh:
-			// reader log just only do once, if complete, exit this func
-			logrus.Debugf("job[%s] container is ready, start get log stream", job)
-			podLogRequest := c.KubeClient.CoreV1().Pods(c.namespace).GetLogs(job, &corev1.PodLogOptions{Follow: true})
-			reader, err := podLogRequest.Stream(ctx)
-			if err != nil {
-				logrus.Warnf("get build job pod log data error: %s", err.Error())
-				return
-			}
-			logrus.Debugf("get job[%s] log stream successfully, ready for reading log", job)
-			defer reader.Close()
-			bufReader := bufio.NewReader(reader)
-			for {
-				line, err := bufReader.ReadBytes('\n')
-				if err == io.EOF {
-					logrus.Debugf("job[%s] get log eof", job)
-					return
+	select {
+	case <-ctx.Done():
+		return
+	case <-jobContainerCh:
+	}
+	notice := func(message string) {
+		if output, ok := writer.(*buildLogWriter); ok {
+			output.message(message)
+		}
+	}
+	err := followBuildLogs(ctx, func(ctx context.Context, options *corev1.PodLogOptions) (io.ReadCloser, error) {
+		return c.KubeClient.CoreV1().Pods(c.namespace).GetLogs(job, options).Stream(ctx)
+	}, func(ctx context.Context) bool {
+		readCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		pod, err := c.KubeClient.CoreV1().Pods(c.namespace).Get(readCtx, job, metav1.GetOptions{})
+		if err != nil {
+			return k8sErrors.IsNotFound(err)
+		}
+		if pod.Status.Phase == corev1.PodSucceeded || pod.Status.Phase == corev1.PodFailed {
+			return true
+		}
+		if len(pod.Spec.Containers) > 0 {
+			for _, container := range pod.Status.ContainerStatuses {
+				if container.Name == pod.Spec.Containers[0].Name && container.State.Terminated != nil {
+					return true
 				}
-				if err != nil {
-					logrus.Warningf("get job log error: %s", err.Error())
-					return
-				}
-				writer.Write(line)
 			}
 		}
+		return false
+	}, writer, notice, waitForLogRetry)
+	if err != nil && ctx.Err() == nil {
+		notice(fmt.Sprintf("%v. Build result will still follow the actual container outcome", err))
+		logrus.Warnf("job[%s] log collection failed: %s", job, sanitizeBuildDiagnostic(err.Error()))
 	}
 }
 
 func (c *controller) DeleteJob(job string) {
+	if value, ok := c.jobLogs.LoadAndDelete(job); ok {
+		output := value.(*buildLogWriter)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		pod, err := c.KubeClient.CoreV1().Pods(c.namespace).Get(ctx, job, metav1.GetOptions{})
+		if err == nil {
+			output.observePod(pod, time.Now())
+			if pod.Status.Phase != corev1.PodSucceeded {
+				c.reportJobEvents(ctx, pod, output)
+			}
+		} else if !k8sErrors.IsNotFound(err) {
+			output.message(fmt.Sprintf("unable to capture final build container state: %v", err))
+		}
+		cancel()
+	}
+	// Remove subscriptions before our own deletion event can be seen as cancellation.
+	c.subJobStatus.Delete(job)
+	c.jobContainerStatus.Delete(job)
 	namespace := c.namespace
 	logrus.Debugf("start delete job: %s", job)
 	// delete job
