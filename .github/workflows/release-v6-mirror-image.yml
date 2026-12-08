@@ -1,0 +1,74 @@
+name: "release-v6-mirror-image"
+
+# 把上游镜像按 digest 原样同步到阿里云 goodrain 命名空间，供平台默认配置和离线包使用。
+# 例：source=docker.io/moby/buildkit@sha256:...  target=registry.cn-hangzhou.aliyuncs.com/goodrain/buildkit:v0.35.1
+# 目标 tag 已存在且内容不同时拒绝覆盖。
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: '上游镜像，必须带 @sha256: digest'
+        required: true
+      target:
+        description: '阿里云目标，registry.cn-hangzhou.aliyuncs.com/goodrain/<name>:<tag>'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    environment: release-v6
+    timeout-minutes: 60
+    env:
+      SOURCE: ${{ inputs.source }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "$SOURCE" =~ ^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]] || { echo "::error::source must be <registry>/<repo>@sha256:<digest>"; exit 1; }
+          [[ "$TARGET" =~ ^registry\.cn-hangzhou\.aliyuncs\.com/goodrain/[a-z0-9._-]+:[A-Za-z0-9._-]+$ ]] || { echo "::error::target must be registry.cn-hangzhou.aliyuncs.com/goodrain/<name>:<tag>"; exit 1; }
+
+      - name: Checkout workflow tools
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Skopeo
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends skopeo
+
+      - name: Login to Aliyun Container Registry
+        uses: docker/login-action@v3
+        timeout-minutes: 2
+        with:
+          registry: registry.cn-hangzhou.aliyuncs.com
+          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+
+      - name: Refuse to replace different content
+        run: |
+          set -euo pipefail
+          auth="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+          if current=$(skopeo inspect --raw --authfile "$auth" "docker://$TARGET" 2>/dev/null); then
+            current="sha256:$(printf '%s' "$current" | sha256sum | cut -d ' ' -f 1)"
+            if [[ "$current" != "${SOURCE##*@}" ]]; then
+              echo "::error::$TARGET already exists with $current; pick a new tag"
+              exit 1
+            fi
+            echo "$TARGET already holds ${SOURCE##*@}; nothing to do"
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Sync image by digest
+        if: env.SKIP != 'true'
+        timeout-minutes: 50
+        env:
+          RETRY_TIMEOUT: 10m
+        run: bash hack/release/sync-image.sh "$SOURCE" "$TARGET"
+
+      - name: Summary
+        run: echo "- $TARGET = ${SOURCE##*@} (from ${SOURCE%@*})" >> "$GITHUB_STEP_SUMMARY"
