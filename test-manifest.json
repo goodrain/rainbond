@@ -10126,6 +10126,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.resource-center.pod-yaml-roundtrip",
+      "title": "Pod detail YAML retains type metadata and can be saved",
+      "title_zh": "Pod detail YAML retains type metadata and can be saved",
+      "interface_type": "handler_method",
+      "interface": "ResourceCenterHandler.GetPodDetail",
+      "code_paths": [
+        "api/handler/resource_center.go",
+        "api/handler/ns_resource.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/resource_center_test.go",
+          "selector": "TestGetPodDetailYAMLCanBeSaved"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.resource-center.rfc3339-timestamps",
       "title": "Serialize resource center timestamps as RFC3339",
       "title_zh": "Serialize resource center timestamps as RFC3339",

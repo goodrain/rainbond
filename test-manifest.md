@@ -512,6 +512,7 @@
 | rainbond.resource-center.collect-ingress-services | 收集 Ingress 后端服务名 | active | regression | api/handler.collectIngressServiceNames | api/handler/resource_center_test.go::TestCollectIngressServiceNames |
 | rainbond.resource-center.event-summary | 汇总资源事件信息 | active | regression | api/handler.toResourceEventInfo | api/handler/resource_center_test.go::TestToResourceEventInfo |
 | rainbond.resource-center.match-selector | 按选择器匹配资源标签 | active | regression | api/handler.labelsMatchSelector | api/handler/resource_center_test.go::TestLabelsMatchSelector |
+| rainbond.resource-center.pod-yaml-roundtrip | Pod detail YAML retains type metadata and can be saved | active | regression | ResourceCenterHandler.GetPodDetail | api/handler/resource_center_test.go::TestGetPodDetailYAMLCanBeSaved |
 | rainbond.resource-center.rfc3339-timestamps | Serialize resource center timestamps as RFC3339 | active | regression | api/handler.formatResourceTimestamp | api/handler/resource_center_test.go::TestFormatResourceTimestamp |
 | rainbond.resource-import.daemonset-component | 将 DaemonSet 导入为组件 | active | regression | api.handler.ComponentController.CreateComponent | api/handler/resource_import_daemonset_test.go::TestExtendMethodForResourceTypeSupportsDaemonSet |
 | rainbond.rollback.failed-http-status | Return failure HTTP status for failed async rollbacks | active | regression | PUT component rollback | api/controller/rollback_result_test.go::TestRollbackResponseEndsFailedAsyncOperation<br>api/controller/rollback_result_test.go::TestRollbackResponseKeepsSuccessfulAsyncSubmission |
@@ -6001,6 +6002,16 @@
 - 业务入口: `api/handler.labelsMatchSelector`
 - 代码路径: `api/handler/resource_center.go`
 - 测试路径: `api/handler/resource_center_test.go::TestLabelsMatchSelector`
+
+### Pod detail YAML retains type metadata and can be saved
+
+- Capability ID: `rainbond.resource-center.pod-yaml-roundtrip`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `ResourceCenterHandler.GetPodDetail`
+- 代码路径: `api/handler/resource_center.go`, `api/handler/ns_resource.go`
+- 测试路径: `api/handler/resource_center_test.go::TestGetPodDetailYAMLCanBeSaved`
 
 ### Serialize resource center timestamps as RFC3339
 
