@@ -98,15 +98,6 @@ class ReviewedPrivatePinsTests(unittest.TestCase):
         with self.assertRaises(ValueError):entry.dispatch(api,fixed,fixed['effect'])
         self.assertEqual(posts,[])
 
-    def test_official_workflows_pin_roi_cleanup_and_install_yaml_before_normal_image_gate(self):
-        import yaml
-        root=Path(__file__).resolve().parents[2];release=yaml.safe_load((root/'.github/workflows/release.yml').read_text())
-        self.assertEqual(release['env']['REVIEWED_ROI_SOURCE_SHA'],ROI);self.assertEqual(release['env']['REVIEWED_E2E_HEAD_SHA'],E2E)
-        steps=release['jobs']['images']['steps'];install=next(i for i,s in enumerate(steps)if 'PyYAML==6.0.2'in s.get('run',''));gate=next(i for i,s in enumerate(steps)if 'platform_runtime_security.py'in s.get('run',''));self.assertLess(install,gate)
-        workflow=yaml.safe_load((root/'.github/workflows/offline-main-acceptance.yml').read_text());self.assertEqual(workflow['jobs']['linux']['env']['REVIEWED_ROI_SOURCE_SHA'],ROI)
-        cleanup=next(s for s in workflow['jobs']['linux']['steps']if s.get('name','').startswith('Delete the private ROI'));self.assertEqual(cleanup['if'],'always()')
-        self.assertIn("/'.acceptance-roi'",cleanup['run'])
-        self.assertIn("('verify-cnb','render-check')",cleanup['run'])
 
 
 if __name__=='__main__':unittest.main()

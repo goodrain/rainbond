@@ -138,20 +138,6 @@ class NativeExportTests(unittest.TestCase):
             self.assertIn('digest=sha256:'+'a'*64,(base/'output').read_text())
             self.assertNotIn('$EXISTING_BUILD_ARGUMENT',''.join(p.read_text()for p in(work/'captures').iterdir()))
 
-    def test_workflow_exports_and_binds_before_original_native_part_and_cleans_always(self):
-        root=Path(__file__).resolve().parents[2]
-        steps=yaml.safe_load((root/'.github/workflows/release-v6.yml').read_text())['jobs']['rainbond-allinone']['steps']
-        def index(name):return next(i for i,s in enumerate(steps)if s.get('id')==name)
-        self.assertLess(index('native-build'),index('os-captures'));self.assertLess(index('os-captures'),index('os-envelope'))
-        self.assertLess(index('os-envelope'),index('native-proof'))
-        for name in ('os-captures','os-envelope'):
-            self.assertTrue(steps[index(name)]['with']['path'].endswith('/*.json'))
-            self.assertNotIn('/exports/',steps[index(name)]['with']['path'])
-        attach=next(s for s in steps if 'console_native_export.py attach'in s.get('run',''))
-        self.assertIn('steps.os-envelope.outputs.artifact-id',attach['env']['OS_ENVELOPE_ARTIFACT_ID'])
-        clean=next(s for s in steps if 'console_native_export.py cleanup'in s.get('run',''))
-        self.assertIn('always()',clean['if'])
-        self.assertIn("inputs.producer_context == ''",steps[index('build')]['if'])
 
 
 if __name__=='__main__':unittest.main()

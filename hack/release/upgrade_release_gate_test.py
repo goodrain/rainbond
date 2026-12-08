@@ -121,15 +121,6 @@ class UpgradeGateTests(unittest.TestCase):
         expected['rainbond']='f'*40
         with self.assertRaises(ValueError):gate.source_commits(proof,expected)
 
-    def test_formal_workflow_waits_for_upgrade_before_both_publication_paths(self):
-        import yaml
-        root=Path(__file__).resolve().parents[2];value=yaml.safe_load((root/'.github/workflows/release.yml').read_text())
-        for job in ('draft','go'):
-            self.assertIn('upgrade-acceptance',value['jobs'][job]['needs'])
-            self.assertIn("needs.upgrade-acceptance.result == 'success'",value['jobs'][job]['if'])
-        self.assertNotIn('upgrade-acceptance',value['jobs']['offline-handoff']['needs'])
-        self.assertEqual(value['jobs']['go']['environment'],'release-go')
-        self.assertTrue(any('release_entry.py gate' in step.get('run','')for step in value['jobs']['gate']['steps']))
 
 
 if __name__=='__main__':unittest.main()

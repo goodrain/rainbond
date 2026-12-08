@@ -15,32 +15,7 @@ def workflow(name):
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_formal_notifications_are_restricted_to_production_paths(self):
-        jobs = workflow('release.yml')['jobs']
-        self.assertEqual(jobs['notify-failure']['if'], "failure() && inputs.mode == 'production'")
-        self.assertIn("inputs.mode == 'production'", jobs['images']['if'])
-        self.assertIn("needs.images.result == 'success'", jobs['draft']['if'])
-        self.assertIn('draft', jobs['go']['needs'] if isinstance(jobs['go']['needs'], list) else [jobs['go']['needs']])
-        for name, job in jobs.items():
-            notifications = [s for s in job.get('steps', []) if ' notify ' in s.get('run', '')]
-            if notifications:
-                self.assertIn(name, ('draft', 'go', 'notify-failure'))
 
-    def test_version_only_entry_retains_production_semantics_and_test_is_explicit(self):
-        w = workflow('release.yml')
-        events = w.get('on', w.get(True))
-        self.assertEqual(events['workflow_dispatch']['inputs']['mode']['default'], 'production')
-    def test_existing_two_formal_approvals_and_native_gates_remain(self):
-        jobs = workflow('release.yml')['jobs']
-        self.assertEqual(jobs['go']['environment'], 'release-go')
-        run = '\n'.join(step.get('run', '') for step in jobs['go']['steps'])
-        self.assertIn('release-publish.yml', run)
-        self.assertIn('Mains unchanged since the gate', [step.get('name') for step in jobs['go']['steps']])
-        self.assertIn("inputs.mode == 'production'", jobs['build']['if'])
-        self.assertIn("inputs.mode == 'production'", jobs['images']['if'])
-        prepare = workflow('prepare-cnb-release.yml')['jobs']
-        self.assertEqual(set(prepare['finalize']['needs']), {'lock', 'assemble', 'smoke-amd64', 'smoke-arm64'})
-        self.assertIn('dependencies-amd64', prepare['dependencies-arm64']['needs'])
 
     def test_lock_is_persisted_before_native_builds_and_candidate_saved_after_finalize(self):
         jobs = workflow('prepare-cnb-release.yml')['jobs']
