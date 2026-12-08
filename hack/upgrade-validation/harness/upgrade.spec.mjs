@@ -169,7 +169,8 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     save('progress.json',{phase:c.phase,operation:'actual-build-and-run',component:c.name});
     const disk=fs.statfsSync(root);if(disk.bavail*disk.bsize<8*1024**3)throw Error('blocked_resources: fewer than 8GiB remain before '+c.name+' '+c.phase);
     const previous=await versions(c);
-    await components.build(c.alias,{lowResources:false});await components.applyLowResources(c.alias,{cpu:100,memory:512});
+    // Let this real build finish before any other asynchronous component action.
+    await boundary({phase:c.phase,operation:'actual-build-request',component:c.name,endpoint_pattern:'POST /console/teams/{team}/apps/{component}/build'},()=>components.build(c.alias,{lowResources:false}));
     const actual=await newFinishedBuild(c,previous,true);
     await components.waitComponentStatus(groupId,c.name,['running','运行中'],25*60*1000);
     const detail=await sources.getComponentDetail(c.alias);
