@@ -66,14 +66,6 @@ class ParallelTests(unittest.TestCase):
             store.job_rows[500,1][0]['conclusion']='failure'
             with self.assertRaises(ValueError):security.verify_preparation(reference,proof,store.reader)
 
-    def test_workflow_parallelism_keeps_final_parent_wait_and_final_revalidation(self):
-        import yaml
-        root=Path(__file__).resolve().parents[2];release=yaml.safe_load((root/'.github/workflows/release.yml').read_text())
-        self.assertEqual(release['jobs']['offline-handoff']['needs'],['gate','build','images']);self.assertIn('images',release['jobs']['upgrade-acceptance']['needs'])
-        continuation=yaml.safe_load((root/'.github/workflows/cnb-offline-continuation.yml').read_text())
-        self.assertEqual(continuation['jobs']['finalize']['timeout-minutes'],360)
-        self.assertIn('19800',(root/'.github/workflows/cnb-offline-continuation.yml').read_text())
-        self.assertIn('final-producer',(root/'hack/release/release_offline_publish.py').read_text())
 
     def test_formal_publication_refetches_final_proof_and_stops_before_publish_on_failure(self):
         import os

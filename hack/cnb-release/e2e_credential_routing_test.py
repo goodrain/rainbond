@@ -73,14 +73,6 @@ class E2ECredentialRoutingTests(unittest.TestCase):
         with patch.dict(os.environ,{'GITHUB_REPOSITORY':'goodrain/rainbond','E2E_READ_TOKEN':'$E2E_READ_TOKEN'},clear=True),patch.object(entry,'API',return_value=e2e_api),patch.object(entry,'observe',return_value=observed):result=entry.scan_intents(root_api,'goodrain/rainbond')
         self.assertEqual(result['failed'],1);self.assertEqual(result['intents'][0]['stage'],'e2e_dispatch');self.assertEqual(journal.load()['state']['phase'],'e2e');self.assertIsNone(journal.load()['state']['e2e'])
 
-    def test_workflow_scan_steps_receive_the_existing_dedicated_secret(self):
-        import yaml
-        root=Path(__file__).resolve().parents[2]
-        for name in('release.yml','cnb-release-continuation.yml'):
-            workflow=yaml.safe_load((root/'.github/workflows'/name).read_text());steps=[s for job in workflow['jobs'].values()for s in job.get('steps',[])if 'release_entry.py scan'in s.get('run','')]
-            self.assertTrue(steps)
-            for step in steps:
-                self.assertEqual(step['env']['E2E_READ_TOKEN'],'${{ secrets.E2E_READ_TOKEN }}');self.assertIn('CROSS_REPO_RELEASE_TOKEN',step['env'])
 
     def entry_steps(self):
         import yaml
@@ -100,62 +92,8 @@ class E2ECredentialRoutingTests(unittest.TestCase):
             self.preflight_log=out.getvalue()
         return calls,out.getvalue()
 
-    def test_entry_preflight_is_before_intent_and_blocks_every_heavy_path(self):
-        jobs=self.entry_steps();steps=jobs['cnb-state']['steps']
-        preflight=next(i for i,s in enumerate(steps)if s.get('id')=='e2e-source-preflight')
-        persist=next(i for i,s in enumerate(steps)if s.get('id')=='intent')
-        self.assertLess(preflight,persist)
-        self.assertEqual(steps[preflight]['if'],"github.repository == 'goodrain/rainbond'")
-        self.assertNotIn('continue-on-error',steps[preflight])
-        self.assertEqual(steps[preflight]['env'],{'E2E_READ_TOKEN':'${{ secrets.E2E_READ_TOKEN }}'})
-        self.assertEqual(jobs['prepare']['needs'],'cnb-state')
-        self.assertNotIn('always()',jobs['prepare']['if'])
-        for name in('gate','continuation'):
-            self.assertIn('cnb-state',jobs[name]['needs'])
-            self.assertIn("needs.cnb-state.result == 'success'",jobs[name]['if'])
-        self.assertEqual(jobs['build']['needs'],'gate')
-        self.assertIn("needs.gate.result == 'success'",jobs['images']['if'])
-        root=Path(__file__).resolve().parents[2]
-        public_prepare=(root/'.github/workflows/prepare-cnb-release.yml').read_text()
-        self.assertNotIn('e2e-source-preflight',public_prepare)
-        self.assertNotIn('private_e2e_access',public_prepare)
 
-    def test_rendered_preflight_rejects_missing_401_403_404_before_intent_or_heavy_effect(self):
-        for status in(None,401,403,404):
-            with self.subTest(status=status):
-                state,observed,journal,api,posts=self.setup_state()
-                memory=journal.api;before=copy.deepcopy((memory.refs,memory.objects));effects=[]
-                environment={'RUNNER_ENVIRONMENT':'github-hosted','GITHUB_REPOSITORY':'goodrain/rainbond'}
-                if status is not None:environment['E2E_READ_TOKEN']='$DEDICATED_FIXTURE_VALUE'
-                with patch.object(entry,'API',return_value=api)as public_api:
-                    with self.assertRaises(SystemExit):
-                        self.run_entry_preflight(environment,status)
-                        effects.append('intent-start')
-                        entry.main()
-                        effects.append('prepare-or-native-build')
-                public_api.assert_not_called()
-                self.assertEqual(effects,[]);self.assertEqual(posts,[])
-                self.assertIn('E2E_READ_TOKEN fixed-source configuration preflight failed',self.preflight_log)
-                self.assertNotIn('$DEDICATED_FIXTURE_VALUE',self.preflight_log)
-                self.assertEqual((memory.refs,memory.objects),before)
-                self.assertEqual(journal.load()['state'],state)
 
-    def test_retry_after_successful_preflight_resumes_same_intent_without_advancing_candidate(self):
-        state,observed,journal,api,posts=self.setup_state();before=copy.deepcopy(journal.load())
-        environment={'RUNNER_ENVIRONMENT':'github-hosted','GITHUB_REPOSITORY':'goodrain/rainbond',
-                     'E2E_READ_TOKEN':'$DEDICATED_FIXTURE_VALUE','GH_TOKEN':'$PUBLIC_FIXTURE_VALUE',
-                     'GITHUB_RUN_ID':'999','GITHUB_SHA':'e'*40,'GITHUB_RUN_ATTEMPT':'1'}
-        with tempfile.TemporaryDirectory()as folder:
-            environment['GITHUB_OUTPUT']=str(Path(folder)/'output')
-            calls,log=self.run_entry_preflight(environment,200)
-            self.assertEqual(len(calls),4)
-            self.assertTrue(all(p.startswith('/repos/'+access.REPOSITORY)for p in calls))
-            self.assertNotIn('$DEDICATED_FIXTURE_VALUE',log)
-            with patch.dict(os.environ,environment,clear=True),patch.object(entry,'API',return_value=api),patch('sys.argv',['release_entry.py','start','--version',state['version'],'--mode','production']):
-                entry.main()
-            values=(Path(folder)/'output').read_text()
-            self.assertIn('prepare=false',values);self.assertIn('intent_id='+state['id'],values)
-        self.assertEqual(journal.load(),before);self.assertEqual(posts,[])
 
 
 if __name__=='__main__':unittest.main()

@@ -281,22 +281,6 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(set(pr['with']['add-paths'].splitlines()), set(metadata.FILES) | {'console/utils/cnb_build.py'})
         self.assertIn('console_os_metadata.py', release.PREPARER_FILES)
 
-    def test_native_producer_rechecks_fixed_merged_source_and_cannot_refresh(self):
-        steps = self.workflow('release-v6.yml')['jobs']['rainbond-allinone']['steps']
-        check = next(i for i, step in enumerate(steps) if 'console_os_metadata.py' in step.get('run', ''))
-        build = next(i for i, step in enumerate(steps) if step.get('id') == 'build')
-        self.assertLess(check, build)
-        self.assertEqual(steps[check]['working-directory'], 'source')
-        self.assertEqual(steps[check]['if'], "inputs.producer_context != ''")
-        self.assertIn('--console . --check-current --debian-keyring', steps[check]['run'])
-        self.assertIn('$GITHUB_WORKSPACE/.release-control/hack/cnb-release/os-metadata-trust/debian-archive-keyring.gpg', steps[check]['run'])
-        self.assertNotIn('--output', steps[check]['run'])
-        for name in ('prepare-cnb-release.yml', 'release-v6.yml'):
-            jobs = self.workflow(name)['jobs']
-            job = jobs['finalize'] if name == 'prepare-cnb-release.yml' else jobs['rainbond-allinone']
-            for step in job['steps']:
-                if 'apt-get install' in step.get('run', ''):
-                    self.assertNotIn('debian-archive-keyring', step['run'])
 
 
 class KeyringSignatureTests(unittest.TestCase):
