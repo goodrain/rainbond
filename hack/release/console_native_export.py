@@ -143,7 +143,7 @@ def build(root, metadata_path, work, env):
     try:
         command(['docker','buildx','bake','--file',bake,'--metadata-file',work/'buildkit.json','--provenance=false',
                  '--push','--allow=fs.read='+str(work),'--allow=fs.read='+str(root),'--allow=fs.read='+str(PROBES),
-                 '--allow=fs.write='+str(work/'exports')], capture=False)
+                 '--allow=fs.write='+str(work)], capture=False)
     finally:
         # The Bake input contains the already-existing DSN build args; it is never an Artifact.
         bake.unlink(missing_ok=True)
