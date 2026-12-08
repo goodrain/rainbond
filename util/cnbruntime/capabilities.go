@@ -11,6 +11,10 @@ import (
 	"github.com/goodrain/rainbond/util/constants"
 )
 
+// LegacyRelease marks binaries that compile their CNB catalog and images in
+// directly, without a generated release manifest and lock.
+const LegacyRelease = "legacy-bootstrap"
+
 type Images struct {
 	Builder string `json:"builder"`
 	Run     string `json:"run"`
@@ -36,21 +40,39 @@ type Capabilities struct {
 // New compares the final configured image references with the generated expected
 // pins. Registry aliases are equivalent only when their immutable digests agree.
 // ManifestSHA256 is the platform_sync semantic snapshot identity, not a raw file hash.
+//
+// A legacy release has no manifest or lock. Its catalog was compiled together
+// with its default images, so it is verified exactly when the final
+// configuration still uses those compiled defaults; any override stays unknown.
 func New(release, manifest, lock string, catalog map[string]Language, expected, actual map[string]Images) Capabilities {
 	result := Capabilities{Version: 1, ReleaseVersion: release, ManifestSHA256: manifest, LockSHA256: lock, Languages: map[string]Language{}}
+	legacy := release == LegacyRelease && manifest == "" && lock == ""
 	for key, value := range catalog {
 		value.Versions = append([]constants.CNBVersion{}, value.Versions...)
 		value.SupportedArchitectures = append([]string{}, value.SupportedArchitectures...)
 		value.State, value.Identity = "unknown", ""
 		value.BuilderDigest, value.RunDigest = digest(actual[key].Builder), digest(actual[key].Run)
-		if validSHA(manifest) && validSHA(lock) && value.BuilderDigest != "" && value.RunDigest != "" &&
-			value.BuilderDigest == digest(expected[key].Builder) && value.RunDigest == digest(expected[key].Run) {
-			value.State = "verified"
-			encoded, _ := json.Marshal(struct {
+		var encoded []byte
+		switch {
+		case legacy:
+			if actual[key].Builder != "" && actual[key].Run != "" && actual[key] == expected[key] {
+				encoded, _ = json.Marshal(struct {
+					Release  string
+					Key      string
+					Images   Images
+					Language Language
+				}{release, key, actual[key], value})
+			}
+		case validSHA(manifest) && validSHA(lock) && value.BuilderDigest != "" && value.RunDigest != "" &&
+			value.BuilderDigest == digest(expected[key].Builder) && value.RunDigest == digest(expected[key].Run):
+			encoded, _ = json.Marshal(struct {
 				Manifest, Lock string
 				Key            string
 				Language       Language
 			}{manifest, lock, key, value})
+		}
+		if encoded != nil {
+			value.State = "verified"
 			hash := sha256.Sum256(encoded)
 			value.Identity = hex.EncodeToString(hash[:])
 		}

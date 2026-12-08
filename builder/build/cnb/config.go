@@ -42,12 +42,7 @@ func GetCNBBuilderImage() string {
 	if v := os.Getenv("CNB_BUILDER_IMAGE"); v != "" {
 		return v
 	}
-	if isOfflineMode() {
-		img := path.Join(builder.REGISTRYDOMAIN, cnbBuilderShortName)
-		logrus.Infof("Offline mode: using CNB builder image from internal registry: %s", img)
-		return img
-	}
-	return DefaultCNBBuilder
+	return defaultImage(DefaultCNBBuilder, cnbBuilderShortName)
 }
 
 // GetCNBRunImage returns the CNB run image reference.
@@ -56,12 +51,27 @@ func GetCNBRunImage() string {
 	if v := os.Getenv("CNB_RUN_IMAGE"); v != "" {
 		return v
 	}
+	return defaultImage(DefaultCNBRunImage, cnbRunShortName)
+}
+
+// defaultImage is the compiled default image, or its internal registry copy in
+// offline mode. Env overrides are applied by the callers.
+func defaultImage(online, shortName string) string {
 	if isOfflineMode() {
-		img := path.Join(builder.REGISTRYDOMAIN, cnbRunShortName)
-		logrus.Infof("Offline mode: using CNB run image from internal registry: %s", img)
+		img := path.Join(builder.REGISTRYDOMAIN, shortName)
+		logrus.Infof("Offline mode: using CNB image from internal registry: %s", img)
 		return img
 	}
-	return DefaultCNBRunImage
+	return online
+}
+
+// defaultImagesForLanguage returns the compiled defaults the final configuration
+// is expected to use when no env override is set.
+func defaultImagesForLanguage(lang code.Lang) (string, string) {
+	if lang == code.PHP {
+		return defaultImage(DefaultPHPCNBBuilder, phpBuilderShortName), defaultImage(DefaultPHPCNBRunImage, phpRunShortName)
+	}
+	return defaultImage(DefaultCNBBuilder, cnbBuilderShortName), defaultImage(DefaultCNBRunImage, cnbRunShortName)
 }
 
 func GetCNBBuilderImageForLanguage(lang code.Lang) string {
@@ -69,12 +79,7 @@ func GetCNBBuilderImageForLanguage(lang code.Lang) string {
 		if v := os.Getenv("CNB_BUILDER_IMAGE"); v != "" {
 			return v
 		}
-		if isOfflineMode() {
-			img := path.Join(builder.REGISTRYDOMAIN, phpBuilderShortName)
-			logrus.Infof("Offline mode: using PHP CNB builder image from internal registry: %s", img)
-			return img
-		}
-		return DefaultPHPCNBBuilder
+		return defaultImage(DefaultPHPCNBBuilder, phpBuilderShortName)
 	}
 	return GetCNBBuilderImage()
 }
@@ -84,12 +89,7 @@ func GetCNBRunImageForLanguage(lang code.Lang) string {
 		if v := os.Getenv("CNB_RUN_IMAGE"); v != "" {
 			return v
 		}
-		if isOfflineMode() {
-			img := path.Join(builder.REGISTRYDOMAIN, phpRunShortName)
-			logrus.Infof("Offline mode: using PHP CNB run image from internal registry: %s", img)
-			return img
-		}
-		return DefaultPHPCNBRunImage
+		return defaultImage(DefaultPHPCNBRunImage, phpRunShortName)
 	}
 	return GetCNBRunImage()
 }

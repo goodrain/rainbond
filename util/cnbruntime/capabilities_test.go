@@ -39,3 +39,23 @@ func TestCapabilitiesBindActualImageDigestsAndSemanticReleaseIdentity(t *testing
 		}
 	}
 }
+
+func TestLegacyReleaseVerifiesCompiledDefaultImagesOnly(t *testing.T) {
+	catalog := map[string]Language{"nodejs": {Versions: []constants.CNBVersion{{Version: "24.13.0", Default: true}}}}
+	defaults := map[string]Images{"nodejs": {Builder: "registry.example/goodrain/builder:1", Run: "registry.example/goodrain/run:1"}}
+	verified := New(LegacyRelease, "", "", catalog, defaults, defaults).Languages["nodejs"]
+	if verified.State != "verified" || len(verified.Identity) != 64 {
+		t.Fatalf("legacy defaults must be verified: %+v", verified)
+	}
+	moved := New(LegacyRelease, "", "", catalog, defaults, map[string]Images{"nodejs": {Builder: "registry.example/goodrain/builder:2", Run: defaults["nodejs"].Run}}).Languages["nodejs"]
+	if moved.State != "unknown" || moved.Identity != "" {
+		t.Fatalf("legacy override must stay unknown: %+v", moved)
+	}
+	if other := New("v6.13.0", "", "", catalog, defaults, defaults).Languages["nodejs"]; other.State != "unknown" {
+		t.Fatalf("a non-legacy release without hashes must stay unknown: %+v", other)
+	}
+	changed := New(LegacyRelease, "", "", catalog, defaults, map[string]Images{"nodejs": {Builder: "registry.example/goodrain/builder:1", Run: "registry.example/goodrain/run:1"}}).Languages["nodejs"]
+	if changed.Identity != verified.Identity {
+		t.Fatal("legacy identity must be deterministic")
+	}
+}
