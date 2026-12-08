@@ -211,6 +211,25 @@ def bind(work, env):
     write(work/'envelope'/('console-os-evidence-'+descriptor['subject']['architecture']+'.json'),value)
 
 
+def failure_site(error):
+    """Expose only fixed source coordinates, never command arguments or stderr."""
+    allowed = {'console_native_export': {'command','output_file','build','bind','main'},
+               'console_native_runtime': {'invoke','wal_check','line','collect'},
+               'platform_scan_evidence': {'require','materialize','verify_archive_metadata'},
+               'platform_console_scope': {'collect','basic_collect','payload_members'}}
+    frames = []; tb = error.__traceback__
+    while tb is not None:
+        module = tb.tb_frame.f_globals.get('__name__'); name = tb.tb_frame.f_code.co_name
+        if module == '__main__': module = 'console_native_export'
+        if module in allowed and name in allowed[module] and 0 < tb.tb_lineno <= 10000:
+            frames.append({'module': module, 'function': name, 'line': tb.tb_lineno})
+        tb = tb.tb_next
+    classes = {'ValueError','KeyError','OSError','FileNotFoundError','PermissionError',
+               'CalledProcessError','JSONDecodeError','TimeoutError'}
+    return {'kind': 'original_console_native_capture_failure', 'source_frames': frames[-8:],
+            'exception_type': type(error).__name__ if type(error).__name__ in classes else 'OtherError'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command',choices=('build','bind','attach','cleanup')); parser.add_argument('--root',default='source')
@@ -228,4 +247,6 @@ def main():
 
 if __name__ == '__main__':
     try: main()
-    except (ValueError,KeyError,OSError,subprocess.CalledProcessError): raise SystemExit('original native Console evidence capture failed; no successful native part emitted') from None
+    except (ValueError,KeyError,OSError,subprocess.CalledProcessError) as error:
+        print(json.dumps(failure_site(error),sort_keys=True),flush=True)
+        raise SystemExit('original native Console evidence capture failed; no successful native part emitted') from None
