@@ -132,6 +132,8 @@ func (h *ResourceCenterHandler) GetPodDetail(tenantName, podName string) (*PodRe
 	if err != nil {
 		return nil, err
 	}
+	// Typed clients clear the GVK; retain it for the editable YAML returned to the UI.
+	pod.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("Pod"))
 	detail, err := GetPodHandler().PodDetail(ns, podName)
 	if err != nil {
 		return nil, err
