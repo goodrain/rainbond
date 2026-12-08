@@ -22,6 +22,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/goodrain/rainbond/util/trafficpolicy"
+
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -50,6 +52,9 @@ func CreateKubeService(client kubernetes.Interface, namespace string, services .
 func ensureKubeService(client kubernetes.Interface, namespace string, desired *corev1.Service) error {
 	ctx := context.Background()
 	return retry.OnError(retry.DefaultRetry, isRetryableServiceEnsureError, func() error {
+		if err := trafficpolicy.Refresh(desired); err != nil {
+			return err
+		}
 		existing, err := client.CoreV1().Services(namespace).Get(ctx, desired.Name, metav1.GetOptions{})
 		if errors.IsNotFound(err) {
 			_, err = client.CoreV1().Services(namespace).Create(ctx, desired.DeepCopy(), metav1.CreateOptions{})

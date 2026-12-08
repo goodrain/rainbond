@@ -365,10 +365,12 @@
 | rainbond.gateway.auto-certificate-route-lifecycle | Reconcile automatic certificate resources across route ownership changes | active | regression | automatic certificate route lifecycle | api/controller/apigateway/api_gateway_route_test.go::TestEnsureCertManagerResourcesAdoptsExistingRouteOwnership<br>api/controller/apigateway/api_gateway_route_test.go::TestDeleteCertManagerResourcesRemovesCertificateAndTLS<br>api/controller/apigateway/api_gateway_route_test.go::TestCertManagerRouteNameUsesResourceSegment |
 | rainbond.gateway.certificate-resource-consistency | Keep gateway certificate resources consistent | active | regression | api/handler.GatewayAction.AddGatewayCertificate | api/handler/gateway_action_test.go::TestGatewayCertificateResourceConsistency |
 | rainbond.gateway.client-ca-lifecycle | Manage gateway client CA lifecycle | active | regression | api/handler.GatewayAction.AddGatewayClientCA | api/handler/gateway_action_test.go::TestGatewayClientCALifecycle |
+| rainbond.gateway.configure-tcp-traffic-policy | Configure owned TCP mappings and report ready ingress nodes | active | regression | POST /routes/tcp/{name}/traffic-policy | api/controller/apigateway/tcp_traffic_policy_test.go::TestConfigureTCPRouteTrafficPolicy<br>api/controller/apigateway/tcp_traffic_policy_test.go::TestReadyTCPNodesOnlyIncludesReadyLocalBackends |
 | rainbond.gateway.domain-mtls | Configure inbound mTLS per gateway domain | active | regression | api/handler.GatewayAction.ConfigureGatewayDomainMTLS | api/handler/gateway_action_test.go::TestGatewayDomainMTLS |
 | rainbond.gateway.http-route-delete-component-event | 删除网关 HTTPRoute 时记录组件事件 | active | regression | github.com/goodrain/rainbond/api/handler.(*GatewayAction).DeleteGatewayHTTPRoute | api/handler/gateway_action_test.go::TestCreateGatewayHTTPRouteDeleteEvents |
 | rainbond.gateway.http-route-source-ip-validation | Normalize and validate HTTP route source IP restrictions | active | regression | api/controller/apigateway.Struct.CreateHTTPAPIRoute | api/controller/apigateway/api_gateway_route_remote_addrs_test.go::TestCreateHTTPAPIRouteNormalizesRemoteAddrs |
 | rainbond.gateway.http-route-stable-rule-name | Keep APISIX HTTP route rule identity stable | active | regression | api/controller/apigateway.Struct.CreateHTTPAPIRoute | api/controller/apigateway/api_gateway_route_test.go::TestStableHTTPRouteRuleName<br>api/controller/apigateway/api_gateway_route_test.go::TestHTTPRouteCreateFailure |
+| rainbond.gateway.persist-tcp-traffic-policy | Persist external traffic policy across legacy rule replacement | active | regression | TCPRuleDaoTmpl.ReplaceByIPAndPort | db/mysql/dao/tcp_traffic_policy_test.go::TestTCPRuleTrafficPolicySurvivesLegacyReplacement |
 | rainbond.gateway.prevent-tcp-route-delete-recreation-race | Protect recreated TCP route Services with UID delete preconditions | active | regression | api/controller/apigateway.Struct.DeleteTCPRoute | api/controller/apigateway/api_gateway_route_test.go::TestDeleteTCPRouteDoesNotDeleteRecreatedServiceWithStaleUID |
 | rainbond.gateway.protect-tcp-route-service-ownership | Reject TCP route updates for missing or different Service owners | active | regression | api/controller/apigateway.Struct.CreateTCPRoute | api/controller/apigateway/api_gateway_route_test.go::TestCreateTCPRouteRejectsExistingServiceWithoutMatchingOwner |
 | rainbond.gateway.protect-unlabeled-tcp-route-service | Do not delete unlabeled TCP route Services for owned requests | active | regression | api/controller/apigateway.Struct.DeleteTCPRoute | api/controller/apigateway/api_gateway_route_test.go::TestDeleteTCPRouteWithServiceIDDoesNotDeleteUnlabeledService |
@@ -378,6 +380,7 @@
 | rainbond.gateway.release-absent-tcp-nodeport-owner | Release only the requested owner when a TCP route Service is absent | active | regression | api/controller/apigateway.Struct.DeleteTCPRoute | api/controller/apigateway/api_gateway_route_test.go::TestDeleteTCPRouteAlreadyAbsentReleasesOnlyRequestedOwner |
 | rainbond.gateway.release-captured-tcp-nodeport-rules | Release only TCP NodePort rules captured before Service deletion | active | regression | api/controller/apigateway.Struct.DeleteTCPRoute | api/controller/apigateway/api_gateway_route_test.go::TestDeleteTCPRouteReleasesOnlyCapturedRuleIDs |
 | rainbond.gateway.report-tcp-service-create-error-details | TCP route creation reports Kubernetes error details | active | regression | POST /api-gateway/v1/{tenant_name}/routes/tcp | api/controller/apigateway/api_gateway_route_test.go::TestCreateTCPRouteReportsServiceCreateErrorDetails |
+| rainbond.gateway.restore-tcp-traffic-policy | Restore persisted TCP policy through Service lifecycle and stale models | active | regression | NodePortServiceLifecycle | worker/appm/conversion/tcp_traffic_policy_test.go::TestNodePortServiceRestoresSavedTrafficPolicy<br>worker/appm/controller/tcp_traffic_policy_test.go::TestNodePortLifecycleUsesLatestPolicy |
 | rainbond.gateway.validate-http-route-match | Reject HTTP gateway routes without hosts or paths | active | regression | api/controller/apigateway.Struct.CreateHTTPAPIRoute | api/controller/apigateway/api_gateway_route_test.go::TestHTTPRouteResourceNameValidatesMatch |
 | rainbond.gateway.validate-tcp-nodeport-route-name | Reject out-of-range TCP NodePorts parsed from route names | active | regression | api/controller/apigateway.nodePortFromTCPRouteName | api/controller/apigateway/api_gateway_route_test.go::TestNodePortFromTCPRouteNameValidatesRange |
 | rainbond.helm-release.app-version-format | 为 Helm 历史输出格式化应用版本号 | active | regression | pkg/helm.formatAppVersion | pkg/helm/helm_release_test.go::TestGetReleaseHistory |
@@ -4699,6 +4702,16 @@
 - 代码路径: `api/handler/gateway_action.go`, `api/model/gateway_model.go`
 - 测试路径: `api/handler/gateway_action_test.go::TestGatewayClientCALifecycle`
 
+### Configure owned TCP mappings and report ready ingress nodes
+
+- Capability ID: `rainbond.gateway.configure-tcp-traffic-policy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /routes/tcp/{name}/traffic-policy`
+- 代码路径: `api/controller/apigateway/tcp_traffic_policy.go`
+- 测试路径: `api/controller/apigateway/tcp_traffic_policy_test.go::TestConfigureTCPRouteTrafficPolicy`, `api/controller/apigateway/tcp_traffic_policy_test.go::TestReadyTCPNodesOnlyIncludesReadyLocalBackends`
+
 ### Configure inbound mTLS per gateway domain
 
 - Capability ID: `rainbond.gateway.domain-mtls`
@@ -4738,6 +4751,16 @@
 - 业务入口: `api/controller/apigateway.Struct.CreateHTTPAPIRoute`
 - 代码路径: `api/controller/apigateway/api_gateway_route.go`
 - 测试路径: `api/controller/apigateway/api_gateway_route_test.go::TestStableHTTPRouteRuleName`, `api/controller/apigateway/api_gateway_route_test.go::TestHTTPRouteCreateFailure`
+
+### Persist external traffic policy across legacy rule replacement
+
+- Capability ID: `rainbond.gateway.persist-tcp-traffic-policy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `dao_method`
+- 业务入口: `TCPRuleDaoTmpl.ReplaceByIPAndPort`
+- 代码路径: `db/mysql/dao/gateway.go`, `db/model/gateway.go`
+- 测试路径: `db/mysql/dao/tcp_traffic_policy_test.go::TestTCPRuleTrafficPolicySurvivesLegacyReplacement`
 
 ### Protect recreated TCP route Services with UID delete preconditions
 
@@ -4828,6 +4851,16 @@
 - 业务入口: `POST /api-gateway/v1/{tenant_name}/routes/tcp`
 - 代码路径: `api/controller/apigateway/api_gateway_route.go`
 - 测试路径: `api/controller/apigateway/api_gateway_route_test.go::TestCreateTCPRouteReportsServiceCreateErrorDetails`
+
+### Restore persisted TCP policy through Service lifecycle and stale models
+
+- Capability ID: `rainbond.gateway.restore-tcp-traffic-policy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `NodePortServiceLifecycle`
+- 代码路径: `worker/appm/conversion/gateway.go`, `util/trafficpolicy/policy.go`
+- 测试路径: `worker/appm/conversion/tcp_traffic_policy_test.go::TestNodePortServiceRestoresSavedTrafficPolicy`, `worker/appm/controller/tcp_traffic_policy_test.go::TestNodePortLifecycleUsesLatestPolicy`
 
 ### Reject HTTP gateway routes without hosts or paths
 

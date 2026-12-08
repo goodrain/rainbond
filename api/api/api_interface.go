@@ -349,6 +349,7 @@ type GatewayRouteInterface interface {
 
 	GetTCPRoute(w http.ResponseWriter, r *http.Request)
 	CreateTCPRoute(w http.ResponseWriter, r *http.Request)
+	ConfigureTCPRouteTrafficPolicy(w http.ResponseWriter, r *http.Request)
 	UpdateTCPRoute(w http.ResponseWriter, r *http.Request)
 	DeleteTCPRoute(w http.ResponseWriter, r *http.Request)
 

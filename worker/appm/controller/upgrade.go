@@ -27,6 +27,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/goodrain/rainbond/util/trafficpolicy"
+
 	"github.com/goodrain/rainbond/event"
 	"github.com/goodrain/rainbond/util"
 	"github.com/goodrain/rainbond/worker/appm/f"
@@ -261,9 +263,14 @@ func (s *upgradeController) upgradeService(nowApp *v1.AppService, newapp v1.AppS
 	var errs []error
 	for i := range newService {
 		new := newService[i]
+		if err := trafficpolicy.Refresh(new); err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		if nowConfig, ok := nowServiceMaps[new.Name]; ok {
 			nowConfig.Spec.Ports = new.Spec.Ports
 			nowConfig.Spec.Type = new.Spec.Type
+			nowConfig.Spec.ExternalTrafficPolicy = new.Spec.ExternalTrafficPolicy
 			nowConfig.Labels = new.Labels
 			newc, err := s.manager.client.CoreV1().Services(nowApp.GetNamespace()).Update(s.ctx, nowConfig, metav1.UpdateOptions{})
 			if err != nil {

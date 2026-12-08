@@ -1,0 +1,109 @@
+package apigateway
+
+import (
+	"context"
+	"errors"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi"
+	ctxutil "github.com/goodrain/rainbond/api/util/ctx"
+	"github.com/goodrain/rainbond/db"
+	dbmodel "github.com/goodrain/rainbond/db/model"
+	"github.com/goodrain/rainbond/pkg/component/k8s"
+	corev1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+type trafficPolicyTestDAO struct {
+	*tcpRouteRuleDao
+	saveErr error
+}
+
+func (d *trafficPolicyTestDAO) UpdateModel(m dbmodel.Interface) error {
+	if d.saveErr != nil {
+		return d.saveErr
+	}
+	rule := m.(*dbmodel.TCPRule)
+	for i, old := range d.rules {
+		if old.ID == rule.ID {
+			d.rules[i] = rule
+		}
+	}
+	return nil
+}
+
+// capability_id: rainbond.gateway.configure-tcp-traffic-policy
+func TestConfigureTCPRouteTrafficPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, owner, kind string
+		dbFails                 bool
+		want                    int
+	}{
+		{name: "enable", body: `{"externalTrafficPolicy":"Local"}`, want: 200},
+		{name: "disable", body: `{"externalTrafficPolicy":"Cluster"}`, want: 200},
+		{name: "missing", body: `{}`, want: 400},
+		{name: "invalid", body: `{"externalTrafficPolicy":"local"}`, want: 400},
+		{name: "null", body: `{"externalTrafficPolicy":null}`, want: 400},
+		{name: "foreign tenant", body: `{"externalTrafficPolicy":"Local"}`, owner: "other", want: 404},
+		{name: "third party", body: `{"externalTrafficPolicy":"Local"}`, kind: "third_party", want: 400},
+		{name: "database unavailable", body: `{"externalTrafficPolicy":"Local"}`, dbFails: true, want: 500},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "example-30005", Namespace: "default", Labels: map[string]string{"creator": "Rainbond", "tcp": "true", "outer": "true", "service_id": "component", "port": "9870"}}, Spec: corev1.ServiceSpec{Type: corev1.ServiceTypeNodePort, ExternalTrafficPolicy: corev1.ServiceExternalTrafficPolicyCluster, Ports: []corev1.ServicePort{{Port: 9870, NodePort: 30005, Protocol: corev1.ProtocolTCP}}}}
+			services := map[string]*corev1.Service{svc.Name: svc}
+			client, closeServer := newTCPRouteTestClientset(t, services)
+			defer closeServer()
+			k8s.New().Clientset = client
+			owner := "tenant"
+			if tc.owner != "" {
+				owner = tc.owner
+			}
+			dao := &trafficPolicyTestDAO{tcpRouteRuleDao: &tcpRouteRuleDao{rules: []*dbmodel.TCPRule{{Model: dbmodel.Model{ID: 1}, UUID: "rule", ServiceID: "component", ContainerPort: 9870, Port: 30005, IP: "0.0.0.0"}}}}
+			if tc.dbFails {
+				dao.saveErr = errors.New("database unavailable")
+			}
+			db.SetTestManager(tcpRouteTestManager{tcpRuleDao: dao, tenantServiceDao: &tcpRouteTenantServiceDao{servicesByID: map[string]*dbmodel.TenantServices{"component": {ServiceID: "component", TenantID: owner, Kind: tc.kind}}}})
+			defer db.SetTestManager(nil)
+			r := httptest.NewRequest("POST", "/", strings.NewReader(tc.body))
+			rctx := chi.NewRouteContext()
+			rctx.URLParams.Add("name", svc.Name)
+			r = r.WithContext(context.WithValue(context.WithValue(r.Context(), chi.RouteCtxKey, rctx), ctxutil.ContextKey("tenant"), &dbmodel.Tenants{UUID: "tenant", Namespace: "default"}))
+			w := httptest.NewRecorder()
+			Struct{}.ConfigureTCPRouteTrafficPolicy(w, r)
+			if w.Code != tc.want {
+				t.Fatalf("status %d want %d: %s", w.Code, tc.want, w.Body.String())
+			}
+			if tc.want != 200 && services[svc.Name].Spec.ExternalTrafficPolicy != corev1.ServiceExternalTrafficPolicyCluster {
+				t.Fatal("rejected request changed Service")
+			}
+			if tc.want == 200 && string(services[svc.Name].Spec.ExternalTrafficPolicy) != dao.rules[0].ExternalTrafficPolicy {
+				t.Fatal("saved and applied policy differ")
+			}
+		})
+	}
+}
+
+// capability_id: rainbond.gateway.configure-tcp-traffic-policy
+func TestReadyTCPNodesOnlyIncludesReadyLocalBackends(t *testing.T) {
+	yes, no := true, false
+	a, b, c := "a", "b", "c"
+	slices := []discoveryv1.EndpointSlice{
+		{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{discoveryv1.LabelServiceName: "example"}}, Endpoints: []discoveryv1.Endpoint{
+			{NodeName: &a, Conditions: discoveryv1.EndpointConditions{Ready: &yes}},
+			{NodeName: &a, Conditions: discoveryv1.EndpointConditions{Ready: &yes}},
+			{NodeName: &b, Conditions: discoveryv1.EndpointConditions{Ready: &no}},
+			{NodeName: &c, Conditions: discoveryv1.EndpointConditions{Ready: &yes}},
+		}},
+	}
+	nodes := []corev1.Node{{ObjectMeta: metav1.ObjectMeta{Name: a}, Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}}, Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: "192.0.2.10"}}}}, {ObjectMeta: metav1.ObjectMeta{Name: c}}}
+	got := readyTCPNodes("example", slices, nodes)
+	if len(got) != 1 || got[0].Name != "a" || got[0].InternalIP != "192.0.2.10" || got[0].ExternalIP != "" {
+		t.Fatalf("unexpected nodes: %#v", got)
+	}
+	if len(readyTCPNodes("other", slices, nodes)) != 0 {
+		t.Fatal("returned another service's nodes")
+	}
+}

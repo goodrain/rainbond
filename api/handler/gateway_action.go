@@ -31,6 +31,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/goodrain/rainbond/util/trafficpolicy"
+
 	v2 "github.com/apache/apisix-ingress-controller/pkg/kube/apisix/apis/config/v2"
 	apisixversioned "github.com/apache/apisix-ingress-controller/pkg/kube/apisix/client/clientset/versioned"
 	apimodel "github.com/goodrain/rainbond/api/model"
@@ -1639,14 +1641,18 @@ func (g *GatewayAction) AddTCPRule(req *apimodel.AddTCPRuleStruct) error {
 
 // CreateTCPRule Create tcp rules through transactions
 func (g *GatewayAction) CreateTCPRule(tx *gorm.DB, req *apimodel.AddTCPRuleStruct) error {
+	if req.ExternalTrafficPolicy != "" && !trafficpolicy.Valid(req.ExternalTrafficPolicy) {
+		return fmt.Errorf("invalid external traffic policy")
+	}
 	// add tcp rule
 	tcpRule := &model.TCPRule{
-		UUID:          req.TCPRuleID,
-		Protocol:      req.Protocol,
-		ServiceID:     req.ServiceID,
-		ContainerPort: req.ContainerPort,
-		IP:            req.IP,
-		Port:          req.Port,
+		UUID:                  req.TCPRuleID,
+		ExternalTrafficPolicy: req.ExternalTrafficPolicy,
+		Protocol:              req.Protocol,
+		ServiceID:             req.ServiceID,
+		ContainerPort:         req.ContainerPort,
+		IP:                    req.IP,
+		Port:                  req.Port,
 	}
 	if err := g.dbmanager.TCPRuleDaoTransactions(tx).AddModel(tcpRule); err != nil {
 		return err
@@ -1668,6 +1674,9 @@ func (g *GatewayAction) CreateTCPRule(tx *gorm.DB, req *apimodel.AddTCPRuleStruc
 
 // UpdateTCPRule updates a tcp rule
 func (g *GatewayAction) UpdateTCPRule(req *apimodel.UpdateTCPRuleStruct, minPort int) error {
+	if req.ExternalTrafficPolicy != "" && !trafficpolicy.Valid(req.ExternalTrafficPolicy) {
+		return fmt.Errorf("invalid external traffic policy")
+	}
 	// begin transaction
 	tx := db.GetManager().Begin()
 	defer func() {
@@ -1702,6 +1711,9 @@ func (g *GatewayAction) UpdateTCPRule(req *apimodel.UpdateTCPRuleStruct, minPort
 				return err
 			}
 		}
+	}
+	if req.ExternalTrafficPolicy != "" {
+		tcpRule.ExternalTrafficPolicy = req.ExternalTrafficPolicy
 	}
 	// update tcp rule
 	if req.ContainerPort != 0 {
@@ -2337,6 +2349,18 @@ func (g *GatewayAction) SyncTCPRules(tx *gorm.DB, components []*apimodel.Compone
 	}
 	if len(tcpRules) == 0 {
 		return nil
+	}
+	for _, incoming := range tcpRules {
+		if incoming.ExternalTrafficPolicy != "" && !trafficpolicy.Valid(incoming.ExternalTrafficPolicy) {
+			return fmt.Errorf("invalid external traffic policy")
+		}
+		previous, err := db.GetManager().TCPRuleDaoTransactions(tx).GetTCPRuleByServiceIDAndContainerPort(incoming.ServiceID, incoming.ContainerPort)
+		if err != nil {
+			return err
+		}
+		for _, old := range previous {
+			incoming.MergeTrafficPolicy(old)
+		}
 	}
 	if err := db.GetManager().TCPRuleDaoTransactions(tx).DeleteByComponentIDs(componentIDs); err != nil {
 		return err

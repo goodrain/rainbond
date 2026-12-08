@@ -24,6 +24,10 @@ func streamRouteSummary(service corev1.Service) apimodel.TCPRouteServicePort {
 	if len(service.Spec.Ports) == 0 {
 		return item
 	}
+	item.ExternalTrafficPolicy = service.Spec.ExternalTrafficPolicy
+	if item.ExternalTrafficPolicy == "" {
+		item.ExternalTrafficPolicy = corev1.ServiceExternalTrafficPolicyCluster
+	}
 	item.ServicePort = service.Spec.Ports[0]
 	item.Name = service.Name
 	item.ContainerPort = item.Port

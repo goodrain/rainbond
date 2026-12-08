@@ -107,7 +107,8 @@ func (HTTPRuleRewrite) TableName() string {
 
 // TCPRule contain stream rule
 type TCPRule struct {
-	Protocol string `gorm:"column:protocol;size:16;default:'tcp'"`
+	ExternalTrafficPolicy string `gorm:"column:external_traffic_policy;size:16;default:''"`
+	Protocol              string `gorm:"column:protocol;size:16;default:'tcp'"`
 	Model
 	UUID          string `gorm:"column:uuid"`
 	ServiceID     string `gorm:"column:service_id"`
@@ -129,4 +130,15 @@ type GwRuleConfig struct {
 // TableName -
 func (GwRuleConfig) TableName() string {
 	return "gateway_rule_config"
+}
+
+// MergeTrafficPolicy retains a saved policy when an older client omits it.
+// Mapping identity, rather than a legacy UUID, determines whether it is safe to inherit.
+func (r *TCPRule) MergeTrafficPolicy(previous *TCPRule) {
+	if r.ExternalTrafficPolicy == "" && previous != nil &&
+		r.ServiceID != "" && r.ServiceID == previous.ServiceID &&
+		r.ContainerPort == previous.ContainerPort && r.IP == previous.IP && r.Port == previous.Port &&
+		(r.Protocol == previous.Protocol || (r.Protocol == "" && previous.Protocol == "tcp") || (r.Protocol == "tcp" && previous.Protocol == "")) {
+		r.ExternalTrafficPolicy = previous.ExternalTrafficPolicy
+	}
 }

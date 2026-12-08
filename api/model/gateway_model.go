@@ -19,8 +19,11 @@
 package model
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
+
+	v2 "github.com/apache/apisix-ingress-controller/pkg/kube/apisix/apis/config/v2"
 
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	corev1 "k8s.io/api/core/v1"
@@ -81,8 +84,22 @@ type GatewayHTTPRouteConcise struct {
 	GatewayNamespace string   `json:"gateway_class_namespace"`
 }
 
+// TCPReadyNode identifies a node with a ready backend for a TCP mapping.
+type TCPReadyNode struct {
+	Name       string `json:"name"`
+	InternalIP string `json:"internalIP"`
+	ExternalIP string `json:"externalIP"`
+}
+
 // TCPRouteServicePort includes the Kubernetes ServicePort plus Rainbond service metadata.
 type TCPRouteServicePort struct {
+	ExternalTrafficPolicy           corev1.ServiceExternalTrafficPolicyType `json:"externalTrafficPolicy"`
+	ConfiguredExternalTrafficPolicy string                                  `json:"configuredExternalTrafficPolicy"`
+	PolicyApplied                   *bool                                   `json:"policyApplied"`
+	PolicyInfoAvailable             bool                                    `json:"policyInfoAvailable"`
+	NodeInfoAvailable               bool                                    `json:"nodeInfoAvailable"`
+	ReadyNodes                      []TCPReadyNode                          `json:"readyNodes"`
+
 	Protocols          []corev1.Protocol `json:"protocols"`
 	BackendServiceName string            `json:"backend_service_name"`
 	corev1.ServicePort `json:",inline"`
@@ -217,35 +234,38 @@ type DeleteHTTPRuleStruct struct {
 
 // AddTCPRuleStruct is used to add tcp rule and rule extensions
 type AddTCPRuleStruct struct {
-	Protocol       string                 `json:"protocol"`
-	TCPRuleID      string                 `json:"tcp_rule_id" validate:"tcp_rule_id|required"`
-	ServiceID      string                 `json:"service_id" validate:"service_id|required"`
-	ContainerPort  int                    `json:"container_port"`
-	IP             string                 `json:"ip"`
-	Port           int                    `json:"port" validate:"service_id|required"`
-	RuleExtensions []*RuleExtensionStruct `json:"rule_extensions"`
+	ExternalTrafficPolicy string                 `json:"external_traffic_policy,omitempty"`
+	Protocol              string                 `json:"protocol"`
+	TCPRuleID             string                 `json:"tcp_rule_id" validate:"tcp_rule_id|required"`
+	ServiceID             string                 `json:"service_id" validate:"service_id|required"`
+	ContainerPort         int                    `json:"container_port"`
+	IP                    string                 `json:"ip"`
+	Port                  int                    `json:"port" validate:"service_id|required"`
+	RuleExtensions        []*RuleExtensionStruct `json:"rule_extensions"`
 }
 
 // DbModel return database model
 func (a *AddTCPRuleStruct) DbModel(serviceID string) *dbmodel.TCPRule {
 	return &dbmodel.TCPRule{
-		UUID:          a.TCPRuleID,
-		Protocol:      a.Protocol,
-		ServiceID:     serviceID,
-		ContainerPort: a.ContainerPort,
-		IP:            a.IP,
-		Port:          a.Port,
+		UUID:                  a.TCPRuleID,
+		ExternalTrafficPolicy: a.ExternalTrafficPolicy,
+		Protocol:              a.Protocol,
+		ServiceID:             serviceID,
+		ContainerPort:         a.ContainerPort,
+		IP:                    a.IP,
+		Port:                  a.Port,
 	}
 }
 
 // UpdateTCPRuleStruct is used to update tcp rule and rule extensions
 type UpdateTCPRuleStruct struct {
-	TCPRuleID      string                 `json:"tcp_rule_id" validate:"tcp_rule_id|required"`
-	ServiceID      string                 `json:"service_id"`
-	ContainerPort  int                    `json:"container_port"`
-	IP             string                 `json:"ip"`
-	Port           int                    `json:"port"`
-	RuleExtensions []*RuleExtensionStruct `json:"rule_extensions"`
+	ExternalTrafficPolicy string                 `json:"external_traffic_policy,omitempty"`
+	TCPRuleID             string                 `json:"tcp_rule_id" validate:"tcp_rule_id|required"`
+	ServiceID             string                 `json:"service_id"`
+	ContainerPort         int                    `json:"container_port"`
+	IP                    string                 `json:"ip"`
+	Port                  int                    `json:"port"`
+	RuleExtensions        []*RuleExtensionStruct `json:"rule_extensions"`
 }
 
 // DeleteTCPRuleStruct is used to delete tcp rule and rule extensions
@@ -453,4 +473,10 @@ type LoadBalancerResponse struct {
 	Annotations map[string]string  `json:"annotations,omitempty"`
 	Status      string             `json:"status"`
 	CreatedAt   string             `json:"created_at"`
+}
+
+// TCPRouteRequest extends the legacy stream request without changing the upstream CRD.
+type TCPRouteRequest struct {
+	v2.ApisixRouteStream
+	ExternalTrafficPolicy json.RawMessage `json:"externalTrafficPolicy,omitempty"`
 }
