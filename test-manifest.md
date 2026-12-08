@@ -300,6 +300,10 @@
 | rainbond.file-operate.trusted-component-scope | Require trusted component scope for file operations | active | regression | middleware.FileOperationScope | api/middleware/file_operate_test.go::TestFileOperationScope |
 | rainbond.file-operate.upload-folder-path-traversal | 文件操作上传拒绝不安全相对路径 | active | regression | api/controller.resolveUploadRelativePath | api/controller/service_monitor_upload_test.go::TestResolveUploadRelativePathRejectsTraversal |
 | rainbond.file-operate.upload-folder-relative-path | 文件操作上传保留文件夹路径 | active | regression | api/controller.resolveUploadRelativePath | api/controller/service_monitor_upload_test.go::TestResolveUploadRelativePathPreservesFolderFromContentDisposition |
+| rainbond.file-transfer.http-protocol | Component transfer HTTP protocol preserves binding and native ranges | active | regression | controller.FileManage.UploadFileChunk | api/controller/file_transfer_test.go::TestFileTransferHTTPProtocol |
+| rainbond.file-transfer.immutable-download | Immutable downloads support native HTTP range resume | active | regression | pkg/filetransfer.Store.Serve | pkg/filetransfer/store_test.go::TestImmutableDownloadRanges |
+| rainbond.file-transfer.resource-limits | Transfer quotas ownership expiry and cancellation | active | regression | pkg/filetransfer.Store.Create | pkg/filetransfer/store_test.go::TestLimitsCleanupAndCancellation |
+| rainbond.file-transfer.resumable-upload | Resumable upload with durable offsets and chunk integrity | active | regression | pkg/filetransfer.Store.Chunk | pkg/filetransfer/store_test.go::TestResumableUpload |
 | rainbond.filepersistence.volcengine-client-init | 幂等初始化并复用火山引擎 NAS 客户端 | active | regression | pkg/component/filepersistence.VolcengineProvider.init | pkg/component/filepersistence/volcengine_test.go::TestVolcengineProviderInitIsIdempotent |
 | rainbond.framework-detect.angular-spa | 识别 Angular SPA 模式 | active | regression | builder/parser/code.DetectFramework | builder/parser/code/framework_test.go::TestDetectFramework_Angular_SPA |
 | rainbond.framework-detect.angular-ssr | 识别 Angular SSR 模式 | active | regression | builder/parser/code.DetectFramework | builder/parser/code/framework_test.go::TestDetectFramework_Angular_SSR |
@@ -3875,6 +3879,46 @@
 - 业务入口: `api/controller.resolveUploadRelativePath`
 - 代码路径: `api/controller/service_monitor.go`
 - 测试路径: `api/controller/service_monitor_upload_test.go::TestResolveUploadRelativePathPreservesFolderFromContentDisposition`
+
+### Component transfer HTTP protocol preserves binding and native ranges
+
+- Capability ID: `rainbond.file-transfer.http-protocol`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `controller.FileManage.UploadFileChunk`
+- 代码路径: `api/controller/file_transfer.go`
+- 测试路径: `api/controller/file_transfer_test.go::TestFileTransferHTTPProtocol`
+
+### Immutable downloads support native HTTP range resume
+
+- Capability ID: `rainbond.file-transfer.immutable-download`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/filetransfer.Store.Serve`
+- 代码路径: `pkg/filetransfer/store.go`
+- 测试路径: `pkg/filetransfer/store_test.go::TestImmutableDownloadRanges`
+
+### Transfer quotas ownership expiry and cancellation
+
+- Capability ID: `rainbond.file-transfer.resource-limits`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/filetransfer.Store.Create`
+- 代码路径: `pkg/filetransfer/store.go`
+- 测试路径: `pkg/filetransfer/store_test.go::TestLimitsCleanupAndCancellation`
+
+### Resumable upload with durable offsets and chunk integrity
+
+- Capability ID: `rainbond.file-transfer.resumable-upload`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/filetransfer.Store.Chunk`
+- 代码路径: `pkg/filetransfer/store.go`
+- 测试路径: `pkg/filetransfer/store_test.go::TestResumableUpload`
 
 ### 幂等初始化并复用火山引擎 NAS 客户端
 
