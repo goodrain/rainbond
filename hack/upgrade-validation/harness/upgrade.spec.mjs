@@ -160,10 +160,12 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
     const eligible=rows.filter(r=>r.is_available!==false&&r.is_allowed!==false&&r.show!==false);
     const defaults=eligible.filter(r=>r.first_choice===true||r.first_choice===1);expect(defaults.length,'exact actual baseline default').toBe(1);
     const version=normalized(def[0],defaults[0].version);
-    const c=await create(def,def[0]+'-existing',version);await ui(c,version);await build(c);cases.push(c);
+    // create() already verifies the saved settings through the 6.12 API; the
+    // version selector UI being checked is the 6.13 one, after the upgrade.
+    const c=await create(def,def[0]+'-existing',version);await build(c);cases.push(c);
     if(def[0]==='java'){
       expect(eligible.some(row=>normalized('java',row.version)==='8'),'real 6.12 baseline must allow JDK8').toBeTruthy();
-      const automatic=await create(def,'java-default-origin','8','default');await ui(automatic,'8');await build(automatic);cases.push(automatic);
+      const automatic=await create(def,'java-default-origin','8','default');await build(automatic);cases.push(automatic);
     }
     if(def[0]==='nodejs'){
       const old=eligible.map(r=>normalized('nodejs',r.version)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))[0];
