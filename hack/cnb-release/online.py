@@ -1,4 +1,4 @@
-"""Test-only online readiness; offline completion is a separate contract."""
+"""Keep test recovery and freshly prepared online release candidates distinct."""
 import copy,hashlib,json,re,time,threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -7,6 +7,10 @@ SNAPSHOT='6d76cd1fd77dcac7'
 HEX=re.compile('[0-9a-f]{64}')
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 def capture(manifest,base_sha,inventory,query):
+    """Legacy recovery evidence remains explicitly test-only."""
+    return _capture(manifest,base_sha,inventory,query,{'schema_version':1,'test_only':True})
+
+def _capture(manifest,base_sha,inventory,query,identity):
     result=copy.deepcopy(manifest)
     metadata={}
     for role,ref in result['images'].items():
@@ -63,16 +67,16 @@ def capture(manifest,base_sha,inventory,query):
         for future in futures:future.cancel()
         raise
     finally:pool.shutdown(wait=True,cancel_futures=True)
-    result['online_readiness']={'schema_version':1,'test_only':True,'state':'awaiting_native_acceptance','snapshot':result['snapshot'],
+    result['online_readiness']={**identity,'state':'awaiting_native_acceptance','snapshot':result['snapshot'],
       'source_base_manifest_sha256':base_sha,'carrier_manifest_sha256':base_sha,
       'images':metadata,'dependencies':dependencies,'dependency_catalog_sha256':sha(json.dumps(result['artifacts'],sort_keys=True,separators=(',',':')).encode()),
       'offline_archive_required':False,'verification_concurrency':8,'verification_elapsed_ms':round((time.monotonic()-started)*1000)}
     return result
 
-def verify(manifest,inventory,proof,require_native=True):
+def _verify_public_evidence(manifest,inventory):
     inventory.validate_manifest(manifest,require_complete=True)
     ready=manifest.get('online_readiness',{})
-    if (not re.fullmatch('[a-f0-9]{16}',str(manifest.get('snapshot',''))) or ready.get('schema_version')!=1 or ready.get('test_only')is not True
+    if (not re.fullmatch('[a-f0-9]{16}',str(manifest.get('snapshot','')))
         or ready.get('snapshot')!=manifest['snapshot'] or ready.get('offline_archive_required')is not False or manifest.get('packages')!=[]
         or manifest.get('offline_evidence',{}).get('current_images_archived')is not False):raise ValueError('explicit online contract required')
     if ready.get('dependency_catalog_sha256')!=sha(json.dumps(manifest['artifacts'],sort_keys=True,separators=(',',':')).encode()):raise ValueError('online dependency catalog changed')
@@ -88,6 +92,13 @@ def verify(manifest,inventory,proof,require_native=True):
         if row.get('image')!=ref or row.get('manifest_sha256')!=ref.split('@')[1].removeprefix('sha256:') or set(row.get('children',{}))!=set(manifest['image_architectures'][role]):raise ValueError('actual native role metadata required')
         for child in row['children'].values():
             if not re.fullmatch('sha256:[a-f0-9]{64}',child.get('digest',''))or not re.fullmatch('sha256:[a-f0-9]{64}',child.get('config_digest',''))or type(child.get('manifest_bytes'))is not int or child['manifest_bytes']<=0:raise ValueError('invalid child metadata')
+    return True
+
+def verify(manifest,inventory,proof,require_native=True):
+    """Validate legacy recovery without promoting its test-only evidence."""
+    ready=manifest.get('online_readiness',{})
+    if ready.get('schema_version')!=1 or ready.get('test_only')is not True:raise ValueError('explicit test-only online contract required')
+    _verify_public_evidence(manifest,inventory)
     if require_native:
         proof.verify_ready(manifest)
         if not manifest.get('test_recovery',{}).get('header_delta_contract'):return True
@@ -96,6 +107,83 @@ def verify(manifest,inventory,proof,require_native=True):
         for arch,count in [('amd64',9),('arm64',8)]:
             result=results[arch]['result']
             if result.get('architecture')!=arch or len(result.get('applications',{}))!=count or any(v.get('state')!='pass'for v in result['applications'].values()):raise ValueError('full native application acceptance required')
+    return True
+
+CANDIDATE_REPOSITORIES={'builder':'ubuntu-noble-builder','run':'ubuntu-noble-run',
+                        'php_builder':'builder-jammy-full','php_run':'run-jammy-full','buildkit':'buildkit'}
+RECOVERY_FIELDS={'test_recovery','delivery_generation','delivery_images','delivery_images_proof'}
+
+def candidate_inputs(manifest,lock,lock_sha256):
+    """Bind a fresh normal preparation to immutable lock bytes and one candidate run."""
+    import release
+    import buildkit_proof
+    if not isinstance(lock,dict) or lock.get('schema_version')!=1:raise ValueError('complete candidate dependency lock required')
+    version=lock.get('release','')
+    if (not isinstance(version,str) or not release.RELEASE.fullmatch(version) or version=='v0.0.0-release'
+        or manifest.get('release')!=version or RECOVERY_FIELDS.intersection(manifest) or manifest.get('test_only')is True):
+        raise ValueError('a fresh release candidate cannot reuse test recovery or a placeholder release')
+    content=copy.deepcopy(lock);snapshot=content.pop('snapshot',None)
+    if (not isinstance(snapshot,str) or not re.fullmatch('[a-f0-9]{16}',snapshot) or release.snapshot_id(content)!=snapshot
+        or manifest.get('snapshot')!=snapshot or not isinstance(lock_sha256,str) or not HEX.fullmatch(lock_sha256)
+        or manifest.get('lock_sha256')!=lock_sha256 or not isinstance(lock.get('sources'),dict)
+        or not lock['sources'] or manifest.get('sources')!=lock['sources']):
+        raise ValueError('candidate manifest differs from the exact immutable dependency lock')
+    release.verify_preparers(lock.get('preparer_sha256'))
+    buildkit_proof.verify_sources(lock.get('worker_sha256'),Path(__file__).resolve().parents[2])
+    if manifest.get('worker_sha256')!=lock['worker_sha256']:raise ValueError('candidate worker sources differ from the lock')
+    registry=lock.get('registry');public_base=lock.get('public_base')
+    if not isinstance(registry,str) or not re.fullmatch('[a-z0-9][a-z0-9./_:-]*',registry):raise ValueError('candidate registry required')
+    if (not isinstance(public_base,str) or manifest.get('dependency_mirror')!=public_base.rstrip('/')+'/releases/'+snapshot+'/dependencies'):
+        raise ValueError('online dependency mirror differs from the candidate lock')
+    images=manifest.get('images',{});architectures=manifest.get('image_architectures',{})
+    if set(images)!=set(CANDIDATE_REPOSITORIES) or set(architectures)!=set(images):raise ValueError('all five candidate role images required')
+    build_ids=set()
+    for role,repository in CANDIDATE_REPOSITORIES.items():
+        prefix=registry+'/'+repository+':'+version.removeprefix('v').removesuffix('-release')+'-cnb.'+snapshot+'.'
+        image=images[role]
+        if not isinstance(image,str) or not release.IMAGE.fullmatch(image) or not image.startswith(prefix):
+            raise ValueError('role image does not belong to this release candidate: '+role)
+        build_id=image.split('@',1)[0][len(prefix):]
+        if not re.fullmatch('[A-Za-z0-9_.-]{1,40}',build_id):raise ValueError('invalid candidate build identity')
+        build_ids.add(build_id)
+        supported=architectures[role]
+        if (not isinstance(supported,list) or not supported or len(set(supported))!=len(supported)
+            or set(supported)-{'amd64','arm64'}):raise ValueError('actual candidate role architectures required')
+    if len(build_ids)!=1:raise ValueError('candidate role images must belong to the same preparation run')
+    return {'release':version,'snapshot':snapshot,'lock_sha256':lock_sha256,'build_id':build_ids.pop()}
+
+def capture_candidate(manifest,base_sha,inventory,query,lock,lock_sha256):
+    binding=candidate_inputs(manifest,lock,lock_sha256)
+    if ('online_readiness'in manifest or any(k in manifest for k in ('smoke_architectures','buildkit_smoke','all_version_smoke','generated_files','console_generated_files'))
+        or not isinstance(base_sha,str) or not HEX.fullmatch(base_sha)):
+        raise ValueError('candidate public capture requires fresh unaccepted image inventory')
+    inventory.validate_manifest(manifest,require_complete=True)
+    identity={'schema_version':2,'purpose':'release_candidate','test_only':False,
+              'lock_sha256':binding['lock_sha256'],'build_id':binding['build_id']}
+    return _capture(manifest,base_sha,inventory,query,identity)
+
+def verify_candidate(manifest,inventory,proof,lock,lock_sha256,require_native=True):
+    binding=candidate_inputs(manifest,lock,lock_sha256)
+    ready=manifest.get('online_readiness',{})
+    if (type(ready.get('schema_version'))is not int or ready['schema_version']!=2
+        or ready.get('purpose')!='release_candidate' or ready.get('test_only')is not False
+        or ready.get('lock_sha256')!=binding['lock_sha256'] or ready.get('build_id')!=binding['build_id']
+        or ready.get('state')!=('native_verified'if require_native else'awaiting_native_acceptance')
+        or not HEX.fullmatch(str(ready.get('source_base_manifest_sha256','')))
+        or ready.get('carrier_manifest_sha256')!=ready['source_base_manifest_sha256']):
+        raise ValueError('fresh online release candidate readiness required')
+    _verify_public_evidence(manifest,inventory)
+    if require_native:
+        import selectable_smoke
+        proof.verify_ready(manifest)
+        versions=manifest.get('all_version_smoke',{})
+        if set(versions)!={'amd64','arm64'}:raise ValueError('both all-version native candidate receipts required')
+        # Native acceptance consumes the assembled input before final source
+        # generation. Reconstruct exactly that input; neither receipt is edited.
+        accepted=copy.deepcopy(manifest)
+        accepted.pop('generated_files',None);accepted.pop('console_generated_files',None)
+        accepted['online_readiness']['state']='awaiting_native_acceptance'
+        for arch in ('amd64','arm64'):selectable_smoke.validate_receipt(accepted,arch,versions[arch])
     return True
 
 # Original metadata bytes cross SSH/TOS-bearing job boundaries without decimal Secret matches.

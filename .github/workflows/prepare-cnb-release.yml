@@ -27,6 +27,9 @@ on:
         value: ${{ jobs.finalize.outputs.platform_pr_ap }}
       console_pr_ap:
         value: ${{ jobs.finalize.outputs.console_pr_ap }}
+      cnb_candidate_ref_ap:
+        description: Original online candidate receipt as an APGZ typed artifact reference
+        value: ${{ jobs.finalize.outputs.cnb_candidate_ref_ap }}
   workflow_dispatch:
     inputs:
       delivery:
@@ -155,6 +158,10 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
               output.write('Dependency snapshot: `' + lock['snapshot'] + '`\n')
           PY
+      - name: Reject stale preparation sources and repair recipes before native jobs
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 hack/cnb-release/release.py check-lock --lock hack/cnb-release/lock.json --release "$VERSION"
       - name: Pin the lock before starting native jobs
         if: inputs.release_intent
         env:
@@ -369,7 +376,7 @@ jobs:
         run: python3 hack/cnb-release/hosted.py assemble --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
       - name: Assemble and recheck whole online resources and original native image metadata
         if: inputs.delivery == 'online'
-        run: python3 hack/cnb-release/hosted.py assemble-online --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
+        run: python3 hack/cnb-release/hosted.py assemble-online --lock "$RUNNER_TEMP/lock.json" --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
       - id: payload
         run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
 
@@ -398,6 +405,7 @@ jobs:
       manifest_sha256_ap: ${{ steps.ready-output.outputs.sha256_ap }}
       platform_pr_ap: ${{ steps.ready-output.outputs.platform_pr_ap }}
       console_pr_ap: ${{ steps.ready-output.outputs.console_pr_ap }}
+      cnb_candidate_ref_ap: ${{ steps.ready-receipt-ref.outputs.reference_ap }}
     needs: [lock, assemble, smoke-amd64, smoke-arm64]
     runs-on: ubuntu-24.04
     environment: cnb-release
@@ -451,7 +459,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f hack/cnb-release/cnb-release.json ]; then cp hack/cnb-release/cnb-release.json "$RUNNER_TEMP/previous-cnb-release.json"; fi
-          python3 hack/cnb-release/hosted.py merge-smoke --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
+          python3 hack/cnb-release/hosted.py merge-smoke --lock hack/cnb-release/lock.json --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
           python3 hack/cnb-release/console_os_metadata.py --console ../console --work-dir "$RUNNER_TEMP/console-os-metadata" --receipt "$RUNNER_TEMP/console-os-metadata-receipt.json" --debian-keyring hack/cnb-release/os-metadata-trust/debian-archive-keyring.gpg
           python3 hack/cnb-release/release.py finalize --manifest hack/cnb-release/cnb-release.json --repo . --console ../console --console-os-metadata "$RUNNER_TEMP/console-os-metadata-receipt.json"
           python3 hack/cnb-release/release.py summary --manifest hack/cnb-release/cnb-release.json --previous "$RUNNER_TEMP/previous-cnb-release.json" --output "$RUNNER_TEMP/cnb-summary.md"
@@ -462,6 +470,15 @@ jobs:
           go test ./builder/parser/code ./builder/build/cnb ./db/mysql ./util/constants
           go build ./...
           go vet ./...
+      - name: Verify the exact candidate and both generated catalogs before creating PRs
+        working-directory: rainbond
+        env:
+          VERSION: ${{ inputs.version }}
+          DELIVERY: ${{ inputs.delivery }}
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_test_manifest.py --repo-root . --manifest test-manifest.json
+          python3 hack/cnb-release/release.py verify --manifest hack/cnb-release/cnb-release.json --release "$VERSION" --delivery "$DELIVERY" --console ../console
       - name: Install checksum-pinned TOS client
         if: inputs.delivery == 'offline'
         env:
@@ -534,12 +551,43 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-artifact@v4
+        id: online-ready-artifact
         if: inputs.delivery == 'online'
         with:
           name: cnb-online-ready-${{ github.run_id }}-${{ github.run_attempt }}
-          path: rainbond/hack/cnb-release/cnb-release.json*
+          path: |
+            rainbond/hack/cnb-release/cnb-release.json
+            rainbond/hack/cnb-release/cnb-release.json.sha256
+            rainbond/hack/cnb-release/lock.json
           if-no-files-found: error
           retention-days: 14
+      - name: Bind original candidate files to the actual ready artifact
+        if: inputs.delivery == 'online'
+        working-directory: rainbond
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READY_ARTIFACT_ID: ${{ steps.online-ready-artifact.outputs.artifact-id }}
+          READY_ARTIFACT_NAME: cnb-online-ready-${{ github.run_id }}-${{ github.run_attempt }}
+        run: python3 hack/cnb-release/candidate_receipt.py create --manifest hack/cnb-release/cnb-release.json --lock hack/cnb-release/lock.json --output "$RUNNER_TEMP/candidate-receipt.json"
+      - uses: actions/upload-artifact@v4
+        id: online-candidate-receipt
+        if: inputs.delivery == 'online'
+        with:
+          name: cnb-online-candidate-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate-receipt.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Export the original typed candidate receipt reference
+        id: ready-receipt-ref
+        if: inputs.delivery == 'online'
+        working-directory: rainbond
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READY_ARTIFACT_ID: ${{ steps.online-candidate-receipt.outputs.artifact-id }}
+          READY_ARTIFACT_NAME: cnb-online-candidate-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          reference=$(python3 hack/cnb-release/candidate_receipt.py emit-ref --file "$RUNNER_TEMP/candidate-receipt.json")
+          printf 'reference_ap=%s\n' "$reference" >> "$GITHUB_OUTPUT"
       - name: Open Console source update PR
         id: console-pr
         uses: peter-evans/create-pull-request@v7
@@ -547,6 +595,7 @@ jobs:
           path: console
           token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
           branch: ${{ needs.lock.outputs.branch }}
+          signoff: true
           commit-message: 'chore: prepare CNB defaults and signed OS metadata'
           title: 'chore: prepare Console sources for ${{ inputs.version }}'
           body: 'Uses the same immutable snapshot as the platform preparation PR. Signed OS metadata is refreshed only when its validity margin is below 48 hours; package bytes, pins and dependencies stay fixed. Merge both source updates before full prerelease E2E. Merged Console metadata is checked again before native image production.'
@@ -566,6 +615,7 @@ jobs:
         with:
           path: rainbond
           branch: ${{ needs.lock.outputs.branch }}
+          signoff: true
           commit-message: 'chore: prepare locked CNB release dependencies'
           title: 'chore: prepare CNB dependencies for ${{ inputs.version }}'
           body-path: ${{ runner.temp }}/cnb-summary.md

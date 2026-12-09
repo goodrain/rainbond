@@ -39,12 +39,14 @@ Run **prepare-cnb-release** with the same `vX.Y.Z-release` that will be passed t
 6. Generate Region's shared language/image catalog and Console image defaults;
    open one PR per repository. The platform PR explicitly lists added/removed
    language versions. Merge both PRs, run the existing full prerelease E2E, and
-   then run **release**. Its gate rejects stale/missing snapshots and changed
-   generated code. Both existing publication approvals remain required.
-7. The release attaches `cnb-release.json` and `.sha256`. The normal ROI follow-up
-   automatically runs its dual-architecture offline packaging on standard GitHub
-   runners. Installers use that exact tag to obtain and verify immutable CNB
-   packages; they do not infer versions from a mutable TOS directory.
+   then supply the exact candidate to the formal release gate. Preparation runs
+   the target-version verifier against both source checkouts before uploading
+   readiness or opening PRs. Both existing publication approvals remain required.
+7. Online readiness does not certify an offline archive. Offline production must
+   consume the same original manifest/lock, role indexes and dependency catalog,
+   produce its own verified archives, and pass the separate offline contract.
+   Installers must verify immutable package identities rather than infer a
+   version from a mutable storage directory.
 
 All compute uses standard GitHub-hosted `ubuntu-24.04` and `ubuntu-24.04-arm`
 runners. Images, each dependency architecture, the complete OCI archive, and
@@ -128,13 +130,18 @@ remains global; this adds no architecture database or new management API.
 Supporting an end-of-life language and providing a security fix are
 separate decisions: a new Builder cannot manufacture an upstream security patch.
 
-This official candidate changes the Go default from 1.25 to 1.26. The pinned
-Go buildpack 4.23.6 (`sha256:ab3e428983a1925b6e581babc916018e87db5ae40ca829563c8838962e2b7e2f`)
-contains Go Distribution 2.11.5: its finished Noble metadata on both amd64 and
-arm64 removes 1.25 and recommends `1.26.*`. Existing components' explicit Go
-versions are not rewritten; an unavailable explicit version still fails rather
-than moving to another line. Future removal of a default requires an explicit
-review of this central policy; preparation keeps its existing rejection gate.
+The 6.13 policy keeps the generated .NET default at **10.0**, with 10.0 as
+its explicitly eligible default, and selects **Go 1.26**. An unavailable .NET
+10.0 fails preparation until its replacement is reviewed. The newly built
+inventory remains authoritative for exact versions and architecture support.
+The preceding 6.12 catalog included Node 18/20; those lines are absent from the
+current upstream-derived catalog and are not restored as unverified EOL choices.
+A project constraint requiring an unavailable line fails its next build. An old
+saved selection may fall back only to a verified, visible, administrator-allowed
+current default that still satisfies the project constraint. PHP currently
+supports amd64 only; use a supported architecture or a Dockerfile/other build
+strategy. A custom Builder whose digest lacks a matching verified inventory has
+capability **unknown** and cannot inherit the official Builder's default proof.
 
 Updating a platform affects subsequent builds. Existing application images and
 running containers receive runtime security fixes only after rebuilding and
@@ -142,6 +149,72 @@ deploying the applications. This pipeline does not restart customer workloads.
 The offline packages cover the CNB environment and its declared dependencies;
 application npm/Maven/Gradle/pip/Go/NuGet dependencies require separately configured
 internal mirrors. They are not automatically crawled from customer source code.
+
+## Candidate identity and consumer contract
+
+The normal workflow remains restricted to the repository default branch. Merge
+reviewed preparation-source changes before resolving a fresh candidate; any
+change to a locked preparer or worker source requires a new resolve and native
+build. A failed upstream request, scan or native build fails preparation. Never
+edit a lock hash, relabel an old `dev-cnb` image or clear a recovery marker to
+promote a test result.
+
+```sh
+python3 hack/cnb-release/release.py check-lock \
+  --lock hack/cnb-release/lock.json --release v6.13.0-release
+python3 hack/cnb-release/release.py verify \
+  --release v6.13.0-release --delivery online --console ../rainbond-console
+```
+
+Both commands use the exact checked-out preparation sources. For a new online
+candidate, manifest schema 1 contains `online_readiness` schema 2 with
+`purpose=release_candidate`, `test_only=false`, the original `lock_sha256`, and
+one `build_id` shared by all five role images. Capture validates each public
+index, native child/config and full dependency bytes. Readiness reaches
+`native_verified` only after both native BuildKit proofs and all selectable
+language/package-manager build, run and strict scan receipts pass. Legacy schema
+1 `test_only=true` evidence retains its test meaning and cannot pass the normal
+release verifier. An online candidate still has no offline packages.
+
+Consumers use the original `cnb-release.json`, `.sha256` and `lock.json` bytes.
+The manifest supplies `images`, `image_architectures`,
+`online_readiness.images[*].children` (manifest/config digests), `languages`,
+`language_architectures`, `package_managers`, `artifacts` (SDK URLs, checksums,
+provider and architecture), and `dependency_mirror` as one inventory. Core's
+`util/constants/cnb_release_generated.go` and Console's image defaults must
+match that inventory. Console receives language choices through Region's
+`/v2/cluster/langVersion?build_strategy=cnb`; it has no separate static language
+catalog. Pass the exact Console checkout to the verifier to bind its source bytes.
+
+The reusable workflow exports `cnb_candidate_ref_ap` as an `offline_wire`
+`APGZ:` encoded typed GitHub Artifact reference. Manual runs retain the same
+`candidate-receipt.json` in
+`cnb-online-candidate-receipt-<run_id>-<attempt>`. Its exact schema is:
+
+```text
+schema_version: 1
+kind: rainbond-cnb-online-candidate/v1
+version, snapshot
+producer: {repository, run_id, attempt, source_sha, workflow_path}
+manifest_ref, lock_ref, checksum_ref:
+  {kind: github_artifact, repository, run_id, attempt, artifact_id,
+   name, file, sha256, size}
+```
+
+All three file references point to the original
+`cnb-online-ready-<run_id>-<attempt>` Artifact. The receipt creator rechecks the
+complete candidate, original checksum sidecar and actual Artifact producer. The
+consumer must fetch those exact bytes, validate the typed references, require a
+successful original prepare run at the expected source SHA, inspect its two
+native jobs, and rerun the target-version verifier. A receipt locates evidence;
+it does not replace native acceptance, source review or release approval.
+Artifacts expire after 14 days; offline/final delivery must retain their own
+verified immutable evidence before that boundary.
+
+Generation does not activate an imported environment. Runtime Snapshot/Bootstrap
+storage and frozen build requests retain the environment selected by the separate
+import/activation protocol across platform upgrades and restarts. A new compiled
+catalog must not overwrite an already active or frozen environment.
 
 ## One-time configuration
 

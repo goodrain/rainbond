@@ -250,9 +250,22 @@ def resources(args):
     return result
 
 
+def _online_lock(args):
+    path = getattr(args, 'lock', None)
+    if path is None:
+        raise ValueError('online release candidate requires an explicit dependency lock')
+    path = Path(path)
+    if not path.is_file() or any(p.is_symlink() for p in (path, *path.parents)):
+        raise ValueError('online candidate lock must be an unlinked regular file')
+    raw = path.read_bytes()
+    return json.loads(raw), hashlib.sha256(raw).hexdigest()
+
+
 def assemble_online(args):
     import online
     manifest, base_hash = _base(args.manifest)
+    lock, lock_hash = _online_lock(args)
+    online.candidate_inputs(manifest, lock, lock_hash)
     original = {item['path']: item for item in manifest['artifacts']}
     verified, arches = {}, set()
     paths = _json_files(args.parts_dir)
@@ -287,8 +300,8 @@ def assemble_online(args):
     def query(*values):
         return subprocess.run(['crane', *values], check=True, capture_output=True, timeout=120).stdout
     # This repeats real public availability at the assembly boundary and records all native manifests/configs.
-    result = online.capture(result, base_hash, inventory, query)
-    online.verify(result, inventory, buildkit_proof, require_native=False)
+    result = online.capture_candidate(result, base_hash, inventory, query, lock, lock_hash)
+    online.verify_candidate(result, inventory, buildkit_proof, lock, lock_hash, require_native=False)
     release.write_json(args.output, result)
     return result
 
@@ -340,6 +353,10 @@ def merge_smoke(args):
     buildkit_proof.verify_ready(result)
     if result.get('online_readiness'):
         result['online_readiness']['state'] = 'native_verified'
+        if result['online_readiness'].get('schema_version') == 2:
+            import online
+            lock, lock_hash = _online_lock(args)
+            online.verify_candidate(result, inventory, buildkit_proof, lock, lock_hash)
     release.write_json(args.output, result)
     return result
 
@@ -356,7 +373,7 @@ def main():
         command.add_argument('--' + name, required=True)
     command.set_defaults(func=resources)
     command = commands.add_parser('assemble-online')
-    for name in ('manifest', 'parts-dir', 'output'):
+    for name in ('manifest', 'parts-dir', 'output', 'lock'):
         command.add_argument('--' + name, required=True)
     command.set_defaults(func=assemble_online)
     command = commands.add_parser('assemble')
@@ -366,6 +383,7 @@ def main():
     command = commands.add_parser('merge-smoke')
     for name in ('manifest', 'results-dir', 'output'):
         command.add_argument('--' + name, required=True)
+    command.add_argument('--lock', help='exact dependency lock; required for online release candidates')
     command.set_defaults(func=merge_smoke)
     args = parser.parse_args()
     try:
