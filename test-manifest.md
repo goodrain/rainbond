@@ -495,6 +495,7 @@
 | rainbond.release.cnb-manual-intent-workflow | Checkpoint explicit manual CNB release intents with reviewed private source pins | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests |
 | rainbond.release.cnb-online-candidate | Bind fresh online CNB candidates to exact locks and native acceptance | active | regression | hack/cnb-release/hosted.py assemble-online/merge-smoke | hack/cnb-release/online_candidate_test.py::OnlineCandidateTests |
 | rainbond.release.cnb-online-candidate-gate | Validate production online gates against original candidate lock bytes | active | regression | hack/cnb-release/online_gate.py capture | hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests |
+| rainbond.release.cnb-online-import-isolation | Keep CNB candidate verification independent of the cached publication module | active | regression | hack/cnb-release/online.py:candidate_inputs | hack/cnb-release/online_import_order_test.py::OnlineImportOrderTests |
 | rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
 | rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
 | rainbond.release.cnb-restore-intent-lock | Reject mismatched or finalized intents before restoring preparation locks | active | regression | hack/cnb-release/release_entry.py:main.restore-lock | hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests |
@@ -5869,6 +5870,16 @@
 - 业务入口: `hack/cnb-release/online_gate.py capture`
 - 代码路径: `hack/cnb-release/online_gate.py`
 - 测试路径: `hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests`
+
+### Keep CNB candidate verification independent of the cached publication module
+
+- Capability ID: `rainbond.release.cnb-online-import-isolation`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/online.py:candidate_inputs`
+- 代码路径: `hack/cnb-release/online.py`
+- 测试路径: `hack/cnb-release/online_import_order_test.py::OnlineImportOrderTests`
 
 ### Prepare and publish verified dual architecture CNB dependencies
 
