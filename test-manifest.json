@@ -12906,6 +12906,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade-validation.actual-pod-network-isolation",
+      "title": "Require real application Pod egress rejection and internal routing",
+      "title_zh": "Require real application Pod egress rejection and internal routing",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/network_probe.py",
+      "code_paths": [
+        "hack/upgrade-validation/network_probe.py",
+        "hack/upgrade-validation/disconnected_runtime.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_network_probe.py",
+          "selector": "ActualPodNetworkTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.upgrade-validation.baseline-sourcebuild-closure",
       "title": "Verify official 6.12 Dockerfile source materials",
       "title_zh": "\u6821\u9a8c\u5b98\u65b96.12 Dockerfile\u6e90\u7801\u6784\u5efa\u6750\u6599\u95ed\u5305",
@@ -12919,6 +12938,300 @@
         {
           "path": "hack/upgrade-validation/test_baseline_sourcebuild.py",
           "selector": "BaselineSourcebuildTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.container-isolation-boundaries",
+      "title": "Constrain isolated execution to the official native source and tools",
+      "title_zh": "Constrain isolated execution to the official native source and tools",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/isolated_container.py",
+      "code_paths": [
+        "hack/upgrade-validation/isolated_container.py",
+        "hack/upgrade-validation/fixtures/native-tools.Dockerfile"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_isolated_container.py",
+          "selector": "ContainerBoundaryTests"
+        },
+        {
+          "path": "hack/upgrade-validation/test_isolated_container.py",
+          "selector": "ContainerPreparationTests"
+        },
+        {
+          "path": "hack/upgrade-validation/test_isolated_container.py",
+          "selector": "ChildPayloadTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.container-narrow-inputs",
+      "title": "Expose only hash-verified read-only inputs and dedicated inner writes",
+      "title_zh": "Expose only hash-verified read-only inputs and dedicated inner writes",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/isolated_container.py",
+      "code_paths": [
+        "hack/upgrade-validation/isolated_container.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_isolated_container.py",
+          "selector": "NarrowInputStageTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.container-owned-cleanup",
+      "title": "Remove only original resources owned by the current isolated run",
+      "title_zh": "Remove only original resources owned by the current isolated run",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/isolated_container.py",
+      "code_paths": [
+        "hack/upgrade-validation/isolated_container.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_isolated_container.py",
+          "selector": "ContainerLifecycleTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.disconnected-business",
+      "title": "Measure language dependencies image identity and durable application data",
+      "title_zh": "Measure language dependencies image identity and durable application data",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/business_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/business_scenarios.py",
+        "hack/upgrade-validation/harness/disconnected-business.mjs"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_business_scenarios.py",
+          "selector": "BusinessScenarioTests"
+        },
+        {
+          "path": "hack/upgrade-validation/harness/disconnected-business.test.mjs"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.disconnected-runtime-boundaries",
+      "title": "Verify actual platform and bounded disconnected runtime scopes",
+      "title_zh": "Verify actual platform and bounded disconnected runtime scopes",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/disconnected_runtime.py",
+      "code_paths": [
+        "hack/upgrade-validation/disconnected_runtime.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_disconnected_runtime.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.frozen-build-execution",
+      "title": "Verify accepted source requests retain their actual environment",
+      "title_zh": "Verify accepted source requests retain their actual environment",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/freeze_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/freeze_scenarios.py",
+        "hack/upgrade-validation/harness/environment-freeze.mjs"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_freeze_scenarios.py",
+          "selector": "FrozenExecutionTests"
+        },
+        {
+          "path": "hack/upgrade-validation/harness/environment-freeze.test.mjs"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.immutable-acceptance-receipt",
+      "title": "Seal original source-bound runtime and architecture artifacts",
+      "title_zh": "Seal original source-bound runtime and architecture artifacts",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/acceptance_receipt.py",
+      "code_paths": [
+        "hack/upgrade-validation/acceptance_receipt.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_acceptance_receipt.py",
+          "selector": "AcceptanceReceiptTests"
+        },
+        {
+          "path": "hack/upgrade-validation/test_acceptance_receipt.py",
+          "selector": "EntrypointHashTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.original-mq-process-retention",
+      "title": "Preserve original MQ configuration and exact running processes",
+      "title_zh": "Preserve original MQ configuration and exact running processes",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/mq_retention.py",
+      "code_paths": [
+        "hack/upgrade-validation/mq_retention.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_mq_retention.py",
+          "selector": "MQRetentionTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.recovery-fault-boundaries",
+      "title": "Limit recovery faults to the disposable bound platform",
+      "title_zh": "Limit recovery faults to the disposable bound platform",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/recovery_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/recovery_scenarios.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_recovery_scenarios.py",
+          "selector": "RecoveryBoundaryTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.recovery-file-restoration",
+      "title": "Restore original SDK and marker file identity after injected faults",
+      "title_zh": "Restore original SDK and marker file identity after injected faults",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/recovery_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/recovery_scenarios.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_recovery_scenarios.py",
+          "selector": "FileFaultTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.recovery-four-role-mq-retention",
+      "title": "Keep original MQ process through ordinary four-component recovery",
+      "title_zh": "Keep original MQ process through ordinary four-component recovery",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/recovery_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/recovery_scenarios.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_recovery_scenarios.py",
+          "selector": "OrdinaryFourRoleMQTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.recovery-operation-truth",
+      "title": "Bind explicit retry and process restart to actual operations",
+      "title_zh": "Bind explicit retry and process restart to actual operations",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/recovery_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/recovery_scenarios.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_recovery_scenarios.py",
+          "selector": "OperationTests"
+        },
+        {
+          "path": "hack/upgrade-validation/test_recovery_scenarios.py",
+          "selector": "ScenarioFlowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.recovery-verifier-causality",
+      "title": "Require the actual failed verifier and target semantic reason",
+      "title_zh": "Require the actual failed verifier and target semantic reason",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/recovery_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/recovery_scenarios.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_recovery_scenarios.py",
+          "selector": "VerifierEvidenceTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.release-runtime-gate",
+      "title": "Run exact release acceptance through the isolated container",
+      "title_zh": "Run exact release acceptance through the isolated container",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/release_acceptance.py",
+      "code_paths": [
+        "hack/upgrade-validation/release_acceptance.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_release_acceptance.py",
+          "selector": "ReleaseAcceptanceTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.wrong-architecture-negative",
+      "title": "Reject a genuine signed other-architecture package without changes",
+      "title_zh": "Reject a genuine signed other-architecture package without changes",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/recovery_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/recovery_scenarios.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_recovery_scenarios.py",
+          "selector": "WrongArchitectureTests"
         }
       ],
       "test_type": "regression",
