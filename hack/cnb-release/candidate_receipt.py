@@ -14,7 +14,7 @@ import offline_wire
 import online
 
 KIND = 'rainbond-cnb-online-candidate/v1'
-WORKFLOW = '.github/workflows/prepare-cnb-release.yml'
+WORKFLOWS = frozenset(('.github/workflows/prepare-cnb-release.yml', '.github/workflows/release.yml'))
 REFERENCES = ('manifest_ref', 'lock_ref', 'checksum_ref')
 
 
@@ -30,13 +30,22 @@ def _positive(environment, name):
 
 
 def producer(environment):
-    identity = {'repository': environment.get('GITHUB_REPOSITORY'),
-                'run_id': _positive(environment, 'GITHUB_RUN_ID'),
-                'attempt': _positive(environment, 'GITHUB_RUN_ATTEMPT'),
-                'source_sha': environment.get('GITHUB_SHA'), 'workflow_path': WORKFLOW}
-    contract.validate_identity(identity)
-    contract.require(all(part not in ('.', '..') for part in identity['repository'].split('/')),
+    repository = environment.get('GITHUB_REPOSITORY')
+    contract.require(isinstance(repository, str) and contract.REPOSITORY.fullmatch(repository)
+                     and all(part not in ('.', '..') for part in repository.split('/')),
                      'invalid candidate producer repository')
+    reference = environment.get('GITHUB_WORKFLOW_REF')
+    match = re.fullmatch(re.escape(repository) + r'/(\.github/workflows/(?:prepare-cnb-release|release)\.yml)@([^@\s]+)',
+                         reference) if isinstance(reference, str) else None
+    contract.require(match is not None, 'candidate requires an exact allowed workflow reference in its own repository')
+    ref = match[2]
+    contract.require(re.fullmatch(r'(?:refs/(?:heads|tags)/[A-Za-z0-9_./+-]+|[a-f0-9]{40})', ref)
+                     and not any(part in ('', '.', '..') for part in ref.split('/')) and not ref.endswith('.'),
+                     'invalid candidate workflow Git reference')
+    identity = {'repository': repository, 'run_id': _positive(environment, 'GITHUB_RUN_ID'),
+                'attempt': _positive(environment, 'GITHUB_RUN_ATTEMPT'),
+                'source_sha': environment.get('GITHUB_SHA'), 'workflow_path': match[1]}
+    contract.validate_identity(identity)
     return identity
 
 
@@ -64,7 +73,15 @@ def _artifact(environment, api, identity):
     name = environment.get('READY_ARTIFACT_NAME')
     if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,200}', name):
         raise ValueError('actual uploaded candidate Artifact name required')
-    row = api('GET', 'repos/' + identity['repository'] + '/actions/artifacts/' + str(artifact_id))
+    base = 'repos/' + identity['repository'] + '/actions/'
+    run = api('GET', base + 'runs/' + str(identity['run_id']) + '/attempts/' + str(identity['attempt']))
+    contract.require(isinstance(run, dict) and type(run.get('id')) is int and run['id'] == identity['run_id']
+                     and type(run.get('run_attempt')) is int and run['run_attempt'] == identity['attempt']
+                     and run.get('head_sha') == identity['source_sha'] and run.get('path') == identity['workflow_path']
+                     and isinstance(run.get('repository'), dict) and run['repository'].get('full_name') == identity['repository']
+                     and run.get('event') == 'workflow_dispatch',
+                     'actual candidate workflow source, event or attempt differs from its producer')
+    row = api('GET', base + 'artifacts/' + str(artifact_id))
     contract.require(isinstance(row, dict) and type(row.get('id')) is int and row['id'] == artifact_id and row.get('name') == name
                      and row.get('expired') is False and isinstance(row.get('workflow_run'), dict)
                      and type(row['workflow_run'].get('id')) is int and row['workflow_run']['id'] == identity['run_id']
@@ -89,7 +106,7 @@ def validate_receipt(value):
                      and isinstance(value['snapshot'], str) and re.fullmatch(r'[a-f0-9]{16}', value['snapshot']),
                      'unsupported online candidate receipt identity')
     identity = value['producer']; contract.validate_identity(identity)
-    contract.require(identity['workflow_path'] == WORKFLOW, 'candidate receipt requires the original prepare workflow')
+    contract.require(identity['workflow_path'] in WORKFLOWS, 'candidate receipt requires its actual allowed caller workflow')
     original = value['manifest_ref']
     for key in REFERENCES:
         reference = value[key]; contract.validate_ref(reference)

@@ -150,6 +150,41 @@ The offline packages cover the CNB environment and its declared dependencies;
 application npm/Maven/Gradle/pip/Go/NuGet dependencies require separately configured
 internal mirrors. They are not automatically crawled from customer source code.
 
+## Manual release-intent preparation
+
+An ordinary preparation produces candidate evidence and PRs. To prepare the
+original intent required by the formal gate, explicitly set
+`release_intent=true`, `mode=production` and the release `notes` on
+`prepare-cnb-release`. This still performs preparation only. Configure all three
+reviewed repository variables first:
+`REVIEWED_ROI_SOURCE_SHA`, `REVIEWED_E2E_HEAD_SHA`, `REVIEWED_E2E_PR`.
+The SHA values are exact reviewed commits; the E2E PR must be merged with that
+reviewed head before the observer accepts its workflow source. Missing pins fail
+before a journal is written. Dispatch inputs cannot replace those pins.
+
+```sh
+gh workflow run prepare-cnb-release.yml --repo goodrain/rainbond --ref main \
+  -f version=v6.13.0-release -f delivery=online -f refresh=true \
+  -f release_intent=true -f mode=production -f notes='<reviewed release notes>'
+```
+
+Use `refresh=true` only for the first preparation before the intent has a pinned
+lock. A retry restores that original lock and must use `refresh=false`; another
+run's `lock_run_id` cannot replace it. An already finalized intent is resumed
+through the continuation rather than rebuilt. The reusable output
+`release_intent_id_ap` encodes its 64 hexadecimal digits as A-P digits; decode it
+before using it as `continuation_id`. Manual runs also show the original intent
+ID in their job summary.
+
+After both generated PRs are reviewed and merged, manually run
+`cnb-release-continuation.yml`. Its existing `scan` dispatches the fixed private
+full E2E workflow. A later scan validates and persists the original E2E result,
+including restoration, before dispatching the candidate release workflow with
+the same intent ID, mode and notes. Missing evidence or moved reviewed sources
+remain blocking. Final publication retains its separate approvals and acceptance
+contract; starting preparation never records a successful E2E or publishes a
+release.
+
 ## Candidate identity and consumer contract
 
 The normal workflow remains restricted to the repository default branch. Merge

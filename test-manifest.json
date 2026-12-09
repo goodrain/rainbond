@@ -9666,6 +9666,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-manual-intent-workflow",
+      "title": "Checkpoint explicit manual CNB release intents with reviewed private source pins",
+      "title_zh": "Checkpoint explicit manual CNB release intents with reviewed private source pins",
+      "interface_type": "workflow",
+      "interface": ".github/workflows/prepare-cnb-release.yml",
+      "code_paths": [
+        ".github/workflows/prepare-cnb-release.yml",
+        ".github/workflows/cnb-release-continuation.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/manual_intent_workflow_test.py",
+          "selector": "ManualIntentWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-online-candidate",
       "title": "Bind fresh online CNB candidates to exact locks and native acceptance",
       "title_zh": "Bind fresh online CNB candidates to exact locks and native acceptance",

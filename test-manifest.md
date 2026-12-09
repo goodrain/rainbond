@@ -488,6 +488,7 @@
 | rainbond.release.cnb-hosted | Prepare immutable CNB packages on bounded-disk hosted runners | active | regression | hack/cnb-release/hosted.py | hack/cnb-release/hosted_test.py |
 | rainbond.release.cnb-image-archive | Canonicalize Skopeo digest sources while preserving OCI consumer image names | active | regression | hack/cnb-release/release.archive_images | hack/cnb-release/archive_test.py::ImageArchiveTests |
 | rainbond.release.cnb-inventory | Inspect active buildpack graphs and verify offline dependencies | active | regression | hack/cnb-release/inventory.py | hack/cnb-release/inventory_test.py::InventoryTest |
+| rainbond.release.cnb-manual-intent-workflow | Checkpoint explicit manual CNB release intents with reviewed private source pins | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests |
 | rainbond.release.cnb-online-candidate | Bind fresh online CNB candidates to exact locks and native acceptance | active | regression | hack/cnb-release/hosted.py assemble-online/merge-smoke | hack/cnb-release/online_candidate_test.py::OnlineCandidateTests |
 | rainbond.release.cnb-online-candidate-gate | Validate production online gates against original candidate lock bytes | active | regression | hack/cnb-release/online_gate.py capture | hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests |
 | rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
@@ -5778,6 +5779,16 @@
 - 业务入口: `hack/cnb-release/inventory.py`
 - 代码路径: `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/inventory_test.py::InventoryTest`
+
+### Checkpoint explicit manual CNB release intents with reviewed private source pins
+
+- Capability ID: `rainbond.release.cnb-manual-intent-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `.github/workflows/prepare-cnb-release.yml`
+- 代码路径: `.github/workflows/prepare-cnb-release.yml`, `.github/workflows/cnb-release-continuation.yml`
+- 测试路径: `hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests`
 
 ### Bind fresh online CNB candidates to exact locks and native acceptance
 

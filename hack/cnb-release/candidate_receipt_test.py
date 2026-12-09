@@ -18,15 +18,26 @@ import release
 
 def environment():
     return {'GITHUB_REPOSITORY': 'goodrain/rainbond', 'GITHUB_RUN_ID': '500', 'GITHUB_RUN_ATTEMPT': '1',
-            'GITHUB_SHA': 'b' * 40, 'READY_ARTIFACT_ID': '700', 'READY_ARTIFACT_NAME': 'cnb-online-ready-500-1'}
+            'GITHUB_SHA': 'b' * 40,
+            'GITHUB_WORKFLOW_REF': 'goodrain/rainbond/.github/workflows/prepare-cnb-release.yml@refs/heads/main',
+            'READY_ARTIFACT_ID': '700', 'READY_ARTIFACT_NAME': 'cnb-online-ready-500-1'}
 
 
-def api_fixture(environment, *, mutate=None):
+def api_fixture(environment, *, mutate=None, mutate_run=None):
     row = {'id': int(environment['READY_ARTIFACT_ID']), 'name': environment['READY_ARTIFACT_NAME'], 'expired': False,
            'workflow_run': {'id': int(environment['GITHUB_RUN_ID']), 'head_sha': environment['GITHUB_SHA']}}
     if mutate: mutate(row)
+    run = {'id': int(environment['GITHUB_RUN_ID']), 'run_attempt': int(environment['GITHUB_RUN_ATTEMPT']),
+           'repository': {'full_name': environment['GITHUB_REPOSITORY']}, 'head_sha': environment['GITHUB_SHA'],
+           'path': environment['GITHUB_WORKFLOW_REF'].split('@')[0].removeprefix(environment['GITHUB_REPOSITORY'] + '/'),
+           'event': 'workflow_dispatch'}
+    if mutate_run: mutate_run(run)
     def api(method, path):
+        if method == 'GET' and path == ('repos/' + environment['GITHUB_REPOSITORY'] + '/actions/runs/'
+                                      + environment['GITHUB_RUN_ID'] + '/attempts/' + environment['GITHUB_RUN_ATTEMPT']):
+            return run
         if method != 'GET' or path != 'repos/' + environment['GITHUB_REPOSITORY'] + '/actions/artifacts/' + environment['READY_ARTIFACT_ID']:
+
             raise AssertionError('unexpected artifact request')
         return row
     return api
@@ -61,6 +72,43 @@ class CandidateReceiptTests(unittest.TestCase):
             self.assertEqual(reference, {'kind': 'github_artifact', 'repository': 'goodrain/rainbond',
                 'run_id': 500, 'attempt': 1, 'artifact_id': 700, 'name': 'cnb-online-ready-500-1',
                 'file': path.name, 'sha256': release.sha256(path), 'size': path.stat().st_size})
+
+    def test_reusable_prepare_records_actual_release_caller_and_keeps_it_when_emitting_receipt_ref(self):
+        # Reusable workflow github context retains the dispatching caller run.
+        env = dict(self.env, GITHUB_WORKFLOW_REF='goodrain/rainbond/.github/workflows/release.yml@refs/heads/main')
+        api = api_fixture(env)
+        value = receipt.build_receipt(self.manifest, self.lock, env, api)
+        self.assertEqual(value['producer']['workflow_path'], '.github/workflows/release.yml')
+        self.assertTrue(receipt.validate_receipt(value))
+        output = self.root / 'release-caller-receipt.json'; output.write_bytes(contract_bytes(value))
+        reference = receipt.receipt_reference(output, env, api)
+        self.assertEqual(reference['run_id'], value['producer']['run_id'])
+        self.assertEqual(reference['sha256'], release.sha256(output))
+
+    def test_foreign_or_malicious_workflow_reference_is_rejected_before_api(self):
+        for workflow in ('', 'goodrain/other/.github/workflows/prepare-cnb-release.yml@refs/heads/main',
+                         'goodrain/rainbond/.github/workflows/other.yml@refs/heads/main',
+                         'goodrain/rainbond/.github/workflows/../release.yml@refs/heads/main',
+                         'goodrain/rainbond/.github/workflows/release.yml/other@refs/heads/main',
+                         'goodrain/rainbond/.github/workflows/release.yml@',
+                         'goodrain/rainbond/.github/workflows/release.yml@refs/heads/main@other',
+                         'goodrain/rainbond/.github/workflows/release.yml@refs/heads/main\n'):
+            with self.subTest(workflow=workflow), self.assertRaises(ValueError):
+                receipt.producer(dict(self.env, GITHUB_WORKFLOW_REF=workflow))
+        env = dict(self.env); env.pop('GITHUB_WORKFLOW_REF')
+        with self.assertRaises(ValueError): receipt.producer(env)
+
+    def test_actual_run_must_match_workflow_source_attempt_repository_and_dispatch_event(self):
+        for change in ('path', 'source', 'attempt', 'repository', 'event', 'id'):
+            def mutate(run):
+                if change == 'path': run['path'] = '.github/workflows/other.yml'
+                elif change == 'source': run['head_sha'] = 'f' * 40
+                elif change == 'attempt': run['run_attempt'] += 1
+                elif change == 'repository': run['repository']['full_name'] = 'goodrain/other'
+                elif change == 'event': run['event'] = 'push'
+                else: run['id'] += 1
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                receipt.build_receipt(self.manifest, self.lock, self.env, api_fixture(self.env, mutate_run=mutate))
 
     def test_corrupt_original_bytes_or_incomplete_native_acceptance_never_reads_artifact_api(self):
         original_manifest = self.manifest.read_bytes(); original_lock = self.lock.read_bytes(); original_checksum = self.checksum.read_bytes()

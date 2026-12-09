@@ -1,7 +1,7 @@
 name: cnb-release-continuation
 
-# Paused: the formal release no longer resumes through CNB release intents.
-# Run it by hand only while that mechanism is being retired.
+# Manually reconcile explicitly prepared release intents after source review.
+# Full private E2E and the existing release approvals remain required.
 on:
   workflow_dispatch:
 
