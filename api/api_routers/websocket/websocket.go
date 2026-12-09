@@ -103,6 +103,14 @@ func FileOperateRoutes() chi.Router {
 		r.Get("/download/{fileName}", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().DownloadFile(w, r) })
 		r.Post("/upload", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().UploadFile(w, r) })
 		r.Post("/mkdir", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().CreateDirectory(w, r) })
+		r.Post("/transfers/downloads", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().CreateFileDownload(w, r) })
+		r.Post("/transfers/uploads", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().CreateFileUpload(w, r) })
+		r.Get("/transfers/{transferID}", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().FileTransferStatus(w, r) })
+		r.Get("/transfers/{transferID}/content", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().DownloadFileTransfer(w, r) })
+		r.Head("/transfers/{transferID}/content", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().DownloadFileTransfer(w, r) })
+		r.Post("/transfers/{transferID}/chunk", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().UploadFileChunk(w, r) })
+		r.Post("/transfers/{transferID}/complete", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().CompleteFileUpload(w, r) })
+		r.Post("/transfers/{transferID}/cancel", func(w http.ResponseWriter, r *http.Request) { controller.GetFileManage().CancelFileTransfer(w, r) })
 	})
 	return r
 }

@@ -39,7 +39,7 @@ func deliveryCaptureFixture(t *testing.T) (*vmDeliveryCapture, bindingConsumerFi
 	f := newBindingConsumerFixture(t)
 	name := "delivery-" + strings.Repeat("a", 32)
 	off := false
-	vm := &kv.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: "source", Namespace: f.scope.Namespace, UID: "vm-source", Labels: map[string]string{"service_id": f.scope.ServiceID}}, Spec: kv.VirtualMachineSpec{Running: &off, Template: &kv.VirtualMachineInstanceTemplateSpec{Spec: kv.VirtualMachineInstanceSpec{Domain: kv.DomainSpec{Devices: kv.Devices{Disks: []kv.Disk{{Name: "root", DiskDevice: kv.DiskDevice{Disk: &kv.DiskTarget{}}}}}}, Volumes: []kv.Volume{{Name: "root", VolumeSource: kv.VolumeSource{PersistentVolumeClaim: &kv.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: "active-a"}}}}}}}}}
+	vm := &kv.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: "source", Namespace: f.scope.Namespace, UID: "vm-source", Labels: map[string]string{"service_id": f.scope.ServiceID}}, Spec: kv.VirtualMachineSpec{Running: &off, Template: &kv.VirtualMachineInstanceTemplateSpec{Spec: kv.VirtualMachineInstanceSpec{Domain: kv.DomainSpec{Devices: kv.Devices{Disks: []kv.Disk{{Name: "root", DiskDevice: kv.DiskDevice{Disk: &kv.DiskTarget{Bus: kv.DiskBusSATA}}}}}}, Volumes: []kv.Volume{{Name: "root", VolumeSource: kv.VolumeSource{PersistentVolumeClaim: &kv.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: "active-a"}}}}}}}}}
 	object, err := runtime.DefaultUnstructuredConverter.ToUnstructured(vm)
 	if err != nil {
 		t.Fatal(err)

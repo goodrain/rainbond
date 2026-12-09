@@ -45,3 +45,37 @@ func TestFileOperationScope(t *testing.T) {
 		})
 	}
 }
+
+type unreadChunkBody struct{ t *testing.T }
+
+func (b unreadChunkBody) Read([]byte) (int, error) {
+	b.t.Fatal("chunk body read before target authorization")
+	return 0, nil
+}
+
+func TestFileTransferChunkAuthorizesQueryBeforeReadingBody(t *testing.T) {
+	req := httptest.NewRequest("POST", "/transfers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/chunk?pod_name=pod&namespace=ns&container_name=app", unreadChunkBody{t})
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=test")
+	req.Header.Set("X-Rainbond-File-Tenant", "team")
+	req.Header.Set("X-Rainbond-File-Service", "component")
+	req.Header.Set("X-Rainbond-File-Actor", "actor")
+	called := false
+	middleware := fileOperationScope(func(service, tenant, pod, namespace, container string) error {
+		if pod != "pod" || namespace != "ns" || container != "app" {
+			t.Fatal("lost target query")
+		}
+		return nil
+	})
+	response := httptest.NewRecorder()
+	middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })).ServeHTTP(response, req)
+	if !called || response.Code != 200 {
+		t.Fatal("authorized chunk rejected", response.Code)
+	}
+	req.Header.Del("X-Rainbond-File-Actor")
+	called = false
+	response = httptest.NewRecorder()
+	middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })).ServeHTTP(response, req)
+	if called || response.Code != 403 {
+		t.Fatal("missing actor was accepted")
+	}
+}

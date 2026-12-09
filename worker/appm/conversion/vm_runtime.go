@@ -74,7 +74,7 @@ type vmLoginBootstrap struct {
 }
 
 type vmRuntimeConfig struct {
-	// RootDiskBus stays SATA unless login bootstrap was validated for a Linux disk image.
+	// RootDiskBus preserves captured hardware; ordinary images retain their existing defaults.
 	RootDiskBus kubevirtv1.DiskBus
 	Networks    []kubevirtv1.Network
 	Interfaces  []kubevirtv1.Interface
@@ -86,14 +86,16 @@ type vmRuntimeConfig struct {
 }
 
 type vmDiskLayoutItem struct {
-	DiskKey    string `json:"disk_key"`
-	DiskName   string `json:"disk_name"`
-	DiskRole   string `json:"disk_role"`
-	DeviceType string `json:"device_type"`
-	SourceKind string `json:"source_kind"`
-	Image      string `json:"image"`
-	OrderIndex int    `json:"order_index"`
-	Boot       bool   `json:"boot"`
+	DiskKey            string             `json:"disk_key"`
+	DiskName           string             `json:"disk_name"`
+	DiskRole           string             `json:"disk_role"`
+	DeviceType         string             `json:"device_type"`
+	SourceKind         string             `json:"source_kind"`
+	Image              string             `json:"image"`
+	OrderIndex         int                `json:"order_index"`
+	Boot               bool               `json:"boot"`
+	Bus                kubevirtv1.DiskBus `json:"bus,omitempty"`
+	CapturedSystemDisk bool               `json:"captured_system_disk,omitempty"`
 }
 
 func buildVMRuntimeConfig(extensionSet map[string]string, envs []corev1.EnvVar, envVarSecrets []*corev1.Secret,
@@ -105,6 +107,11 @@ func buildVMRuntimeConfig(extensionSet map[string]string, envs []corev1.EnvVar, 
 	if login.Mode != vmLoginModeNone && (!looksLikeLinuxGuestHint(extensionSet[vmOSNameKey]) || vmBootSourceUsesCDRom(extensionSet)) {
 		return vmRuntimeConfig{}, errors.New("VM login bootstrap requires a Linux disk image")
 	}
+	capturedBus, captured, err := capturedVMRootDiskBus(extensionSet)
+	if err != nil {
+		return vmRuntimeConfig{}, err
+	}
+	initializeCaptured := captured && looksLikeLinuxGuestHint(extensionSet[vmOSNameKey]) && !vmBootSourceUsesCDRom(extensionSet)
 	interfaceModel := resolveVMInterfaceModel()
 	cfg := vmRuntimeConfig{
 		RootDiskBus: kubevirtv1.DiskBusSATA,
@@ -135,6 +142,9 @@ func buildVMRuntimeConfig(extensionSet map[string]string, envs []corev1.EnvVar, 
 	if login.Mode != vmLoginModeNone {
 		cfg.RootDiskBus = kubevirtv1.DiskBusVirtio
 	}
+	if captured {
+		cfg.RootDiskBus = capturedBus
+	}
 	if envConfigMap := buildVMEnvConfigMap(extensionSet, envs, envVarSecrets); envConfigMap != nil {
 		cfg.ConfigMaps = append(cfg.ConfigMaps, envConfigMap)
 		cfg.Volumes = append(cfg.Volumes, kubevirtv1.Volume{
@@ -155,7 +165,7 @@ func buildVMRuntimeConfig(extensionSet map[string]string, envs []corev1.EnvVar, 
 			},
 		})
 	}
-	syncVolume, err := buildVMGuestSyncVolume(extensionSet, guestFiles, login)
+	syncVolume, err := buildVMGuestSyncVolume(extensionSet, guestFiles, login, initializeCaptured)
 	if err != nil {
 		return vmRuntimeConfig{}, err
 	}
@@ -166,7 +176,7 @@ func buildVMRuntimeConfig(extensionSet map[string]string, envs []corev1.EnvVar, 
 				Bus: kubevirtv1.DiskBusSATA,
 			},
 		}
-		if login.Mode != vmLoginModeNone {
+		if login.Mode != vmLoginModeNone || initializeCaptured {
 			syncDiskDevice = kubevirtv1.DiskDevice{
 				Disk: &kubevirtv1.DiskTarget{Bus: cfg.RootDiskBus},
 			}
@@ -179,9 +189,44 @@ func buildVMRuntimeConfig(extensionSet map[string]string, envs []corev1.EnvVar, 
 	return cfg, nil
 }
 
+func capturedVMRootDiskBus(extensionSet map[string]string) (kubevirtv1.DiskBus, bool, error) {
+	layout, err := buildVMDiskLayout(extensionSet)
+	if err != nil {
+		return "", false, err
+	}
+	var capturedBus kubevirtv1.DiskBus
+	rootCount := 0
+	for _, item := range layout {
+		if item.DiskRole != vmDiskRoleRoot {
+			continue
+		}
+		if item.DeviceType != "" && item.DeviceType != vmDiskDeviceDisk {
+			if item.CapturedSystemDisk {
+				return "", false, errors.New("captured VM root must be a disk device")
+			}
+			continue
+		}
+		rootCount++
+		if item.Bus != "" && item.Bus != kubevirtv1.DiskBusVirtio && item.Bus != kubevirtv1.DiskBusSATA && item.Bus != kubevirtv1.DiskBusSCSI {
+			return "", false, errors.New("invalid VM root disk controller")
+		}
+		if item.CapturedSystemDisk {
+			if item.Bus == "" {
+				return "", false, errors.New("captured VM root disk controller is missing")
+			}
+			capturedBus = item.Bus
+		}
+	}
+	if capturedBus != "" && rootCount != 1 {
+		return "", false, errors.New("captured VM root disk is ambiguous")
+	}
+	return capturedBus, capturedBus != "", nil
+}
+
 func applyVMLoginRootDiskBus(disks []kubevirtv1.Disk, diskMeta map[string]volume.VMDiskMeta,
 	bootPath vmBootPath, rootDiskBus kubevirtv1.DiskBus) []kubevirtv1.Disk {
-	if bootPath != vmBootPathImportedRootDisk || rootDiskBus != kubevirtv1.DiskBusVirtio {
+	if bootPath != vmBootPathImportedRootDisk || (rootDiskBus != kubevirtv1.DiskBusVirtio &&
+		rootDiskBus != kubevirtv1.DiskBusSATA && rootDiskBus != kubevirtv1.DiskBusSCSI) {
 		return disks
 	}
 	rootMeta, ok := diskMeta[vmDiskRootKey]
@@ -192,6 +237,9 @@ func applyVMLoginRootDiskBus(disks []kubevirtv1.Disk, diskMeta map[string]volume
 	for index := range disks {
 		if disks[index].Name != rootMeta.DiskName || disks[index].DiskDevice.Disk == nil {
 			continue
+		}
+		if disks[index].DiskDevice.Disk.Bus == rootDiskBus {
+			return disks
 		}
 		updated := append([]kubevirtv1.Disk(nil), disks...)
 		target := *updated[index].DiskDevice.Disk
@@ -333,20 +381,20 @@ func NormalizeVMLoginPasswordHash(value string) (string, error) {
 }
 
 func buildVMGuestSyncVolume(extensionSet map[string]string, guestFiles []volume.VMGuestFile,
-	login vmLoginBootstrap) (*kubevirtv1.Volume, error) {
-	if !looksLikeLinuxGuestHint(extensionSet[vmOSNameKey]) || len(guestFiles) == 0 && login.Mode == vmLoginModeNone {
+	login vmLoginBootstrap, initializeCaptured bool) (*kubevirtv1.Volume, error) {
+	if !looksLikeLinuxGuestHint(extensionSet[vmOSNameKey]) || len(guestFiles) == 0 && login.Mode == vmLoginModeNone && !initializeCaptured {
 		return nil, nil
 	}
 	syncScript := buildVMGuestSyncScript(guestFiles)
 	userData := ""
-	if login.Mode == vmLoginModeNone {
+	if login.Mode == vmLoginModeNone && !initializeCaptured {
 		userData = buildVMLegacyGuestSyncUserData(syncScript)
 	} else {
-		cloudConfig := map[string]any{
-			"users": []any{"default"},
-		}
+		cloudConfig := map[string]any{}
 		user := map[string]any{"name": login.Username}
 		switch login.Mode {
+		case vmLoginModeNone:
+			// A fresh NoCloud instance carries no new login credentials.
 		case vmLoginModeSSHKey:
 			cloudConfig["ssh_pwauth"] = false
 			user["ssh_authorized_keys"] = []string{login.AuthorizedKey}
@@ -360,7 +408,9 @@ func buildVMGuestSyncVolume(extensionSet map[string]string, guestFiles []volume.
 		default:
 			return nil, errors.New("invalid VM login mode")
 		}
-		cloudConfig["users"] = append(cloudConfig["users"].([]any), user)
+		if login.Mode != vmLoginModeNone {
+			cloudConfig["users"] = []any{"default", user}
+		}
 		if len(guestFiles) > 0 {
 			cloudConfig["write_files"] = []map[string]string{{
 				"path":        "/var/lib/cloud/scripts/per-boot/90-rainbond-sync.sh",

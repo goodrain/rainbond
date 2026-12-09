@@ -14,10 +14,12 @@ import subprocess
 import urllib.request
 
 import php_repair
+import cpython_runtime
+import runtime_vendor
 
 HERE=Path(__file__).resolve().parent
-RECIPE_VERSION='noble-buildpacks-rainbond.1'
-RECIPE_CANONICAL_SHA256='8f46c3f183c62f008cda5acc66a5d95edbc9012d735d9dae9cab77787302903b'
+RECIPE_VERSION='noble-buildpacks-rainbond.2-python-runtime'
+RECIPE_CANONICAL_SHA256='7e0fe023e0bc6afe913265a2f22a65c73bd19767f6f1bf8dd5bc29078bb417df'
 LAYERS_LABEL=php_repair.LAYERS_LABEL
 canonical=php_repair.canonical
 file_sha=php_repair.file_sha
@@ -136,13 +138,20 @@ def verify_source_changes(changed,untracked,source,patches):
 
 def compile_source(source_targets, recipe, compiler, source, output, cache, environment, architecture):
     first = source_targets[0]
+    runtime_contract = cpython_runtime.contract(source_targets, recipe)
+    node_contract = runtime_vendor.node_contract(source_targets)
     checked(['git', 'init', source], environment=environment)
     checked(['git', '-C', source, 'remote', 'add', 'origin', first['source_url']], environment=environment)
-    checked(['git', '-C', source, '-c', 'core.hooksPath=/dev/null', 'fetch', '--depth=1', 'origin', first['source_commit']], environment=environment)
+    fetch_ref = ('refs/tags/' + runtime_contract['source_tag'] + ':refs/tags/' + runtime_contract['source_tag']) if runtime_contract else first['source_commit']
+    checked(['git', '-C', source, '-c', 'core.hooksPath=/dev/null', 'fetch', '--depth=1', 'origin', fetch_ref], environment=environment)
     checked(['git', '-C', source, '-c', 'core.hooksPath=/dev/null', 'checkout', '--detach', 'FETCH_HEAD'], environment=environment)
+    if runtime_contract and checked(['git', '-C', source, 'rev-parse', runtime_contract['source_tag']+'^{commit}'], environment=environment) != first['source_commit']:
+        raise ValueError('official CPython source tag does not peel to its exact reviewed commit')
     if (checked(['git', '-C', source, 'rev-parse', 'HEAD'], environment=environment) != first['source_commit']
             or file_sha(source / 'go.mod') != first['source_go_mod_sha256']):
         raise ValueError('Noble source checkout or original go.mod differs from the audited commit')
+    if checked(['git', '-C', source, 'status', '--porcelain'], environment=environment):
+        raise ValueError('Noble source must be clean before any explicit repair is applied')
     for item in source_targets:
         if item.get('build_target_primary_script_sha256') and file_sha(source / 'scripts/build.sh') != item['build_target_primary_script_sha256']:
             raise ValueError('paired npm helper build script differs from the audited source')
@@ -155,6 +164,12 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
                     if patch['source_url']==first['source_url'] and patch['source_commit']==first['source_commit']]
     test_paths = validate_test_patch_inputs(source,test_patches)
     output.mkdir()
+    if runtime_contract:
+        cpython_runtime.stage(source_targets, recipe, source, output, HERE/'cpython-runtime', checked, environment)
+    if node_contract:
+        if first.get('runtime_source') is not None:
+            node_contract=runtime_vendor.stage_node_current(source_targets,source,output,architecture)
+        else:runtime_vendor.stage_node(source_targets,source,output)
     for number,patch in enumerate(test_patches):
         (output/('test-fixture-'+str(number)+'.patch')).write_text(patch['diff'])
     (output / 'verify.go').write_text(VERIFY_MODULE)
@@ -165,7 +180,9 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
               'export CGO_ENABLED=0 GOOS=linux GOARCH=' + architecture + ' GOTOOLCHAIN=local GOWORK=off',
               'export GOAMD64=v1' if architecture == 'amd64' else 'export GOARM64=v8.0',
               'export GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1',
-              'unset GOPRIVATE GONOSUMDB GONOPROXY GOFLAGS', 'test -z "$(git status --porcelain)"']
+              'unset GOPRIVATE GONOSUMDB GONOPROXY GOFLAGS']
+    if not runtime_contract and not node_contract:
+        script += ['test -z "$(git status --porcelain)"']
     for number,patch in enumerate(test_patches):
         patchfile='/out/test-fixture-'+str(number)+'.patch'
         script += ['git apply --check '+patchfile,'git apply '+patchfile]
@@ -178,9 +195,19 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
         script.append('go mod edit ' + shlex.quote(operation))
     script += (['go mod download'] if derivative else ['go mod tidy'])
     script += ['go mod verify', 'go list -m -json all > /out/modules.json',
-               'git diff --binary -- go.mod go.sum ' + ' '.join(shlex.quote(path) for path in test_paths) + ' > /out/source.patch', 'cp go.mod /out/go.mod', 'cp go.sum /out/go.sum',
-               'export GOFLAGS=-mod=readonly', 'go test ./... -run Unit -count=1 > /out/unit.log',
-               'go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./... > /out/govuln.log']
+               'git diff --binary -- go.mod go.sum ' + ' '.join(shlex.quote(path) for path in sorted(set(test_paths) | (cpython_runtime.HOOKS if runtime_contract else set()) | (set(node_contract['before']) - {'go.mod', 'go.sum'} if node_contract else set()))) + ' > /out/source.patch', 'cp go.mod /out/go.mod', 'cp go.sum /out/go.sum',
+               'export GOFLAGS=-mod=readonly']
+    if node_contract:
+        script += ['go test -p 2 . ./run/... ./fakes/... -count=1 > /out/unit.log',
+                   'go build -p 2 ./... > /out/build.log', 'go vet -p 2 ./... > /out/vet.log',
+                   'go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -json ./... > /out/govuln.json']
+    elif runtime_contract:
+        script += ["go test -p 2 ./... -run 'Unit|Runtime' -count=1 > /out/unit.log",
+                   'go build -p 2 ./... > /out/build.log', 'go vet -p 2 ./... > /out/vet.log',
+                   'go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -json ./... > /out/govuln.json']
+    else:
+        script += ['go test ./... -run Unit -count=1 > /out/unit.log']
+    script += ['go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./... > /out/govuln.log']
     for item in source_targets:
         name = PurePosixPath(item['image_path']).name
         script += ['go build -mod=readonly -buildvcs=true -ldflags "-s -w" -o /out/' + name + ' ' + shlex.quote(item['build_target']),
@@ -200,7 +227,13 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
         raise RuntimeError(str(error) + '\nPublic source Unit/govuln output: ' + logs) from error
     changed = set(checked(['git', '-C', source, 'diff', '--name-only'], environment=environment).splitlines())
     untracked = checked(['git', '-C', source, 'ls-files', '--others', '--exclude-standard'], environment=environment)
-    verify_source_changes(changed,untracked,source,test_patches)
+    if runtime_contract:
+        cpython_runtime.validate_changes(source_targets, recipe, source, changed, set(untracked.splitlines()))
+        cpython_runtime.verify_module_files(runtime_contract, output)
+    elif node_contract:
+        runtime_vendor.verify_node_source(node_contract, source, changed, set(untracked.splitlines()))
+    else:
+        verify_source_changes(changed,untracked,source,test_patches)
     for number,patch in enumerate(test_patches):
         if file_sha(output/('test-fixture-'+str(number)+'.patch'))!=patch['diff_sha256']:
             raise ValueError('reviewed test fixture patch evidence changed after source execution')
@@ -224,18 +257,27 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
         expected_modified = 'true' if changed else 'false'
         if item['main_package'] != 'command-line-arguments' and ('vcs.revision=' + item['source_commit'] not in info or 'vcs.modified=' + expected_modified not in info):
             raise ValueError('rebuilt Noble executable must disclose its actual patched VCS revision')
-        verify_original_contract(item, info, (output / (name + '-default-godebug.txt')).read_text().strip())
+        verify_target_contract(item, info, (output / (name + '-default-godebug.txt')).read_text().strip(), recipe, output/'modules.json')
         if derivative:
             verify_upx_buildinfo(item, info, (output / 'default-godebug.txt').read_text().strip())
         for module in modules:
             if '\t' + module['path'] + '\t' + module['version'] not in info or module['sum'] not in info:
                 raise ValueError('rebuilt Noble executable does not link the exact audited security module')
         rebuilt[_path(item['image_path'])] = str(file)
+    rebuilt.update(runtime_vendor.node_package_files(source_targets, output))
     evidence = {'source_url': first['source_url'], 'source_commit': first['source_commit'], 'source_tree': original_tree,
                      'patch_sha256': file_sha(output / 'source.patch'), 'modules_sha256': file_sha(output / 'modules.json'),
                      'go_mod_sha256': file_sha(output / 'go.mod'), 'go_sum_sha256': file_sha(output / 'go.sum'),
                 'candidate_vcs_modified': bool(changed),
                 'test_fixture_patches':[{key:value for key,value in patch.items() if key!='diff'} for patch in test_patches], 'binaries': {key: file_sha(value) for key, value in rebuilt.items()}}
+    if runtime_contract:
+        evidence['runtime_pip_repair'] = {'source_contract': copy.deepcopy(runtime_contract),
+            'helper_files_sha256': copy.deepcopy(recipe['runtime_pip_repair']['helper_files_sha256']),
+            'pip_wheel_sha256': recipe['runtime_pip_repair']['pip_wheel_sha256'],
+            'checks': {name:True for name in ('original_unit', 'runtime_cache_tests', 'build', 'vet', 'govuln_json', 'govuln_text', 'selected_module_graph', 'native_elf')}}
+    if node_contract:
+        evidence['runtime_npm_repair'] = {'source_contract': copy.deepcopy(node_contract), 'assets_sha256': node_contract['generated']['outputs_sha256'] if node_contract.get('generated') else runtime_vendor.load_contract()['assets_sha256']}
+        if node_contract.get('generated'):evidence['runtime_npm_repair']['generation']=copy.deepcopy(node_contract['generated'])
     if derivative:
         evidence['source_rebuild'] = copy.deepcopy(derivative)
         evidence['compiler_default_godebug'] = (output / 'default-godebug.txt').read_text().strip()
@@ -315,6 +357,12 @@ def verify_original_contract(item,info,default_godebug):
         raise ValueError('candidate native build flags differ from the observed original or compiler-generated defaults')
 
 
+def verify_target_contract(item, info, default_godebug, recipe, modules_file):
+    if (not cpython_runtime.verify_target(item, info, default_godebug, recipe, modules_file)
+            or item.get('preserve_non_ar_modules') is True):
+        verify_original_contract(item, info, default_godebug)
+
+
 def build(lock,architecture,work_dir,registry):
     recipe=load_recipe();native(architecture)
     content=copy.deepcopy(lock);snapshot=content.pop('snapshot',None)
@@ -348,8 +396,9 @@ def build(lock,architecture,work_dir,registry):
         for observed in targets:
             if (observed['source_url'], observed['source_commit']) == (members[0]['source_url'], members[0]['source_commit']):
                 name = PurePosixPath(observed['image_path']).name
-                verify_original_contract(observed, (work / ('out-'+str(number)) / (name+'-buildinfo.txt')).read_text(),
-                                         (work / ('out-'+str(number)) / (name+'-default-godebug.txt')).read_text().strip())
+                verify_target_contract(observed, (work / ('out-'+str(number)) / (name+'-buildinfo.txt')).read_text(),
+                                         (work / ('out-'+str(number)) / (name+'-default-godebug.txt')).read_text().strip(), recipe,
+                                         work / ('out-'+str(number)) / 'modules.json')
         binaries.update(rebuilt);sources.append(evidence)
     outputs={}
     for number,role in enumerate(roles):
@@ -372,7 +421,11 @@ def build(lock,architecture,work_dir,registry):
                 if metadata.get('layerDiffID')!=diff or metadata.get('api')!=item['api'] or metadata.get('targets')!=item['targets']:
                     raise ValueError('original BP identity/API/targets/locator changed')
             output=work/('layer-'+name+'-'+str(position)+'.tar.gz')
-            patched=php_repair.replace_layer(original,members,{_path(item['image_path']):binaries[_path(item['image_path'])] for item in members},output)
+            package_files={_path(item['image_path']):binaries[_path(item['image_path'])] for item in members}
+            for item in members:
+                prefix=_path(item['image_path']).rsplit('/bin/',1)[0]+'/'
+                package_files.update({path:value for path,value in binaries.items() if path.startswith(prefix) and path not in package_files})
+            patched=runtime_vendor.replace_layer(original,members,package_files,output)
             changes[diff]={**patched,'path':str(output)}
         provenance={'schema_version':1,'recipe_version':RECIPE_VERSION,'recipe_sha256':file_sha(HERE/'noble-remediation.json'),
                     'architecture':architecture,'snapshot':snapshot,'upstream_image':role['image'],'upstream_child':role['child'],

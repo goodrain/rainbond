@@ -19,6 +19,20 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
+// cnbStartupScript emits markers before work that can otherwise remain silent.
+// Keep the failing command's exit code and exec the lifecycle without a wrapper.
+const cnbStartupScript = `echo '[BUILD STAGE] Preparing source directory permissions'
+started=$(date +%s)
+chown -R cnb:cnb /workspace
+result=$?
+if [ "$result" -ne 0 ]; then
+  echo "[BUILD STAGE] Source directory permission preparation failed (exit code $result)" >&2
+  exit "$result"
+fi
+echo "[BUILD STAGE] Source directory permissions ready (elapsed $(($(date +%s)-started))s)"
+echo '[BUILD STAGE] Starting CNB lifecycle'
+exec "$@"`
+
 // runCNBBuildJob creates and runs the CNB build pod
 func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error {
 	name := fmt.Sprintf("%s-%s", re.ServiceID, re.DeployVersion)
@@ -26,6 +40,11 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 
 	cnbBuilderImage := GetCNBBuilderImageForLanguage(re.Lang)
 	cnbRunImage := GetCNBRunImageForLanguage(re.Lang)
+	if rule, ok := versionPolicyRules[effectiveVersionPolicyLanguage(re.Lang)]; ok {
+		if err := guardRuntimeCapability(re, rule.policyKey, runtimeCapabilityForImages(rule.policyKey, cnbBuilderImage, cnbRunImage), re.CNBDefaultUsed); err != nil {
+			return err
+		}
+	}
 
 	bindings, err := b.resolvePlatformBindings(re)
 	if err != nil {
@@ -69,7 +88,11 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 		RunAsGroup: &rootUser,
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	parent := re.Ctx
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 
 	secret, err := b.createAuthSecret(re)
@@ -134,7 +157,7 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 		ImagePullPolicy: corev1.PullIfNotPresent,
 		Stdin:           true,
 		StdinOnce:       true,
-		Command:         []string{"sh", "-c", `chown -R cnb:cnb /workspace && exec "$@"`, "--"},
+		Command:         []string{"sh", "-c", cnbStartupScript, "--"},
 		Args:            append([]string{CNBLifecycleCreatorPath}, creatorArgs...),
 		Env:             b.buildEnvVars(re),
 		VolumeMounts:    mounts,
@@ -148,6 +171,7 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 
 	writer := newCNBPhaseWriter(re.Logger.GetWriter("builder", "info"), re.Logger)
 	defer writer.finish()
+	re.Logger.Info(fmt.Sprintf("CNB build image: %s; run image: %s", cnbBuilderImage, cnbRunImage), map[string]string{"step": "build-prepare"})
 	reChan := channels.NewRingChannel(10)
 
 	logrus.Debugf("create CNB job[name: %s; namespace: %s]", job.Name, job.Namespace)
@@ -160,9 +184,10 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 
 	re.Logger.Info(util.Translation("create CNB build job success"), map[string]string{"step": "build-exector"})
 
-	defer b.jobCtrl.DeleteJob(job.Name)
+	defer func() { cancel(); b.jobCtrl.DeleteJob(job.Name) }()
 
 	err = b.waitingComplete(re, reChan)
+	cancel()
 	writer.finish()
 	return err
 }
@@ -426,14 +451,23 @@ func (b *Builder) waitingComplete(re *build.Request, reChan *channels.RingChanne
 	logComplete := false
 	jobComplete := false
 	var err error
+	ctx := re.Ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
 
 	timeout := time.NewTimer(time.Minute * 60)
 	defer timeout.Stop()
 	for {
 		select {
+		case <-ctx.Done():
+			return ctx.Err()
 		case <-timeout.C:
-			return fmt.Errorf("cnb build timed out (exceeded 60 minutes)")
-		case jobStatus := <-reChan.Out():
+			return fmt.Errorf("cnb build timed out (exceeded 60 minutes): %w", context.DeadlineExceeded)
+		case jobStatus, open := <-reChan.Out():
+			if !open {
+				return fmt.Errorf("cnb build status channel closed before completion")
+			}
 			status, ok := jobStatus.(string)
 			if !ok {
 				logrus.Warnf("unexpected job status type: %T", jobStatus)

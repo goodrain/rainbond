@@ -37,6 +37,9 @@ var ErrVMDeliveryDiskCount = errors.New("vm_delivery_single_disk_required")
 
 // ErrVMDeliveryDiskInUse rejects a disk with readers outside this capture.
 var ErrVMDeliveryDiskInUse = errors.New("vm_delivery_disk_in_use")
+
+// ErrVMDeliveryDiskBus rejects capture when the source controller cannot be preserved.
+var ErrVMDeliveryDiskBus = errors.New("vm_delivery_disk_bus_unavailable")
 var deliveryVMGVR = kv.SchemeGroupVersion.WithResource("virtualmachines")
 var deliveryVMIGVR = kv.SchemeGroupVersion.WithResource("virtualmachineinstances")
 
@@ -60,6 +63,7 @@ type VMDeliveryStatus struct {
 	ShareID     string `json:"share_id,omitempty"`
 	EventID     string `json:"event_id,omitempty"`
 	BootMode    string `json:"boot_mode,omitempty"`
+	DiskBus     string `json:"disk_bus,omitempty"`
 	RequestSize string `json:"request_size,omitempty"`
 	CapacityGiB int64  `json:"capacity_gib,omitempty"`
 }
@@ -146,6 +150,26 @@ func resolveVMDeliveryRootPVC(vm *kv.VirtualMachine) (string, error) {
 	return names[0], nil
 }
 
+func resolveVMDeliveryDiskBus(vm *kv.VirtualMachine, pvcName string) (string, error) {
+	for _, volume := range vm.Spec.Template.Spec.Volumes {
+		matches := volume.DataVolume != nil && volume.DataVolume.Name == pvcName ||
+			volume.PersistentVolumeClaim != nil && !volume.PersistentVolumeClaim.ReadOnly && volume.PersistentVolumeClaim.ClaimName == pvcName
+		if !matches {
+			continue
+		}
+		for _, disk := range vm.Spec.Template.Spec.Domain.Devices.Disks {
+			if disk.Name != volume.Name || disk.Disk == nil {
+				continue
+			}
+			switch disk.Disk.Bus {
+			case kv.DiskBusVirtio, kv.DiskBusSATA, kv.DiskBusSCSI:
+				return string(disk.Disk.Bus), nil
+			}
+		}
+	}
+	return "", ErrVMDeliveryDiskBus
+}
+
 func (c *vmDeliveryCapture) owned(obj metav1.Object, name string) bool {
 	return obj.GetLabels()["service_id"] == c.scope.ServiceID && obj.GetLabels()[deliveryCaptureLabel] == name
 }
@@ -222,6 +246,10 @@ func (c *vmDeliveryCapture) prepare(ctx context.Context, name string) (*VMDelive
 	if pvc.Labels["service_id"] != c.scope.ServiceID {
 		return nil, vmrestore.ErrConflict
 	}
+	diskBus, err := resolveVMDeliveryDiskBus(vm, pvcName)
+	if err != nil {
+		return nil, err
+	}
 	if err := c.readers(ctx, pvcName, ""); err != nil {
 		return nil, err
 	}
@@ -242,7 +270,7 @@ func (c *vmDeliveryCapture) prepare(ctx context.Context, name string) (*VMDelive
 	if vm.Spec.Template.Spec.Domain.Firmware != nil && vm.Spec.Template.Spec.Domain.Firmware.Bootloader != nil && vm.Spec.Template.Spec.Domain.Firmware.Bootloader.EFI != nil {
 		boot = "uefi"
 	}
-	export.SetAnnotations(map[string]string{deliveryCapturePrefix + "vm-uid": string(vm.UID), deliveryCapturePrefix + "pvc-uid": string(pvc.UID), deliveryCapturePrefix + "boot-mode": boot})
+	export.SetAnnotations(map[string]string{deliveryCapturePrefix + "vm-uid": string(vm.UID), deliveryCapturePrefix + "pvc-uid": string(pvc.UID), deliveryCapturePrefix + "boot-mode": boot, deliveryCapturePrefix + "disk-bus": diskBus})
 	a := export.GetAnnotations()
 	size := pvc.Spec.Resources.Requests[corev1.ResourceStorage]
 	if capacity := pvc.Status.Capacity[corev1.ResourceStorage]; capacity.Cmp(size) > 0 {
@@ -278,6 +306,7 @@ func (c *vmDeliveryCapture) status(ctx context.Context, name string) (*VMDeliver
 	}
 	a := export.GetAnnotations()
 	result := &VMDeliveryStatus{CaptureID: name, Phase: "exporting", BootMode: a[deliveryCapturePrefix+"boot-mode"], ShareID: a[deliveryCapturePrefix+"share-id"], EventID: a[deliveryCapturePrefix+"event-id"], ImageName: a[deliveryCapturePrefix+"image"]}
+	result.DiskBus = a[deliveryCapturePrefix+"disk-bus"]
 	result.RequestSize = a[deliveryCapturePrefix+"disk-size"]
 	fmt.Sscan(a[deliveryCapturePrefix+"disk-gib"], &result.CapacityGiB)
 	if result.ImageName == "" {

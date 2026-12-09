@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/goodrain/rainbond/builder/build"
 	jobc "github.com/goodrain/rainbond/builder/job"
@@ -89,14 +90,19 @@ func (b *Builder) Build(re *build.Request) (*build.Response, error) {
 		logrus.Warnf("inject mirror config failed: %v", err)
 	}
 
+	preparing := time.Now()
+	re.Logger.Info("Preparing source directory access", map[string]string{"step": "build-prepare"})
 	if err := b.setSourceDirPermissions(re); err != nil {
 		logrus.Warnf("set source dir permissions failed: %v", err)
+		re.Logger.Info(fmt.Sprintf("Warning: source directory access preparation encountered an error: %v", err), map[string]string{"step": "build-prepare"})
+	} else {
+		re.Logger.Info(fmt.Sprintf("Source directory access ready (elapsed %s)", time.Since(preparing).Round(time.Millisecond)), map[string]string{"step": "build-prepare"})
 	}
 
 	buildImageName := build.CreateImageName(re.ServiceID, re.DeployVersion)
 
 	if err := b.runCNBBuildJob(re, buildImageName); err != nil {
-		re.Logger.Error(util.Translation("CNB build failed"), map[string]string{"step": "build-code", "status": "failure"})
+		re.Logger.Error(fmt.Sprintf("%s: %v", util.Translation("CNB build failed"), err), map[string]string{"step": "build-code", "status": "failure"})
 		logrus.Error("CNB build job error:", err.Error())
 		return nil, err
 	}

@@ -1,4 +1,15 @@
-FROM golang:1.25-alpine AS compile
+FROM golang:1.27.4-alpine3.23@sha256:f70850ef6ce341e8b6427f677049145d63c0b7ce002d4d7e3d464828b1b96dcd AS go-toolchain
+
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS compile
+# The Go donor provides only GOROOT; CGO headers/libraries come from this supported Alpine release.
+COPY --from=go-toolchain /usr/local/go /usr/local/go
+ENV GOLANG_VERSION=1.27.4 GOTOOLCHAIN=local GOPATH=/go
+ENV PATH=/go/bin:/usr/local/go/bin:$PATH
+RUN test "$(go version | cut -d ' ' -f 3)" = go1.27.4 && \
+    mkdir -p "$GOPATH/src" "$GOPATH/bin" && chmod -R 1777 "$GOPATH" && \
+    sed -i '/^[^@].*\/community$/s/^/@community /' /etc/apk/repositories && \
+    apk --no-cache upgrade && apk add --no-cache ca-certificates
+WORKDIR /go
 ARG TARGETARCH
 ARG RELEASE_DESC
 ARG GOPROXY
@@ -19,7 +30,19 @@ COPY --from=compile /run/rainbond-mq /run/rainbond-mq
 RUN apt-get update && apt -y install upx && \
     upx --best --lzma /run/rainbond-mq
 
-FROM rainbond/alpine:3
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+# Preserve the old base's commands, compatibility libraries, CA store and timezone.
+# The unchanged PID 1 entrypoint requires tini from this supported community repository.
+ENV LANG=en_US.utf8
+RUN sed -i '/^[^@].*\/community$/s/^/@community /' /etc/apk/repositories && \
+    apk --no-cache upgrade && \
+    apk add --no-cache bash ca-certificates curl gcompat libgcc libstdc++ musl-utils \
+        netcat-openbsd sed su-exec tar wget tzdata tini@community && \
+    sed -i -e 's/bin\/ash/bin\/bash/' /etc/passwd && \
+    mkdir -p /lib64 && { test -e /lib64/lib || ln -s /lib /lib64/lib; } && \
+    cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    echo 'Asia/Shanghai' > /etc/timezone && \
+    apk del --no-cache tzdata
 ARG RELEASE_DESC
 ARG RAINBOND_ERROR_REPORTING_DSN=
 ARG RAINBOND_ERROR_REPORTING_REGION_DSN=

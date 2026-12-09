@@ -35,6 +35,7 @@ import (
 func APIServer() *chi.Mux {
 	r := chi.NewRouter()
 	r.Route("/v2/builder", func(r chi.Router) {
+		r.Get("/cnb-runtime", controller.GetCNBRuntime)
 		r.Get("/publickey/{tenant_id}", func(w http.ResponseWriter, r *http.Request) {
 			tenantId := strings.TrimSpace(chi.URLParam(r, "tenant_id"))
 			key, err := sources.GetPublicKey(tenantId)

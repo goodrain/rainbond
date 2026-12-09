@@ -19,6 +19,7 @@ import (
 	dbdao "github.com/goodrain/rainbond/db/dao"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/event"
+	"github.com/goodrain/rainbond/util/constants"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -74,6 +75,7 @@ func writeCNBSourceArchive(t *testing.T, dir string, files map[string]string) st
 }
 
 // capability_id: rainbond.cnb.package-workspace-isolation
+// capability_id: rainbond.cnb-runtime.default-consistency
 func TestCNBPackageBuildUsesPristineWorkspace(t *testing.T) {
 	usePackageWorkspaceTestDB(t)
 	for _, tc := range []struct {
@@ -180,7 +182,7 @@ func TestCNBPackageBuildUsesPristineWorkspace(t *testing.T) {
 				ServiceID: "package-demo", RbdNamespace: "ns", Arch: "amd64",
 				SourceDir: source, ServerType: "pkg", Lang: code.Nodejs,
 				BuildStrategy: "cnb",
-				Commit:        build.Commit{Message: name}, BuildEnvs: map[string]string{},
+				Commit:        build.Commit{Message: name}, BuildEnvs: map[string]string{"CNB_NODE_VERSION": constants.DefaultCNBVersion("nodejs")},
 				Logger: event.GetTestLogger(),
 			}
 			for attempt := 0; attempt < 2; attempt++ {

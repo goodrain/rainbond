@@ -26,7 +26,7 @@ const (
 var (
 	ErrForbidden = errors.New("path is outside the writable volume or crosses a nested mount")
 	ErrReadOnly  = errors.New("volume is read-only")
-	ErrLimit     = errors.New("file operation exceeds the limit (100 selected items, 10000 archive entries, 256 MiB)")
+	ErrLimit     = errors.New("file operation exceeds the configured selection, entry or transfer size limit")
 )
 
 // Scope is resolved from component records and the selected pod's actual mounts.
@@ -44,7 +44,7 @@ type Runner func(context.Context, []string, io.Reader, io.Writer, io.Writer) err
 type Manager struct {
 	Scope    Scope
 	Run      Runner
-	MaxBytes int64 // Zero uses MaxTransferBytes; tests can set a smaller limit.
+	MaxBytes int64 // Zero uses the legacy limit; transfer controllers set a configured quota.
 }
 
 // Entry describes a file, directory, link, or special filesystem entry.
@@ -158,7 +158,7 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 }
 
 func (m Manager) limit() int64 {
-	if m.MaxBytes > 0 && m.MaxBytes < MaxTransferBytes {
+	if m.MaxBytes > 0 {
 		return m.MaxBytes
 	}
 	return MaxTransferBytes
@@ -232,18 +232,24 @@ func (m Manager) Delete(ctx context.Context, names []string) ([]Result, error) {
 	return results, nil
 }
 
-// Put writes each file through a temporary sibling and replaces the destination
-// only after the input is complete. mv -T refuses a destination directory.
-func (m Manager) Put(ctx context.Context, relative string, input io.Reader, size int64) error {
+// ValidateUpload checks a relative upload destination without modifying it.
+func (m Manager) ValidateUpload(relative string, size int64) error {
 	if !validRelative(relative, false) {
 		return ErrForbidden
 	}
 	if size < 0 || size > m.limit() {
 		return ErrLimit
 	}
-	if err := m.validate(true, []string{strings.Split(relative, "/")[0]}); err != nil {
+	return m.validate(true, []string{strings.Split(relative, "/")[0]})
+}
+
+// Put writes each file through a temporary sibling and replaces the destination
+// only after the input is complete. mv -T refuses a destination directory.
+func (m Manager) Put(ctx context.Context, relative string, input io.Reader, size int64) error {
+	if err := m.ValidateUpload(relative, size); err != nil {
 		return err
 	}
+
 	return m.execute(ctx, `remaining=$1
 expectedSize=$2
 while [ "${remaining#*/}" != "$remaining" ]; do
@@ -272,6 +278,14 @@ cat > "$temp"
 chmod "$mode" "$temp"
 mv -fT -- "$temp" "./$remaining"
 trap - EXIT HUP INT TERM`, []string{relative, strconv.FormatInt(size, 10)}, input, io.Discard)
+}
+
+// ValidateDownload checks a selection before creating a transfer task.
+func (m Manager) ValidateDownload(names []string) error {
+	if len(names) == 0 {
+		return errors.New("select at least one item")
+	}
+	return m.validate(false, names)
 }
 
 // Download pins an open regular file and checks its resolved /proc descriptor

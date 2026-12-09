@@ -1,0 +1,61 @@
+package cpython
+
+import (
+	"context"
+
+	"github.com/anchore/syft/syft"
+	"github.com/anchore/syft/syft/cpe"
+	"github.com/anchore/syft/syft/pkg"
+	"github.com/anchore/syft/syft/pkg/cataloger/javascript"
+	"github.com/paketo-buildpacks/packit/v2/postal"
+	"github.com/paketo-buildpacks/packit/v2/sbom"
+)
+
+// GenerateRuntimeSBOM describes the final physical layer and retains the exact
+// original CPython dependency identity. A descriptor-only BOM cannot describe
+// the pip wheel that the security repair has actually installed into that layer.
+func GenerateRuntimeSBOM(dependency postal.Dependency, directory string) (sbom.SBOM, error) {
+	ctx := context.Background()
+	src, err := syft.GetSource(ctx, directory, nil)
+	if err != nil {
+		return sbom.SBOM{}, err
+	}
+	config := syft.DefaultCreateSBOMConfig()
+	config.Packages.JavaScript = javascript.DefaultCatalogerConfig().WithIncludeDevDependencies(true)
+	physical, err := syft.CreateSBOM(ctx, src, config)
+	if err != nil {
+		return sbom.SBOM{}, err
+	}
+	if physical.Artifacts.Packages == nil {
+		physical.Artifacts.Packages = pkg.NewCollection()
+	}
+	// Preserve the same name, version, PURL, CPE and licenses that Packit's
+	// original GenerateFromDependency supplied, alongside every physical package.
+	if dependency.CPE == "" {
+		dependency.CPE = sbom.UnknownCPE
+	}
+	if len(dependency.CPEs) == 0 {
+		dependency.CPEs = []string{dependency.CPE}
+	}
+	purl := dependency.PURL
+	if purl == "" && len(dependency.PURLs) > 0 {
+		purl = dependency.PURLs[0]
+	}
+	var cpes []cpe.CPE
+	for _, value := range dependency.CPEs {
+		parsed, err := cpe.New(value, cpe.DeclaredSource)
+		if err != nil {
+			return sbom.SBOM{}, err
+		}
+		cpes = append(cpes, parsed)
+	}
+	licenses := pkg.NewLicenseSet()
+	for _, license := range dependency.Licenses {
+		licenses.Add(pkg.NewLicense(license))
+	}
+	for _, license := range dependency.LicenseEntries {
+		licenses.Add(pkg.NewLicense(license.Type))
+	}
+	physical.Artifacts.Packages.Add(pkg.Package{Name: dependency.Name, Version: dependency.Version, PURL: purl, CPEs: cpes, Licenses: licenses})
+	return sbom.NewSBOM(*physical), nil
+}

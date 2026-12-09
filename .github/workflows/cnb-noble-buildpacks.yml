@@ -95,23 +95,30 @@ jobs:
           import json, os, sys
           from pathlib import Path
           sys.path.insert(0, 'hack/cnb-release')
-          import release, noble_repair, buildkit_proof
+          import release, noble_selection, buildkit_proof
           from smoke import scan_image
           root = Path(os.environ['RUNNER_TEMP'])
           lock = json.loads((root / 'lock.json').read_text())
           release.verify_preparers(lock.get('preparer_sha256'))
           buildkit_proof.verify_sources(lock.get('worker_sha256'), '.')
           arch = os.environ['ARCHITECTURE']
-          inputs = release.resolve_noble_repair(lock['buildpacks'])
+          inputs = release.resolve_noble_repair(lock['buildpacks'],lock.get('runtime_inputs'))
           if inputs is None:
-              release.write_json(root / 'cnb-noble-evidence.json', {'complete': True, 'images': {}})
+              evidence = {'complete': True, 'images': {}, 'selection_kind': 'upstream-only', 'full_recipe_applied': False}
               images = {}
           else:
               if lock.get('noble_repair') != inputs: raise SystemExit('native Noble recipe differs from lock')
-              evidence = noble_repair.build(lock, arch, root / 'cnb-noble-repair', os.environ['CNB_NOBLE_REGISTRY'] + '/rainbond/noble')
+              evidence = noble_selection.build(lock, arch, root / 'cnb-noble-repair', os.environ['CNB_NOBLE_REGISTRY'] + '/rainbond/noble')
               images = evidence['images']
-              release.write_json(root / 'cnb-noble-evidence.json', evidence)
               for image in images.values(): scan_image(lock['scanner'], image, arch)
+          # New upstream roles receive no old repair or disposition. Scan them strictly.
+          repaired = set(inputs['upstream_images']) if inputs else set()
+          upstream_scanned = {}
+          for name in sorted({noble_selection.role_name(row['role']) for row in noble_selection.load_recipe()['roles']} - repaired):
+              scan_image(lock['scanner'], lock['buildpacks'][name]['image'], arch)
+              upstream_scanned[name] = lock['buildpacks'][name]['image']
+          if upstream_scanned: evidence['strictly_scanned_upstream_roles'] = upstream_scanned
+          release.write_json(root / 'cnb-noble-evidence.json', evidence)
           release.write_json(root / 'cnb-noble-local.json', {'images': images, 'evidence_sha256': release.sha256(root / 'cnb-noble-evidence.json')})
           PY
       - name: Authenticate only after the security candidate passes

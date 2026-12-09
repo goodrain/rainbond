@@ -1,0 +1,90 @@
+name: isolated-6.12-to-6.13-upgrade
+run-name: isolated upgrade ${{ github.run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_images:
+        description: Exact five-role JSON map of 6.13 candidate image tag@sha256 references
+        required: true
+        type: string
+      include_arm:
+        description: Also run the same upgrade on the native official ARM runner; PHP remains unsupported
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: cnb-isolated-upgrade-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  upgrade:
+    if: github.repository == 'goodrain/rainbond'
+    runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        exclude:
+          - arch: ${{ inputs.include_arm && 'none' || 'arm64' }}
+    defaults:
+      run:
+        working-directory: hack/upgrade-validation
+    env:
+      CI: 'true'
+      CANDIDATE_IMAGES: ${{ inputs.candidate_images }}
+      UPGRADE_CONTAINER: cnb-upgrade-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate the exact candidate map before installation
+        run: |
+          node --input-type=module -e 'import {validateImages} from "./harness/policy.mjs"; validateImages(JSON.parse(process.env.CANDIDATE_IMAGES))'
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+      - name: Reuse existing disposable hosted SDK cleanup
+        working-directory: .
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: hack/upgrade-validation/package.json
+      - name: Install the existing pinned E2E dependency closure
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/upgrade-anonymous-docker"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/upgrade-anonymous-docker/config.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/upgrade-anonymous-docker" >> "$GITHUB_ENV"
+          echo "SOURCE_HOST=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')" >> "$GITHUB_ENV"
+      - name: Record status-only access to the two reviewed fixed E2E commits
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: python3 ../release/private_e2e_access.py --output evidence/private-e2e-access.json
+      - name: Read only the pinned private E2E helper allowlist into runner temporary storage
+        env:
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: python3 harness/prepare_private.py prepare
+      - name: Install and record the actual official 6.12 baseline
+        run: python3 harness/runner.py start
+      - name: Baseline settings and builds, actual platform upgrade, UI save and strict rebuilds
+        run: python3 ../release/private_source_command.py upgrade-test
+      - name: Collect bounded cluster state without credentials or raw Console logs
+        if: always()
+        run: python3 harness/runner.py diagnose
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-upgrade-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: hack/upgrade-validation/evidence/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove only this disposable test container
+        if: always()
+        run: python3 harness/runner.py cleanup
+      - name: Remove the private temporary checkout and ignored helper link
+        if: always()
+        run: python3 harness/prepare_private.py cleanup

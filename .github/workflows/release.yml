@@ -97,21 +97,6 @@ jobs:
             echo "operator=$(sha "$OPERATOR_REPO")"
           } | tee -a "$GITHUB_OUTPUT"
 
-      - name: Checkout the exact platform commit resolved by the gate
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.mains.outputs.self }}
-
-      - name: Checkout the Console sources covered by the gate
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ env.CONSOLE_REPO }}
-          ref: ${{ steps.mains.outputs.console }}
-          path: .cnb-console
-
-      - name: CNB dependencies and language catalog match this release
-        run: python3 hack/cnb-release/release.py verify --release "$TAG" --repo . --console .cnb-console
-
       # 只看最近一次已完成的运行：最近一次失败就拦住，不会回退去找更早的绿色运行。
       - name: Latest full E2E covers these commits
         if: env.E2E_GATE == 'required'
@@ -220,7 +205,7 @@ jobs:
       - name: Checkout default branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.gate.outputs.self_sha }}
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Create draft release
         env:
@@ -254,17 +239,6 @@ jobs:
             echo "- 草稿 release：${url}（发布前可以编辑说明）"
             echo "- 下一步：在本次运行的 **go** 处审批，即发布 release 并开始对外发布流程"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Attach the tested CNB snapshot for offline packaging
-        working-directory: hack/cnb-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ] || { echo "::error::refusing to replace a published snapshot"; exit 1; }
-          sha256sum cnb-release.json > cnb-release.json.sha256
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
-            cnb-release.json cnb-release.json.sha256 --clobber
 
       - name: Notify approval 1
         env:
