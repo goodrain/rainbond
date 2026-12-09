@@ -16,8 +16,10 @@ Configure these secrets in the existing `release-v6` GitHub environment:
 
 The last value must contain the verified host key entry for the configured host
 and port. The client requires strict host verification and key authentication.
-Registry authentication comes from the job's existing Docker login steps; only
-Docker Hub and Aliyun entries travel through encrypted SSH stdin. Neither registry
+Docker Hub authentication comes from the job's existing login step. Aliyun
+authentication is encoded locally from its existing environment secrets, without
+contacting Aliyun from the GitHub runner. Only Docker Hub and Aliyun entries
+travel through encrypted SSH stdin. Neither registry
 passwords nor the private SSH key appear in command arguments or logs.
 
 Install `registry_sync_server.py`, `sync-image.sh`, and `retry.sh` in the

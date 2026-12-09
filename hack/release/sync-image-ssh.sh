@@ -43,6 +43,9 @@ trap 'exit 129' HUP
 printf '%s\n' "$REGISTRY_SYNC_SSH_KEY" | tr -d '\r' > "$transport_dir/key"
 printf '%s\n' "$REGISTRY_SYNC_SSH_KNOWN_HOSTS" > "$transport_dir/known_hosts"
 unset REGISTRY_SYNC_SSH_KEY REGISTRY_SYNC_SSH_KNOWN_HOSTS
+registry_username=${REGISTRY_SYNC_ACR_USERNAME:-}
+registry_password=${REGISTRY_SYNC_ACR_PASSWORD:-}
+unset REGISTRY_SYNC_ACR_USERNAME REGISTRY_SYNC_ACR_PASSWORD
 
 # Defer cancellation until the SSH PID is recorded so it cannot escape cleanup.
 pending_signal=0
@@ -50,12 +53,14 @@ trap 'pending_signal=143' TERM
 trap 'pending_signal=130' INT
 trap 'pending_signal=129' HUP
 echo "Relaying ${source_image} -> ${target_image} through ${REGISTRY_SYNC_SSH_HOST}"
+REGISTRY_SYNC_ACR_USERNAME="$registry_username" REGISTRY_SYNC_ACR_PASSWORD="$registry_password" \
 python3 - "$source_image" "$target_image" "$index_only" "$script_dir" <<'PYTHON' | ssh \
   -F /dev/null -T -i "$transport_dir/key" -p "$REGISTRY_SYNC_SSH_PORT" \
   -o BatchMode=yes -o IdentitiesOnly=yes -o PasswordAuthentication=no \
   -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$transport_dir/known_hosts" \
   -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
   -l "$REGISTRY_SYNC_SSH_USER" "$REGISTRY_SYNC_SSH_HOST" rainbond-registry-sync-v1 &
+import base64
 import hashlib
 import json
 import os
@@ -69,6 +74,13 @@ try:
                'https://index.docker.io/v1/', 'registry.cn-hangzhou.aliyuncs.com'}
     selected = {name: {'auth': entry['auth']} for name, entry in auths.items()
                 if name in allowed and isinstance(entry, dict) and isinstance(entry.get('auth'), str)}
+    username = os.environ.get('REGISTRY_SYNC_ACR_USERNAME', '')
+    password = os.environ.get('REGISTRY_SYNC_ACR_PASSWORD', '')
+    if username or password:
+        if not username or not password:
+            raise ValueError('Both Aliyun credentials are required')
+        selected['registry.cn-hangzhou.aliyuncs.com'] = {
+            'auth': base64.b64encode((username + ':' + password).encode()).decode()}
     if 'registry.cn-hangzhou.aliyuncs.com' not in selected:
         raise ValueError('Aliyun registry authentication is missing')
     root = Path(sys.argv[4])
@@ -89,6 +101,7 @@ except (OSError, ValueError, TypeError, KeyError):
     sys.exit(2)
 PYTHON
 transport_pid=$!
+unset registry_username registry_password
 trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP

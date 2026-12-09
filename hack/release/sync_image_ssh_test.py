@@ -42,6 +42,7 @@ pathlib.Path(os.environ['FAKE_LOG']).write_text(json.dumps({
     'known_mode': stat.S_IMODE(known.stat().st_mode),
     'key_path': str(key), 'known_path': str(known),
     'key_in_env': 'REGISTRY_SYNC_SSH_KEY' in os.environ, 'pid': os.getpid(),
+    'acr_in_env': 'REGISTRY_SYNC_ACR_PASSWORD' in os.environ or 'REGISTRY_SYNC_ACR_USERNAME' in os.environ,
 }))
 if os.environ.get('FAKE_HANG') == '1': time.sleep(30)
 sys.exit(int(os.environ['FAKE_EXIT']))
@@ -100,6 +101,22 @@ sys.exit(int(os.environ['FAKE_EXIT']))
             self.assertEqual(request['script_sha256'][name], hashlib.sha256(SCRIPT.with_name(name).read_bytes()).hexdigest())
         self.assertNotIn('fixture-private-material', result.stdout + result.stderr)
         self.assertNotIn('fixture:fixture', ' '.join(record['args']))
+        self.assertTrue(cleaned)
+
+    def test_offline_aliyun_credentials_need_no_runner_registry_login(self):
+        result, record, cleaned = self.run_client({
+            'REGISTRY_SYNC_ACR_USERNAME': 'fixture-user',
+            'REGISTRY_SYNC_ACR_PASSWORD': 'fixture-pass'}, auth=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        encoded = record['request']['auths']['registry.cn-hangzhou.aliyuncs.com']['auth']
+        self.assertEqual(base64.b64decode(encoded), b'fixture-user:fixture-pass')
+        self.assertFalse(record['acr_in_env'])
+        self.assertNotIn('fixture-pass', result.stdout + result.stderr)
+        self.assertTrue(cleaned)
+
+    def test_partial_offline_aliyun_credentials_fail_closed(self):
+        result, _, cleaned = self.run_client({'REGISTRY_SYNC_ACR_USERNAME': 'fixture-user'})
+        self.assertNotEqual(result.returncode, 0)
         self.assertTrue(cleaned)
 
     def test_index_and_explicit_timeout_overrides_are_preserved(self):
