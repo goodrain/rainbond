@@ -4315,6 +4315,40 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.bootstrap-enqueue-admission",
+      "title": "bootstrap enqueue admission",
+      "title_zh": "bootstrap enqueue admission",
+      "interface_type": "workflow",
+      "interface": "api/handler/cnb_bootstrap.go",
+      "code_paths": [
+        "api/handler/cnb_bootstrap.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cnb_bootstrap_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.bootstrap-worker-admission",
+      "title": "bootstrap worker admission",
+      "title_zh": "bootstrap worker admission",
+      "interface_type": "workflow",
+      "interface": "builder/exector/build_from_sourcecode_run.go",
+      "code_paths": [
+        "builder/exector/build_from_sourcecode_run.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/exector/cnb_bootstrap_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.bp-annotation-priority",
       "title": "Keep explicit CNB annotations over BP passthrough values",
       "title_zh": "\u663e\u5f0f CNB \u6ce8\u89e3\u4f18\u5148\u4e8e BP \u900f\u4f20\u503c",
@@ -4405,6 +4439,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.consistent-inventory-response",
+      "title": "Expose a single consistent environment view per inventory response",
+      "title_zh": "Expose a single consistent environment view per inventory response",
+      "interface_type": "workflow",
+      "interface": "api/controller/cluster.go",
+      "code_paths": [
+        "api/controller/cluster.go",
+        "api/controller/cnb_runtime.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cnb_inventory_view_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.creator-args",
       "title": "Build CNB creator command arguments",
       "title_zh": "\u751f\u6210 CNB creator \u547d\u4ee4\u53c2\u6570",
@@ -4479,6 +4531,94 @@
         {
           "path": "builder/build/cnb/cnb_test.go",
           "selector": "TestBuildEnvVars"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.frozen-bootstrap-build",
+      "title": "Keep accepted bootstrap builds stable across environment changes",
+      "title_zh": "Keep accepted bootstrap builds stable across environment changes",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb.CaptureBootstrap",
+      "code_paths": [
+        "builder/build/cnb/bootstrap.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/bootstrap_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.frozen-bootstrap-environment",
+      "title": "Retain immutable bootstrap environment configuration",
+      "title_zh": "Retain immutable bootstrap environment configuration",
+      "interface_type": "workflow",
+      "interface": "util/cnbruntime.Bootstrap",
+      "code_paths": [
+        "util/cnbruntime/bootstrap.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbruntime/bootstrap_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.imported-catalog-startup-policy",
+      "title": "imported catalog startup policy",
+      "title_zh": "imported catalog startup policy",
+      "interface_type": "workflow",
+      "interface": "db/mysql/mysql.go",
+      "code_paths": [
+        "db/mysql/mysql.go",
+        "pkg/component/cnb_environment.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/cnb_snapshot_startup_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.imported-environment-build",
+      "title": "Freeze imported environment inputs for source builds",
+      "title_zh": "Freeze imported environment inputs for source builds",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb.applyVersionPolicy",
+      "code_paths": [
+        "builder/build/cnb/imported_environment.go",
+        "builder/build/cnb/version_policy.go",
+        "builder/build/cnb/dependency_mirror.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/imported_environment_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.imported-environment-node-readiness",
+      "title": "imported environment node readiness",
+      "title_zh": "imported environment node readiness",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb/imported_node.go",
+      "code_paths": [
+        "builder/build/cnb/imported_node.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/imported_node_test.go"
         }
       ],
       "test_type": "regression",
@@ -4701,6 +4841,41 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.persistent-bootstrap-baseline",
+      "title": "persistent bootstrap baseline",
+      "title_zh": "persistent bootstrap baseline",
+      "interface_type": "workflow",
+      "interface": "util/cnbruntime/bootstrap_store.go",
+      "code_paths": [
+        "util/cnbruntime/bootstrap_store.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbruntime/bootstrap_store_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.persistent-bootstrap-build",
+      "title": "persistent bootstrap build",
+      "title_zh": "persistent bootstrap build",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb/bootstrap.go",
+      "code_paths": [
+        "builder/build/cnb/bootstrap.go",
+        "builder/build/cnb/imported_environment.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/bootstrap_baseline_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.phase-timing",
       "title": "Report observed CNB lifecycle phase durations without changing build output",
       "title_zh": "Report observed CNB lifecycle phase durations without changing build output",
@@ -4856,6 +5031,23 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.startup-environment-recovery",
+      "title": "Recover only the persisted initial environment before catalog startup",
+      "title_zh": "Recover only the persisted initial environment before catalog startup",
+      "interface_type": "workflow",
+      "interface": "component.initializeCNBEnvironmentSource",
+      "code_paths": [
+        "pkg/component/cnb_environment.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/component/cnb_environment_test.go"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.static-buildpacks",
       "title": "Select nginx buildpack for pure static source",
       "title_zh": "\u7eaf\u9759\u6001\u6e90\u7801\u4f7f\u7528 nginx buildpack",
@@ -4868,6 +5060,23 @@
         {
           "path": "builder/build/cnb/cnb_test.go",
           "selector": "TestStaticBuildpacks"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.uploaded-environment-snapshot",
+      "title": "Persist and atomically activate imported CNB environments",
+      "title_zh": "Persist and atomically activate imported CNB environments",
+      "interface_type": "workflow",
+      "interface": "util/cnbruntime.SnapshotStore.Activate",
+      "code_paths": [
+        "util/cnbruntime/snapshot.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbruntime/snapshot_test.go"
         }
       ],
       "test_type": "regression",
@@ -5448,6 +5657,24 @@
         {
           "path": "builder/parser/code/config_files_test.go",
           "selector": "TestConfigFiles_GetRelevantConfigFile"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.database.language-seed-isolation",
+      "title": "Keep GORM seed identities isolated across database initialization",
+      "title_zh": "Keep GORM seed identities isolated across database initialization",
+      "interface_type": "workflow",
+      "interface": "mysql.Manager.initLanguageVersion/updateLanguageVersions",
+      "code_paths": [
+        "db/mysql/mysql.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/mysql_long_version_test.go",
+          "selector": "TestLanguageSeedsInitializeIndependentDatabasesWithoutReusingIDs"
         }
       ],
       "test_type": "regression",
@@ -8647,6 +8874,23 @@
       "tests": [
         {
           "path": "pkg/offlinepackager/pack_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.build-maintenance-admission",
+      "title": "Pause new build admission during platform maintenance",
+      "title_zh": "Pause new build admission during platform maintenance",
+      "interface_type": "workflow",
+      "interface": "api/handler.checkOfflineBuildAdmission",
+      "code_paths": [
+        "api/handler/offline_build_admission.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/offline_build_admission_test.go"
         }
       ],
       "test_type": "regression",

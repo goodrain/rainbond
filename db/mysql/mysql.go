@@ -30,6 +30,7 @@ import (
 
 	"github.com/goodrain/rainbond/db/config"
 	"github.com/goodrain/rainbond/db/model"
+	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/goodrain/rainbond/util/constants"
 	"github.com/jinzhu/gorm"
 
@@ -386,14 +387,17 @@ func (m *Manager) initLanguageVersion() error {
 
 func (m *Manager) updateLanguageVersions() (err error) {
 	versions := slugSeedLanguageVersions()
-	cnbVersions := cnbSeedLanguageVersions()
-	defer func() {
-		if err == nil {
-			if syncErr := syncCNBLanguageVersions(m.db, cnbVersions); syncErr != nil {
-				err = fmt.Errorf("sync CNB language versions: %w", syncErr)
+	// Kubernetes initializes after the database. Synchronize only once the
+	// original imported/bootstrap source is available; preserve required errors.
+	if cnbruntime.SnapshotSourceConfigured() {
+		defer func() {
+			if err == nil {
+				if syncErr := SyncCurrentCNBLanguageVersions(m.db); syncErr != nil {
+					err = fmt.Errorf("sync current cnb language versions: %w", syncErr)
+				}
 			}
-		}
-	}()
+		}()
+	}
 
 	dbType := m.db.Dialect().GetName()
 	if dbType == "sqlite3" {
@@ -496,6 +500,11 @@ func slugSeedLanguageVersions() []*model.EnterpriseLanguageVersion {
 	versions = append(versions, NetCompilerInitVersion...)
 	versions = append(versions, PHPInitVersion...)
 	versions = append(versions, WebRuntimeInitVersion...)
+	// Keep ORM-assigned identities local to each database initialization.
+	for i, version := range versions {
+		copy := *version
+		versions[i] = &copy
+	}
 	applySeedLongVersionDefaults(versions)
 	return versions
 }
@@ -1294,4 +1303,34 @@ var NetRuntimeInitVersion = []*model.EnterpriseLanguageVersion{
 		System:      true,
 		FileName:    "mcr.microsoft.com/dotnet/core/aspnet:2.1",
 	},
+}
+
+// SyncCNBSnapshot adds imported inventory without replacing administrator policy.
+func SyncCNBSnapshot(database *gorm.DB, snapshot *cnbruntime.Snapshot) error {
+	if err := snapshot.Validate(); err != nil {
+		return err
+	}
+	var versions []*model.EnterpriseLanguageVersion
+	names := map[string]string{"java": "openJDK", "nodejs": "node", "python": "python", "golang": "golang", "dotnet": "dotnet", "php": "php"}
+	for key, entries := range snapshot.Languages {
+		versions = append(versions, buildStrategySeedVersions(names[key], model.LongVersionBuildStrategyCNB, entries)...)
+	}
+	return syncCNBLanguageVersions(database, versions)
+}
+
+// SyncCurrentCNBLanguageVersions runs only after the Kubernetes source is ready.
+// A fresh cluster keeps the generated bootstrap catalog; imported environments
+// recover their own catalog and administrator defaults on every process start.
+func SyncCurrentCNBLanguageVersions(database *gorm.DB) error {
+	if !cnbruntime.SnapshotSourceConfigured() {
+		return fmt.Errorf("CNB environment source is not initialized")
+	}
+	snapshot, err := cnbruntime.CurrentSnapshot()
+	if err != nil {
+		return err
+	}
+	if snapshot != nil {
+		return SyncCNBSnapshot(database, snapshot)
+	}
+	return syncCNBLanguageVersions(database, cnbSeedLanguageVersions())
 }

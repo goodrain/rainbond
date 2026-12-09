@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/goodrain/rainbond/builder/build"
 	"github.com/goodrain/rainbond/util/constants"
 	"github.com/sirupsen/logrus"
 )
@@ -35,9 +36,26 @@ func getDependencyMirror() string {
 	}
 	if data, err := os.ReadFile(offlineMirrorMarker); err == nil {
 		if m := strings.TrimSpace(string(data)); m != "" {
-			logrus.Infof("Using dependency mirror from %s: %s", offlineMirrorMarker, m)
+			logrus.Infof("Using dependency mirror from %s", offlineMirrorMarker)
 			return m
 		}
+		// A provisioned marker is an offline contract. Empty or unreadable
+		// metadata must fail bootstrap validation instead of enabling egress.
+		return ""
+	} else if !os.IsNotExist(err) {
+		return ""
 	}
 	return defaultOnlineMirror
+}
+
+func applyRequestDependencyMirrorAnnotation(re *build.Request, annotations map[string]string) {
+	if re.CNBBootstrap != nil {
+		setAnnotationValue(annotations, "cnb-bp-dependency-mirror", re.CNBBootstrap.DependencyMirror)
+		return
+	}
+	if re.CNBSnapshot != nil {
+		setAnnotationValue(annotations, "cnb-bp-dependency-mirror", re.CNBSnapshot.DependencyMirrors[re.Arch])
+		return
+	}
+	applyDependencyMirrorAnnotation(annotations)
 }

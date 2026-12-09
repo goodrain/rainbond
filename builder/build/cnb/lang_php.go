@@ -10,7 +10,7 @@ import (
 type phpConfig struct{}
 
 func (p *phpConfig) BuildAnnotations(re *build.Request, annotations map[string]string) {
-	applyDependencyMirrorAnnotation(annotations)
+	applyRequestDependencyMirrorAnnotation(re, annotations)
 	if version := firstNonEmptyEnv(re.BuildEnvs, "BP_PHP_VERSION", "BUILD_RUNTIMES", "RUNTIMES"); version != "" {
 		setAnnotationValue(annotations, "cnb-bp-php-version", version)
 	}

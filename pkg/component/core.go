@@ -73,7 +73,7 @@ func Database() rainbond.Component {
 
 // K8sClient -
 func K8sClient() rainbond.Component {
-	return k8s.New()
+	return &cnbK8sComponent{Component: k8s.New()}
 }
 
 // CRDEnsure ensures all required CRDs are applied at startup.

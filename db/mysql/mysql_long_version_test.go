@@ -1,10 +1,13 @@
 package mysql
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/goodrain/rainbond/util/cnbruntime"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/goodrain/rainbond/db/config"
@@ -84,6 +87,44 @@ func TestLongVersionSeedDefaultsKeepSlugVersions(t *testing.T) {
 	}
 	if versions[1].Version != "python-3.6.15" {
 		t.Fatalf("expected slug seed version to remain unchanged, got %q", versions[1].Version)
+	}
+}
+
+// capability_id: rainbond.database.language-seed-isolation
+func TestLanguageSeedsInitializeIndependentDatabasesWithoutReusingIDs(t *testing.T) {
+	restoreSource := cnbruntime.SetSnapshotSource(func(context.Context) (*cnbruntime.Snapshot, error) { return nil, nil }, nil)
+	defer restoreSource()
+	for _, initializer := range []struct {
+		name       string
+		initialize func(*Manager) error
+	}{
+		{"initial", (*Manager).initLanguageVersion},
+		{"update", (*Manager).updateLanguageVersions},
+	} {
+		t.Run(initializer.name, func(t *testing.T) {
+			for _, existingRows := range []int{1, 3} {
+				database := newLongVersionPatchTestDB(t)
+				defer database.Close()
+				for i := 0; i < existingRows; i++ {
+					existing := &model.EnterpriseLanguageVersion{Lang: "fixture", Version: fmt.Sprintf("existing-%d", i), BuildStrategy: model.LongVersionBuildStrategySlug}
+					if err := database.Create(existing).Error; err != nil {
+						t.Fatal(err)
+					}
+				}
+				manager := &Manager{db: database, config: config.Config{DBType: "sqlite"}}
+				if err := initializer.initialize(manager); err != nil {
+					t.Fatalf("initialize database with %d existing rows: %v", existingRows, err)
+				}
+				seed := GolangInitVersion[0]
+				var got model.EnterpriseLanguageVersion
+				if err := database.Where("lang = ? AND version = ? AND build_strategy = ?", seed.Lang, seed.Version, model.LongVersionBuildStrategySlug).First(&got).Error; err != nil {
+					t.Fatal(err)
+				}
+				if got.ID <= uint(existingRows) {
+					t.Fatalf("seed reused an existing database identity: %d", got.ID)
+				}
+			}
+		})
 	}
 }
 
@@ -222,7 +263,11 @@ func TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions(t *testing.T
 		}
 	}
 	manager := &Manager{db: db, config: config.Config{DBType: "sqlite"}}
-	manager.updateLanguageVersions()
+	restoreSource := cnbruntime.SetSnapshotSource(func(context.Context) (*cnbruntime.Snapshot, error) { return nil, nil }, nil)
+	defer restoreSource()
+	if err := manager.updateLanguageVersions(); err != nil {
+		t.Fatal(err)
+	}
 	for _, version := range []string{retired, olderRetired} {
 		var got model.EnterpriseLanguageVersion
 		if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", version, model.LongVersionBuildStrategyCNB, true).First(&got).Error; err != nil {
@@ -381,7 +426,11 @@ func TestCNBCatalogRefreshPreservesAdministratorDisabledVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	manager := &Manager{db: db, config: config.Config{DBType: "sqlite"}}
-	manager.updateLanguageVersions()
+	restoreSource := cnbruntime.SetSnapshotSource(func(context.Context) (*cnbruntime.Snapshot, error) { return nil, nil }, nil)
+	defer restoreSource()
+	if err := manager.updateLanguageVersions(); err != nil {
+		t.Fatal(err)
+	}
 	var got model.EnterpriseLanguageVersion
 	if err := db.First(&got, row.ID).Error; err != nil {
 		t.Fatal(err)

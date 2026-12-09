@@ -14,7 +14,7 @@ import (
 type javaConfig struct{}
 
 func (j *javaConfig) BuildAnnotations(re *build.Request, annotations map[string]string) {
-	applyDependencyMirrorAnnotation(annotations)
+	applyRequestDependencyMirrorAnnotation(re, annotations)
 	setAnnotationValue(annotations, "cnb-bp-jvm-version", firstNonEmptyEnv(re.BuildEnvs, "BP_JVM_VERSION", "BUILD_RUNTIMES", "RUNTIMES"))
 	setAnnotationValue(annotations, "cnb-bp-jvm-type", firstNonEmptyEnv(re.BuildEnvs, "BP_JVM_TYPE"))
 

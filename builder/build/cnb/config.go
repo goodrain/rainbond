@@ -6,6 +6,7 @@ import (
 
 	"github.com/goodrain/rainbond/builder"
 	"github.com/goodrain/rainbond/builder/parser/code"
+	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/goodrain/rainbond/util/constants"
 	"github.com/sirupsen/logrus"
 )
@@ -42,7 +43,7 @@ func GetCNBBuilderImage() string {
 	if v := os.Getenv("CNB_BUILDER_IMAGE"); v != "" {
 		return v
 	}
-	return defaultImage(DefaultCNBBuilder, cnbBuilderShortName)
+	return configuredEnvironmentImage("builder", DefaultCNBBuilder, cnbBuilderShortName)
 }
 
 // GetCNBRunImage returns the CNB run image reference.
@@ -51,7 +52,7 @@ func GetCNBRunImage() string {
 	if v := os.Getenv("CNB_RUN_IMAGE"); v != "" {
 		return v
 	}
-	return defaultImage(DefaultCNBRunImage, cnbRunShortName)
+	return configuredEnvironmentImage("run", DefaultCNBRunImage, cnbRunShortName)
 }
 
 // defaultImage is the compiled default image, or its internal registry copy in
@@ -74,22 +75,35 @@ func defaultImagesForLanguage(lang code.Lang) (string, string) {
 	return defaultImage(DefaultCNBBuilder, cnbBuilderShortName), defaultImage(DefaultCNBRunImage, cnbRunShortName)
 }
 
+// GetCNBBuilderImageForLanguage selects the main or PHP environment image.
 func GetCNBBuilderImageForLanguage(lang code.Lang) string {
 	if lang == code.PHP {
 		if v := os.Getenv("CNB_BUILDER_IMAGE"); v != "" {
 			return v
 		}
-		return defaultImage(DefaultPHPCNBBuilder, phpBuilderShortName)
+		return configuredEnvironmentImage("php_builder", DefaultPHPCNBBuilder, phpBuilderShortName)
 	}
 	return GetCNBBuilderImage()
 }
 
+// GetCNBRunImageForLanguage selects the matching runtime base image.
 func GetCNBRunImageForLanguage(lang code.Lang) string {
 	if lang == code.PHP {
 		if v := os.Getenv("CNB_RUN_IMAGE"); v != "" {
 			return v
 		}
-		return defaultImage(DefaultPHPCNBRunImage, phpRunShortName)
+		return configuredEnvironmentImage("php_run", DefaultPHPCNBRunImage, phpRunShortName)
 	}
 	return GetCNBRunImage()
+}
+
+func configuredEnvironmentImage(role, online, short string) string {
+	snapshot, err := cnbruntime.CurrentSnapshot()
+	if err != nil {
+		return ""
+	}
+	if snapshot != nil {
+		return snapshot.Images[role]
+	}
+	return defaultImage(online, short)
 }

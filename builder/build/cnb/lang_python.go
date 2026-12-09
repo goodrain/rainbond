@@ -11,7 +11,7 @@ import (
 type pythonConfig struct{}
 
 func (p *pythonConfig) BuildAnnotations(re *build.Request, annotations map[string]string) {
-	applyDependencyMirrorAnnotation(annotations)
+	applyRequestDependencyMirrorAnnotation(re, annotations)
 	setAnnotationValue(annotations, "cnb-bp-cpython-version", firstNonEmptyEnv(re.BuildEnvs, "BP_CPYTHON_VERSION", "BUILD_RUNTIMES", "RUNTIMES"))
 	setAnnotationValue(annotations, "cnb-bp-conda-solver", firstNonEmptyEnv(re.BuildEnvs, "BP_CONDA_SOLVER", "BUILD_CONDA_SOLVER"))
 	setAnnotationValue(annotations, "cnb-bp-live-reload-enabled", re.BuildEnvs["BUILD_LIVE_RELOAD_ENABLED"])

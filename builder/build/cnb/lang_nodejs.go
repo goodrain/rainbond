@@ -45,7 +45,7 @@ func (n *nodejsConfig) BuildAnnotations(re *build.Request, annotations map[strin
 		annotations["cnb-bp-node-version"] = v
 	}
 
-	applyDependencyMirrorAnnotation(annotations)
+	applyRequestDependencyMirrorAnnotation(re, annotations)
 
 	// Registry for global npm tooling. The project .npmrc cannot cover this,
 	// see resolveNpmRegistry.
@@ -90,8 +90,8 @@ func (n *nodejsConfig) BuildEnvVars(re *build.Request) []corev1.EnvVar {
 
 // InjectMirrorConfig injects .npmrc and .yarnrc for npm/yarn/pnpm registry configuration.
 func (n *nodejsConfig) InjectMirrorConfig(re *build.Request) error {
-	packageJsonPath := filepath.Join(re.SourceDir, "package.json")
-	if _, err := os.Stat(packageJsonPath); os.IsNotExist(err) {
+	packageJSONPath := filepath.Join(re.SourceDir, "package.json")
+	if _, err := os.Stat(packageJSONPath); os.IsNotExist(err) {
 		logrus.Info("No package.json found, skipping package manager config injection")
 		return nil
 	}

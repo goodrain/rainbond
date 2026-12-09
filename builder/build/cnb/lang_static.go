@@ -16,7 +16,7 @@ type staticConfig struct{}
 
 // BuildAnnotations configures nginx web server for static file serving.
 func (s *staticConfig) BuildAnnotations(re *build.Request, annotations map[string]string) {
-	applyDependencyMirrorAnnotation(annotations)
+	applyRequestDependencyMirrorAnnotation(re, annotations)
 
 	// BP_WEB_SERVER=nginx tells Paketo to overwrite nginx.conf with generated
 	// defaults. Without it, the nginx buildpack detects and uses the project file.
@@ -50,6 +50,12 @@ func (s *staticConfig) InjectMirrorConfig(re *build.Request) error {
 // CustomOrder returns nginx-only buildpack order for static projects.
 func (s *staticConfig) CustomOrder(re *build.Request) []orderBuildpack {
 	version := util.GetenvDefault("CNB_NGINX_BUILDPACK_VERSION", constants.CNBNginxBuildpackVersion)
+	if re.CNBSnapshot != nil {
+		version = re.CNBSnapshot.NginxBuildpackVersion
+	}
+	if re.CNBBootstrap != nil {
+		version = re.CNBBootstrap.NginxBuildpackVersion
+	}
 	return []orderBuildpack{
 		{ID: "paketo-buildpacks/nginx", Version: version},
 	}

@@ -221,15 +221,23 @@
 | rainbond.cnb-version.runtime-constraints | Preserve runtime comparison constraints and reject unsupported explicit Node engines | active | regression | builder/parser/code.MatchCNBVersion | builder/parser/code/cnb_version_constraints_test.go::TestMatchCNBVersionRuntimeConstraints<br>builder/parser/code/cnb_version_constraints_test.go::TestCNBNodeRuntimeRejectsExplicitUnsupportedEngine<br>builder/parser/code/cnb_version_constraints_test.go::TestCNBPHPRuntimeRejectsUnsatisfiedComposerConstraint |
 | rainbond.cnb.annotation-key-decode | 将 CNB 注解键解码为 BP 环境变量名 | active | regression | builder/build/cnb.annotationKeyToBPEnv | builder/build/cnb/cnb_test.go::TestAnnotationKeyToBPEnv |
 | rainbond.cnb.annotation-key-encode | 将 BP 环境变量名编码为 CNB 注解键 | active | regression | builder/build/cnb.bpEnvToAnnotationKey | builder/build/cnb/cnb_test.go::TestBpEnvToAnnotationKey |
+| rainbond.cnb.bootstrap-enqueue-admission | bootstrap enqueue admission | active | regression | api/handler/cnb_bootstrap.go | api/handler/cnb_bootstrap_test.go |
+| rainbond.cnb.bootstrap-worker-admission | bootstrap worker admission | active | regression | builder/exector/build_from_sourcecode_run.go | builder/exector/cnb_bootstrap_test.go |
 | rainbond.cnb.bp-annotation-priority | 显式 CNB 注解优先于 BP 透传值 | active | regression | builder/build/cnb.Builder.buildPlatformAnnotations | builder/build/cnb/cnb_test.go::TestBuildPlatformAnnotationsBPNoOverride |
 | rainbond.cnb.build-job-execution | 执行 CNB 构建任务全流程 | active | regression | builder/build/cnb.Builder.runCNBBuildJob | builder/build/cnb/cnb_test.go::TestRunCNBBuildJob |
 | rainbond.cnb.build-startup-observability | CNB permission preparation logs and cancellation propagation | active | regression | builder.build.cnb.runCNBBuildJob | builder/build/cnb/startup_test.go |
 | rainbond.cnb.builder-image | 解析 CNB builder 镜像 | active | regression | builder/build/cnb.GetCNBBuilderImage | builder/build/cnb/cnb_test.go::TestGetCNBBuilderImage |
 | rainbond.cnb.config-file | 注入指定的 CNB 配置文件内容 | active | regression | builder/build/cnb.injectConfigFile | builder/build/cnb/cnb_test.go::TestInjectConfigFile |
+| rainbond.cnb.consistent-inventory-response | Expose a single consistent environment view per inventory response | active | regression | api/controller/cluster.go | api/controller/cnb_inventory_view_test.go |
 | rainbond.cnb.creator-args | 生成 CNB creator 命令参数 | active | regression | builder/build/cnb.Builder.buildCreatorArgs | builder/build/cnb/cnb_test.go::TestBuildCreatorArgs |
 | rainbond.cnb.creator-args-insecure-registry | 为 CNB creator 附加 insecure registry 参数 | active | regression | builder/build/cnb.Builder.buildCreatorArgs | builder/build/cnb/cnb_test.go::TestBuildCreatorArgsInsecureRegistry |
 | rainbond.cnb.dependency-mirror | 解析 CNB 依赖镜像源 | active | regression | builder/build/cnb.getDependencyMirror | builder/build/cnb/cnb_test.go::TestBuildPlatformAnnotationsMirrorDefault<br>builder/build/cnb/cnb_test.go::TestBuildPlatformAnnotationsMirrorExplicit<br>builder/build/cnb/cnb_test.go::TestGetDependencyMirrorOffline |
 | rainbond.cnb.env-vars | 生成 CNB 构建任务环境变量 | active | regression | builder/build/cnb.Builder.buildEnvVars | builder/build/cnb/cnb_test.go::TestBuildEnvVars |
+| rainbond.cnb.frozen-bootstrap-build | Keep accepted bootstrap builds stable across environment changes | active | regression | builder/build/cnb.CaptureBootstrap | builder/build/cnb/bootstrap_test.go |
+| rainbond.cnb.frozen-bootstrap-environment | Retain immutable bootstrap environment configuration | active | regression | util/cnbruntime.Bootstrap | util/cnbruntime/bootstrap_test.go |
+| rainbond.cnb.imported-catalog-startup-policy | imported catalog startup policy | active | regression | db/mysql/mysql.go | db/mysql/cnb_snapshot_startup_test.go |
+| rainbond.cnb.imported-environment-build | Freeze imported environment inputs for source builds | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/imported_environment_test.go |
+| rainbond.cnb.imported-environment-node-readiness | imported environment node readiness | active | regression | builder/build/cnb/imported_node.go | builder/build/cnb/imported_node_test.go |
 | rainbond.cnb.mirror-config | 按来源模式注入 CNB 镜像配置 | active | regression | builder/build/cnb.nodejsConfig.InjectMirrorConfig | builder/build/cnb/cnb_test.go::TestInjectMirrorConfig |
 | rainbond.cnb.mirror-config-write-error | 传播 CNB 镜像配置写入失败 | active | regression | builder/build/cnb.nodejsConfig.InjectMirrorConfig | builder/build/cnb/cnb_test.go::TestInjectMirrorConfigWriteError |
 | rainbond.cnb.new-builder | 创建 CNB 构建器实例 | active | regression | builder/build/cnb.NewBuilder | builder/build/cnb/cnb_test.go::TestNewBuilder |
@@ -240,6 +248,8 @@
 | rainbond.cnb.order-toml | 写入自定义 CNB order 定义 | active | regression | builder/build/cnb.Builder.writeCustomOrder | builder/build/cnb/cnb_test.go::TestWriteCustomOrder |
 | rainbond.cnb.order-write-failure | CNB order 文件写入失败时返回空标记 | active | regression | builder/build/cnb.Builder.writeCustomOrder | builder/build/cnb/cnb_test.go::TestWriteCustomOrderFailure |
 | rainbond.cnb.package-workspace-isolation | 隔离源码包 CNB 构建工作目录并保留原始上传内容 | active | regression | builder/build/cnb.Builder.Build | builder/build/cnb/package_workspace_test.go::TestCNBPackageBuildUsesPristineWorkspace<br>builder/build/cnb/package_workspace_test.go::TestCNBNonPackageBuildKeepsSourceDirectory<br>builder/parser/package_workspace_test.go::TestPreparePackageBuildWorkspace<br>builder/parser/package_workspace_test.go::TestPreparePackageBuildWorkspaceRejectsInvalidInput |
+| rainbond.cnb.persistent-bootstrap-baseline | persistent bootstrap baseline | active | regression | util/cnbruntime/bootstrap_store.go | util/cnbruntime/bootstrap_store_test.go |
+| rainbond.cnb.persistent-bootstrap-build | persistent bootstrap build | active | regression | builder/build/cnb/bootstrap.go | builder/build/cnb/bootstrap_baseline_test.go |
 | rainbond.cnb.phase-timing | Report observed CNB lifecycle phase durations without changing build output | active | regression | builder/build/cnb.Builder.runCNBBuildJob | builder/build/cnb/phase_logger_test.go::TestCNBPhaseTiming<br>builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingHandlesFragmentedLogs<br>builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingPreservesWriterErrors<br>builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingSerializesConcurrentWrites<br>builder/build/cnb/phase_logger_test.go::TestCNBJobEmitsFinalPhaseTiming |
 | rainbond.cnb.platform-annotations | 根据构建环境生成 CNB 平台注解 | active | regression | builder/build/cnb.Builder.buildPlatformAnnotations | builder/build/cnb/cnb_test.go::TestBuildPlatformAnnotations |
 | rainbond.cnb.platform-volume | 根据注解创建 CNB 平台卷 | active | regression | builder/build/cnb.Builder.createPlatformVolume | builder/build/cnb/cnb_test.go::TestCreatePlatformVolume<br>builder/build/cnb/cnb_test.go::TestCreatePlatformVolumeEmpty<br>builder/build/cnb/cnb_test.go::TestCreatePlatformVolumeNonCNBKeys |
@@ -247,7 +257,9 @@
 | rainbond.cnb.project-file-validation | CNB 构建前校验项目文件 | active | regression | builder/build/cnb.Builder.validateProjectFiles | builder/build/cnb/cnb_test.go::TestValidateProjectFiles |
 | rainbond.cnb.run-image | 解析 CNB run 镜像 | active | regression | builder/build/cnb.GetCNBRunImage | builder/build/cnb/cnb_test.go::TestGetCNBRunImage |
 | rainbond.cnb.source-dir-permissions | CNB 构建前规范化源码目录权限 | active | regression | builder/build/cnb.Builder.setSourceDirPermissions | builder/build/cnb/cnb_test.go::TestSetSourceDirPermissions<br>builder/build/cnb/cnb_test.go::TestSetSourceDirPermissionsNonexistent |
+| rainbond.cnb.startup-environment-recovery | Recover only the persisted initial environment before catalog startup | active | integration | component.initializeCNBEnvironmentSource | pkg/component/cnb_environment_test.go |
 | rainbond.cnb.static-buildpacks | 纯静态源码使用 nginx buildpack | active | regression | builder/build/cnb.staticConfig.CustomOrder | builder/build/cnb/cnb_test.go::TestStaticBuildpacks |
+| rainbond.cnb.uploaded-environment-snapshot | Persist and atomically activate imported CNB environments | active | regression | util/cnbruntime.SnapshotStore.Activate | util/cnbruntime/snapshot_test.go |
 | rainbond.cnb.volume-mounts | 创建 CNB 构建卷与挂载 | active | regression | builder/build/cnb.Builder.createVolumeAndMount | builder/build/cnb/cnb_test.go::TestCreateVolumeAndMount |
 | rainbond.cnb.waiting-complete | 等待 CNB 构建任务完成状态 | active | regression | builder/build/cnb.Builder.waitingComplete | builder/build/cnb/cnb_test.go::TestWaitingComplete |
 | rainbond.component.volume-delete-blocks-shared-mount | Block deleting shared mounted component volumes | active | regression | api/handler.ServiceAction.VolumnVar | api/handler/service_volume_test.go::TestServiceActionVolumnVarDeleteRejectsSharedMountedVolume |
@@ -276,6 +288,7 @@
 | rainbond.config-files.read-npmrc | 读取源码中的 npmrc 内容 | active | regression | builder/parser/code.ConfigFiles.GetNpmrcContent | builder/parser/code/config_files_test.go::TestConfigFiles_GetNpmrcContent |
 | rainbond.config-files.read-yarnrc | 读取源码中的 yarnrc 内容 | active | regression | builder/parser/code.ConfigFiles.GetYarnrcContent | builder/parser/code/config_files_test.go::TestConfigFiles_GetYarnrcContent |
 | rainbond.config-files.resolve-relevant-file | 为包管理器选择相关配置文件 | active | regression | builder/parser/code.ConfigFiles.GetRelevantConfigFile | builder/parser/code/config_files_test.go::TestConfigFiles_GetRelevantConfigFile |
+| rainbond.database.language-seed-isolation | Keep GORM seed identities isolated across database initialization | active | regression | mysql.Manager.initLanguageVersion/updateLanguageVersions | db/mysql/mysql_long_version_test.go::TestLanguageSeedsInitializeIndependentDatabasesWithoutReusingIDs |
 | rainbond.database.required-language-migration | Required language schema migration fails closed and supports retry | active | regression | mysql.Manager.CheckTable | db/mysql/required_schema_test.go |
 | rainbond.delivery.default-publish-registry | 交付产物默认发布到平台仓库而非只读镜像源 | active | regression | api/handler/share.prepareArtifactShare | api/handler/share/artifact_share_test.go::TestArtifactShareUsesConfiguredRegistryInsteadOfSourceHost<br>api/handler/share/artifact_share_test.go::TestArtifactShareDefaultRegistryDoesNotChangeSlugDestinations |
 | rainbond.dockerfile-build.proxy-env-inheritance | Dockerfile BuildKit proxy environment inheritance | active | regression | builder/build.buildKitProxyEnvVars | builder/build/dockerfile_build_test.go::TestBuildKitProxyEnvVars |
@@ -442,6 +455,7 @@
 | rainbond.ns-resource.mark-source | 标记命名空间资源来源 | active | regression | api/handler.injectSourceLabel | api/handler/ns_resource_test.go::TestInjectSourceLabelYaml<br>api/handler/ns_resource_test.go::TestInjectSourceLabelManual |
 | rainbond.ns-resource.resolve-tenant-namespace | 解析团队命名空间 | active | regression | api/handler.(*NsResourceHandler).getTenantNamespace | api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField<br>api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty |
 | rainbond.offline-package.publish | Publish content-bound signed offline archives | active | regression | pkg/offlinepackager.Build | pkg/offlinepackager/pack_test.go |
+| rainbond.offline.build-maintenance-admission | Pause new build admission during platform maintenance | active | regression | api/handler.checkOfflineBuildAdmission | api/handler/offline_build_admission_test.go |
 | rainbond.offline.bundle-verification | Verify signed offline archives and OCI content | active | regression | pkg/offlinebundle.Inspect | pkg/offlinebundle/bundle_test.go<br>pkg/offlinebundle/integrity_test.go |
 | rainbond.offline.unverified-image-preview | Preview Docker and OCI image labels without granting upgrade authority | active | regression | pkg/offlinebundle/preview.go | pkg/offlinebundle/preview_test.go |
 | rainbond.overview.deployment-replica-status | Verify Deployment replica health without counting rollout history | active | regression | clusterAction.ListRainbondComponents | api/handler/component_replica_status_test.go::TestRainbondComponentDeploymentReplicaStatus<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusQueriesAreDemandDriven<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRequestCacheAndLegacyOrdering<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRespectsRequestDeadline<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusCachesFailedLookups |
@@ -3109,6 +3123,26 @@
 - 代码路径: `builder/build/cnb/platform.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestBpEnvToAnnotationKey`
 
+### bootstrap enqueue admission
+
+- Capability ID: `rainbond.cnb.bootstrap-enqueue-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler/cnb_bootstrap.go`
+- 代码路径: `api/handler/cnb_bootstrap.go`
+- 测试路径: `api/handler/cnb_bootstrap_test.go`
+
+### bootstrap worker admission
+
+- Capability ID: `rainbond.cnb.bootstrap-worker-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/exector/build_from_sourcecode_run.go`
+- 代码路径: `builder/exector/build_from_sourcecode_run.go`
+- 测试路径: `builder/exector/cnb_bootstrap_test.go`
+
 ### 显式 CNB 注解优先于 BP 透传值
 
 - Capability ID: `rainbond.cnb.bp-annotation-priority`
@@ -3159,6 +3193,16 @@
 - 代码路径: `builder/build/cnb/lang_nodejs.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestInjectConfigFile`
 
+### Expose a single consistent environment view per inventory response
+
+- Capability ID: `rainbond.cnb.consistent-inventory-response`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/controller/cluster.go`
+- 代码路径: `api/controller/cluster.go`, `api/controller/cnb_runtime.go`
+- 测试路径: `api/controller/cnb_inventory_view_test.go`
+
 ### 生成 CNB creator 命令参数
 
 - Capability ID: `rainbond.cnb.creator-args`
@@ -3198,6 +3242,56 @@
 - 业务入口: `builder/build/cnb.Builder.buildEnvVars`
 - 代码路径: `builder/build/cnb/job.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestBuildEnvVars`
+
+### Keep accepted bootstrap builds stable across environment changes
+
+- Capability ID: `rainbond.cnb.frozen-bootstrap-build`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/build/cnb.CaptureBootstrap`
+- 代码路径: `builder/build/cnb/bootstrap.go`
+- 测试路径: `builder/build/cnb/bootstrap_test.go`
+
+### Retain immutable bootstrap environment configuration
+
+- Capability ID: `rainbond.cnb.frozen-bootstrap-environment`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `util/cnbruntime.Bootstrap`
+- 代码路径: `util/cnbruntime/bootstrap.go`
+- 测试路径: `util/cnbruntime/bootstrap_test.go`
+
+### imported catalog startup policy
+
+- Capability ID: `rainbond.cnb.imported-catalog-startup-policy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `db/mysql/mysql.go`
+- 代码路径: `db/mysql/mysql.go`, `pkg/component/cnb_environment.go`
+- 测试路径: `db/mysql/cnb_snapshot_startup_test.go`
+
+### Freeze imported environment inputs for source builds
+
+- Capability ID: `rainbond.cnb.imported-environment-build`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/build/cnb.applyVersionPolicy`
+- 代码路径: `builder/build/cnb/imported_environment.go`, `builder/build/cnb/version_policy.go`, `builder/build/cnb/dependency_mirror.go`
+- 测试路径: `builder/build/cnb/imported_environment_test.go`
+
+### imported environment node readiness
+
+- Capability ID: `rainbond.cnb.imported-environment-node-readiness`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/build/cnb/imported_node.go`
+- 代码路径: `builder/build/cnb/imported_node.go`
+- 测试路径: `builder/build/cnb/imported_node_test.go`
 
 ### 按来源模式注入 CNB 镜像配置
 
@@ -3299,6 +3393,26 @@
 - 代码路径: `builder/build/cnb/build.go`, `builder/parser/package_workspace.go`, `util/comman.go`
 - 测试路径: `builder/build/cnb/package_workspace_test.go::TestCNBPackageBuildUsesPristineWorkspace`, `builder/build/cnb/package_workspace_test.go::TestCNBNonPackageBuildKeepsSourceDirectory`, `builder/parser/package_workspace_test.go::TestPreparePackageBuildWorkspace`, `builder/parser/package_workspace_test.go::TestPreparePackageBuildWorkspaceRejectsInvalidInput`
 
+### persistent bootstrap baseline
+
+- Capability ID: `rainbond.cnb.persistent-bootstrap-baseline`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `util/cnbruntime/bootstrap_store.go`
+- 代码路径: `util/cnbruntime/bootstrap_store.go`
+- 测试路径: `util/cnbruntime/bootstrap_store_test.go`
+
+### persistent bootstrap build
+
+- Capability ID: `rainbond.cnb.persistent-bootstrap-build`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/build/cnb/bootstrap.go`
+- 代码路径: `builder/build/cnb/bootstrap.go`, `builder/build/cnb/imported_environment.go`
+- 测试路径: `builder/build/cnb/bootstrap_baseline_test.go`
+
 ### Report observed CNB lifecycle phase durations without changing build output
 
 - Capability ID: `rainbond.cnb.phase-timing`
@@ -3369,6 +3483,16 @@
 - 代码路径: `builder/build/cnb/build.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestSetSourceDirPermissions`, `builder/build/cnb/cnb_test.go::TestSetSourceDirPermissionsNonexistent`
 
+### Recover only the persisted initial environment before catalog startup
+
+- Capability ID: `rainbond.cnb.startup-environment-recovery`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `component.initializeCNBEnvironmentSource`
+- 代码路径: `pkg/component/cnb_environment.go`
+- 测试路径: `pkg/component/cnb_environment_test.go`
+
 ### 纯静态源码使用 nginx buildpack
 
 - Capability ID: `rainbond.cnb.static-buildpacks`
@@ -3378,6 +3502,16 @@
 - 业务入口: `builder/build/cnb.staticConfig.CustomOrder`
 - 代码路径: `builder/build/cnb/order.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestStaticBuildpacks`
+
+### Persist and atomically activate imported CNB environments
+
+- Capability ID: `rainbond.cnb.uploaded-environment-snapshot`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `util/cnbruntime.SnapshotStore.Activate`
+- 代码路径: `util/cnbruntime/snapshot.go`
+- 测试路径: `util/cnbruntime/snapshot_test.go`
 
 ### 创建 CNB 构建卷与挂载
 
@@ -3658,6 +3792,16 @@
 - 业务入口: `builder/parser/code.ConfigFiles.GetRelevantConfigFile`
 - 代码路径: `builder/parser/code/config_files.go`
 - 测试路径: `builder/parser/code/config_files_test.go::TestConfigFiles_GetRelevantConfigFile`
+
+### Keep GORM seed identities isolated across database initialization
+
+- Capability ID: `rainbond.database.language-seed-isolation`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `mysql.Manager.initLanguageVersion/updateLanguageVersions`
+- 代码路径: `db/mysql/mysql.go`
+- 测试路径: `db/mysql/mysql_long_version_test.go::TestLanguageSeedsInitializeIndependentDatabasesWithoutReusingIDs`
 
 ### Required language schema migration fails closed and supports retry
 
@@ -5318,6 +5462,16 @@
 - 业务入口: `pkg/offlinepackager.Build`
 - 代码路径: `pkg/offlinepackager/pack.go`, `cmd/offline-package/main.go`
 - 测试路径: `pkg/offlinepackager/pack_test.go`
+
+### Pause new build admission during platform maintenance
+
+- Capability ID: `rainbond.offline.build-maintenance-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.checkOfflineBuildAdmission`
+- 代码路径: `api/handler/offline_build_admission.go`
+- 测试路径: `api/handler/offline_build_admission_test.go`
 
 ### Verify signed offline archives and OCI content
 
