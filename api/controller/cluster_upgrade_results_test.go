@@ -255,3 +255,63 @@ func TestUpgradeUsesConfiguredNamespaceForPreflightAndImages(t *testing.T) {
 		})
 	}
 }
+
+// capability_id: rainbond.upgrade.mq-replacement-requires-maintenance
+func TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch(t *testing.T) {
+	for _, test := range []struct {
+		name, target string
+		getDenied    bool
+		wantCode     int
+	}{
+		{name: "different MQ image", target: "example.com/mq:v2", wantCode: http.StatusConflict},
+		{name: "unknown current MQ image", target: "example.com/mq:v2", getDenied: true, wantCode: http.StatusBadGateway},
+		{name: "same MQ image", target: "example.com/mq:v1", wantCode: http.StatusOK},
+		{name: "same normalized MQ reference", target: "docker.io/library/busybox:latest", wantCode: http.StatusOK},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cli := upgradeHTTPClient(t)
+			originalImage := "example.com/mq:v1"
+			if test.name == "same normalized MQ reference" {
+				originalImage = "busybox"
+			}
+			if err := cli.Client.Create(context.Background(), &operator.RbdComponent{ObjectMeta: metav1.ObjectMeta{Name: "rbd-mq", Namespace: "rbd-system"}, Spec: operator.RbdComponentSpec{Image: originalImage}}); err != nil {
+				t.Fatal(err)
+			}
+			if test.getDenied {
+				cli.getFailure = "rbd-mq"
+			}
+			body, _ := json.Marshal(map[string]string{"rbd-api": "example.com/api:v2", "rbd-mq": test.target})
+			w := httptest.NewRecorder()
+			(&ClusterController{upgradeClient: cli, upgradePreflight: allowUpgradeTestPreflight}).Upgrade(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(string(body))))
+			if w.Code != test.wantCode {
+				t.Fatalf("unsafe MQ outcome: HTTP%d %s", w.Code, w.Body.String())
+			}
+			wantPatches := 0
+			if test.wantCode == http.StatusOK {
+				wantPatches = 1
+			}
+			if cli.patches != wantPatches {
+				t.Fatalf("MQ or earlier image was patched before safe decision: %d", cli.patches)
+			}
+			var actual operator.RbdComponent
+			if err := cli.Client.Get(context.Background(), types.NamespacedName{Namespace: "rbd-system", Name: "rbd-mq"}, &actual); err != nil {
+				t.Fatal(err)
+			}
+			if actual.Spec.Image != originalImage {
+				t.Fatal("MQ image reference changed despite volatile queued messages")
+			}
+			if test.wantCode == http.StatusConflict && !strings.Contains(w.Body.String(), "MQ_REPLACEMENT_REQUIRES_MAINTENANCE") {
+				t.Fatal("missing actionable MQ maintenance refusal")
+			}
+			if test.wantCode != http.StatusOK {
+				var api operator.RbdComponent
+				if err := cli.Client.Get(context.Background(), types.NamespacedName{Namespace: "rbd-system", Name: "rbd-api"}, &api); err != nil {
+					t.Fatal(err)
+				}
+				if api.Spec.Image != "example.com/rbd/old:v1" {
+					t.Fatal("another image was changed before MQ safety decision")
+				}
+			}
+		})
+	}
+}

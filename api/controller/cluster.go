@@ -491,8 +491,31 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The broker holds queued work in memory. A paused consumer or a legacy zero
+	// metric cannot prove that replacing it is safe. Never roll MQ from this API.
+	var retainedMQ *v1alpha1.RbdComponent
+	if image, requested := targets[handler.ComponentRBDMQ]; requested {
+		var current v1alpha1.RbdComponent
+		if err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: handler.ComponentRBDMQ}, &current); err != nil {
+			refuseUpgradeTargets(w, r, names, targets, http.StatusBadGateway, "MQ_INSPECTION_FAILED", "Cannot inspect the current MQ image; no component images were changed")
+			return
+		}
+		if !sameUpgradeImageReference(current.Spec.Image, image) {
+			refuseUpgradeTargets(w, r, names, targets, http.StatusConflict, "MQ_REPLACEMENT_REQUIRES_MAINTENANCE", "Online replacement of in-memory MQ is blocked. Keep the current rbd-mq image while upgrading other components; MQ replacement requires a separate reviewed maintenance procedure with independently verified drain evidence. Consumer pause and the 6.12 queue metric cannot prove safety")
+			return
+		}
+		retainedMQ = &current
+	}
 	for _, name := range names {
 		target := model.UpgradeComponentResult{Name: name, TargetImage: targets[name], Status: "Accepted"}
+
+		if name == handler.ComponentRBDMQ && retainedMQ != nil {
+			// Preserve the exact stored spelling: even a normalized alias rewrite can
+			// trigger a Pod restart and discard volatile queued messages.
+			target.Generation = retainedMQ.Generation
+			result.Components = append(result.Components, target)
+			continue
+		}
 		var component v1alpha1.RbdComponent
 		err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: name}, &component)
 		if err == nil {
@@ -515,6 +538,32 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		code = http.StatusBadGateway
 	}
 	httputil.Return(r, w, code, httputil.ResponseBody{Bean: result, List: legacyErrors})
+}
+
+func refuseUpgradeTargets(w http.ResponseWriter, r *http.Request, names []string, targets map[string]string, status int, code, message string) {
+	result := model.UpgradeResult{Success: false, PreflightCode: code, Components: make([]model.UpgradeComponentResult, 0, len(names))}
+	failures := make([]string, 0, len(names))
+	for _, name := range names {
+		result.Components = append(result.Components, model.UpgradeComponentResult{Name: name, TargetImage: targets[name], Status: "Failed", Message: message})
+		failures = append(failures, fmt.Sprintf("%s: %s", name, message))
+	}
+	httputil.Return(r, w, status, httputil.ResponseBody{Bean: result, List: failures})
+}
+
+func sameUpgradeImageReference(current, target string) bool {
+	a, err := reference.ParseNormalizedNamed(current)
+	if err != nil {
+		return false
+	}
+	b, err := reference.ParseNormalizedNamed(target)
+	if err != nil {
+		return false
+	}
+	if digest, ok := a.(reference.Digested); ok {
+		other, ok := b.(reference.Digested)
+		return ok && reference.TrimNamed(a).String() == reference.TrimNamed(b).String() && digest.Digest() == other.Digest()
+	}
+	return reference.TagNameOnly(a).String() == reference.TagNameOnly(b).String()
 }
 
 func validateUpgradeTargets(targets map[string]string) error {

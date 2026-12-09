@@ -8299,6 +8299,33 @@
       "status": "active"
     },
     {
+      "id": "rainbond.mq.prefixed-message-queue-size",
+      "title": "Queue length reads the prefixed storage key without consuming messages",
+      "title_zh": "Queue length reads the prefixed storage key without consuming messages",
+      "interface_type": "workflow",
+      "interface": "mq/api/mq.etcdQueue.MessageQueueSize",
+      "code_paths": [
+        "mq/api/mq/mq.go",
+        "mq/api/mq/store.go"
+      ],
+      "tests": [
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeUsesConfiguredPrefixAndTopic"
+        },
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeDoesNotConsumeAndTracksDequeue"
+        },
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeConcurrentWithQueueOperations"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.multisvc.ignore-non-java",
       "title": "Ignore non-Java languages in multi-service parser selection",
       "title_zh": "\u5728\u591a\u670d\u52a1\u89e3\u6790\u5668\u9009\u62e9\u4e2d\u5ffd\u7565\u975e Java \u8bed\u8a00",
@@ -11906,6 +11933,24 @@
         {
           "path": "api/controller/cluster_upgrade_results_test.go",
           "selector": "TestUpgradeHTTPStatusTargets"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.mq-replacement-requires-maintenance",
+      "title": "Online upgrade blocks volatile MQ replacement before any component patch",
+      "title_zh": "Online upgrade blocks volatile MQ replacement before any component patch",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch"
         }
       ],
       "test_type": "regression",
