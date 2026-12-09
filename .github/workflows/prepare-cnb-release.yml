@@ -8,6 +8,12 @@ on:
       release_intent:
         type: boolean
         default: false
+      mode:
+        type: string
+        default: production
+      notes:
+        type: string
+        default: ''
       version:
         required: true
         type: string
@@ -21,14 +27,33 @@ on:
         type: string
         default: online
     outputs:
+      release_intent_id_ap:
+        description: Original manual intent SHA256 encoded as A-P digits; decode before continuation_id
+        value: ${{ jobs.lock.outputs.release_intent_id_ap }}
       manifest_sha256_ap:
         value: ${{ jobs.finalize.outputs.manifest_sha256_ap }}
       platform_pr_ap:
         value: ${{ jobs.finalize.outputs.platform_pr_ap }}
       console_pr_ap:
         value: ${{ jobs.finalize.outputs.console_pr_ap }}
+      cnb_candidate_ref_ap:
+        description: Original online candidate receipt as an APGZ typed artifact reference
+        value: ${{ jobs.finalize.outputs.cnb_candidate_ref_ap }}
   workflow_dispatch:
     inputs:
+      release_intent:
+        description: Create or resume the original release intent before preparing (does not publish)
+        type: boolean
+        default: false
+      mode:
+        description: Intent continuation mode; production still requires full E2E and release approvals
+        type: choice
+        options: [test, production]
+        default: production
+      notes:
+        description: Release notes recorded by the original intent
+        type: string
+        default: ''
       delivery:
         description: Online runtime readiness or complete offline delivery
         type: choice
@@ -65,6 +90,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
+      release_intent_id_ap: ${{ steps.restore-intent-lock.outputs.intent_id_ap }}
       lock: ${{ steps.payload.outputs.payload }}
       go: ${{ steps.resolve.outputs.go }}
       branch: ${{ steps.resolve.outputs.branch }}
@@ -80,13 +106,73 @@ jobs:
           go-version: '1.27.4'
       - name: Install bootstrap registry inspector
         run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Start the explicitly requested manual release intent with reviewed source pins
+        id: start-intent
+        if: inputs.release_intent && github.event_name == 'workflow_dispatch' && startsWith(github.workflow_ref, format('{0}/.github/workflows/prepare-cnb-release.yml@', github.repository))
+        shell: python3 {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          MODE: ${{ inputs.mode || 'production' }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+          DELIVERY: ${{ inputs.delivery }}
+          LOCK_RUN_ID: ${{ inputs.lock_run_id }}
+          REVIEWED_ROI_SOURCE_SHA: ${{ vars.REVIEWED_ROI_SOURCE_SHA }}
+          REVIEWED_E2E_HEAD_SHA: ${{ vars.REVIEWED_E2E_HEAD_SHA }}
+          REVIEWED_E2E_PR: ${{ vars.REVIEWED_E2E_PR }}
+        run: |
+          import os, re, subprocess, sys
+          from pathlib import Path
+          version, mode = os.environ['VERSION'], os.environ['MODE']
+          if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+-release', version) or version == 'v0.0.0-release':
+              raise SystemExit('manual release intent requires a concrete release version')
+          if mode not in ('test', 'production'):
+              raise SystemExit('manual release intent mode must be test or production')
+          if mode == 'production' and os.environ['GITHUB_REPOSITORY'] != 'goodrain/rainbond':
+              raise SystemExit('production release intents must originate from goodrain/rainbond')
+          if os.environ['DELIVERY'] != 'online' or os.environ['LOCK_RUN_ID']:
+              raise SystemExit('manual release intent requires online preparation and its own immutable lock')
+          for name in ('REVIEWED_ROI_SOURCE_SHA', 'REVIEWED_E2E_HEAD_SHA'):
+              if not re.fullmatch(r'[0-9a-f]{40}', os.environ.get(name, '')):
+                  raise SystemExit('configure the reviewed immutable source pin in repository variable ' + name)
+          if not re.fullmatch(r'[1-9][0-9]*', os.environ.get('REVIEWED_E2E_PR', '')):
+              raise SystemExit('configure the reviewed E2E pull request in repository variable REVIEWED_E2E_PR')
+          output = Path(os.environ['GITHUB_OUTPUT'])
+          previous_size = output.stat().st_size if output.exists() else 0
+          subprocess.run([sys.executable, 'hack/cnb-release/release_entry.py', 'start',
+                          '--version', version, '--mode', mode], check=True)
+          reply = dict(line.split('=', 1) for line in output.read_bytes()[previous_size:].decode().splitlines() if '=' in line)
+          if not re.fullmatch(r'[0-9a-f]{64}', reply.get('intent_id', '')):
+              raise SystemExit('original release intent identity was not returned')
+          if reply.get('prepare') != 'true':
+              raise SystemExit('this intent already has a finalized candidate; resume the reviewed continuation instead')
+          with output.open('a') as stream:
+              stream.write('intent_id_ap=' + reply['intent_id'].translate(str.maketrans('0123456789abcdef', 'ABCDEFGHIJKLMNOP')) + '\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('Original release intent: `' + reply['intent_id'] + '` (' + mode + ').\n')
+              summary.write('Candidate preparation checkpoints this intent; continuation remains a separate manual action.\n')
       - name: Restore the first lock of the original release request
+        id: restore-intent-lock
         if: inputs.release_intent
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          MODE: ${{ inputs.mode || 'production' }}
+          RELEASE_NOTES: ${{ inputs.notes }}
         run: |
-          python3 hack/cnb-release/release_entry.py restore-lock --version "$VERSION" --lock "$RUNNER_TEMP/intent-lock.json"
+          set -euo pipefail
+          python3 hack/cnb-release/release_entry.py restore-lock --version "$VERSION" --mode "$MODE" --lock "$RUNNER_TEMP/intent-lock.json"
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'hack/cnb-release')
+          import release_intent
+          # restore-lock has already required this exact version/repository journal.
+          # Derive its stable identity without writing or replacing any state.
+          identity = release_intent.create(os.environ['VERSION'], os.environ['GITHUB_REPOSITORY'],
+                                           os.environ['GITHUB_RUN_ID'], mode=os.environ['MODE'])['id']
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('intent_id_ap=' + identity.translate(str.maketrans('0123456789abcdef', 'ABCDEFGHIJKLMNOP')) + '\n')
+          PY
       - name: Resolve or restore the immutable lock
         id: resolve
         env:
@@ -155,12 +241,18 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
               output.write('Dependency snapshot: `' + lock['snapshot'] + '`\n')
           PY
+      - name: Reject stale preparation sources and repair recipes before native jobs
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 hack/cnb-release/release.py check-lock --lock hack/cnb-release/lock.json --release "$VERSION"
       - name: Pin the lock before starting native jobs
         if: inputs.release_intent
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
-        run: python3 hack/cnb-release/release_entry.py pin-lock --version "$VERSION" --lock hack/cnb-release/lock.json
+          MODE: ${{ inputs.mode || 'production' }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+        run: python3 hack/cnb-release/release_entry.py pin-lock --version "$VERSION" --mode "$MODE" --lock hack/cnb-release/lock.json
       - name: Pass the small lock to downstream jobs and retry logs
         id: payload
         run: python3 hack/cnb-release/payload.py emit --file hack/cnb-release/lock.json --log-lock
@@ -369,7 +461,7 @@ jobs:
         run: python3 hack/cnb-release/hosted.py assemble --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
       - name: Assemble and recheck whole online resources and original native image metadata
         if: inputs.delivery == 'online'
-        run: python3 hack/cnb-release/hosted.py assemble-online --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
+        run: python3 hack/cnb-release/hosted.py assemble-online --lock "$RUNNER_TEMP/lock.json" --manifest "$RUNNER_TEMP/base-manifest.json" --parts-dir "$RUNNER_TEMP/parts" --output "$RUNNER_TEMP/manifest.json"
       - id: payload
         run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
 
@@ -398,6 +490,7 @@ jobs:
       manifest_sha256_ap: ${{ steps.ready-output.outputs.sha256_ap }}
       platform_pr_ap: ${{ steps.ready-output.outputs.platform_pr_ap }}
       console_pr_ap: ${{ steps.ready-output.outputs.console_pr_ap }}
+      cnb_candidate_ref_ap: ${{ steps.ready-receipt-ref.outputs.reference_ap }}
     needs: [lock, assemble, smoke-amd64, smoke-arm64]
     runs-on: ubuntu-24.04
     environment: cnb-release
@@ -451,7 +544,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f hack/cnb-release/cnb-release.json ]; then cp hack/cnb-release/cnb-release.json "$RUNNER_TEMP/previous-cnb-release.json"; fi
-          python3 hack/cnb-release/hosted.py merge-smoke --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
+          python3 hack/cnb-release/hosted.py merge-smoke --lock hack/cnb-release/lock.json --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
           python3 hack/cnb-release/console_os_metadata.py --console ../console --work-dir "$RUNNER_TEMP/console-os-metadata" --receipt "$RUNNER_TEMP/console-os-metadata-receipt.json" --debian-keyring hack/cnb-release/os-metadata-trust/debian-archive-keyring.gpg
           python3 hack/cnb-release/release.py finalize --manifest hack/cnb-release/cnb-release.json --repo . --console ../console --console-os-metadata "$RUNNER_TEMP/console-os-metadata-receipt.json"
           python3 hack/cnb-release/release.py summary --manifest hack/cnb-release/cnb-release.json --previous "$RUNNER_TEMP/previous-cnb-release.json" --output "$RUNNER_TEMP/cnb-summary.md"
@@ -462,6 +555,15 @@ jobs:
           go test ./builder/parser/code ./builder/build/cnb ./db/mysql ./util/constants
           go build ./...
           go vet ./...
+      - name: Verify the exact candidate and both generated catalogs before creating PRs
+        working-directory: rainbond
+        env:
+          VERSION: ${{ inputs.version }}
+          DELIVERY: ${{ inputs.delivery }}
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_test_manifest.py --repo-root . --manifest test-manifest.json
+          python3 hack/cnb-release/release.py verify --manifest hack/cnb-release/cnb-release.json --release "$VERSION" --delivery "$DELIVERY" --console ../console
       - name: Install checksum-pinned TOS client
         if: inputs.delivery == 'offline'
         env:
@@ -534,12 +636,43 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-artifact@v4
+        id: online-ready-artifact
         if: inputs.delivery == 'online'
         with:
           name: cnb-online-ready-${{ github.run_id }}-${{ github.run_attempt }}
-          path: rainbond/hack/cnb-release/cnb-release.json*
+          path: |
+            rainbond/hack/cnb-release/cnb-release.json
+            rainbond/hack/cnb-release/cnb-release.json.sha256
+            rainbond/hack/cnb-release/lock.json
           if-no-files-found: error
           retention-days: 14
+      - name: Bind original candidate files to the actual ready artifact
+        if: inputs.delivery == 'online'
+        working-directory: rainbond
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READY_ARTIFACT_ID: ${{ steps.online-ready-artifact.outputs.artifact-id }}
+          READY_ARTIFACT_NAME: cnb-online-ready-${{ github.run_id }}-${{ github.run_attempt }}
+        run: python3 hack/cnb-release/candidate_receipt.py create --manifest hack/cnb-release/cnb-release.json --lock hack/cnb-release/lock.json --output "$RUNNER_TEMP/candidate-receipt.json"
+      - uses: actions/upload-artifact@v4
+        id: online-candidate-receipt
+        if: inputs.delivery == 'online'
+        with:
+          name: cnb-online-candidate-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate-receipt.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Export the original typed candidate receipt reference
+        id: ready-receipt-ref
+        if: inputs.delivery == 'online'
+        working-directory: rainbond
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READY_ARTIFACT_ID: ${{ steps.online-candidate-receipt.outputs.artifact-id }}
+          READY_ARTIFACT_NAME: cnb-online-candidate-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          reference=$(python3 hack/cnb-release/candidate_receipt.py emit-ref --file "$RUNNER_TEMP/candidate-receipt.json")
+          printf 'reference_ap=%s\n' "$reference" >> "$GITHUB_OUTPUT"
       - name: Open Console source update PR
         id: console-pr
         uses: peter-evans/create-pull-request@v7
@@ -547,6 +680,7 @@ jobs:
           path: console
           token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
           branch: ${{ needs.lock.outputs.branch }}
+          signoff: true
           commit-message: 'chore: prepare CNB defaults and signed OS metadata'
           title: 'chore: prepare Console sources for ${{ inputs.version }}'
           body: 'Uses the same immutable snapshot as the platform preparation PR. Signed OS metadata is refreshed only when its validity margin is below 48 hours; package bytes, pins and dependencies stay fixed. Merge both source updates before full prerelease E2E. Merged Console metadata is checked again before native image production.'
@@ -566,6 +700,7 @@ jobs:
         with:
           path: rainbond
           branch: ${{ needs.lock.outputs.branch }}
+          signoff: true
           commit-message: 'chore: prepare locked CNB release dependencies'
           title: 'chore: prepare CNB dependencies for ${{ inputs.version }}'
           body-path: ${{ runner.temp }}/cnb-summary.md
@@ -596,10 +731,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          MODE: ${{ inputs.mode || 'production' }}
+          RELEASE_NOTES: ${{ inputs.notes }}
           PLATFORM_PR: ${{ steps.platform-pr.outputs.pull-request-number }}
           CONSOLE_PR: ${{ steps.console-pr.outputs.pull-request-number }}
         run: |
-          python3 hack/cnb-release/release_entry.py prepared --version "$VERSION" --lock hack/cnb-release/lock.json --manifest hack/cnb-release/cnb-release.json --platform-pr "$PLATFORM_PR" --console-pr "$CONSOLE_PR"
+          python3 hack/cnb-release/release_entry.py prepared --version "$VERSION" --mode "$MODE" --lock hack/cnb-release/lock.json --manifest hack/cnb-release/cnb-release.json --platform-pr "$PLATFORM_PR" --console-pr "$CONSOLE_PR"
       - name: Run required checks for the generated platform PR
         if: steps.platform-pr.outputs.pull-request-operation == 'created' || steps.platform-pr.outputs.pull-request-operation == 'updated'
         working-directory: rainbond
@@ -612,7 +749,7 @@ jobs:
           PLATFORM_PR: ${{ steps.platform-pr.outputs.pull-request-url }}
           CONSOLE_PR: ${{ steps.console-pr.outputs.pull-request-url }}
         run: |
-          printf 'Platform: %s\n\nConsole: %s\n\nNormal review and merge remain required. The original release intent resumes exact full E2E automatically when its contract is available; both release approvals remain required.\n' "$PLATFORM_PR" "$CONSOLE_PR" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Platform: %s\n\nConsole: %s\n\nNormal review and merge remain required. For an explicit release intent, run cnb-release-continuation manually after review to reconcile exact full E2E; both release approvals remain required.\n' "$PLATFORM_PR" "$CONSOLE_PR" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove temporary TOS credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/cnb-final-tos.config"

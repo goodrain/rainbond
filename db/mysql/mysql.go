@@ -409,9 +409,8 @@ func (m *Manager) updateLanguageVersions() (err error) {
 					// Version doesn't exist, create it
 					if err := m.db.Create(version).Error; err != nil {
 						return fmt.Errorf("create language version %s-%s: %w", version.Lang, version.Version, err)
-					} else {
-						logrus.Infof("added new language version: %s-%s", version.Lang, version.Version)
 					}
+					logrus.Infof("added new language version: %s-%s", version.Lang, version.Version)
 				} else {
 					return err
 				}
@@ -444,9 +443,8 @@ func (m *Manager) updateLanguageVersions() (err error) {
 	if len(objects) > 0 {
 		if err := gormbulkups.BulkUpsert(m.db, objects, 2000); err != nil {
 			return fmt.Errorf("update language versions in batch: %w", err)
-		} else {
-			logrus.Info("successfully updated language versions")
 		}
+		logrus.Info("successfully updated language versions")
 	}
 	return nil
 }

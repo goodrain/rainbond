@@ -3957,6 +3957,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.catalog-binding",
+      "title": "Bind generated Core and Console catalogs to the candidate",
+      "title_zh": "Bind generated Core and Console catalogs to the candidate",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.py:verify_generated_catalogs",
+      "code_paths": [
+        "hack/cnb-release/release.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/catalog_binding_test.py",
+          "selector": "CatalogBindingTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.catalog-seeds",
       "title": "Seed and retire database CNB versions against the generated release catalog",
       "title_zh": "Seed and retire database CNB versions against the generated release catalog",
@@ -8589,6 +8607,33 @@
       "status": "active"
     },
     {
+      "id": "rainbond.mq.prefixed-message-queue-size",
+      "title": "Queue length reads the prefixed storage key without consuming messages",
+      "title_zh": "Queue length reads the prefixed storage key without consuming messages",
+      "interface_type": "workflow",
+      "interface": "mq/api/mq.etcdQueue.MessageQueueSize",
+      "code_paths": [
+        "mq/api/mq/mq.go",
+        "mq/api/mq/store.go"
+      ],
+      "tests": [
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeUsesConfiguredPrefixAndTopic"
+        },
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeDoesNotConsumeAndTracksDequeue"
+        },
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeConcurrentWithQueueOperations"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.multisvc.ignore-non-java",
       "title": "Ignore non-Java languages in multi-service parser selection",
       "title_zh": "\u5728\u591a\u670d\u52a1\u89e3\u6790\u5668\u9009\u62e9\u4e2d\u5ffd\u7565\u975e Java \u8bed\u8a00",
@@ -10316,6 +10361,61 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-candidate-lock",
+      "title": "Reject stale preparation locks before native jobs",
+      "title_zh": "Reject stale preparation locks before native jobs",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.py:load_candidate_lock",
+      "code_paths": [
+        "hack/cnb-release/release.py",
+        "hack/cnb-release/policy.json"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/candidate_lock_test.py",
+          "selector": "CandidateLockTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-candidate-receipt",
+      "title": "Reference original verified online candidate files and producer artifacts",
+      "title_zh": "Reference original verified online candidate files and producer artifacts",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/candidate_receipt.py create/emit-ref",
+      "code_paths": [
+        "hack/cnb-release/candidate_receipt.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/candidate_receipt_test.py",
+          "selector": "CandidateReceiptTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-candidate-workflow",
+      "title": "Self-verify exact CNB candidates before opening PRs",
+      "title_zh": "Self-verify exact CNB candidates before opening PRs",
+      "interface_type": "workflow",
+      "interface": ".github/workflows/prepare-cnb-release.yml",
+      "code_paths": [
+        ".github/workflows/prepare-cnb-release.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/candidate_workflow_test.py",
+          "selector": "CandidateWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-hosted",
       "title": "Prepare immutable CNB packages on bounded-disk hosted runners",
       "title_zh": "Prepare immutable CNB packages on bounded-disk hosted runners",
@@ -10369,6 +10469,62 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-manual-intent-workflow",
+      "title": "Checkpoint explicit manual CNB release intents with reviewed private source pins",
+      "title_zh": "Checkpoint explicit manual CNB release intents with reviewed private source pins",
+      "interface_type": "workflow",
+      "interface": ".github/workflows/prepare-cnb-release.yml",
+      "code_paths": [
+        ".github/workflows/prepare-cnb-release.yml",
+        ".github/workflows/cnb-release-continuation.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/manual_intent_workflow_test.py",
+          "selector": "ManualIntentWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-online-candidate",
+      "title": "Bind fresh online CNB candidates to exact locks and native acceptance",
+      "title_zh": "Bind fresh online CNB candidates to exact locks and native acceptance",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/hosted.py assemble-online/merge-smoke",
+      "code_paths": [
+        "hack/cnb-release/online.py",
+        "hack/cnb-release/hosted.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/online_candidate_test.py",
+          "selector": "OnlineCandidateTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-online-candidate-gate",
+      "title": "Validate production online gates against original candidate lock bytes",
+      "title_zh": "Validate production online gates against original candidate lock bytes",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/online_gate.py capture",
+      "code_paths": [
+        "hack/cnb-release/online_gate.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/online_gate_candidate_test.py",
+          "selector": "OnlineCandidateGateTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-orchestration",
       "title": "Prepare and publish verified dual architecture CNB dependencies",
       "title_zh": "Prepare and publish verified dual architecture CNB dependencies",
@@ -10399,6 +10555,24 @@
         {
           "path": "hack/cnb-release/payload_test.py",
           "selector": "PayloadTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-restore-intent-lock",
+      "title": "Reject mismatched or finalized intents before restoring preparation locks",
+      "title_zh": "Reject mismatched or finalized intents before restoring preparation locks",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release_entry.py:main.restore-lock",
+      "code_paths": [
+        "hack/cnb-release/release_entry.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/restore_intent_lock_test.py",
+          "selector": "RestoreIntentLockTests"
         }
       ],
       "test_type": "regression",
@@ -12562,6 +12736,133 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade.configured-namespace-isolation",
+      "title": "Upgrade preflight and image patches share the configured namespace",
+      "title_zh": "Upgrade preflight and image patches share the configured namespace",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeUsesConfiguredNamespaceForPreflightAndImages"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.desired-image-read-failure",
+      "title": "Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors",
+      "title_zh": "Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors",
+      "interface_type": "handler_method",
+      "interface": "clusterAction.ListUpgradeStatus",
+      "code_paths": [
+        "api/handler/cluster_upgrade_status.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeStatusCannotCompleteWithoutDesiredImage"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-component-results",
+      "title": "Return structured per-component upgrade failures with a non-success HTTP status",
+      "title_zh": "Return structured per-component upgrade failures with a non-success HTTP status",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go",
+        "api/model/upgrade.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeHTTPComponentResults"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-invalid-targets",
+      "title": "Reject invalid image targets before any upgrade mutation",
+      "title_zh": "Reject invalid image targets before any upgrade mutation",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-preflight-blocks-images",
+      "title": "Upgrade preflight failure blocks every requested image change",
+      "title_zh": "Upgrade preflight failure blocks every requested image change",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeHTTPPreflightBlocksAllImages"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-status-targets",
+      "title": "Forward explicitly requested images to rollout verification",
+      "title_zh": "Forward explicitly requested images to rollout verification",
+      "interface_type": "view_endpoint",
+      "interface": "GET /v2/cluster/rbd-upgrade/status",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeHTTPStatusTargets"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.mq-replacement-requires-maintenance",
+      "title": "Online upgrade blocks volatile MQ replacement before any component patch",
+      "title_zh": "Online upgrade blocks volatile MQ replacement before any component patch",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.upgrade.registry-coordination-preflight",
       "title": "Block unsafe legacy registry coordination before image changes",
       "title_zh": "Block unsafe legacy registry coordination before image changes",
@@ -12573,6 +12874,42 @@
       "tests": [
         {
           "path": "pkg/upgradepreflight/registry_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.target-rollout-status",
+      "title": "Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion",
+      "title_zh": "Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion",
+      "interface_type": "handler_method",
+      "interface": "clusterAction.ListUpgradeStatus",
+      "code_paths": [
+        "api/handler/cluster.go",
+        "api/handler/cluster_upgrade_status.go",
+        "api/model/ability.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeDeploymentStatusRequiresTargetRollout"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeDeploymentStatusDoesNotHideAPIFailure"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeStatusBindsRequestedTargets"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeDaemonSetStatusRequiresTargetRollout"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeRuntimeImageEvidence"
         }
       ],
       "test_type": "regression",

@@ -128,5 +128,5 @@ func (e *etcdQueue) Dequeue(ctx context.Context, topic string) (string, error) {
 }
 
 func (e *etcdQueue) MessageQueueSize(topic string) int64 {
-	return e.client.Size(topic)
+	return e.client.Size(e.queueKey(topic))
 }

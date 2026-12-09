@@ -21,30 +21,36 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/distribution/reference"
 	"github.com/go-chi/chi"
 	"github.com/goodrain/rainbond-operator/api/v1alpha1"
 	"github.com/goodrain/rainbond-operator/util/constants"
 	"github.com/goodrain/rainbond/api/handler"
 	"github.com/goodrain/rainbond/api/model"
 	"github.com/goodrain/rainbond/builder/parser/code"
+	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/db/mysql"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
+	"github.com/goodrain/rainbond/pkg/upgradepreflight"
 	utils "github.com/goodrain/rainbond/util"
 	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/jinzhu/gorm"
 	"github.com/sirupsen/logrus"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/validation"
 	k8sclient "sigs.k8s.io/controller-runtime/pkg/client"
 
 	httputil "github.com/goodrain/rainbond/util/http"
@@ -52,6 +58,9 @@ import (
 
 // ClusterController -
 type ClusterController struct {
+	upgradeClient        k8sclient.Client
+	upgradePreflight     func(context.Context, k8sclient.Client, string) error
+	upgradeStatusHandler handler.ClusterHandler
 }
 
 // GetClusterInfo -
@@ -433,39 +442,160 @@ func (c *ClusterController) ListRainbondComponents(w http.ResponseWriter, r *htt
 	httputil.ReturnSuccess(r, w, components)
 }
 
-// Upgrade 自动升级集群端的镜像
+// Upgrade changes the requested component images. Accepted does not mean rolled out.
 func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
-	body := make(map[string]string)
-	err := json.NewDecoder(r.Body).Decode(&body)
-	if err != nil {
-		httputil.ReturnBcodeError(r, w, err)
+	var targets map[string]string
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024))
+	if err := decoder.Decode(&targets); err != nil {
+		httputil.ReturnError(r, w, http.StatusBadRequest, "invalid upgrade targets")
 		return
 	}
-	res := make([]string, 0)
-	for k, v := range body {
-		var cpt v1alpha1.RbdComponent
-		err := k8s.Default().K8sClient.Get(context.Background(),
-			types.NamespacedName{Namespace: utils.GetenvDefault("RBD_NAMESPACE", constants.Namespace), Name: k}, &cpt)
-		if err != nil {
-			res = append(res, fmt.Sprintf(`%s获取异常%s`, k, err.Error()))
-			continue
-		}
-		original := cpt.DeepCopy()
-		cpt.Spec.Image = v
-		logrus.Infof("upgrade [%s] image to [%s]", k, v)
-		// Patch only the image so fields absent from the vendored CRD type are preserved.
-		err = k8s.Default().K8sClient.Patch(context.Background(), &cpt, k8sclient.MergeFrom(original))
-		if err != nil {
-			res = append(res, fmt.Sprintf(`%s更新异常%s`, k, err.Error()))
-			continue
-		}
+	var extra interface{}
+	if err := decoder.Decode(&extra); err != io.EOF || validateUpgradeTargets(targets) != nil {
+		httputil.ReturnError(r, w, http.StatusBadRequest, "invalid upgrade targets")
+		return
 	}
-	httputil.ReturnSuccess(r, w, res)
+	cli := c.upgradeClient
+	if cli == nil {
+		cli = k8s.Default().K8sClient
+	}
+	namespace := utils.GetenvDefault("RBD_NAMESPACE", constants.Namespace)
+	if configuration := configs.Default(); configuration != nil && configuration.PublicConfig != nil && configuration.PublicConfig.RbdNamespace != "" {
+		namespace = configuration.PublicConfig.RbdNamespace
+	}
+	names := make([]string, 0, len(targets))
+	for name := range targets {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	result := model.UpgradeResult{Success: true, Components: make([]model.UpgradeComponentResult, 0, len(names))}
+	legacyErrors := make([]string, 0)
+	preflight := c.upgradePreflight
+	if preflight == nil {
+		preflight = upgradepreflight.CheckRegistryCoordination
+	}
+	// Inspect the current installation once before any requested image is changed.
+	if err := preflight(r.Context(), cli, namespace); err != nil {
+		message := "Upgrade preflight failed; verify the platform registry coordination configuration before retrying"
+		var coordinationError *upgradepreflight.RegistryCoordinationError
+		if errors.As(err, &coordinationError) {
+			message = coordinationError.Message
+			result.PreflightCode = coordinationError.Code
+		}
+		result.Success = false
+		for _, name := range names {
+			result.Components = append(result.Components, model.UpgradeComponentResult{Name: name, TargetImage: targets[name], Status: "Failed", Message: message})
+			legacyErrors = append(legacyErrors, fmt.Sprintf("%s: %s", name, message))
+		}
+		httputil.Return(r, w, http.StatusConflict, httputil.ResponseBody{Bean: result, List: legacyErrors})
+		return
+	}
+
+	// The broker holds queued work in memory. A paused consumer or a legacy zero
+	// metric cannot prove that replacing it is safe. Never roll MQ from this API.
+	var retainedMQ *v1alpha1.RbdComponent
+	if image, requested := targets[handler.ComponentRBDMQ]; requested {
+		var current v1alpha1.RbdComponent
+		if err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: handler.ComponentRBDMQ}, &current); err != nil {
+			refuseUpgradeTargets(w, r, names, targets, http.StatusBadGateway, "MQ_INSPECTION_FAILED", "Cannot inspect the current MQ image; no component images were changed")
+			return
+		}
+		if !sameUpgradeImageReference(current.Spec.Image, image) {
+			refuseUpgradeTargets(w, r, names, targets, http.StatusConflict, "MQ_REPLACEMENT_REQUIRES_MAINTENANCE", "Online replacement of in-memory MQ is blocked. Keep the current rbd-mq image while upgrading other components; MQ replacement requires a separate reviewed maintenance procedure with independently verified drain evidence. Consumer pause and the 6.12 queue metric cannot prove safety")
+			return
+		}
+		retainedMQ = &current
+	}
+	for _, name := range names {
+		target := model.UpgradeComponentResult{Name: name, TargetImage: targets[name], Status: "Accepted"}
+
+		if name == handler.ComponentRBDMQ && retainedMQ != nil {
+			// Preserve the exact stored spelling: even a normalized alias rewrite can
+			// trigger a Pod restart and discard volatile queued messages.
+			target.Generation = retainedMQ.Generation
+			result.Components = append(result.Components, target)
+			continue
+		}
+		var component v1alpha1.RbdComponent
+		err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: name}, &component)
+		if err == nil {
+			original := component.DeepCopy()
+			component.Spec.Image = targets[name]
+			// Merge patch preserves fields absent from the vendored CRD type.
+			err = cli.Patch(r.Context(), &component, k8sclient.MergeFrom(original))
+			target.Generation = component.Generation
+		}
+		if err != nil {
+			result.Success = false
+			target.Status = "Failed"
+			target.Message = err.Error()
+			legacyErrors = append(legacyErrors, fmt.Sprintf("%s: %s", name, target.Message))
+		}
+		result.Components = append(result.Components, target)
+	}
+	code := http.StatusOK
+	if !result.Success {
+		code = http.StatusBadGateway
+	}
+	httputil.Return(r, w, code, httputil.ResponseBody{Bean: result, List: legacyErrors})
 }
 
-// ListUpgradeStatus -
+func refuseUpgradeTargets(w http.ResponseWriter, r *http.Request, names []string, targets map[string]string, status int, code, message string) {
+	result := model.UpgradeResult{Success: false, PreflightCode: code, Components: make([]model.UpgradeComponentResult, 0, len(names))}
+	failures := make([]string, 0, len(names))
+	for _, name := range names {
+		result.Components = append(result.Components, model.UpgradeComponentResult{Name: name, TargetImage: targets[name], Status: "Failed", Message: message})
+		failures = append(failures, fmt.Sprintf("%s: %s", name, message))
+	}
+	httputil.Return(r, w, status, httputil.ResponseBody{Bean: result, List: failures})
+}
+
+func sameUpgradeImageReference(current, target string) bool {
+	a, err := reference.ParseNormalizedNamed(current)
+	if err != nil {
+		return false
+	}
+	b, err := reference.ParseNormalizedNamed(target)
+	if err != nil {
+		return false
+	}
+	if digest, ok := a.(reference.Digested); ok {
+		other, ok := b.(reference.Digested)
+		return ok && reference.TrimNamed(a).String() == reference.TrimNamed(b).String() && digest.Digest() == other.Digest()
+	}
+	return reference.TagNameOnly(a).String() == reference.TagNameOnly(b).String()
+}
+
+func validateUpgradeTargets(targets map[string]string) error {
+	if len(targets) == 0 || len(targets) > 32 {
+		return fmt.Errorf("expected component image map")
+	}
+	for name, image := range targets {
+		if len(validation.IsDNS1123Label(name)) != 0 || strings.TrimSpace(image) != image || image == "" || len(image) > 2048 {
+			return fmt.Errorf("invalid component target")
+		}
+		if _, err := reference.ParseNormalizedNamed(image); err != nil {
+			return fmt.Errorf("invalid image reference")
+		}
+	}
+	return nil
+}
+
+// ListUpgradeStatus preserves the legacy route and accepts the original image map
+// so failed patches or a newer, unrelated rollout cannot satisfy this request.
 func (c *ClusterController) ListUpgradeStatus(w http.ResponseWriter, r *http.Request) {
-	status, err := handler.GetClusterHandler().ListUpgradeStatus()
+	var targets map[string]string
+	if values, ok := r.URL.Query()["targets"]; ok {
+		if len(values) != 1 || len(values[0]) > 64*1024 || json.Unmarshal([]byte(values[0]), &targets) != nil || validateUpgradeTargets(targets) != nil {
+			httputil.ReturnError(r, w, http.StatusBadRequest, "invalid upgrade targets")
+			return
+		}
+	}
+	cluster := c.upgradeStatusHandler
+	if cluster == nil {
+		cluster = handler.GetClusterHandler()
+	}
+	status, err := cluster.ListUpgradeStatus(targets)
 	if err != nil {
 		httputil.ReturnBcodeError(r, w, err)
 		return

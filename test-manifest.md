@@ -204,6 +204,7 @@
 | rainbond.cluster.upgrade-preserves-component-config | Preserve custom component configuration during image upgrades | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig |
 | rainbond.cnb-release.architecture-catalog | Immutable CNB language architecture inventory | active | regression | util/constants.SupportsCNBArchitecture | util/constants/cnb_architectures_test.go::TestCNBArchitectureCatalogIsImmutableAndRejectsUnknowns |
 | rainbond.cnb-release.architecture-guard | Reject unsupported CNB language target architectures | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage |
+| rainbond.cnb-release.catalog-binding | Bind generated Core and Console catalogs to the candidate | active | regression | hack/cnb-release/release.py:verify_generated_catalogs | hack/cnb-release/catalog_binding_test.py::CatalogBindingTests |
 | rainbond.cnb-release.catalog-seeds | Seed and retire database CNB versions against the generated release catalog | active | regression | db/mysql.cnbSeedLanguageVersions | db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy<br>db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions |
 | rainbond.cnb-release.language-architecture-api | Expose actual target architectures without changing language record shape | active | regression | GET /v2/cluster/langVersion | api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence<br>api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesPreserveNilAndEmptyLists |
 | rainbond.cnb-release.offline-install-cli | Use the ROI offline installer file flag and retain addon configuration | active | regression | hack/cnb-release/test-install.sh | hack/cnb-release/test_install_test.py::OfflineInstallCLITests |
@@ -442,6 +443,7 @@
 | rainbond.maven.list-modules | 列出 Maven 多服务模块 | active | regression | builder/parser/code/multisvc.maven.ListModules | builder/parser/code/multisvc/maven_test.go::TestMaven_ListModules |
 | rainbond.maven.parse-pom | 解析 Maven 父 pom 的模块与打包方式 | active | regression | builder/parser/code/multisvc.parsePom | builder/parser/code/multisvc/maven_test.go::TestMaven_ParsePom |
 | rainbond.mq.cancelable-dequeue | 消息队列出队响应取消并保留待处理消息 | active | regression | mq/api/mq.etcdQueue.Dequeue | mq/api/mq/store_test.go::TestDequeueCanceledRequestPreservesQueuedMessage<br>mq/api/mq/store_test.go::TestDequeueHonorsCallerDeadline<br>mq/api/mq/store_test.go::TestCanceledDequeueDoesNotConsumeLaterMessage<br>mq/api/mq/store_test.go::TestDequeueWaitsForMessagesInFIFOOrder |
+| rainbond.mq.prefixed-message-queue-size | Queue length reads the prefixed storage key without consuming messages | active | regression | mq/api/mq.etcdQueue.MessageQueueSize | mq/api/mq/queue_size_test.go::TestMessageQueueSizeUsesConfiguredPrefixAndTopic<br>mq/api/mq/queue_size_test.go::TestMessageQueueSizeDoesNotConsumeAndTracksDequeue<br>mq/api/mq/queue_size_test.go::TestMessageQueueSizeConcurrentWithQueueOperations |
 | rainbond.multisvc.ignore-non-java | 在多服务解析器选择中忽略非 Java 语言 | active | regression | builder/parser/code/multisvc.NewMultiServiceI | builder/parser/code/multisvc/multi_services_test.go::TestNewMultiServiceI_IgnoresLanguagesWithoutJavaMaven |
 | rainbond.multisvc.select-java-maven | 为复合语言选择 Java Maven 多服务解析器 | active | regression | builder/parser/code/multisvc.NewMultiServiceI | builder/parser/code/multisvc/multi_services_test.go::TestNewMultiServiceI_SupportsCompositeJavaMaven |
 | rainbond.node-version.display-info | 汇总 Node 版本展示与派生信息 | active | regression | builder/parser/code.NodeVersionInfo helpers | builder/parser/code/node_version_test.go::TestCleanVersionSpec<br>builder/parser/code/node_version_test.go::TestExtractMajorVersion<br>builder/parser/code/node_version_test.go::TestExtractMinorPatch<br>builder/parser/code/node_version_test.go::TestNodeVersionInfo_IsLTS<br>builder/parser/code/node_version_test.go::TestNodeVersionInfo_GetNodeVersionDisplay |
@@ -523,11 +525,18 @@
 | rainbond.release.all-selectable-runtime-smoke | Accept every published UI runtime choice on its actual native architecture | active | regression | smoke.py:all-versions | hack/cnb-release/selectable_smoke_test.py::SelectableSmokeTests |
 | rainbond.release.calico-original-checksum-repair | Verify same-version Calico fallback against original checksum | active | regression | sdk_sources.resolve and server_offline_continuation.Transaction.complete | hack/cnb-release/calico_repair_test.py::RepairTests.test_bad_known_cloud_is_not_success_and_official_candidate_is_derived<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_existing_missing_worker_uses_only_validated_official_candidate<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_normal_complete_publishes_actual_bytes_and_preserves_original_plan<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_bootstrap_accepts_explicit_v2_repair_and_rejects_forged_witness |
 | rainbond.release.cnb-architectures | Discover actual PHP image architectures without weakening Noble architecture requirements | active | regression | hack/cnb-release/release.py | hack/cnb-release/architecture_test.py::ArchitectureTests |
+| rainbond.release.cnb-candidate-lock | Reject stale preparation locks before native jobs | active | regression | hack/cnb-release/release.py:load_candidate_lock | hack/cnb-release/candidate_lock_test.py::CandidateLockTests |
+| rainbond.release.cnb-candidate-receipt | Reference original verified online candidate files and producer artifacts | active | regression | hack/cnb-release/candidate_receipt.py create/emit-ref | hack/cnb-release/candidate_receipt_test.py::CandidateReceiptTests |
+| rainbond.release.cnb-candidate-workflow | Self-verify exact CNB candidates before opening PRs | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/candidate_workflow_test.py::CandidateWorkflowTests |
 | rainbond.release.cnb-hosted | Prepare immutable CNB packages on bounded-disk hosted runners | active | regression | hack/cnb-release/hosted.py | hack/cnb-release/hosted_test.py |
 | rainbond.release.cnb-image-archive | Canonicalize Skopeo digest sources while preserving OCI consumer image names | active | regression | hack/cnb-release/release.archive_images | hack/cnb-release/archive_test.py::ImageArchiveTests |
 | rainbond.release.cnb-inventory | Inspect active buildpack graphs and verify offline dependencies | active | regression | hack/cnb-release/inventory.py | hack/cnb-release/inventory_test.py::InventoryTest |
+| rainbond.release.cnb-manual-intent-workflow | Checkpoint explicit manual CNB release intents with reviewed private source pins | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests |
+| rainbond.release.cnb-online-candidate | Bind fresh online CNB candidates to exact locks and native acceptance | active | regression | hack/cnb-release/hosted.py assemble-online/merge-smoke | hack/cnb-release/online_candidate_test.py::OnlineCandidateTests |
+| rainbond.release.cnb-online-candidate-gate | Validate production online gates against original candidate lock bytes | active | regression | hack/cnb-release/online_gate.py capture | hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests |
 | rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
 | rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
+| rainbond.release.cnb-restore-intent-lock | Reject mismatched or finalized intents before restoring preparation locks | active | regression | hack/cnb-release/release_entry.py:main.restore-lock | hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests |
 | rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
 | rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
 | rainbond.release.console-curl-signed-package-evidence | 对两项 Curl Debian open 记录要求独立签名固定包实物证据 | active | regression | hack/release/console_curl_evidence.py:validate | hack/release/console_curl_evidence_test.py |
@@ -643,7 +652,15 @@
 | rainbond.upgrade-configmap-aggregates-create-update-errors | Aggregate ConfigMap create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapErrorAggregation |
 | rainbond.upgrade-configmap-preserves-resource-version | Use observed ConfigMap versions and retain data on failed updates | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUsesCurrentVersionAndRetriesConflicts<br>worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUpdateFailurePreservesExistingData |
 | rainbond.upgrade-service-aggregates-create-update-errors | Aggregate Service create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeService | worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation |
+| rainbond.upgrade.configured-namespace-isolation | Upgrade preflight and image patches share the configured namespace | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages |
+| rainbond.upgrade.desired-image-read-failure | Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage |
+| rainbond.upgrade.http-component-results | Return structured per-component upgrade failures with a non-success HTTP status | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPComponentResults |
+| rainbond.upgrade.http-invalid-targets | Reject invalid image targets before any upgrade mutation | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation |
+| rainbond.upgrade.http-preflight-blocks-images | Upgrade preflight failure blocks every requested image change | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPPreflightBlocksAllImages |
+| rainbond.upgrade.http-status-targets | Forward explicitly requested images to rollout verification | active | regression | GET /v2/cluster/rbd-upgrade/status | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets |
+| rainbond.upgrade.mq-replacement-requires-maintenance | Online upgrade blocks volatile MQ replacement before any component patch | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch |
 | rainbond.upgrade.registry-coordination-preflight | Block unsafe legacy registry coordination before image changes | active | regression | upgradepreflight.CheckRegistryCoordination | pkg/upgradepreflight/registry_test.go |
+| rainbond.upgrade.target-rollout-status | Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence |
 | rainbond.util.array-deduplicate | 对字符串切片去重并保留非空元素 | active | regression | util.Deweight | util/comman_test.go::TestDeweight |
 | rainbond.util.bytes-equality | 比较字节切片是否完全相等并区分 nil 情况 | active | regression | util.BytesSliceEqual | util/bytes_test.go::TestBytesSliceEqual |
 | rainbond.util.bytes-to-string | 使用零拷贝辅助将字节切片转换为字符串 | active | regression | util.ToString | util/bytes_test.go::TestToString |
@@ -2975,6 +2992,16 @@
 - 业务入口: `builder/build/cnb.applyVersionPolicy`
 - 代码路径: `builder/build/cnb/version_policy.go`
 - 测试路径: `builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage`
+
+### Bind generated Core and Console catalogs to the candidate
+
+- Capability ID: `rainbond.cnb-release.catalog-binding`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release.py:verify_generated_catalogs`
+- 代码路径: `hack/cnb-release/release.py`
+- 测试路径: `hack/cnb-release/catalog_binding_test.py::CatalogBindingTests`
 
 ### Seed and retire database CNB versions against the generated release catalog
 
@@ -5356,6 +5383,16 @@
 - 代码路径: `mq/api/mq/mq.go`, `mq/api/mq/store.go`
 - 测试路径: `mq/api/mq/store_test.go::TestDequeueCanceledRequestPreservesQueuedMessage`, `mq/api/mq/store_test.go::TestDequeueHonorsCallerDeadline`, `mq/api/mq/store_test.go::TestCanceledDequeueDoesNotConsumeLaterMessage`, `mq/api/mq/store_test.go::TestDequeueWaitsForMessagesInFIFOOrder`
 
+### Queue length reads the prefixed storage key without consuming messages
+
+- Capability ID: `rainbond.mq.prefixed-message-queue-size`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `mq/api/mq.etcdQueue.MessageQueueSize`
+- 代码路径: `mq/api/mq/mq.go`, `mq/api/mq/store.go`
+- 测试路径: `mq/api/mq/queue_size_test.go::TestMessageQueueSizeUsesConfiguredPrefixAndTopic`, `mq/api/mq/queue_size_test.go::TestMessageQueueSizeDoesNotConsumeAndTracksDequeue`, `mq/api/mq/queue_size_test.go::TestMessageQueueSizeConcurrentWithQueueOperations`
+
 ### 在多服务解析器选择中忽略非 Java 语言
 
 - Capability ID: `rainbond.multisvc.ignore-non-java`
@@ -6166,6 +6203,36 @@
 - 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/architecture_test.py::ArchitectureTests`
 
+### Reject stale preparation locks before native jobs
+
+- Capability ID: `rainbond.release.cnb-candidate-lock`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release.py:load_candidate_lock`
+- 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/policy.json`
+- 测试路径: `hack/cnb-release/candidate_lock_test.py::CandidateLockTests`
+
+### Reference original verified online candidate files and producer artifacts
+
+- Capability ID: `rainbond.release.cnb-candidate-receipt`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/candidate_receipt.py create/emit-ref`
+- 代码路径: `hack/cnb-release/candidate_receipt.py`
+- 测试路径: `hack/cnb-release/candidate_receipt_test.py::CandidateReceiptTests`
+
+### Self-verify exact CNB candidates before opening PRs
+
+- Capability ID: `rainbond.release.cnb-candidate-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `.github/workflows/prepare-cnb-release.yml`
+- 代码路径: `.github/workflows/prepare-cnb-release.yml`
+- 测试路径: `hack/cnb-release/candidate_workflow_test.py::CandidateWorkflowTests`
+
 ### Prepare immutable CNB packages on bounded-disk hosted runners
 
 - Capability ID: `rainbond.release.cnb-hosted`
@@ -6196,6 +6263,36 @@
 - 代码路径: `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/inventory_test.py::InventoryTest`
 
+### Checkpoint explicit manual CNB release intents with reviewed private source pins
+
+- Capability ID: `rainbond.release.cnb-manual-intent-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `.github/workflows/prepare-cnb-release.yml`
+- 代码路径: `.github/workflows/prepare-cnb-release.yml`, `.github/workflows/cnb-release-continuation.yml`
+- 测试路径: `hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests`
+
+### Bind fresh online CNB candidates to exact locks and native acceptance
+
+- Capability ID: `rainbond.release.cnb-online-candidate`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/hosted.py assemble-online/merge-smoke`
+- 代码路径: `hack/cnb-release/online.py`, `hack/cnb-release/hosted.py`
+- 测试路径: `hack/cnb-release/online_candidate_test.py::OnlineCandidateTests`
+
+### Validate production online gates against original candidate lock bytes
+
+- Capability ID: `rainbond.release.cnb-online-candidate-gate`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/online_gate.py capture`
+- 代码路径: `hack/cnb-release/online_gate.py`
+- 测试路径: `hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests`
+
 ### Prepare and publish verified dual architecture CNB dependencies
 
 - Capability ID: `rainbond.release.cnb-orchestration`
@@ -6215,6 +6312,16 @@
 - 业务入口: `hack/cnb-release/payload.py`
 - 代码路径: `hack/cnb-release/payload.py`
 - 测试路径: `hack/cnb-release/payload_test.py::PayloadTests`
+
+### Reject mismatched or finalized intents before restoring preparation locks
+
+- Capability ID: `rainbond.release.cnb-restore-intent-lock`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release_entry.py:main.restore-lock`
+- 代码路径: `hack/cnb-release/release_entry.py`
+- 测试路径: `hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests`
 
 ### Require successful candidate language and package manager builds
 
@@ -7366,6 +7473,76 @@
 - 代码路径: `worker/appm/controller/upgrade.go`
 - 测试路径: `worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation`
 
+### Upgrade preflight and image patches share the configured namespace
+
+- Capability ID: `rainbond.upgrade.configured-namespace-isolation`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages`
+
+### Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors
+
+- Capability ID: `rainbond.upgrade.desired-image-read-failure`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `clusterAction.ListUpgradeStatus`
+- 代码路径: `api/handler/cluster_upgrade_status.go`
+- 测试路径: `api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage`
+
+### Return structured per-component upgrade failures with a non-success HTTP status
+
+- Capability ID: `rainbond.upgrade.http-component-results`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`, `api/model/upgrade.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPComponentResults`
+
+### Reject invalid image targets before any upgrade mutation
+
+- Capability ID: `rainbond.upgrade.http-invalid-targets`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation`
+
+### Upgrade preflight failure blocks every requested image change
+
+- Capability ID: `rainbond.upgrade.http-preflight-blocks-images`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPPreflightBlocksAllImages`
+
+### Forward explicitly requested images to rollout verification
+
+- Capability ID: `rainbond.upgrade.http-status-targets`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `GET /v2/cluster/rbd-upgrade/status`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets`
+
+### Online upgrade blocks volatile MQ replacement before any component patch
+
+- Capability ID: `rainbond.upgrade.mq-replacement-requires-maintenance`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch`
+
 ### Block unsafe legacy registry coordination before image changes
 
 - Capability ID: `rainbond.upgrade.registry-coordination-preflight`
@@ -7375,6 +7552,16 @@
 - 业务入口: `upgradepreflight.CheckRegistryCoordination`
 - 代码路径: `pkg/upgradepreflight/registry.go`
 - 测试路径: `pkg/upgradepreflight/registry_test.go`
+
+### Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion
+
+- Capability ID: `rainbond.upgrade.target-rollout-status`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `clusterAction.ListUpgradeStatus`
+- 代码路径: `api/handler/cluster.go`, `api/handler/cluster_upgrade_status.go`, `api/model/ability.go`
+- 测试路径: `api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence`
 
 ### 对字符串切片去重并保留非空元素
 
