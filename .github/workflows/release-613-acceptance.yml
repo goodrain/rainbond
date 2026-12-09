@@ -45,6 +45,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.1
+      - name: Prepare pinned public harness dependencies before isolation
+        run: corepack pnpm --dir hack/upgrade-validation install --frozen-lockfile
+      - name: Free only unused SDKs on the disposable hosted VM
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          bash hack/cnb-release/free-space.sh
       - name: Prepare native verifier dependencies before isolation
         run: |
           python3 -m pip install PyYAML==6.0.2
@@ -58,6 +67,7 @@ jobs:
           NATIVE_ARCH: ${{ matrix.arch }}
           OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256: ${{ vars.OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256 }}
           OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS }}
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
         run: |
           python3 hack/upgrade-validation/release_acceptance.py run \
             --version "$VERSION" --producer-ref-ap "$PRODUCER_REF_AP" \
