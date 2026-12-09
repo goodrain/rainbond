@@ -621,6 +621,11 @@
 | rainbond.upgrade.http-preflight-blocks-images | Upgrade preflight failure blocks every requested image change | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPPreflightBlocksAllImages |
 | rainbond.upgrade.http-status-targets | Forward explicitly requested images to rollout verification | active | regression | GET /v2/cluster/rbd-upgrade/status | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets |
 | rainbond.upgrade.mq-replacement-requires-maintenance | Online upgrade blocks volatile MQ replacement before any component patch | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch |
+| rainbond.upgrade.mysql-evidence-boundaries | Require pinned cached images and clean immutable MySQL sources | active | regression | hack/upgrade-validation/migrations/mysql_runner.py | hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_requires_full_digest_empty_output_and_clean_full_commit |
+| rainbond.upgrade.mysql-evidence-cleanup | Clean only resources owned by the current MySQL run | active | regression | hack/upgrade-validation/migrations/mysql_runner.py | hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_cleanup_refuses_resources_without_this_runs_label |
+| rainbond.upgrade.mysql-evidence-privacy | Suppress raw database subprocess diagnostics | active | regression | hack/upgrade-validation/migrations/mysql_runner.py | hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_subprocess_failure_never_echoes_raw_output |
+| rainbond.upgrade.mysql-evidence-readiness | Wait for final MySQL TCP and database readiness | active | regression | hack/upgrade-validation/migrations/mysql_runner.py | hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_readiness_uses_final_tcp_and_database_select |
+| rainbond.upgrade.mysql-evidence-receipt | Require real DDL rejection and policy-preserving recovery | active | regression | hack/upgrade-validation/migrations/mysql_runner.py | hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_complete_requires_real_denial_no_seed_write_and_recovery |
 | rainbond.upgrade.registry-coordination-preflight | Block unsafe legacy registry coordination before image changes | active | regression | upgradepreflight.CheckRegistryCoordination | pkg/upgradepreflight/registry_test.go |
 | rainbond.upgrade.target-rollout-status | Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence |
 | rainbond.util.array-deduplicate | 对字符串切片去重并保留非空元素 | active | regression | util.Deweight | util/comman_test.go::TestDeweight |
@@ -7124,6 +7129,56 @@
 - 业务入口: `POST /v2/cluster/rbd-upgrade`
 - 代码路径: `api/controller/cluster.go`
 - 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch`
+
+### Require pinned cached images and clean immutable MySQL sources
+
+- Capability ID: `rainbond.upgrade.mysql-evidence-boundaries`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 代码路径: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 测试路径: `hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_requires_full_digest_empty_output_and_clean_full_commit`
+
+### Clean only resources owned by the current MySQL run
+
+- Capability ID: `rainbond.upgrade.mysql-evidence-cleanup`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 代码路径: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 测试路径: `hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_cleanup_refuses_resources_without_this_runs_label`
+
+### Suppress raw database subprocess diagnostics
+
+- Capability ID: `rainbond.upgrade.mysql-evidence-privacy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 代码路径: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 测试路径: `hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_subprocess_failure_never_echoes_raw_output`
+
+### Wait for final MySQL TCP and database readiness
+
+- Capability ID: `rainbond.upgrade.mysql-evidence-readiness`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 代码路径: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 测试路径: `hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_readiness_uses_final_tcp_and_database_select`
+
+### Require real DDL rejection and policy-preserving recovery
+
+- Capability ID: `rainbond.upgrade.mysql-evidence-receipt`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 代码路径: `hack/upgrade-validation/migrations/mysql_runner.py`
+- 测试路径: `hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_complete_requires_real_denial_no_seed_write_and_recovery`
 
 ### Block unsafe legacy registry coordination before image changes
 
