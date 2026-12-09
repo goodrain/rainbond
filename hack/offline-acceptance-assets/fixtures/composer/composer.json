@@ -1,0 +1,1 @@
+{"name":"offline/probe","require":{"offline/fixture":"1.0.0"},"repositories":[{"type":"composer","url":"@MIRROR@/composer"},{"packagist.org":false}],"config":{"secure-http":false,"allow-plugins":false}}

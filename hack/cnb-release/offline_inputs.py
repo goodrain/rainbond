@@ -1,5 +1,5 @@
 """Bounded immutable metadata and actual attempt-specific GitHub API reads."""
-import hashlib,io,json,os,stat,zipfile
+import hashlib,importlib.util,io,json,os,stat,sys,zipfile
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -151,8 +151,16 @@ class Resolver:
 LOCAL_VERIFIER_FILE_LIMIT=8*1024**2
 
 
+def _cnb_release_preparer():
+    # Publishing tools also provide a top-level release module. Load this
+    # checkout's preparer without replacing that module or changing import paths.
+    spec=importlib.util.spec_from_file_location('rainbond_cnb_release_preparer',Path(__file__).resolve().with_name('release.py'))
+    release=importlib.util.module_from_spec(spec);spec.loader.exec_module(release)
+    return release
+
+
 def online_verifier_files():
-    import release
+    release=_cnb_release_preparer()
     modules={'online.py','release.py','selectable_smoke.py','upstream_acceptance.py',
         'buildkit_repair.py','php_repair.py','noble_repair.py','noble_selection.py',
         'runtime_vendor.py','runtime_roles.py','console_os_metadata.py'}
@@ -169,7 +177,16 @@ def bind_online_validator(raw_lock,legacy_validator):
             c.require(isinstance(lock,dict)and lock.get('release')==value.get('release'),
                 'original candidate lock release differs')
             import online,inventory,buildkit_proof
-            return online.verify_candidate(value,inventory,buildkit_proof,lock,hashlib.sha256(raw_lock).hexdigest())
+            # The existing candidate verifier imports its preparer lazily. Keep
+            # that binding local to validation and restore the publisher on all exits.
+            preparer=_cnb_release_preparer();missing=object()
+            previous=sys.modules.get('release',missing)
+            sys.modules['release']=preparer
+            try:
+                return online.verify_candidate(value,inventory,buildkit_proof,lock,hashlib.sha256(raw_lock).hexdigest())
+            finally:
+                if previous is missing:sys.modules.pop('release',None)
+                else:sys.modules['release']=previous
         return legacy_validator(value)
     return validate
 

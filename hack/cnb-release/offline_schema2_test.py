@@ -1,6 +1,6 @@
 # capability_id: rainbond.cnb-release.schema2-offline-consumers
 """Schema2 candidate consumers bind the original lock bytes without reserializing."""
-import hashlib,json,tempfile,unittest
+import hashlib,importlib.util,json,runpy,sys,tempfile,types,unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
 import buildkit_proof,inventory,online
@@ -95,16 +95,57 @@ class Schema2ConsumerTests(unittest.TestCase):
 
 
 class RuntimeKitDependencyTests(unittest.TestCase):
+    def test_real_schema2_candidate_restores_public_release_after_success_and_rejection(self):
+        root=Path(__file__).resolve().parent
+        spec=importlib.util.spec_from_file_location('public_release_fixture',root.parent/'release'/'release.py')
+        public=importlib.util.module_from_spec(spec);spec.loader.exec_module(public)
+        preparer=types.SimpleNamespace(**runpy.run_path(str(root/'release.py')))
+        with patch.dict(sys.modules,{'release':public}):
+            import online_candidate_test as fixtures
+            # Construct actual accepted evidence with its own original preparer;
+            # the consumer below runs after the publisher module is restored.
+            with patch.object(fixtures,'release',preparer),patch.dict(sys.modules,{'release':preparer}):
+                manifest,lock,_=fixtures.OnlineCandidateTests().accepted()
+            raw=fixtures.canonical(lock);legacy=Mock(return_value=False)
+            for previous in(public,None):
+                with self.subTest(previous=previous is public),patch.dict(sys.modules):
+                    if previous is None:sys.modules.pop('release',None)
+                    for accepted in(True,False):
+                        value=json.loads(json.dumps(manifest))
+                        if not accepted:value['online_readiness']['state']='unverified'
+                        validator=inputs.bind_online_validator(raw,legacy)
+                        if accepted:self.assertIs(validator(value),True)
+                        else:
+                            with self.assertRaises(ValueError):validator(value)
+                        self.assertIs(sys.modules.get('release'),previous)
+            legacy.assert_not_called()
+            self.assertEqual(public.parse_tag('v6.13.0-release'),(6,13,0))
+
+    def test_preparer_inventory_ignores_foreign_release_module_without_replacing_it(self):
+        root=Path(__file__).resolve().parent
+        expected=set(runpy.run_path(str(root/'release.py'))['PREPARER_FILES'])
+        spec=importlib.util.spec_from_file_location('public_release_fixture',root.parent/'release'/'release.py')
+        public=importlib.util.module_from_spec(spec);spec.loader.exec_module(public)
+        for foreign in(public,types.SimpleNamespace(PREPARER_FILES=('foreign-preparer.py',))):
+            with self.subTest(module=type(foreign).__name__),patch.dict(sys.modules,{'release':foreign}):
+                before=list(sys.path)
+                files=inputs.online_verifier_files();kit=workflow.manifest(root)
+                self.assertTrue(expected<=files)
+                self.assertNotIn('foreign-preparer.py',files)
+                for name in expected:self.assertEqual(kit['modules'][name],hashlib.sha256((root/name).read_bytes()).hexdigest())
+                self.assertIs(sys.modules['release'],foreign)
+                self.assertEqual(sys.path,before)
+        self.assertEqual(public.parse_tag('v6.13.0-release'),(6,13,0))
+
     def test_local_verifier_code_and_preparer_assets_are_all_committed(self):
-        import release
         root=Path(__file__).resolve().parent;kit=workflow.manifest(root)
         required={'online.py','release.py','selectable_smoke.py','upstream_acceptance.py','buildkit_repair.py','php_repair.py',
-            'noble_repair.py','noble_selection.py','runtime_vendor.py','runtime_roles.py','console_os_metadata.py'}|set(release.PREPARER_FILES)
+            'noble_repair.py','noble_selection.py','runtime_vendor.py','runtime_roles.py','console_os_metadata.py'}|set(runpy.run_path(str(root/'release.py'))['PREPARER_FILES'])
         self.assertTrue(required<=set(kit['modules']),sorted(required-set(kit['modules'])))
         for name in required:self.assertEqual(kit['modules'][name],hashlib.sha256((root/name).read_bytes()).hexdigest())
 
     def test_copied_kit_imports_real_verifier_modules_and_keeps_worker_checks_in_checkout(self):
-        import buildkit_proof,offline_pipeline,release,shutil,subprocess,sys
+        import buildkit_proof,offline_pipeline,shutil,subprocess,sys
         source=Path(__file__).resolve().parent;kit=workflow.manifest(source)
         with tempfile.TemporaryDirectory()as directory:
             root=Path(directory).resolve();target=root/'hack'/'cnb-release';target.mkdir(parents=True)

@@ -8950,6 +8950,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline-assets.internal-dependency-fixtures",
+      "title": "Locked internal dependency fixtures and cold builds",
+      "title_zh": "Locked internal dependency fixtures and cold builds",
+      "interface_type": "workflow",
+      "interface": "hack/offline-acceptance-assets/fixture_server.py prepare; cold_build.py",
+      "code_paths": [
+        "hack/offline-acceptance-assets/fixture_server.py",
+        "hack/offline-acceptance-assets/cold_build.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/offline-acceptance-assets/fixture_test.py",
+          "selector": "FixtureTests"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
       "id": "rainbond.offline-package.publish",
       "title": "Publish content-bound signed offline archives",
       "title_zh": "Publish content-bound signed offline archives",
@@ -8965,6 +8984,28 @@
         }
       ],
       "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.acceptance-assets",
+      "title": "Production offline acceptance input closure",
+      "title_zh": "Production offline acceptance input closure",
+      "interface_type": "workflow",
+      "interface": "hack/offline-acceptance-assets/assets.py associate/verify",
+      "code_paths": [
+        "hack/offline-acceptance-assets/assets.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/offline-acceptance-assets/assets_test.py",
+          "selector": "AssetTests"
+        },
+        {
+          "path": "hack/offline-acceptance-assets/assets_integration_test.py",
+          "selector": "OriginalAssetIntegrationTests"
+        }
+      ],
+      "test_type": "integration",
       "status": "active"
     },
     {
@@ -10838,6 +10879,24 @@
         }
       ],
       "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.offline-host-path",
+      "title": "Offline native install and existing package API execution",
+      "title_zh": "Offline native install and existing package API execution",
+      "interface_type": "workflow",
+      "interface": "hack/offline-acceptance-assets/host_path.py install/bootstrap-capability/package/activate",
+      "code_paths": [
+        "hack/offline-acceptance-assets/host_path.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/offline-acceptance-assets/host_path_test.py",
+          "selector": "HostPathTests"
+        }
+      ],
+      "test_type": "integration",
       "status": "active"
     },
     {
