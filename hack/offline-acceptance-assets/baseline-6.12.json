@@ -1,0 +1,875 @@
+{
+  "architectures": {
+    "amd64": {
+      "files": [
+        {
+          "name": "offline-packages/rainbond.tgz",
+          "sha256": "670a03bfee374d3d51c99105cca076d27a4533e5caa65588c5af4ab5f0e9aabb",
+          "size": 41050,
+          "url": "https://chart.rainbond.com/charts/rainbond-6.12.0.tgz"
+        },
+        {
+          "name": "offline-packages/install.sh",
+          "sha256": "466dc1d2d382e220bec8171a3a4d9b49c4a32093c9864f3eaf6de0d789c93364",
+          "size": 25594,
+          "url": "https://pkg.rainbond.com/rke2/rke2-install.sh"
+        },
+        {
+          "name": "offline-packages/mysql-14.0.3.tgz",
+          "sha256": "7bd7fa5776be547891f1b3424da2a2514d4f0f25c17779cab07c9bc8c9064b1f",
+          "size": 69817,
+          "url": "https://chart.rainbond.com/charts/mysql-14.0.3.tgz"
+        },
+        {
+          "name": "offline-packages/nfs-subdir-external-provisioner-4.0.18.tgz",
+          "sha256": "4bee98efde536e3bf0ae80d56b8faf3bbaae82bb37ea87e0d58cb8515d3cb1ad",
+          "size": 12897,
+          "url": "https://chart.rainbond.com/charts/nfs-subdir-external-provisioner-4.0.18.tgz"
+        },
+        {
+          "name": "offline-packages/sha256sum-amd64.txt",
+          "sha256": "f1097893b445bd5cfdaac1c993a66f74681b0f02f51512a7e8a0b76c055a34fe",
+          "size": 4251,
+          "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/sha256sum-amd64.txt"
+        },
+        {
+          "name": "offline-packages/rke2.linux-amd64.tar.gz",
+          "sha256": "06ca10054521822c467d4b7ec448edc84ff148c67286c450e62f31114bbb1d20",
+          "size": 34750138,
+          "source_checksum": {
+            "entry": "rke2.linux-amd64.tar.gz",
+            "sha256": "f1097893b445bd5cfdaac1c993a66f74681b0f02f51512a7e8a0b76c055a34fe",
+            "size_source": "rancher/rke2 release 171963768 asset metadata",
+            "upstream_asset_id": 188403035,
+            "upstream_entry_verified": true,
+            "upstream_sha256": "b6545cd7c2d972ba00d8c254e32ca09976311247bb81e1e67d3a79223819196c",
+            "upstream_size": 4252,
+            "upstream_url": "https://github.com/rancher/rke2/releases/download/v1.30.4%2Brke2r1/sha256sum-amd64.txt",
+            "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/sha256sum-amd64.txt"
+          },
+          "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/rke2.linux-amd64.tar.gz"
+        },
+        {
+          "name": "offline-packages/rke2-images.linux-amd64.tar.zst",
+          "sha256": "56d6ffa0ee79290fa2f028ee0d023eb2c635e357ae11bf5b7065d1e4f4ee9366",
+          "size": 826976045,
+          "source_checksum": {
+            "entry": "rke2-images.linux-amd64.tar.zst",
+            "sha256": "f1097893b445bd5cfdaac1c993a66f74681b0f02f51512a7e8a0b76c055a34fe",
+            "size_source": "rancher/rke2 release 171963768 asset metadata",
+            "upstream_asset_id": 188403035,
+            "upstream_entry_verified": true,
+            "upstream_sha256": "b6545cd7c2d972ba00d8c254e32ca09976311247bb81e1e67d3a79223819196c",
+            "upstream_size": 4252,
+            "upstream_url": "https://github.com/rancher/rke2/releases/download/v1.30.4%2Brke2r1/sha256sum-amd64.txt",
+            "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/sha256sum-amd64.txt"
+          },
+          "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/rke2-images.linux-amd64.tar.zst"
+        },
+        {
+          "name": "offline-packages/rke2-images-calico.linux-amd64.tar.zst",
+          "sha256": "60808185068a957305ec64dd3e3c7a3968b93dc8e4d94a1e5d8f212cb11f7a25",
+          "size": 305392664,
+          "source_checksum": {
+            "entry": "rke2-images-calico.linux-amd64.tar.zst",
+            "sha256": "f1097893b445bd5cfdaac1c993a66f74681b0f02f51512a7e8a0b76c055a34fe",
+            "size_source": "rancher/rke2 release 171963768 asset metadata",
+            "upstream_asset_id": 188403035,
+            "upstream_entry_verified": true,
+            "upstream_sha256": "b6545cd7c2d972ba00d8c254e32ca09976311247bb81e1e67d3a79223819196c",
+            "upstream_size": 4252,
+            "upstream_url": "https://github.com/rancher/rke2/releases/download/v1.30.4%2Brke2r1/sha256sum-amd64.txt",
+            "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/sha256sum-amd64.txt"
+          },
+          "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/rke2-images-calico.linux-amd64.tar.zst"
+        },
+        {
+          "name": "roi",
+          "sha256": "5e9bc4500266d3f8dc8ae3f98ec3ca5ec1884d93c139240e9879dd8a4ae3767d",
+          "size": 62505144,
+          "url": "https://get.rainbond.com/roi/roi-amd64"
+        },
+        {
+          "name": "offline-packages/rainbond-images-amd64.tar.zst",
+          "sha256": "16cbbed369169074cc00376adcfb62bd450f746e8fc9fe2190f3d7dec89251ca",
+          "size": 1308214600,
+          "url": "https://pkg.rainbond.com/roi/rainbond-images-6.12.0-amd64.tar.zst"
+        }
+      ],
+      "platform_archive": {
+        "capture_complete": true,
+        "image_count": 18,
+        "images": {
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/alpine:3": {
+            "architecture": "amd64",
+            "config_digest": "sha256:3cb067eab609612d81b4d82ff8ad71d73482bb3059a87b642d7e14f0ed659cde",
+            "index_digest": "sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11",
+            "manifest_digest": "sha256:4d889c14e7d5a73929ab00be2ef8ff22437e7cbc545931e52554a7b00e123d8b",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/apisix-ingress-controller:v1.8.4": {
+            "architecture": "amd64",
+            "config_digest": "sha256:658cb2ef828d42db47c877c2026be44ae58c34cff84614ac9bd392ddf00acfb0",
+            "index_digest": "sha256:5d279f14d0cc6b7f4413e8f7f4c86f91cc2698e6d15dbfc5d022eab3cc8a0246",
+            "manifest_digest": "sha256:2c1e6b192e565c00b99327f64c35623fed1c6ddb43c4f6b5436bf5ef6bfe3c93",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/apisix:3.14.1-debian": {
+            "architecture": "amd64",
+            "config_digest": "sha256:0a9bce260e2261d990bb2ea6f203e2437cac313e487d4e59adfc33ae47b526ba",
+            "index_digest": "sha256:c228717165ecf4c0055818c9e2d9843f7b303f17a6df9e5fbaf8eafeb5007ae4",
+            "manifest_digest": "sha256:4674c13b9be69447f97e84fa476a0c65e8cd2d8262ffa8c7d6a7330224ff06ff",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/local-path-provisioner:v0.0.30": {
+            "architecture": "amd64",
+            "config_digest": "sha256:c2fa208510109402f21f0c8ccc1fd94edbf9fc2a5e4368b873566760eabc5baf",
+            "index_digest": "sha256:394d00c28c5a907fe5fa50652c7e01b0195d0719ae1c8a01bb4ec3b3bb8edcdf",
+            "manifest_digest": "sha256:2d1c270e29a6bd08b21ee366ac4cd3951a1d6a83262ce1bee928a063f3c760e6",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/minio:RELEASE.2023-10-24T04-42-36Z": {
+            "architecture": "amd64",
+            "config_digest": "sha256:030d780700523ed5430ed848ecc2dda4a848f6d74a9fe162055ea5fe8c0689e3",
+            "index_digest": "sha256:408f97eac1f66f7e983d089b9662ea01a10d0d3acae8d132bc743b5ceaf3db19",
+            "manifest_digest": "sha256:d3aa23ab927c46e5383e0b07e1f228b69541d2a6ee99768815e7188de9e244eb",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/mysql:8.0.40-debian-12-r5": {
+            "architecture": "amd64",
+            "config_digest": "sha256:da4a4238a97b41ec8dde8b9d228747001b07a124e570218fe72b9afe9304ac6b",
+            "index_digest": "sha256:fda5809c446d10f21ce60bcf95eb04d5c6300a517c45bd6ed02c3909568137c7",
+            "manifest_digest": "sha256:7cc8633268d3cdfc798e5c0afe59a32162bf8f258310445eb846f33757628537",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/nfs-subdir-external-provisioner:v4.0.2": {
+            "architecture": "amd64",
+            "config_digest": "sha256:6640c66eca37e8e1ff1e7cf4d3e0668fc76567c80813ceab17d79041cdd7ad75",
+            "index_digest": "sha256:0460a3da920816b101ab0ce0646f62b469eb3744af1726f40381de88c9f3f0d6",
+            "manifest_digest": "sha256:24810d9cd8d1f858999833a200e92fc56f54159820a1fcf9f1f71acf5c4270ff",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond-operator:v6.12.0-release": {
+            "architecture": "amd64",
+            "config_digest": "sha256:ab6624ba4e1ee8258b5037139df180f83f892369ed20bfdc75a752f57982e144",
+            "index_digest": "sha256:cb57f4baf2f1d18675dd3f8597d1b4a9fb312e50061a631b0828778468c86696",
+            "manifest_digest": "sha256:a8d7682fe582e506fc406d0e9ed359fdbce8596533b1f9420f144863edaa8c90",
+            "native_evidence_key": "rainbond-operator/amd64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:v6.12.0-release": {
+            "architecture": "amd64",
+            "config_digest": "sha256:0687b8d19a836ab2d1ae8398242728425301fd4498368aeac5412a8f78b3ea24",
+            "index_digest": "sha256:06063fe800b824a9f6911c8170d770d822d5fb941861c3b8bf67b05140eade02",
+            "manifest_digest": "sha256:1e5083683d9fb83fb5dff6f88fd8437d5325aaae916dd41ea6167ad02e29e623",
+            "native_evidence_key": "rainbond/amd64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.12.0-release": {
+            "architecture": "amd64",
+            "config_digest": "sha256:2104305e2ef426c5b6bdf06122e00efd38623e4c73ddf2d63740c3983a5125bd",
+            "index_digest": "sha256:9e525dc028562c4f0d708816520191783eb2ac063647c910c5ba713e528fca84",
+            "manifest_digest": "sha256:80be236c57f68f43a9e8aeee7ecb9fc7ea20fbeeed048ec39b538ce5fe442d63",
+            "native_evidence_key": "rbd-api/amd64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-chaos:v6.12.0-release": {
+            "architecture": "amd64",
+            "config_digest": "sha256:94abeb377a4ced725e2a3bb7bd7365632c197dea81f2128a4d05038896f2afa7",
+            "index_digest": "sha256:7759266995a48387ea9732ec0ddc9b537da414e9c245a195a7f2cb9ab2418839",
+            "manifest_digest": "sha256:101f9d5d1903b52f4a4a95b8ff0f98dc73333a2ee1a502239692740c54559d6e",
+            "native_evidence_key": "rbd-chaos/amd64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-db:8.0.19": {
+            "architecture": "amd64",
+            "config_digest": "sha256:3f539ab6836f2d34bbb01f373a8a00440409fd50868033111e3ce0ceecbaaf44",
+            "index_digest": "sha256:c4cb9a622529295497fed6f0d315ea9c3cb85d8bc64cf04a90dfb31ea7d8d831",
+            "manifest_digest": "sha256:0ee14e7977f2a04e5a1e9612a875edd294e31467384f6d701780a68c1a88b60d",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-init-probe:v6.12.0-release": {
+            "architecture": "amd64",
+            "config_digest": "sha256:24e3cf003ef24551a7f45a0ff4fca1ac2a8bdc8ec4d38a118ae48aaca3332dd2",
+            "index_digest": "sha256:b6ff402db294708312000cd8587e0cfe8578e45c735b1c77a1e5060ea4c51a59",
+            "manifest_digest": "sha256:03a73dd29b32cb1bb1b9c780dd9e0a49422998e58446d9ad93bd9aa10f75a6e9",
+            "native_evidence_key": "rbd-init-probe/amd64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-monitor:v2.20.0": {
+            "architecture": "amd64",
+            "config_digest": "sha256:2cd40a680af7de604ef531d051bc7b91044bb06b2242f83e326fa3ea0fd7a2cd",
+            "index_digest": "sha256:0cb31be0b4b1e4a4b1e51ee085af11c59bca186c1d709e040e7d0fc5088359c3",
+            "manifest_digest": "sha256:a9a2c8771209789f89737db099b8c43491b83276e3e18bdd1dac8a52b27976d6",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-mq:v6.12.0-release": {
+            "architecture": "amd64",
+            "config_digest": "sha256:c62dbfe3268bb73a313edce06ddadbe2175914c6290be78fc2ec22ff02cd5fb9",
+            "index_digest": "sha256:c00d5e1f7af6e94319bbe802fa0c984fdbc1e519619377378d98e511b5afb9b0",
+            "manifest_digest": "sha256:f02b8d9db6c544f74104793ba99c0229068852842a6c45a19f90b2ef663e295c",
+            "native_evidence_key": "rbd-mq/amd64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-worker:v6.12.0-release": {
+            "architecture": "amd64",
+            "config_digest": "sha256:adcf294a3a56a9458017e345b2d6253d47da65e07a9aa9dcbe51b943a98d8280",
+            "index_digest": "sha256:9c64109ddda04342d87e0faea3a8d0db9f988662e2968d5fe0294462077ab763",
+            "manifest_digest": "sha256:77054b14a219250bd2376cea9067355f9254ac0f47395b3e3d2d1a8f37620393",
+            "native_evidence_key": "rbd-worker/amd64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/registry:2.6.2": {
+            "architecture": "amd64",
+            "config_digest": "sha256:eebf7c3d137178e397e397f8a0e1950ae38bf644d7f59ae7c1314c196dfd3d77",
+            "index_digest": "sha256:b8014b3c3766db8e581432d79ea10efaf209e2d6025ba2e07421a1fa0fb1507c",
+            "manifest_digest": "sha256:5945458e7a53a177b7edf626e6414bd3afdcfea772e54d21d037dfcd6185e5fc",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/toolbox:v1.0": {
+            "architecture": "amd64",
+            "config_digest": "sha256:51228f819a41da1ba20ac0d7fb7465b088e5ee383de45c97ed6e0f5d9cc94311",
+            "index_digest": "sha256:5007767dda6c6c18a481e3b46b714e5e6aeb43157a97a82ad330987b2ed98b40",
+            "manifest_digest": "sha256:c3bcb4a9848a4b840ac93dee760b08a120a0e3014b1fc49e0de4132721c608e5",
+            "os": "linux"
+          }
+        },
+        "index_json_sha256": "b887dd80e3d292356f7d2157949ddf9986ab4a094c42234d8ae59b4a8f3cb26d",
+        "name": "offline-packages/rainbond-images-amd64.tar.zst",
+        "sha256": "16cbbed369169074cc00376adcfb62bd450f746e8fc9fe2190f3d7dec89251ca",
+        "size": 1308214600,
+        "source_checksum_status": 404,
+        "url": "https://pkg.rainbond.com/roi/rainbond-images-6.12.0-amd64.tar.zst"
+      },
+      "roi_binary": {
+        "build_time": "2026-11-26T18:02:31",
+        "capture_complete": true,
+        "embedded_git_commit": "43028ce",
+        "embedded_release": "v6.12.0-release",
+        "embedded_version": "v2.2.1",
+        "go_version": "go1.24.0",
+        "name": "roi",
+        "sha256": "5e9bc4500266d3f8dc8ae3f98ec3ca5ec1884d93c139240e9879dd8a4ae3767d",
+        "size": 62505144,
+        "source_commit": "43028cecf6be27789b85320a3afdb864d66a0154",
+        "source_identity_kind": "official-public-binary-embedded-ldflags",
+        "source_tree": "6a52bb8ba22cc03e11e6586fda626d8d7d547141",
+        "url": "https://get.rainbond.com/roi/roi-amd64"
+      }
+    },
+    "arm64": {
+      "files": [
+        {
+          "name": "offline-packages/rainbond.tgz",
+          "sha256": "670a03bfee374d3d51c99105cca076d27a4533e5caa65588c5af4ab5f0e9aabb",
+          "size": 41050,
+          "url": "https://chart.rainbond.com/charts/rainbond-6.12.0.tgz"
+        },
+        {
+          "name": "offline-packages/install.sh",
+          "sha256": "466dc1d2d382e220bec8171a3a4d9b49c4a32093c9864f3eaf6de0d789c93364",
+          "size": 25594,
+          "url": "https://pkg.rainbond.com/rke2/rke2-install.sh"
+        },
+        {
+          "name": "offline-packages/mysql-14.0.3.tgz",
+          "sha256": "7bd7fa5776be547891f1b3424da2a2514d4f0f25c17779cab07c9bc8c9064b1f",
+          "size": 69817,
+          "url": "https://chart.rainbond.com/charts/mysql-14.0.3.tgz"
+        },
+        {
+          "name": "offline-packages/nfs-subdir-external-provisioner-4.0.18.tgz",
+          "sha256": "4bee98efde536e3bf0ae80d56b8faf3bbaae82bb37ea87e0d58cb8515d3cb1ad",
+          "size": 12897,
+          "url": "https://chart.rainbond.com/charts/nfs-subdir-external-provisioner-4.0.18.tgz"
+        },
+        {
+          "name": "offline-packages/sha256sum-arm64.txt",
+          "sha256": "2e05ac8d7356f62d5e58a4994df622dc88832fe1d6b03cbe2530272223ccd95c",
+          "size": 3046,
+          "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/sha256sum-arm64.txt"
+        },
+        {
+          "name": "offline-packages/rke2.linux-arm64.tar.gz",
+          "sha256": "08a08aa2b6484d89a38f787b9260f1a4c64341272dafa6bb5c385cd7864c8d3c",
+          "size": 31544294,
+          "source_checksum": {
+            "entry": "rke2.linux-arm64.tar.gz",
+            "sha256": "2e05ac8d7356f62d5e58a4994df622dc88832fe1d6b03cbe2530272223ccd95c",
+            "size_source": "rancher/rke2 release 171963768 asset metadata",
+            "upstream_asset_id": 188395034,
+            "upstream_entry_verified": true,
+            "upstream_sha256": "2e05ac8d7356f62d5e58a4994df622dc88832fe1d6b03cbe2530272223ccd95c",
+            "upstream_size": 3046,
+            "upstream_url": "https://github.com/rancher/rke2/releases/download/v1.30.4%2Brke2r1/sha256sum-arm64.txt",
+            "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/sha256sum-arm64.txt"
+          },
+          "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/rke2.linux-arm64.tar.gz"
+        },
+        {
+          "name": "offline-packages/rke2-images.linux-arm64.tar.zst",
+          "sha256": "da0e7ae96dcf396394eb19082b48df1640d2c78217bf0de1d8f203425c142370",
+          "size": 770809011,
+          "source_checksum": {
+            "entry": "rke2-images.linux-arm64.tar.zst",
+            "sha256": "2e05ac8d7356f62d5e58a4994df622dc88832fe1d6b03cbe2530272223ccd95c",
+            "size_source": "rancher/rke2 release 171963768 asset metadata",
+            "upstream_asset_id": 188395034,
+            "upstream_entry_verified": true,
+            "upstream_sha256": "2e05ac8d7356f62d5e58a4994df622dc88832fe1d6b03cbe2530272223ccd95c",
+            "upstream_size": 3046,
+            "upstream_url": "https://github.com/rancher/rke2/releases/download/v1.30.4%2Brke2r1/sha256sum-arm64.txt",
+            "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/sha256sum-arm64.txt"
+          },
+          "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/rke2-images.linux-arm64.tar.zst"
+        },
+        {
+          "name": "offline-packages/rke2-images-calico.linux-arm64.tar.zst",
+          "sha256": "4e8a0f4e9d0701c5008f892966e780e43736a822d65700152e16860341713da3",
+          "size": 285519259,
+          "source_checksum": {
+            "entry": "rke2-images-calico.linux-arm64.tar.zst",
+            "sha256": "2e05ac8d7356f62d5e58a4994df622dc88832fe1d6b03cbe2530272223ccd95c",
+            "size_source": "rancher/rke2 release 171963768 asset metadata",
+            "upstream_asset_id": 188395034,
+            "upstream_entry_verified": true,
+            "upstream_sha256": "2e05ac8d7356f62d5e58a4994df622dc88832fe1d6b03cbe2530272223ccd95c",
+            "upstream_size": 3046,
+            "upstream_url": "https://github.com/rancher/rke2/releases/download/v1.30.4%2Brke2r1/sha256sum-arm64.txt",
+            "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/sha256sum-arm64.txt"
+          },
+          "url": "https://pkg.rainbond.com/rke2/releases/download/v1.30.4+rke2r1/rke2-images-calico.linux-arm64.tar.zst"
+        },
+        {
+          "name": "roi",
+          "sha256": "1259fbf8867e56a5e8d41a8089503a1866d9e9b6c45cd2fbeec3188bd96bc1e5",
+          "size": 60096696,
+          "url": "https://get.rainbond.com/roi/roi-arm64"
+        },
+        {
+          "name": "offline-packages/rainbond-images-arm64.tar.zst",
+          "sha256": "d3d4478bbe41ab4a722e6b0933391a5aa04c7481c8b425b76e7400ac5546a62b",
+          "size": 1273386956,
+          "url": "https://pkg.rainbond.com/roi/rainbond-images-6.12.0-arm64.tar.zst"
+        }
+      ],
+      "platform_archive": {
+        "capture_complete": true,
+        "image_count": 18,
+        "images": {
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/alpine:3": {
+            "architecture": "arm64",
+            "config_digest": "sha256:2ffb2ff4aab36d06b7f3266bbb10e8232769cd2360613131d37abd19430cf6f1",
+            "index_digest": "sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11",
+            "manifest_digest": "sha256:378c4c5418f7493bd500ad21ffb43818d0689daaad43e3261859fb417d1481a0",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/apisix-ingress-controller:v1.8.4": {
+            "architecture": "arm64",
+            "config_digest": "sha256:a72bdf88416100bca8b9480af505420f96e467ea71c61bd7dc5cbb78bf3d1d35",
+            "index_digest": "sha256:5d279f14d0cc6b7f4413e8f7f4c86f91cc2698e6d15dbfc5d022eab3cc8a0246",
+            "manifest_digest": "sha256:e2b80b4f9bdeab67368f1f1e6bf428314d0dd0366011dfadebca4533b0905a78",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/apisix:3.14.1-debian": {
+            "architecture": "arm64",
+            "config_digest": "sha256:d03dde0437c361ab238ffc8392c07ce6d4eb3b859b97cfb479bf292ae4582b0c",
+            "index_digest": "sha256:c228717165ecf4c0055818c9e2d9843f7b303f17a6df9e5fbaf8eafeb5007ae4",
+            "manifest_digest": "sha256:a9528764433179abd58ae8ffd2493e1afa7e5903c6d33249d279baac4f7e7864",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/local-path-provisioner:v0.0.30": {
+            "architecture": "arm64",
+            "config_digest": "sha256:7fed7b682d22d1770b056bc8c89ad232797fa4d32ed5c4bc3665969929124f09",
+            "index_digest": "sha256:394d00c28c5a907fe5fa50652c7e01b0195d0719ae1c8a01bb4ec3b3bb8edcdf",
+            "manifest_digest": "sha256:78de88364fec81e898b2a48a8b5398b5e17eacce20ab953932af7e1564882915",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/minio:RELEASE.2023-10-24T04-42-36Z": {
+            "architecture": "arm64",
+            "config_digest": "sha256:28ff1b0dbea8632e632775f5b168d3d9067a4e7da2c0e865b620817ab1ad9c79",
+            "index_digest": "sha256:408f97eac1f66f7e983d089b9662ea01a10d0d3acae8d132bc743b5ceaf3db19",
+            "manifest_digest": "sha256:4009f0f371425761ec04390f7fe0ea96f17cc3de115d751eea6704ad397f816b",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/mysql:8.0.40-debian-12-r5": {
+            "architecture": "arm64",
+            "config_digest": "sha256:36daa3bf8804272e5acda71a2c176ae92bb2004b2b7e577ae1424c1ca050b8bc",
+            "index_digest": "sha256:fda5809c446d10f21ce60bcf95eb04d5c6300a517c45bd6ed02c3909568137c7",
+            "manifest_digest": "sha256:53621640f8a24ea77bb456b64f4f91f487016a8ed9a1cf78e949013dfa9db333",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/nfs-subdir-external-provisioner:v4.0.2": {
+            "architecture": "arm64",
+            "config_digest": "sha256:588a4228da9d9d0d60c8783f8acd13dfcd24e91898034f3f7ea236c3f507e25f",
+            "index_digest": "sha256:0460a3da920816b101ab0ce0646f62b469eb3744af1726f40381de88c9f3f0d6",
+            "manifest_digest": "sha256:d711ec206ec62943d86bd4f8d04cd4e9fc60b57537db670f3d971b42877b2f20",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond-operator:v6.12.0-release": {
+            "architecture": "arm64",
+            "config_digest": "sha256:69357f5bad175bf96f6959e375eca20fdff1087bbaa4382d4abebc9c8e0552f7",
+            "index_digest": "sha256:cb57f4baf2f1d18675dd3f8597d1b4a9fb312e50061a631b0828778468c86696",
+            "manifest_digest": "sha256:a5167add1f54a5a671950d6f12bd3531326c7eb41d01a0de6190974ff1024c0a",
+            "native_evidence_key": "rainbond-operator/arm64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:v6.12.0-release": {
+            "architecture": "arm64",
+            "config_digest": "sha256:d74abd41997347a9f55b4d16ed4775bc9228198150489792fa0928c881f2f4ce",
+            "index_digest": "sha256:06063fe800b824a9f6911c8170d770d822d5fb941861c3b8bf67b05140eade02",
+            "manifest_digest": "sha256:814b18277129f60569754019b50d01e714a5bd831aabd3f6a7f8f39b0de05ab4",
+            "native_evidence_key": "rainbond/arm64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.12.0-release": {
+            "architecture": "arm64",
+            "config_digest": "sha256:99098ac0c6d5c293fa214a4bc113c35c6ec367cd0c7c08635a90c628077d5bf4",
+            "index_digest": "sha256:9e525dc028562c4f0d708816520191783eb2ac063647c910c5ba713e528fca84",
+            "manifest_digest": "sha256:6c7cf0e4a6529d7e55c45c0806af2afaf5bbf648936fdcaa8bc15fb78cea34fc",
+            "native_evidence_key": "rbd-api/arm64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-chaos:v6.12.0-release": {
+            "architecture": "arm64",
+            "config_digest": "sha256:f7745eade68803b70c6796c9532164ad1cae6056c589b7444bb68b33357293ef",
+            "index_digest": "sha256:7759266995a48387ea9732ec0ddc9b537da414e9c245a195a7f2cb9ab2418839",
+            "manifest_digest": "sha256:e701748b32c7397b3c5554755ae3be0a713cb84a4aac0f7008e2741640d66c1a",
+            "native_evidence_key": "rbd-chaos/arm64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-db:8.0.19": {
+            "architecture": "arm64",
+            "config_digest": "sha256:a9c2a74ae90bafe21d139263f379960d28cf0bf5ea0fec73aceab4bf63d5dde9",
+            "index_digest": "sha256:c4cb9a622529295497fed6f0d315ea9c3cb85d8bc64cf04a90dfb31ea7d8d831",
+            "manifest_digest": "sha256:e827b22855d152c15241df1016c09c634687b15b397d3e1c50fad18e0ad8433c",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-init-probe:v6.12.0-release": {
+            "architecture": "arm64",
+            "config_digest": "sha256:cb8b08900f1a050e6b16ab15e281f6d18e7e2a67136b27288a51e06a33298622",
+            "index_digest": "sha256:b6ff402db294708312000cd8587e0cfe8578e45c735b1c77a1e5060ea4c51a59",
+            "manifest_digest": "sha256:3fdfd8d69bdca8573c22d9b7d32fc16afdce7dbff15db1813c3a308934c001d4",
+            "native_evidence_key": "rbd-init-probe/arm64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-monitor:v2.20.0": {
+            "architecture": "arm64",
+            "config_digest": "sha256:185924c9e79979910366efe50687d00636eeb37085e803d1144c735d5b50d441",
+            "index_digest": "sha256:0cb31be0b4b1e4a4b1e51ee085af11c59bca186c1d709e040e7d0fc5088359c3",
+            "manifest_digest": "sha256:f301429f55ea8ba30d2c4d5de5a24dc890c92f4f05b4b542899f5f53e06d0367",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-mq:v6.12.0-release": {
+            "architecture": "arm64",
+            "config_digest": "sha256:c5c3e5379b6fc905b667d3bae6fdcaadad934ab9ffa3cb6a85904814de2e8327",
+            "index_digest": "sha256:c00d5e1f7af6e94319bbe802fa0c984fdbc1e519619377378d98e511b5afb9b0",
+            "manifest_digest": "sha256:193b73053aa161a07cc613a6fbef2ab66f4c53b6848e489c8a39bd8e5eabddde",
+            "native_evidence_key": "rbd-mq/arm64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-worker:v6.12.0-release": {
+            "architecture": "arm64",
+            "config_digest": "sha256:d3e7140cd21045a36bcf90a5ca21dc7f5be7f638a601e806bfff15ffe12c00a6",
+            "index_digest": "sha256:9c64109ddda04342d87e0faea3a8d0db9f988662e2968d5fe0294462077ab763",
+            "manifest_digest": "sha256:089d1fccf1d716b05c558dc2762b2698f26fd39b1deba762b94361fa1e2dc21f",
+            "native_evidence_key": "rbd-worker/arm64",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/registry:2.6.2": {
+            "architecture": "arm64",
+            "config_digest": "sha256:93345f920a57cf2a99a9a2192f702c610a05544798a9e5317158e1c92ab90a6e",
+            "index_digest": "sha256:b8014b3c3766db8e581432d79ea10efaf209e2d6025ba2e07421a1fa0fb1507c",
+            "manifest_digest": "sha256:489fc39ca4817d3d68765ade9d6570588aa0151639c0a772e290a44b33f1d5a8",
+            "os": "linux"
+          },
+          "registry.cn-hangzhou.aliyuncs.com/goodrain/toolbox:v1.0": {
+            "architecture": "arm64",
+            "config_digest": "sha256:528d87ba26c185637965ff23be454e06d9d6e455e1196741d10cc4ed4d2bb024",
+            "index_digest": "sha256:5007767dda6c6c18a481e3b46b714e5e6aeb43157a97a82ad330987b2ed98b40",
+            "manifest_digest": "sha256:486a918d2b6f64fb5f23326e7cb6792bd75a4298bd31673cf85c79df8ffbe7ef",
+            "os": "linux"
+          }
+        },
+        "index_json_sha256": "b887dd80e3d292356f7d2157949ddf9986ab4a094c42234d8ae59b4a8f3cb26d",
+        "name": "offline-packages/rainbond-images-arm64.tar.zst",
+        "sha256": "d3d4478bbe41ab4a722e6b0933391a5aa04c7481c8b425b76e7400ac5546a62b",
+        "size": 1273386956,
+        "source_checksum_status": 404,
+        "url": "https://pkg.rainbond.com/roi/rainbond-images-6.12.0-arm64.tar.zst"
+      },
+      "roi_binary": {
+        "build_time": "2026-11-26T18:02:31",
+        "capture_complete": true,
+        "embedded_git_commit": "43028ce",
+        "embedded_release": "v6.12.0-release",
+        "embedded_version": "v2.2.1",
+        "go_version": "go1.24.0",
+        "name": "roi",
+        "sha256": "1259fbf8867e56a5e8d41a8089503a1866d9e9b6c45cd2fbeec3188bd96bc1e5",
+        "size": 60096696,
+        "source_commit": "43028cecf6be27789b85320a3afdb864d66a0154",
+        "source_identity_kind": "official-public-binary-embedded-ldflags",
+        "source_tree": "6a52bb8ba22cc03e11e6586fda626d8d7d547141",
+        "url": "https://get.rainbond.com/roi/roi-arm64"
+      }
+    }
+  },
+  "asset_bytes_locked": true,
+  "complete": true,
+  "core_commit": "b75eabebf676b0a7bd5ed3956ba122e199ea2f3c",
+  "embedded_chart_source_commit": null,
+  "external_chart_source": {
+    "archive_sha256": "670a03bfee374d3d51c99105cca076d27a4533e5caa65588c5af4ab5f0e9aabb",
+    "chart_metadata_semantic_comparison": true,
+    "differences": [],
+    "matched_file_count": 30,
+    "other_files_exact_byte_comparison": true,
+    "source_commit": "1e14eedd7796688d2f158292ee6c8c9c63629335",
+    "url": "https://chart.rainbond.com/charts/rainbond-6.12.0.tgz"
+  },
+  "historical_image_producer": {
+    "attempt": 1,
+    "repository": "goodrain/rainbond",
+    "run_id": 45541826600,
+    "source_sha": "b75eabebf676b0a7bd5ed3956ba122e199ea2f3c",
+    "workflow_path": ".github/workflows/release.yml"
+  },
+  "historical_packaging_note": "Original tar packing producer is not recorded in the normal release workflow. The exact official public tar bytes are hash locked and contained platform image manifests are independently matched to the original successful native release jobs. No tar producer run is invented.",
+  "historical_release_run": {
+    "conclusion": "success",
+    "url": "https://github.com/goodrain/rainbond/actions/runs/45541826600"
+  },
+  "kind": "rainbond-historical-offline-baseline",
+  "kubernetes": {
+    "distribution": "rke2",
+    "upstream_checksum_entries_verified": true,
+    "upstream_release": "https://github.com/rancher/rke2/releases/tag/v1.30.4%2Brke2r1",
+    "upstream_release_id": 171963768,
+    "version": "v1.30.4+rke2r1"
+  },
+  "limitations": [
+    "The old Console image cloned rainbond-chart main and removed .git without recording the embedded chart checkout commit. That legacy embedded chart origin is unknown; the actual cold ROI installation uses the independently hash-locked external official 6.12 chart, whose thirty files match the pinned chart source tag.",
+    "The historical tar packaging producer is unknown and remains null. Exact official public archive hashes and contained image provenance are independently verified.",
+    "complete means cold installation resource closure. It is not an installation, upgrade, offline build or release acceptance result.",
+    "RKE2 binary and image SDK hashes are pinned from independently matched upstream checksum manifests; the materializer must verify each complete downloaded payload before disconnecting networking."
+  ],
+  "native_image_evidence": {
+    "rainbond-operator/amd64": {
+      "architecture": "amd64",
+      "artifact_zip_sha256": "716787af81579e86dfda2d0669e19fd10c8ff6cf0569224e5b80f730b08fbab5",
+      "artifact_zip_size": 199,
+      "digest": "sha256:a8d7682fe582e506fc406d0e9ed359fdbce8596533b1f9420f144863edaa8c90",
+      "job_id": 138963229072,
+      "job_name": "build / rainbond-operator (amd64)",
+      "original_ref": {
+        "artifact_id": 14989457996,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rainbond-operator-amd64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "fcfeee7f5f883ca0a9e49f865ffd258c96c81d28997992234b5b74f3ee20874f",
+        "size": 72
+      },
+      "role": "rainbond-operator"
+    },
+    "rainbond-operator/arm64": {
+      "architecture": "arm64",
+      "artifact_zip_sha256": "eace96013e1157bcbd80016eb4f0490d685991717203cb5d8731aff149b5a4ab",
+      "artifact_zip_size": 199,
+      "digest": "sha256:a5167add1f54a5a671950d6f12bd3531326c7eb41d01a0de6190974ff1024c0a",
+      "job_id": 138963229147,
+      "job_name": "build / rainbond-operator (arm64)",
+      "original_ref": {
+        "artifact_id": 14989218549,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rainbond-operator-arm64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "9bc262463e0116c8a80cafd2108c710a1e1344ac7e5c7450a9c95f3b3adff9e0",
+        "size": 72
+      },
+      "role": "rainbond-operator"
+    },
+    "rainbond/amd64": {
+      "architecture": "amd64",
+      "artifact_zip_sha256": "a8472906a8c07ee71918701673a1254b003949bb6d01542064483cf6b110d51e",
+      "artifact_zip_size": 199,
+      "digest": "sha256:1e5083683d9fb83fb5dff6f88fd8437d5325aaae916dd41ea6167ad02e29e623",
+      "job_id": 138963395555,
+      "job_name": "build / rainbond-allinone (amd64)",
+      "original_ref": {
+        "artifact_id": 14989263792,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rainbond-amd64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "2b2b1580f1cbb4ce160aaa2fe4f2d85452cda5cbaa28b76bb387e3352ea564e7",
+        "size": 72
+      },
+      "role": "rainbond"
+    },
+    "rainbond/arm64": {
+      "architecture": "arm64",
+      "artifact_zip_sha256": "d79814591e63d3a19eb778ad36b96871660ba69192a8573630b801584dffc641",
+      "artifact_zip_size": 199,
+      "digest": "sha256:814b18277129f60569754019b50d01e714a5bd831aabd3f6a7f8f39b0de05ab4",
+      "job_id": 138963395626,
+      "job_name": "build / rainbond-allinone (arm64)",
+      "original_ref": {
+        "artifact_id": 14989652514,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rainbond-arm64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "6725a0639605dcd4d8d0edcd237402298b7b084b6f7c6689e11788c443343b56",
+        "size": 72
+      },
+      "role": "rainbond"
+    },
+    "rbd-api/amd64": {
+      "architecture": "amd64",
+      "artifact_zip_sha256": "22ea14b889cdb74a62a839b254f233d9c59a9a1c2c6ad7959128f90e1f700d40",
+      "artifact_zip_size": 198,
+      "digest": "sha256:80be236c57f68f43a9e8aeee7ecb9fc7ea20fbeeed048ec39b538ce5fe442d63",
+      "job_id": 138963229279,
+      "job_name": "build / rainbond-region (api, amd64)",
+      "original_ref": {
+        "artifact_id": 14990570110,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-api-amd64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "f44d3eed284284d29aeca50d1e606b04f3c353a24c2fc0cc755517e66682e017",
+        "size": 72
+      },
+      "role": "rbd-api"
+    },
+    "rbd-api/arm64": {
+      "architecture": "arm64",
+      "artifact_zip_sha256": "6b362fb48e84274fef66c8b0fab157e0884eda0a4265aa2169c60b9151e19d28",
+      "artifact_zip_size": 199,
+      "digest": "sha256:6c7cf0e4a6529d7e55c45c0806af2afaf5bbf648936fdcaa8bc15fb78cea34fc",
+      "job_id": 138963229265,
+      "job_name": "build / rainbond-region (api, arm64)",
+      "original_ref": {
+        "artifact_id": 14990390365,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-api-arm64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "2d0bc6f9457aabc4c525abcf86de3da6dea54b1d18303337c813ee4332e8056d",
+        "size": 72
+      },
+      "role": "rbd-api"
+    },
+    "rbd-chaos/amd64": {
+      "architecture": "amd64",
+      "artifact_zip_sha256": "81117adce0936cf38a6d52f0ea91b60ac4c973c5f7c026160cf0e0e355063a5a",
+      "artifact_zip_size": 199,
+      "digest": "sha256:101f9d5d1903b52f4a4a95b8ff0f98dc73333a2ee1a502239692740c54559d6e",
+      "job_id": 138963229376,
+      "job_name": "build / rainbond-region (chaos, amd64)",
+      "original_ref": {
+        "artifact_id": 14989508381,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-chaos-amd64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "dd9aaacd4ecedded3660abdf0c1524123bf4cdec977b88768403c964c20ec2a5",
+        "size": 72
+      },
+      "role": "rbd-chaos"
+    },
+    "rbd-chaos/arm64": {
+      "architecture": "arm64",
+      "artifact_zip_sha256": "9657dbae2ef4a25453711fdd5ae79771d27661f590d9fe153b6393067d501ccf",
+      "artifact_zip_size": 199,
+      "digest": "sha256:e701748b32c7397b3c5554755ae3be0a713cb84a4aac0f7008e2741640d66c1a",
+      "job_id": 138963229219,
+      "job_name": "build / rainbond-region (chaos, arm64)",
+      "original_ref": {
+        "artifact_id": 14989747624,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-chaos-arm64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "a4b88e7e506f024c8b7fc89c8180521ff626f8fb4166bff10e41f647ae7ef317",
+        "size": 72
+      },
+      "role": "rbd-chaos"
+    },
+    "rbd-init-probe/amd64": {
+      "architecture": "amd64",
+      "artifact_zip_sha256": "509affd263b4cadb52d486c4cb7cad3d379491056602be7b50ee056415d954e9",
+      "artifact_zip_size": 200,
+      "digest": "sha256:03a73dd29b32cb1bb1b9c780dd9e0a49422998e58446d9ad93bd9aa10f75a6e9",
+      "job_id": 138963229375,
+      "job_name": "build / rainbond-region (init-probe, amd64)",
+      "original_ref": {
+        "artifact_id": 14989657456,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-init-probe-amd64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "d9f605dc06c593473da5fbec8fbe18ae8902d0e3118cf13a63a818b16bc78aea",
+        "size": 72
+      },
+      "role": "rbd-init-probe"
+    },
+    "rbd-init-probe/arm64": {
+      "architecture": "arm64",
+      "artifact_zip_sha256": "66fe4082ba95dc3606034dcf3664732ccbe97a7f62ff69346bb88717dccf0c8d",
+      "artifact_zip_size": 199,
+      "digest": "sha256:3fdfd8d69bdca8573c22d9b7d32fc16afdce7dbff15db1813c3a308934c001d4",
+      "job_id": 138963229333,
+      "job_name": "build / rainbond-region (init-probe, arm64)",
+      "original_ref": {
+        "artifact_id": 14989417741,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-init-probe-arm64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "cf9f802229b10b51c5970bb8dd827a178cf9dc193d08e87755049495d367defb",
+        "size": 72
+      },
+      "role": "rbd-init-probe"
+    },
+    "rbd-mq/amd64": {
+      "architecture": "amd64",
+      "artifact_zip_sha256": "f75a6b31f6286c6f155415d75593834b37d7cc0e3d0e329100c07750b7446838",
+      "artifact_zip_size": 199,
+      "digest": "sha256:f02b8d9db6c544f74104793ba99c0229068852842a6c45a19f90b2ef663e295c",
+      "job_id": 138963229359,
+      "job_name": "build / rainbond-region (mq, amd64)",
+      "original_ref": {
+        "artifact_id": 14989298838,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-mq-amd64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "05d8c8e952433b8dbb00376fc3679f65ceb91233c921ef0fabb58e20c9ec8613",
+        "size": 72
+      },
+      "role": "rbd-mq"
+    },
+    "rbd-mq/arm64": {
+      "architecture": "arm64",
+      "artifact_zip_sha256": "78226034536070e90dc017a1af443ce47ac64c54dcc07b0555d3df49075cdb65",
+      "artifact_zip_size": 200,
+      "digest": "sha256:193b73053aa161a07cc613a6fbef2ab66f4c53b6848e489c8a39bd8e5eabddde",
+      "job_id": 138963229314,
+      "job_name": "build / rainbond-region (mq, arm64)",
+      "original_ref": {
+        "artifact_id": 14989782609,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-mq-arm64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "f91e2bf8ccffb9d71062396b48eca54cad76fed8b9a4695240f76aef35c23f4a",
+        "size": 72
+      },
+      "role": "rbd-mq"
+    },
+    "rbd-worker/amd64": {
+      "architecture": "amd64",
+      "artifact_zip_sha256": "8afbfe7e99da73681542eda2a675c8ee8520a6ae5005a7ae7bae7e01e4813df1",
+      "artifact_zip_size": 199,
+      "digest": "sha256:77054b14a219250bd2376cea9067355f9254ac0f47395b3e3d2d1a8f37620393",
+      "job_id": 138963229399,
+      "job_name": "build / rainbond-region (worker, amd64)",
+      "original_ref": {
+        "artifact_id": 14989393677,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-worker-amd64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "b46513414f96259a718343efdaa2d69bbe25410f71ae6a9a2fa4f85d273aa885",
+        "size": 72
+      },
+      "role": "rbd-worker"
+    },
+    "rbd-worker/arm64": {
+      "architecture": "arm64",
+      "artifact_zip_sha256": "e4b254081888861cc6aea6970867a38eddd911ca9e52c5187e585b6ac7611ec6",
+      "artifact_zip_size": 200,
+      "digest": "sha256:089d1fccf1d716b05c558dc2762b2698f26fd39b1deba762b94361fa1e2dc21f",
+      "job_id": 138963229269,
+      "job_name": "build / rainbond-region (worker, arm64)",
+      "original_ref": {
+        "artifact_id": 14989957283,
+        "attempt": 1,
+        "file": "image-digest",
+        "kind": "github_artifact",
+        "name": "release-digest-rbd-worker-arm64",
+        "repository": "goodrain/rainbond",
+        "run_id": 45541826600,
+        "sha256": "9a6dd92e33151269955039c3f4b67bb6db4f7d9c5198ced5be03de3b9ad4061c",
+        "size": 72
+      },
+      "role": "rbd-worker"
+    }
+  },
+  "native_image_provenance_verified": true,
+  "observed_tag_commits": {
+    "rainbond": "b75eabebf676b0a7bd5ed3956ba122e199ea2f3c",
+    "rainbond-chart": "1e14eedd7796688d2f158292ee6c8c9c63629335",
+    "rainbond-console": "5edaeabaa4651d72765ad6d00473c768e979480a",
+    "rainbond-operator": "95592257e2d585fc4199db6c13d0b5bcc84c17c7",
+    "rainbond-ui": "a8a1aa1b9b462ff918eebcdd2cc57933676e7303"
+  },
+  "packaging_producer": null,
+  "platform_deployed": false,
+  "public_release": {
+    "id": 457642335,
+    "published_at": "2026-11-25T04:16:11Z",
+    "uploaded_offline_assets": 0,
+    "url": "https://github.com/goodrain/rainbond/releases/tag/v6.12.0-release"
+  },
+  "release": "v6.12.0-release",
+  "roi_authority": {
+    "commit": "43028cecf6be27789b85320a3afdb864d66a0154",
+    "current_contract_commit": "9ff791864b6e9ca05820da3961032d85d5cf3436",
+    "current_contract_tree": "205898c95948a92e4ea5cee35071daf619555e9c",
+    "historical_run_discovery": {
+      "attempt": 1,
+      "binding_verified": false,
+      "conclusion": "success",
+      "run_id": 45554258372,
+      "source_sha": "3c1f6a9d0d7b8bf19af4321d420083a0c704d15e",
+      "url": "https://github.com/goodrain/roi/actions/runs/45554258372"
+    },
+    "repository": "goodrain/roi",
+    "tree": "6a52bb8ba22cc03e11e6586fda626d8d7d547141",
+    "visibility": "private"
+  },
+  "schema_version": 1,
+  "source_binding": "Original successful normal-release native jobs and their complete digest artifacts bind all fourteen historical platform native manifests. Observed five repository tag commits remain separately recorded; the external installation chart content independently matches its exact official tag. No claim is made that every legacy nested image build input was attested.",
+  "unresolved": []
+}
