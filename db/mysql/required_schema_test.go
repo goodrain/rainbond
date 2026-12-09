@@ -2,11 +2,12 @@ package mysql
 
 import (
 	"errors"
-	"github.com/DATA-DOG/go-sqlmock"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
 
 	"github.com/goodrain/rainbond/db/config"
 	"github.com/goodrain/rainbond/db/model"
