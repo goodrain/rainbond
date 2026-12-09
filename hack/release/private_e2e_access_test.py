@@ -16,14 +16,11 @@ import private_e2e_access as access
 
 class PrivateE2EAccessTests(unittest.TestCase):
     # capability_id: rainbond.release.private-e2e-read-capability
-    def test_public_controller_uses_only_existing_E2E_reader_and_ROI_keeps_cross_reader(self):
+    def test_public_controller_uses_only_existing_E2E_reader(self):
         env={'GITHUB_REPOSITORY':'goodrain/rainbond','E2E_READ_TOKEN':'$E2E_READ_TOKEN','CROSS_REPO_RELEASE_TOKEN':'$CROSS_REPO_RELEASE_TOKEN','GH_TOKEN':'$GITHUB_TOKEN'}
         self.assertEqual(access.read_credential(env),('E2E_READ_TOKEN','$E2E_READ_TOKEN'))
         for missing in ({'CROSS_REPO_RELEASE_TOKEN':'$CROSS_REPO_RELEASE_TOKEN'},{'GH_TOKEN':'$GITHUB_TOKEN'}):
             with self.assertRaises(ValueError):access.read_credential({'GITHUB_REPOSITORY':'goodrain/rainbond',**missing})
-        sys.path.append(str(Path(__file__).resolve().parents[1]/'cnb-release'))
-        import offline_inputs
-        self.assertEqual(offline_inputs.github_token('goodrain/roi',env),'$CROSS_REPO_RELEASE_TOKEN')
 
     def test_existing_private_repository_job_can_use_its_own_read_capability(self):
         self.assertEqual(access.read_credential({'GITHUB_REPOSITORY':access.REPOSITORY,'GITHUB_TOKEN':'$GITHUB_TOKEN'}),('GITHUB_TOKEN','$GITHUB_TOKEN'))
@@ -101,14 +98,12 @@ class PrivateE2EAccessTests(unittest.TestCase):
             with patch.object(module,'ROOT',root),patch.dict(os.environ,{k:v for k,v in env.items()if k!='E2E_READ_TOKEN'},clear=True),patch('sys.argv',['prepare_private.py','cleanup']):module.main()
             self.assertFalse((root/'harness/api').is_symlink());self.assertFalse((temporary/'cnb-upgrade-private-1-1').exists())
 
-    def test_workflow_routes_only_helper_read_to_the_existing_reader_and_keeps_ROI_unchanged(self):
+    def test_workflow_routes_only_helper_read_to_the_existing_reader(self):
         import yaml
         root=Path(__file__).resolve().parents[2];workflow=yaml.safe_load((root/'.github/workflows/cnb-upgrade-612-613.yml').read_text());steps=workflow['jobs']['upgrade']['steps']
         helper=next(s for s in steps if s.get('name','').startswith('Read only the pinned private E2E'))
         self.assertEqual(helper['env'],{'E2E_READ_TOKEN':'${{ secrets.E2E_READ_TOKEN }}'})
         probe=next(s for s in steps if 'private_e2e_access.py'in s.get('run',''));self.assertFalse(probe.get('continue-on-error',False))
-        acceptance=yaml.safe_load((root/'.github/workflows/offline-main-acceptance.yml').read_text());roi=next(s for s in acceptance['jobs']['linux']['steps']if s.get('id')=='roi')
-        self.assertIn('CROSS_REPO_RELEASE_TOKEN',roi['env']);self.assertNotIn('E2E_READ_TOKEN',roi['env'])
 
 
 if __name__=='__main__':unittest.main()

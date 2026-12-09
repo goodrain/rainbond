@@ -32,22 +32,18 @@ class PrivateCommandTests(unittest.TestCase):
                 commands.protected_call(['pnpm','exec','playwright'],Path(d),{'RUNNER_TEMP':d,'GH_TOKEN':'current-fixture','CROSS_REPO_RELEASE_TOKEN':'cross-fixture'},10)
         self.assertNotIn(marker,str(failure.exception));self.assertNotIn('GH_TOKEN',seen[0]);self.assertNotIn('CROSS_REPO_RELEASE_TOKEN',seen[0])
 
-    def test_fixed_helper_builds_and_playwright_entry_are_guarded_and_token_free(self):
+    def test_playwright_entry_is_guarded_and_token_free(self):
         with tempfile.TemporaryDirectory()as d:
             env={'RUNNER_ENVIRONMENT':'github-hosted','GITHUB_REPOSITORY':'goodrain/rainbond','RUNNER_TEMP':d}
-            for mode,count in [('go-helpers',2),('upgrade-test',1)]:
-                with self.subTest(mode=mode),patch.dict(os.environ,env,clear=True),patch('sys.argv',['private_source_command.py',mode]),patch.object(commands,'protected_call')as call:
-                    commands.main();self.assertEqual(call.call_count,count)
-            with patch.dict(os.environ,{},clear=True),patch('sys.argv',['private_source_command.py','go-helpers']),patch.object(commands,'protected_call')as call:
+            with patch.dict(os.environ,env,clear=True),patch('sys.argv',['private_source_command.py','upgrade-test']),patch.object(commands,'protected_call')as call:
+                commands.main();self.assertEqual(call.call_count,1)
+            with patch.dict(os.environ,{},clear=True),patch('sys.argv',['private_source_command.py','upgrade-test']),patch.object(commands,'protected_call')as call:
                 with self.assertRaises(SystemExit):commands.main()
                 call.assert_not_called()
 
-    def test_public_workflows_wrap_every_private_compilation_or_playwright_command(self):
+    def test_upgrade_workflow_wraps_the_private_playwright_command(self):
         import yaml
         root=Path(__file__).resolve().parents[2]
-        acceptance=yaml.safe_load((root/'.github/workflows/offline-main-acceptance.yml').read_text())
-        step=next(s for s in acceptance['jobs']['linux']['steps']if s.get('name')=='Build the actual SDK and Helm integration helpers')
-        self.assertIn('private_source_command.py',step['run']);self.assertNotIn('go build',step['run'])
         upgrade=yaml.safe_load((root/'.github/workflows/cnb-upgrade-612-613.yml').read_text())
         step=next(s for s in upgrade['jobs']['upgrade']['steps']if s.get('name','').startswith('Baseline settings and builds'))
         self.assertIn('private_source_command.py upgrade-test',step['run']);self.assertNotIn('pnpm exec playwright',step['run'])

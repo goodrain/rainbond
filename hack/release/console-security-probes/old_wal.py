@@ -1,2 +1,0 @@
-import sqlite3,sys,json
-c=sqlite3.connect(sys.argv[1]);assert sqlite3.sqlite_version=='3.46.1';c.execute('pragma journal_mode=wal');c.execute('pragma wal_autocheckpoint=0');c.execute('create table saved(id integer primary key,version text,parameter text)');c.execute("insert into saved values(1,'18.20.8','preserved')");c.commit();print(json.dumps({'version':sqlite3.sqlite_version,'ready':True}),flush=True);sys.stdin.readline();rows=c.execute('select * from saved order by id').fetchall();print(json.dumps(rows),flush=True);c.close()

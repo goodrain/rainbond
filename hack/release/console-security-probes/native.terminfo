@@ -1,3 +1,0 @@
-rainbond-native|Synthetic native receipt fixture,
-	am, cols#80, lines#24,
-	bel=^G, clear=\E[H\E[2J, cup=\E[%i%p1%d;%p2%dH,
