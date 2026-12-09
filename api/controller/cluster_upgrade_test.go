@@ -124,6 +124,7 @@ func TestUpgradePreservesComponentConfig(t *testing.T) {
 	}
 }
 
+// capability_id: rainbond.cluster.upgrade-reports-partial-failure
 func TestUpgradeReportsComponentErrorsAndContinues(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
@@ -154,7 +155,7 @@ func TestUpgradeReportsComponentErrorsAndContinues(t *testing.T) {
 				_, _ = io.WriteString(w, `{"apiVersion":"rainbond.io/v1alpha1","kind":"RbdComponent","metadata":{"name":"`+name+`","namespace":"rbd-system"},"spec":{"image":"example.invalid/rainbond:old"}}`)
 			})
 
-			response := runUpgradeRequest(t, `{"rbd-failed":"example.invalid/rainbond:new","rbd-success":"example.invalid/rainbond:new"}`)
+			response := runUpgradeRequestWithStatus(t, `{"rbd-failed":"example.invalid/rainbond:new","rbd-success":"example.invalid/rainbond:new"}`, http.StatusConflict)
 			failures, ok := response.List.([]interface{})
 			if !ok || len(failures) != 1 {
 				t.Fatalf("expected one component error, got %v", response.List)
@@ -171,11 +172,16 @@ func TestUpgradeReportsComponentErrorsAndContinues(t *testing.T) {
 
 func runUpgradeRequest(t *testing.T, body string) httputil.ResponseBody {
 	t.Helper()
+	return runUpgradeRequestWithStatus(t, body, http.StatusOK)
+}
+
+func runUpgradeRequestWithStatus(t *testing.T, body string, expectedStatus int) httputil.ResponseBody {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/v2/cluster/rbd-upgrade", strings.NewReader(body))
 	recorder := httptest.NewRecorder()
 	(&ClusterController{}).Upgrade(recorder, req)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String())
+	if recorder.Code != expectedStatus {
+		t.Fatalf("expected status %d, got %d: %s", expectedStatus, recorder.Code, recorder.Body.String())
 	}
 	var response httputil.ResponseBody
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {

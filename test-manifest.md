@@ -202,6 +202,7 @@
 | rainbond.cluster-resource.validate-gvr | 校验集群资源 GVR 参数 | active | regression | api/handler.validateGVRParams | api/handler/cluster_resource_test.go::TestValidateGVRParams |
 | rainbond.cluster.rbd-component-readiness | Rainbond component readiness overview | active | regression | api/handler.clusterAction.ListRainbondComponents | api/handler/cluster_overview_test.go::TestPodReadyForOverview<br>api/handler/cluster_overview_test.go::TestBuildRainbondComponentOverviewSortsByName<br>api/handler/cluster_overview_test.go::TestFinalizeRainbondComponentOverviewKeepsZeroPodOperatorSorted<br>api/handler/cluster_overview_test.go::TestDeduplicateRainbondComponentPodsPreventsOverlappingCounts |
 | rainbond.cluster.upgrade-preserves-component-config | Preserve custom component configuration during image upgrades | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig |
+| rainbond.cluster.upgrade-reports-partial-failure | Return a conflict for partial component image upgrade failures | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_test.go::TestUpgradeReportsComponentErrorsAndContinues |
 | rainbond.cnb-release.architecture-catalog | Immutable CNB language architecture inventory | active | regression | util/constants.SupportsCNBArchitecture | util/constants/cnb_architectures_test.go::TestCNBArchitectureCatalogIsImmutableAndRejectsUnknowns |
 | rainbond.cnb-release.architecture-guard | Reject unsupported CNB language target architectures | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage |
 | rainbond.cnb-release.catalog-seeds | Seed and retire database CNB versions against the generated release catalog | active | regression | db/mysql.cnbSeedLanguageVersions | db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy<br>db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions |
@@ -427,6 +428,7 @@
 | rainbond.mq.cancelable-dequeue | 消息队列出队响应取消并保留待处理消息 | active | regression | mq/api/mq.etcdQueue.Dequeue | mq/api/mq/store_test.go::TestDequeueCanceledRequestPreservesQueuedMessage<br>mq/api/mq/store_test.go::TestDequeueHonorsCallerDeadline<br>mq/api/mq/store_test.go::TestCanceledDequeueDoesNotConsumeLaterMessage<br>mq/api/mq/store_test.go::TestDequeueWaitsForMessagesInFIFOOrder |
 | rainbond.multisvc.ignore-non-java | 在多服务解析器选择中忽略非 Java 语言 | active | regression | builder/parser/code/multisvc.NewMultiServiceI | builder/parser/code/multisvc/multi_services_test.go::TestNewMultiServiceI_IgnoresLanguagesWithoutJavaMaven |
 | rainbond.multisvc.select-java-maven | 为复合语言选择 Java Maven 多服务解析器 | active | regression | builder/parser/code/multisvc.NewMultiServiceI | builder/parser/code/multisvc/multi_services_test.go::TestNewMultiServiceI_SupportsCompositeJavaMaven |
+| rainbond.mysql.migration-failure-propagates | Fail initialization when a core MySQL migration cannot run | active | regression | db/mysql.Manager.CheckTable | db/mysql/mysql_long_version_test.go::TestCoreMySQLMigrationFailureIsReturned |
 | rainbond.node-version.display-info | 汇总 Node 版本展示与派生信息 | active | regression | builder/parser/code.NodeVersionInfo helpers | builder/parser/code/node_version_test.go::TestCleanVersionSpec<br>builder/parser/code/node_version_test.go::TestExtractMajorVersion<br>builder/parser/code/node_version_test.go::TestExtractMinorPatch<br>builder/parser/code/node_version_test.go::TestNodeVersionInfo_IsLTS<br>builder/parser/code/node_version_test.go::TestNodeVersionInfo_GetNodeVersionDisplay |
 | rainbond.node-version.fallback-supported-range | 将不受支持的 Node.js 版本回退到支持范围 | active | regression | builder/parser/code.ResolveNodeVersion | builder/parser/code/node_version_test.go::TestResolveNodeVersion_UnsupportedVersion |
 | rainbond.node-version.normalize-v-prefix | 规范化带 v 前缀的 Node.js 版本 | active | regression | builder/parser/code.ResolveNodeVersion | builder/parser/code/node_version_test.go::TestResolveNodeVersion_WithVPrefix |
@@ -601,6 +603,7 @@
 | rainbond.upgrade-configmap-aggregates-create-update-errors | Aggregate ConfigMap create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapErrorAggregation |
 | rainbond.upgrade-configmap-preserves-resource-version | Use observed ConfigMap versions and retain data on failed updates | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUsesCurrentVersionAndRetriesConflicts<br>worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUpdateFailurePreservesExistingData |
 | rainbond.upgrade-service-aggregates-create-update-errors | Aggregate Service create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeService | worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation |
+| rainbond.upgrade.waits-for-target-version | Wait for the requested workload version during upgrades | active | regression | worker/appm/controller.upgradeController.WaitingReady | worker/appm/controller/upgrade_test.go::TestUpgradeWaitingReadyRejectsHealthyOldVersion |
 | rainbond.util.array-deduplicate | 对字符串切片去重并保留非空元素 | active | regression | util.Deweight | util/comman_test.go::TestDeweight |
 | rainbond.util.bytes-equality | 比较字节切片是否完全相等并区分 nil 情况 | active | regression | util.BytesSliceEqual | util/bytes_test.go::TestBytesSliceEqual |
 | rainbond.util.bytes-to-string | 使用零拷贝辅助将字节切片转换为字符串 | active | regression | util.ToString | util/bytes_test.go::TestToString |
@@ -2913,6 +2916,16 @@
 - 代码路径: `api/controller/cluster.go`
 - 测试路径: `api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig`
 
+### Return a conflict for partial component image upgrade failures
+
+- Capability ID: `rainbond.cluster.upgrade-reports-partial-failure`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_test.go::TestUpgradeReportsComponentErrorsAndContinues`
+
 ### Immutable CNB language architecture inventory
 
 - Capability ID: `rainbond.cnb-release.architecture-catalog`
@@ -5163,6 +5176,16 @@
 - 代码路径: `builder/parser/code/multisvc/multi_services.go`
 - 测试路径: `builder/parser/code/multisvc/multi_services_test.go::TestNewMultiServiceI_SupportsCompositeJavaMaven`
 
+### Fail initialization when a core MySQL migration cannot run
+
+- Capability ID: `rainbond.mysql.migration-failure-propagates`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `db/mysql.Manager.CheckTable`
+- 代码路径: `db/mysql/mysql.go`
+- 测试路径: `db/mysql/mysql_long_version_test.go::TestCoreMySQLMigrationFailureIsReturned`
+
 ### 汇总 Node 版本展示与派生信息
 
 - Capability ID: `rainbond.node-version.display-info`
@@ -6902,6 +6925,16 @@
 - 业务入口: `worker/appm/controller.upgradeController.upgradeService`
 - 代码路径: `worker/appm/controller/upgrade.go`
 - 测试路径: `worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation`
+
+### Wait for the requested workload version during upgrades
+
+- Capability ID: `rainbond.upgrade.waits-for-target-version`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/appm/controller.upgradeController.WaitingReady`
+- 代码路径: `worker/appm/controller/upgrade.go`, `worker/appm/controller/status.go`
+- 测试路径: `worker/appm/controller/upgrade_test.go::TestUpgradeWaitingReadyRejectsHealthyOldVersion`
 
 ### 对字符串切片去重并保留非空元素
 

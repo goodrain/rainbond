@@ -392,8 +392,7 @@ func (s *upgradeController) upgradeOne(app v1.AppService) error {
 		}
 	}
 
-	// No longer wait for upgrade ready - let probe health detection handle it
-	return nil
+	return s.WaitingReady(app)
 }
 
 // WaitingReady wait app start or upgrade ready
@@ -422,7 +421,9 @@ func (s *upgradeController) WaitingReady(app v1.AppService) error {
 	if storeAppService != nil && storeAppService.Replicas >= 0 {
 		timeout = timeout * time.Duration((storeAppService.Replicas)*2)
 	}
-	if err := WaitUpgradeReady(s.manager.store, storeAppService, timeout, app.Logger, s.stopChan); err != nil {
+	if err := WaitUpgradeReady(func() *v1.AppService {
+		return s.manager.store.GetAppService(app.ServiceID)
+	}, app.DeployVersion, timeout, app.Logger, s.stopChan); err != nil {
 		return err
 	}
 	return nil

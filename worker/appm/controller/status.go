@@ -130,11 +130,11 @@ func WaitStop(store store.Storer, a *v1.AppService, timeout time.Duration, logge
 	}
 }
 
-// WaitUpgradeReady wait upgrade success
-func WaitUpgradeReady(store store.Storer, a *v1.AppService, timeout time.Duration, logger event.Logger, cancel chan struct{}) error {
-	if a == nil {
-		return nil
-	}
+// WaitUpgradeReady waits until the current service snapshot has the requested
+// version and is ready. Reading the store on every check prevents a ready
+// pre-upgrade snapshot from completing a rollout before its target workload
+// has been observed.
+func WaitUpgradeReady(current func() *v1.AppService, expectedVersion string, timeout time.Duration, logger event.Logger, cancel chan struct{}) error {
 	if timeout < 40 {
 		timeout = time.Second * 40
 	}
@@ -144,10 +144,13 @@ func WaitUpgradeReady(store store.Storer, a *v1.AppService, timeout time.Duratio
 	timer := time.NewTimer(timeout)
 	defer ticker.Stop()
 	for {
-		if a.UpgradeComlete() {
+		a := current()
+		if a != nil && a.DeployVersion == expectedVersion && a.UpgradeComlete() {
 			return nil
 		}
-		printLogger(a, logger)
+		if a != nil {
+			printLogger(a, logger)
+		}
 		select {
 		case <-cancel:
 			return ErrWaitCancel
