@@ -416,12 +416,6 @@ jobs:
           name: release-digest-${{ matrix.image }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/registry-sync
 
-      - name: Install Skopeo
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends skopeo
-
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         timeout-minutes: 2
@@ -429,20 +423,19 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Login to Aliyun Container Registry
-        uses: docker/login-action@v3
-        timeout-minutes: 2
-        with:
-          registry: registry.cn-hangzhou.aliyuncs.com
-          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
-          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
-
       - name: Sync image to Aliyun by digest
         # Three 5-minute downloads plus three 20-minute uploads, with retry delays.
         timeout-minutes: 80
         env:
           IMAGE: ${{ matrix.image }}
           ARCH: ${{ matrix.arch }}
+          REGISTRY_SYNC_SSH_HOST: ${{ secrets.REGISTRY_SYNC_SSH_HOST }}
+          REGISTRY_SYNC_SSH_PORT: ${{ secrets.REGISTRY_SYNC_SSH_PORT }}
+          REGISTRY_SYNC_SSH_USER: ${{ secrets.REGISTRY_SYNC_SSH_USER }}
+          REGISTRY_SYNC_SSH_KEY: ${{ secrets.REGISTRY_SYNC_SSH_KEY }}
+          REGISTRY_SYNC_SSH_KNOWN_HOSTS: ${{ secrets.REGISTRY_SYNC_SSH_KNOWN_HOSTS }}
+          REGISTRY_SYNC_ACR_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          REGISTRY_SYNC_ACR_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
         run: |
           set -euo pipefail
           digest=$(cat "$RUNNER_TEMP/registry-sync/image-digest")
@@ -454,7 +447,7 @@ jobs:
           source="docker.io/rainbond/${IMAGE}@${digest}"
           target="registry.cn-hangzhou.aliyuncs.com/goodrain/${IMAGE}:${tag}"
           echo "Syncing ${source} -> ${target}"
-          bash hack/release/sync-image.sh "$source" "$target"
+          bash hack/release/sync-image-ssh.sh "$source" "$target"
 
   multi-arch-manifest:
     runs-on: ubuntu-latest
@@ -485,17 +478,17 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Login to Aliyun Registry
-        uses: docker/login-action@v3
-        with:
-          registry: registry.cn-hangzhou.aliyuncs.com
-          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
-          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
-
       - name: Create manifests
         timeout-minutes: 20
         env:
           BUILD_WHO: ${{ inputs.build-who }}
+          REGISTRY_SYNC_SSH_HOST: ${{ secrets.REGISTRY_SYNC_SSH_HOST }}
+          REGISTRY_SYNC_SSH_PORT: ${{ secrets.REGISTRY_SYNC_SSH_PORT }}
+          REGISTRY_SYNC_SSH_USER: ${{ secrets.REGISTRY_SYNC_SSH_USER }}
+          REGISTRY_SYNC_SSH_KEY: ${{ secrets.REGISTRY_SYNC_SSH_KEY }}
+          REGISTRY_SYNC_SSH_KNOWN_HOSTS: ${{ secrets.REGISTRY_SYNC_SSH_KNOWN_HOSTS }}
+          REGISTRY_SYNC_ACR_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          REGISTRY_SYNC_ACR_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
         run: |
           set -euo pipefail
           publish_manifest() {
@@ -512,7 +505,7 @@ jobs:
                 "docker://${source}" > "$RUNNER_TEMP/manifest.json"
               local digest
               digest="sha256:$(sha256sum "$RUNNER_TEMP/manifest.json" | cut -d ' ' -f 1)"
-              bash hack/release/sync-image.sh --index-only "docker.io/rainbond/${image}@${digest}" \
+              bash hack/release/sync-image-ssh.sh --index-only "docker.io/rainbond/${image}@${digest}" \
                 "registry.cn-hangzhou.aliyuncs.com/goodrain/${image}:${VERSION}"
             fi
           }

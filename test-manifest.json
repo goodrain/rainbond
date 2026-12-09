@@ -10058,6 +10058,61 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.registry-sync-runtime",
+      "title": "Isolate relay Skopeo runtime and clean its container on cancellation",
+      "title_zh": "Isolate relay Skopeo runtime and clean its container on cancellation",
+      "interface_type": "workflow",
+      "interface": "hack/release/registry-sync-skopeo.sh",
+      "code_paths": [
+        "hack/release/registry-sync-skopeo.sh"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/registry_sync_skopeo_test.py",
+          "selector": "RegistrySyncSkopeoTest"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.registry-sync-server",
+      "title": "Restrict registry relay requests and clean authentication on cancellation",
+      "title_zh": "Restrict registry relay requests and clean authentication on cancellation",
+      "interface_type": "workflow",
+      "interface": "registry_sync_server.serve",
+      "code_paths": [
+        "hack/release/registry_sync_server.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/registry_sync_server_test.py",
+          "selector": "RegistrySyncServerTest"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.registry-sync-ssh-transport",
+      "title": "Relay release images through pinned SSH without exposing credentials",
+      "title_zh": "Relay release images through pinned SSH without exposing credentials",
+      "interface_type": "workflow",
+      "interface": "release-v6.sync-aliyun",
+      "code_paths": [
+        "hack/release/sync-image-ssh.sh",
+        ".github/workflows/release-v6.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/sync_image_ssh_test.py",
+          "selector": "SyncImageSSHTest"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.registry-upload-timeout",
       "title": "Allow slow registry uploads to outlive the download timeout",
       "title_zh": "Allow slow registry uploads to outlive the download timeout",

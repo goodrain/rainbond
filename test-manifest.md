@@ -508,6 +508,9 @@
 | rainbond.release.private-source-log-boundary | 私有编译与加载诊断不进入公开日志 | active | regression | offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver | hack/release/private_source_command_test.py<br>hack/cnb-release/offline_inputs_test.py |
 | rainbond.release.public-scanner-origin | 从官方公开发布入口解析稳定扫描器版本 | active | regression | release.public_scanner_release | hack/cnb-release/public_scanner_release_test.py |
 | rainbond.release.real-upgrade-gate | 真实6.12升级与6.13发布候选绑定 | active | regression | release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference | hack/release/upgrade_release_gate_test.py |
+| rainbond.release.registry-sync-runtime | Isolate relay Skopeo runtime and clean its container on cancellation | active | regression | hack/release/registry-sync-skopeo.sh | hack/release/registry_sync_skopeo_test.py::RegistrySyncSkopeoTest |
+| rainbond.release.registry-sync-server | Restrict registry relay requests and clean authentication on cancellation | active | regression | registry_sync_server.serve | hack/release/registry_sync_server_test.py::RegistrySyncServerTest |
+| rainbond.release.registry-sync-ssh-transport | Relay release images through pinned SSH without exposing credentials | active | regression | release-v6.sync-aliyun | hack/release/sync_image_ssh_test.py::SyncImageSSHTest |
 | rainbond.release.registry-upload-timeout | Allow slow registry uploads to outlive the download timeout | active | regression | hack/release/sync-image.sh | hack/release/sync_image_test.py::SyncImageTest.test_slow_upload_can_outlive_the_download_timeout |
 | rainbond.release.remaining-noble-helper-source | Bind remaining Noble helper parents and preserve dependency vectors | active | regression | remaining_helpers.materialize | hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests |
 | rainbond.release.reviewed-parent-source | 将已审构建父镜像变更绑定原生摘要和文件内容 | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py |
@@ -5969,6 +5972,36 @@
 - 业务入口: `release.yml; cnb-upgrade-612-613.yml; release_build_proof.fetch_reference`
 - 代码路径: `hack/release/upgrade_release_gate.py`, `hack/release/release_build_proof.py`, `.github/workflows/release.yml`, `.github/workflows/cnb-upgrade-612-613.yml`
 - 测试路径: `hack/release/upgrade_release_gate_test.py`
+
+### Isolate relay Skopeo runtime and clean its container on cancellation
+
+- Capability ID: `rainbond.release.registry-sync-runtime`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/release/registry-sync-skopeo.sh`
+- 代码路径: `hack/release/registry-sync-skopeo.sh`
+- 测试路径: `hack/release/registry_sync_skopeo_test.py::RegistrySyncSkopeoTest`
+
+### Restrict registry relay requests and clean authentication on cancellation
+
+- Capability ID: `rainbond.release.registry-sync-server`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `registry_sync_server.serve`
+- 代码路径: `hack/release/registry_sync_server.py`
+- 测试路径: `hack/release/registry_sync_server_test.py::RegistrySyncServerTest`
+
+### Relay release images through pinned SSH without exposing credentials
+
+- Capability ID: `rainbond.release.registry-sync-ssh-transport`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release-v6.sync-aliyun`
+- 代码路径: `hack/release/sync-image-ssh.sh`, `.github/workflows/release-v6.yml`
+- 测试路径: `hack/release/sync_image_ssh_test.py::SyncImageSSHTest`
 
 ### Allow slow registry uploads to outlive the download timeout
 
