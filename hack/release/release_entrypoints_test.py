@@ -1,6 +1,7 @@
 import copy
 import io
 import json
+import os
 from pathlib import Path
 import stat
 import subprocess
@@ -17,6 +18,55 @@ import release_entrypoints as entrypoints
 
 # capability_id: rainbond.release.fixed-entrypoint-bundle
 class ReleaseEntrypointTests(unittest.TestCase):
+    def isolated_release_import(self,case):
+        root=Path(__file__).resolve().parents[2]
+        code='''import importlib,json,sys
+from pathlib import Path
+root=Path(sys.argv[1]);case=sys.argv[2]
+public=root/'hack/release';cnb=root/'hack/cnb-release';assets=root/'hack/offline-acceptance-assets'
+sys.path[:0]=[str(public),str(cnb),str(assets)]if case in('publication-first','cached-public-first')else[str(cnb),str(public),str(assets)]
+def audit(event,args):
+    if event in('socket.connect','socket.bind','subprocess.Popen','os.system','os.exec','os.posix_spawn'):
+        raise RuntimeError('unexpected execution during source import')
+sys.addaudithook(audit)
+if case=='assets-first':
+    import assets
+    import release
+    assert Path(release.__file__).resolve()==cnb/'release.py'
+elif case=='cached-public-first':
+    import release
+    assert Path(release.__file__).resolve()==public/'release.py'
+before=sys.modules.get('release')
+import release_entrypoints
+assert release_entrypoints.file_names('v6.13.0-release')=={'install.sh','upgrade-versions.json','chart.patch','rainbond-6.13.0.tgz'}
+assert Path(release_entrypoints.release.__file__).resolve()==public/'release.py'
+assert release_entrypoints.release.__name__!='release'
+assert sys.modules.get('release')is before
+if case=='assets-first':
+    assert hasattr(before,'PREPARER_FILES')and not hasattr(before,'chart_version')
+elif before is not None:
+    assert hasattr(before,'chart_version')and not hasattr(before,'PREPARER_FILES')
+print(json.dumps({'case':case,'public_helper':str(Path(release_entrypoints.release.__file__).relative_to(root)),
+                  'cached_release_preserved':sys.modules.get('release')is before}))
+'''
+        environment={name:os.environ[name]for name in('PATH','LANG','TMPDIR','PYTHONPYCACHEPREFIX')if name in os.environ}
+        result=subprocess.run([sys.executable,'-c',code,str(root),case],cwd=root,env=environment,
+                              capture_output=True,text=True,timeout=30)
+        self.assertEqual(result.returncode,0,result.stderr)
+        return json.loads(result.stdout)
+
+    def test_assets_first_keeps_cached_cnb_release_and_uses_the_public_helper(self):
+        result=self.isolated_release_import('assets-first')
+        self.assertTrue(result['cached_release_preserved'])
+        self.assertEqual(result['public_helper'],'hack/release/release.py')
+
+    def test_public_helper_is_independent_of_search_path_order_without_global_release_cache(self):
+        for case in('cnb-first','publication-first','cached-public-first'):
+            with self.subTest(case=case):
+                result=self.isolated_release_import(case)
+                self.assertTrue(result['cached_release_preserved'])
+                self.assertEqual(result['public_helper'],'hack/release/release.py')
+
     def fixture(self):
         from offline_per_run_test import Store
         identity={'repository':'goodrain/rainbond','run_id':500,'attempt':2,'source_sha':'a'*40,'workflow_path':'.github/workflows/release.yml'}

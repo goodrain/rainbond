@@ -1,6 +1,7 @@
 """Stage public entrypoints once; fetch the original candidate bytes at promotion."""
 import argparse
 import datetime
+import importlib.util
 import io
 import json
 import os
@@ -15,7 +16,13 @@ import zipfile
 from dev_build_proof import canonical, require, sha, read_source
 import release_build_proof as producer
 from offline_source_request import checkout_chart
-import release
+
+# CNB preparation also has a release.py. Load this sibling explicitly without
+# replacing a caller's cached CNB module or depending on sys.path precedence.
+_release_spec=importlib.util.spec_from_file_location('_rainbond_public_release_helper',Path(__file__).with_name('release.py'))
+require(_release_spec is not None and _release_spec.loader is not None,'public release helper source is missing')
+release=importlib.util.module_from_spec(_release_spec)
+_release_spec.loader.exec_module(release)
 
 sys.path.append(str(Path(__file__).resolve().parents[1]/'cnb-release'))
 import continuation_contract as contract
