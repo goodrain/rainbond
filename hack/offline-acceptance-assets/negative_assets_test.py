@@ -31,14 +31,14 @@ class NegativeAssetInputTests(unittest.TestCase):
                          'lock_sha256': 'd' * 64, 'source_commits': {'rainbond': 'a' * 40}}
         self.native = 'amd64'
         self.other = 'arm64'
-        self.roles = {'rbd-api': 'rbd-api', 'rbd-worker': 'rbd-worker', 'rbd-chaos': 'rbd-chaos',
-                      'rbd-mq': 'rbd-mq', 'rbd-app-ui': 'rainbond'}
+        self.roles = {'rbd-api': 'rbd-api', 'rbd-worker': 'rbd-worker', 'rbd-chaos': 'rbd-chaos', 'rbd-app-ui': 'rainbond'}
         self.proof = {'images': {role: {
             'image': 'registry.internal/' + role + '@sha256:' + sha((role + '/index').encode()),
             'children': {arch: 'registry.internal/' + role + '@sha256:' + sha((role + '/' + arch).encode())
-                         for arch in ('amd64', 'arm64')}} for role in self.roles.values()}}
+                         for arch in ('amd64', 'arm64')}} for role in ('rbd-api', 'rbd-worker', 'rbd-chaos', 'rbd-mq',
+                            'rbd-init-probe', 'rainbond-operator', 'rainbond-ui', 'rainbond')}}
         self.manifest = {'schema_version': 1, 'protocol': 1, 'kind': 'platform', 'key_id': 'publisher',
-                         'version': self.expected['version'], 'architectures': [self.other], 'files': {},
+                         'version': self.expected['version'], 'architectures': [self.other], 'files': {}, 'required_components': list(self.roles),
                          'components': {component: {'reference': self.proof['images'][role]['image'],
                                                      'architectures': [self.other]}
                                         for component, role in self.roles.items()}}
@@ -90,6 +90,9 @@ class NegativeAssetInputTests(unittest.TestCase):
                 self._inspection() as inspection:
             result = self._verify()
         self.assertEqual(result['architecture'], self.other)
+        self.assertEqual(len(self.proof['images']), 8)
+        self.assertIn('rbd-mq', self.proof['images'])
+        self.assertNotIn('rbd-mq', result['manifest']['components'])
         self.assertTrue(result['signature_verification_required'])
         self.assertTrue(result['closure_only'])
         self.assertFalse(result['platform_deployed'])
@@ -151,7 +154,7 @@ class NegativeAssetInputTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         self._verify()
 
-    def test_exact_five_component_scope_is_required(self):
+    def test_exact_four_component_scope_is_required(self):
         for change in ('missing', 'extra'):
             manifest = copy.deepcopy(self.manifest)
             if change == 'missing':
@@ -159,6 +162,32 @@ class NegativeAssetInputTests(unittest.TestCase):
             else:
                 manifest['components']['rbd-unrelated'] = copy.deepcopy(manifest['components']['rbd-api'])
             with self.subTest(change=change), mock.patch('assets.download_binary', return_value=self.archive_path), self._inspection(manifest):
+                with self.assertRaises(ValueError):
+                    self._verify()
+
+    def test_wrong_architecture_rejects_current_or_old_mq_with_valid_original_receipts(self):
+        for source in ('candidate', 'old'):
+            manifest = copy.deepcopy(self.manifest)
+            reference = self.proof['images']['rbd-mq']['image'] if source == 'candidate' else 'registry.internal/rbd-mq@sha256:' + '0' * 64
+            manifest['components']['rbd-mq'] = {'reference': reference, 'architectures': [self.other]}
+            self.row['archive_ref'] = self.reader.put(tar_bytes({'bundle.json': raw(manifest)}), 'package.tar', 30)
+            self._refresh_receipt()
+            assets.signed_job(self.row, self.reader)
+            with self.subTest(source=source), mock.patch('assets.download_binary', return_value=self.archive_path), self._inspection(manifest):
+                with self.assertRaises(ValueError):
+                    self._verify()
+
+    def test_wrong_architecture_requires_exact_required_component_list_without_mq(self):
+        for required in (None, [], [*self.roles, 'rbd-mq'], [*self.roles, 'rbd-api'], ['rbd-api', 'rbd-worker', 'rbd-chaos', 'rbd-mq']):
+            manifest = copy.deepcopy(self.manifest)
+            if required is None:
+                manifest.pop('required_components')
+            else:
+                manifest['required_components'] = required
+            self.row['archive_ref'] = self.reader.put(tar_bytes({'bundle.json': raw(manifest)}), 'package.tar', 30)
+            self._refresh_receipt()
+            assets.signed_job(self.row, self.reader)
+            with self.subTest(required=required), mock.patch('assets.download_binary', return_value=self.archive_path), self._inspection(manifest):
                 with self.assertRaises(ValueError):
                     self._verify()
 

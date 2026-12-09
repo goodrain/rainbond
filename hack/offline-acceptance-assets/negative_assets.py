@@ -14,8 +14,6 @@ import sys
 import assets
 
 c = assets.c
-COMPONENTS = {'rbd-api': 'rbd-api', 'rbd-worker': 'rbd-worker',
-              'rbd-chaos': 'rbd-chaos', 'rbd-mq': 'rbd-mq', 'rbd-app-ui': 'rainbond'}
 
 
 def pending(expected, architecture):
@@ -56,10 +54,10 @@ def verify_wrong_architecture(row, architecture, work, reader, expected, proof, 
     c.require(manifest.get('version') == receipt.get('version')
               and manifest.get('key_id') == receipt.get('key_id') and manifest['key_id'] in trust,
               'wrong-architecture package must retain the provisioned signer identity')
-    c.require(manifest.get('architectures') == [other]
-              and set(manifest.get('components', {})) == set(COMPONENTS),
-              'negative package must declare exactly the other architecture and five platform components')
-    for component, role in COMPONENTS.items():
+    components = assets.validate_platform_upgrade_scope(manifest)
+    c.require(manifest.get('architectures') == [other],
+              'negative package must declare exactly the other architecture')
+    for component, role in components.items():
         image = manifest['components'][component]
         original = proof['images'][role]
         c.require(image.get('architectures') == [other]

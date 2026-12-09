@@ -1,9 +1,10 @@
 # ROI cold installation contract
 
 This directory uses the existing official ROI installation format. A signed
-platform update containing five components is an upgrade input; the initial
-installation also needs Kubernetes, Operator, storage, database, registry and
-system images.
+ordinary platform update containing four components retains the existing MQ.
+The initial installation instead needs the complete platform inventory including
+the new MQ, plus Kubernetes, Operator, storage, database, registry and system
+images. These are separate producer scopes.
 
 The package authority inspected for this contract is `goodrain/roi` commit
 `9ff791864b6e9ca05820da3961032d85d5cf3436` (private source). Its default cluster
