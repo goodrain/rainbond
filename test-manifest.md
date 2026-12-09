@@ -914,6 +914,8 @@
 | rainbond.worker.manual-pvc-cache-enables-deletion | Track manual PVCs so component updates delete removed storage | active | regression | worker/appm/store.trackPersistentVolumeClaim | worker/appm/store/store_test.go::TestTrackPersistentVolumeClaimMaintainsManualClaims<br>worker/appm/controller/upgrade_manual_claim_test.go::TestUpgradeControllerUpgradeManualClaimsDeletesRemovedClaim |
 | rainbond.worker.patch.daemonset-upgrade | DaemonSet 升级补丁生成 | active | regression | worker.appm.types.v1.AppService.SetUpgradePatch | worker/appm/types/v1/patch_test.go::TestSetUpgradePatchCreatesDaemonSetPatch |
 | rainbond.worker.patch.deployment-upgrade-strategy | Deployment upgrade patches apply strategy transitions safely | active | regression | v1.getDeploymentModifiedConfiguration | worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchAppliesStrategyTransitions<br>worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchKeepsRollingDefaults |
+| rainbond.worker.pod-check-leader-lifecycle | Stop pod probe checks and subscriptions when worker leadership ends | active | regression | worker/master/podevent.PodEvent.Handle | worker/master/podevent/lifecycle_test.go::TestHandleStopsAcrossLeaderTerms<br>worker/master/podevent/lifecycle_test.go::TestHandleCancelsInFlightProbeRequests<br>worker/master/podevent/lifecycle_test.go::TestHandleWaitsForPreviousLeaderTerm<br>worker/master/podevent/review_lifecycle_test.go::TestHandleCancelsUpdateRequestsAndReplacesListener<br>worker/master/podevent/review_lifecycle_test.go::TestHandleCancelsNestedProbeEventsRequest |
+| rainbond.worker.pod-listener-handoff | Synchronize pod listener delivery and leader handoff | active | regression | worker/appm/store.appRuntimeStore.notifyPodUpdateListeners | worker/appm/store/pod_listener_test.go::TestPodListenerHandoff |
 | rainbond.worker.pod-status.describe | 根据条件容器状态与事件归类 Pod 状态 | active | regression | worker/util.DescribePodStatus | worker/util/pod_test.go::TestDescribePodStatus |
 | rainbond.worker.service-gc-target-only | 组件清理仅删除自身资源且保留无关Shell | active | regression | Manager.ExecServiceGCTask | worker/handle/service_gc_test.go::TestServiceGCDeletesTargetResourcesWithoutTouchingForeignShells |
 | rainbond.worker.status.daemonset | DaemonSet 运行状态计算 | active | regression | worker.appm.types.v1.AppService.GetServiceStatus | worker/appm/types/v1/status_test.go::TestGetServiceStatusReturnsRunningForReadyDaemonSet<br>worker/appm/types/v1/status_test.go::TestGetServiceStatusReturnsAbnormalForUnschedulableDaemonSetPod |
@@ -10024,6 +10026,26 @@
 - 业务入口: `v1.getDeploymentModifiedConfiguration`
 - 代码路径: `worker/appm/types/v1/patch.go`
 - 测试路径: `worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchAppliesStrategyTransitions`, `worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchKeepsRollingDefaults`
+
+### Stop pod probe checks and subscriptions when worker leadership ends
+
+- Capability ID: `rainbond.worker.pod-check-leader-lifecycle`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/master/podevent.PodEvent.Handle`
+- 代码路径: `worker/master/master.go`, `worker/master/podevent/podevent.go`, `util/k8s/k8s.go`
+- 测试路径: `worker/master/podevent/lifecycle_test.go::TestHandleStopsAcrossLeaderTerms`, `worker/master/podevent/lifecycle_test.go::TestHandleCancelsInFlightProbeRequests`, `worker/master/podevent/lifecycle_test.go::TestHandleWaitsForPreviousLeaderTerm`, `worker/master/podevent/review_lifecycle_test.go::TestHandleCancelsUpdateRequestsAndReplacesListener`, `worker/master/podevent/review_lifecycle_test.go::TestHandleCancelsNestedProbeEventsRequest`
+
+### Synchronize pod listener delivery and leader handoff
+
+- Capability ID: `rainbond.worker.pod-listener-handoff`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/appm/store.appRuntimeStore.notifyPodUpdateListeners`
+- 代码路径: `worker/appm/store/store.go`
+- 测试路径: `worker/appm/store/pod_listener_test.go::TestPodListenerHandoff`
 
 ### 根据条件容器状态与事件归类 Pod 状态
 

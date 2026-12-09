@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	networkingv1 "k8s.io/api/networking/v1"
-	utilversion "k8s.io/apimachinery/pkg/util/version"
 	"net"
 	"os"
 	"sync"
+
+	networkingv1 "k8s.io/api/networking/v1"
+	utilversion "k8s.io/apimachinery/pkg/util/version"
 
 	"github.com/sirupsen/logrus"
 	corev1 "k8s.io/api/core/v1"
@@ -97,6 +98,11 @@ type ListEventsByPod func(kubernetes.Interface, *corev1.Pod) *corev1.EventList
 
 // DefListEventsByPod default implementatoin of ListEventsByPod
 func DefListEventsByPod(clientset kubernetes.Interface, pod *corev1.Pod) *corev1.EventList {
+	return ListEventsByPodWithContext(context.Background(), clientset, pod)
+}
+
+// ListEventsByPodWithContext lists pod events until the caller's context ends.
+func ListEventsByPodWithContext(ctx context.Context, clientset kubernetes.Interface, pod *corev1.Pod) *corev1.EventList {
 	ref, err := reference.GetReference(scheme.Scheme, pod)
 	if err != nil {
 		logrus.Errorf("Unable to construct reference to '%#v': %v", pod, err)
@@ -109,7 +115,7 @@ func DefListEventsByPod(clientset kubernetes.Interface, pod *corev1.Pod) *corev1
 	// Prefer fieldSelector by involvedObject.uid to avoid deprecated Search which may not work on newer clusters
 	selector := fmt.Sprintf("involvedObject.uid=%s", string(ref.UID))
 	events, _ := clientset.CoreV1().Events(pod.GetNamespace()).List(
-		context.Background(),
+		ctx,
 		metav1.ListOptions{FieldSelector: selector},
 	)
 	return events
