@@ -394,6 +394,7 @@ func ChangePluginStatus(w http.ResponseWriter, r *http.Request) {
 
 func (v2 *V2) clusterRouter() chi.Router {
 	r := chi.NewRouter()
+	r.Mount("/offline", controller.OfflineUpgradeRoutes())
 	r.Get("/", controller.GetManager().GetClusterInfo)
 	r.Get("/ready", controller.GetManager().RegionReadiness)
 	r.Get("/builder/mavensetting", controller.GetManager().MavenSettingList)

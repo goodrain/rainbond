@@ -455,9 +455,30 @@
 | rainbond.ns-resource.mark-source | 标记命名空间资源来源 | active | regression | api/handler.injectSourceLabel | api/handler/ns_resource_test.go::TestInjectSourceLabelYaml<br>api/handler/ns_resource_test.go::TestInjectSourceLabelManual |
 | rainbond.ns-resource.resolve-tenant-namespace | 解析团队命名空间 | active | regression | api/handler.(*NsResourceHandler).getTenantNamespace | api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField<br>api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty |
 | rainbond.offline-package.publish | Publish content-bound signed offline archives | active | regression | pkg/offlinepackager.Build | pkg/offlinepackager/pack_test.go |
+| rainbond.offline.api-storage-placement | api storage placement | active | regression | pkg/offlineupgrade/placement.go | pkg/offlineupgrade/placement_test.go |
 | rainbond.offline.build-maintenance-admission | Pause new build admission during platform maintenance | active | regression | api/handler.checkOfflineBuildAdmission | api/handler/offline_build_admission_test.go |
 | rainbond.offline.bundle-verification | Verify signed offline archives and OCI content | active | regression | pkg/offlinebundle.Inspect | pkg/offlinebundle/bundle_test.go<br>pkg/offlinebundle/integrity_test.go |
+| rainbond.offline.consumer-drain | consumer drain | active | regression | builder/discover/offline_maintenance.go | builder/discover/offline_maintenance_test.go<br>pkg/offlineupgrade/activity_test.go<br>builder/exector/offline_activity_test.go |
+| rainbond.offline.environment-configuration | Reject conflicting legacy environment overrides before activation | active | regression | pkg/offlineupgrade/configuration.go | pkg/offlineupgrade/configuration_test.go |
+| rainbond.offline.execution-recovery | execution recovery | active | regression | pkg/offlineupgrade/operations.go | pkg/offlineupgrade/recovery_test.go |
+| rainbond.offline.http-upload | http upload | active | regression | api/controller/offline_upgrade.go | api/controller/offline_upgrade_test.go |
+| rainbond.offline.immutable-image-import | immutable image import | active | regression | pkg/offlineupgrade/images.go | pkg/offlineupgrade/images_test.go |
+| rainbond.offline.native-verification-protocol | native verification protocol | active | regression | pkg/offlineupgrade/verify.go | pkg/offlineupgrade/verifier_test.go |
+| rainbond.offline.node-command-filesystem | Atomically stage verified node dependency archives | active | regression | pkg/offlineupgrade.runNodeCommand | pkg/offlineupgrade/node_command_test.go |
+| rainbond.offline.node-dependency-staging | node dependency staging | active | regression | pkg/offlineupgrade/nodes.go | pkg/offlineupgrade/nodes_test.go |
+| rainbond.offline.operation-admission | operation admission | active | regression | pkg/offlineupgrade/service.go | pkg/offlineupgrade/execution_test.go<br>pkg/offlineupgrade/service_test.go |
+| rainbond.offline.plan-http-budget | Keep package plans within HTTP budget and defer resource verification to executors | active | integration | controller.OfflineUpgradeRoutes | api/controller/offline_plan_timeout_test.go |
+| rainbond.offline.platform-execution | platform execution | active | regression | pkg/offlineupgrade/runner.go | pkg/offlineupgrade/execution_test.go<br>pkg/offlineupgrade/jobs_test.go |
+| rainbond.offline.poll-recovery | Resume interrupted package parsing and operation submission through page polling | active | regression | pkg/offlineupgrade.Service.ListPackages | pkg/offlineupgrade/poll_recovery_test.go |
+| rainbond.offline.registry-coordination | Reuse mandatory registry coordination checks before offline image changes | active | integration | offlineupgrade.Service.checkRegistryCoordination | pkg/offlineupgrade/coordination_test.go |
+| rainbond.offline.registry-routing | Retain credential and public CA routing for namespaced private registries | active | regression | offlineupgrade.Service.registryCredential | pkg/offlineupgrade/network_test.go |
+| rainbond.offline.resource-preflight | Verify native offline images, SDK contents and storage before platform changes | active | integration | offlineupgrade.Service.checkActiveEnvironmentResources | pkg/offlineupgrade/preflight_test.go<br>pkg/offlineupgrade/node_command_test.go::TestNodeCommandVerificationIsReadOnlyAndRejectsDamagedResources<br>pkg/offlineupgrade/activation_preflight_test.go<br>pkg/offlineupgrade/retention_test.go |
+| rainbond.offline.runtime-usage-compatibility | runtime usage compatibility | active | regression | pkg/offlineupgrade/usage.go | pkg/offlineupgrade/usage_test.go |
+| rainbond.offline.runtime-usage-plan-admission | Bind runtime usage and active revision to environment activation plans | active | regression | pkg/offlineupgrade.Service.CreatePlanWithUsage | pkg/offlineupgrade/usage_plan_test.go |
+| rainbond.offline.signed-upload-parse | Verify signed archive upload parse and preview across API recreation | active | regression | pkg/offlineupgrade.Service.Complete | pkg/offlineupgrade/upload_parse_test.go |
 | rainbond.offline.unverified-image-preview | Preview Docker and OCI image labels without granting upgrade authority | active | regression | pkg/offlinebundle/preview.go | pkg/offlinebundle/preview_test.go |
+| rainbond.offline.unverified-package-admission | Keep bare image archive previews non executable | active | regression | pkg/offlineupgrade/service.go | pkg/offlineupgrade/preview_admission_test.go |
+| rainbond.offline.upload-resume | upload resume | active | regression | pkg/offlineupgrade/service.go | pkg/offlineupgrade/service_test.go |
 | rainbond.overview.deployment-replica-status | Verify Deployment replica health without counting rollout history | active | regression | clusterAction.ListRainbondComponents | api/handler/component_replica_status_test.go::TestRainbondComponentDeploymentReplicaStatus<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusQueriesAreDemandDriven<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRequestCacheAndLegacyOrdering<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRespectsRequestDeadline<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusCachesFailedLookups |
 | rainbond.overview.disk-availability | Distinguish missing node filesystem measurements | active | regression | nodesHandle.ListNodes | api/handler/overview_truthful_data_test.go::TestOverviewDiskStatsAvailability |
 | rainbond.overview.empty-installed-plugins | Empty installed plugin results encode as an array | active | regression | clusterAction.ListPlugins | api/handler/overview_truthful_data_test.go::TestOverviewEmptyInstalledPluginsAreAnArray |
@@ -5463,6 +5484,16 @@
 - 代码路径: `pkg/offlinepackager/pack.go`, `cmd/offline-package/main.go`
 - 测试路径: `pkg/offlinepackager/pack_test.go`
 
+### api storage placement
+
+- Capability ID: `rainbond.offline.api-storage-placement`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/placement.go`
+- 代码路径: `pkg/offlineupgrade/placement.go`
+- 测试路径: `pkg/offlineupgrade/placement_test.go`
+
 ### Pause new build admission during platform maintenance
 
 - Capability ID: `rainbond.offline.build-maintenance-admission`
@@ -5483,6 +5514,186 @@
 - 代码路径: `pkg/offlinebundle/bundle.go`, `pkg/offlinebundle/archive.go`, `pkg/offlinebundle/oci.go`, `pkg/offlinebundle/types.go`
 - 测试路径: `pkg/offlinebundle/bundle_test.go`, `pkg/offlinebundle/integrity_test.go`
 
+### consumer drain
+
+- Capability ID: `rainbond.offline.consumer-drain`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/discover/offline_maintenance.go`
+- 代码路径: `builder/discover/offline_maintenance.go`, `builder/exector/offline_activity.go`, `pkg/offlineupgrade/runner.go`
+- 测试路径: `builder/discover/offline_maintenance_test.go`, `pkg/offlineupgrade/activity_test.go`, `builder/exector/offline_activity_test.go`
+
+### Reject conflicting legacy environment overrides before activation
+
+- Capability ID: `rainbond.offline.environment-configuration`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/configuration.go`
+- 代码路径: `pkg/offlineupgrade/configuration.go`, `pkg/offlineupgrade/service.go`
+- 测试路径: `pkg/offlineupgrade/configuration_test.go`
+
+### execution recovery
+
+- Capability ID: `rainbond.offline.execution-recovery`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/operations.go`
+- 代码路径: `pkg/offlineupgrade/operations.go`, `pkg/offlineupgrade/store.go`
+- 测试路径: `pkg/offlineupgrade/recovery_test.go`
+
+### http upload
+
+- Capability ID: `rainbond.offline.http-upload`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/controller/offline_upgrade.go`
+- 代码路径: `api/controller/offline_upgrade.go`
+- 测试路径: `api/controller/offline_upgrade_test.go`
+
+### immutable image import
+
+- Capability ID: `rainbond.offline.immutable-image-import`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/images.go`
+- 代码路径: `pkg/offlineupgrade/images.go`
+- 测试路径: `pkg/offlineupgrade/images_test.go`
+
+### native verification protocol
+
+- Capability ID: `rainbond.offline.native-verification-protocol`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/verify.go`
+- 代码路径: `pkg/offlineupgrade/verify.go`
+- 测试路径: `pkg/offlineupgrade/verifier_test.go`
+
+### Atomically stage verified node dependency archives
+
+- Capability ID: `rainbond.offline.node-command-filesystem`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade.runNodeCommand`
+- 代码路径: `pkg/offlineupgrade/nodes.go`
+- 测试路径: `pkg/offlineupgrade/node_command_test.go`
+
+### node dependency staging
+
+- Capability ID: `rainbond.offline.node-dependency-staging`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/nodes.go`
+- 代码路径: `pkg/offlineupgrade/nodes.go`
+- 测试路径: `pkg/offlineupgrade/nodes_test.go`
+
+### operation admission
+
+- Capability ID: `rainbond.offline.operation-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/service.go`
+- 代码路径: `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/operations.go`
+- 测试路径: `pkg/offlineupgrade/execution_test.go`, `pkg/offlineupgrade/service_test.go`
+
+### Keep package plans within HTTP budget and defer resource verification to executors
+
+- Capability ID: `rainbond.offline.plan-http-budget`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `controller.OfflineUpgradeRoutes`
+- 代码路径: `api/controller/offline_upgrade.go`, `pkg/offlineupgrade/service.go`
+- 测试路径: `api/controller/offline_plan_timeout_test.go`
+
+### platform execution
+
+- Capability ID: `rainbond.offline.platform-execution`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/runner.go`
+- 代码路径: `pkg/offlineupgrade/runner.go`, `pkg/offlineupgrade/jobs.go`
+- 测试路径: `pkg/offlineupgrade/execution_test.go`, `pkg/offlineupgrade/jobs_test.go`
+
+### Resume interrupted package parsing and operation submission through page polling
+
+- Capability ID: `rainbond.offline.poll-recovery`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade.Service.ListPackages`
+- 代码路径: `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/operations.go`
+- 测试路径: `pkg/offlineupgrade/poll_recovery_test.go`
+
+### Reuse mandatory registry coordination checks before offline image changes
+
+- Capability ID: `rainbond.offline.registry-coordination`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `offlineupgrade.Service.checkRegistryCoordination`
+- 代码路径: `pkg/offlineupgrade/coordination.go`, `pkg/offlineupgrade/runner.go`, `pkg/offlineupgrade/service.go`
+- 测试路径: `pkg/offlineupgrade/coordination_test.go`
+
+### Retain credential and public CA routing for namespaced private registries
+
+- Capability ID: `rainbond.offline.registry-routing`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `offlineupgrade.Service.registryCredential`
+- 代码路径: `pkg/offlineupgrade/network.go`
+- 测试路径: `pkg/offlineupgrade/network_test.go`
+
+### Verify native offline images, SDK contents and storage before platform changes
+
+- Capability ID: `rainbond.offline.resource-preflight`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `offlineupgrade.Service.checkActiveEnvironmentResources`
+- 代码路径: `pkg/offlineupgrade/preflight.go`, `pkg/offlineupgrade/nodes.go`, `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/runner.go`
+- 测试路径: `pkg/offlineupgrade/preflight_test.go`, `pkg/offlineupgrade/node_command_test.go::TestNodeCommandVerificationIsReadOnlyAndRejectsDamagedResources`, `pkg/offlineupgrade/activation_preflight_test.go`, `pkg/offlineupgrade/retention_test.go`
+
+### runtime usage compatibility
+
+- Capability ID: `rainbond.offline.runtime-usage-compatibility`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/usage.go`
+- 代码路径: `pkg/offlineupgrade/usage.go`
+- 测试路径: `pkg/offlineupgrade/usage_test.go`
+
+### Bind runtime usage and active revision to environment activation plans
+
+- Capability ID: `rainbond.offline.runtime-usage-plan-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade.Service.CreatePlanWithUsage`
+- 代码路径: `pkg/offlineupgrade/usage.go`, `pkg/offlineupgrade/service.go`
+- 测试路径: `pkg/offlineupgrade/usage_plan_test.go`
+
+### Verify signed archive upload parse and preview across API recreation
+
+- Capability ID: `rainbond.offline.signed-upload-parse`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade.Service.Complete`
+- 代码路径: `pkg/offlineupgrade/service.go`
+- 测试路径: `pkg/offlineupgrade/upload_parse_test.go`
+
 ### Preview Docker and OCI image labels without granting upgrade authority
 
 - Capability ID: `rainbond.offline.unverified-image-preview`
@@ -5492,6 +5703,26 @@
 - 业务入口: `pkg/offlinebundle/preview.go`
 - 代码路径: `pkg/offlinebundle/preview.go`
 - 测试路径: `pkg/offlinebundle/preview_test.go`
+
+### Keep bare image archive previews non executable
+
+- Capability ID: `rainbond.offline.unverified-package-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/service.go`
+- 代码路径: `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/types.go`
+- 测试路径: `pkg/offlineupgrade/preview_admission_test.go`
+
+### upload resume
+
+- Capability ID: `rainbond.offline.upload-resume`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlineupgrade/service.go`
+- 代码路径: `pkg/offlineupgrade/service.go`
+- 测试路径: `pkg/offlineupgrade/service_test.go`
 
 ### Verify Deployment replica health without counting rollout history
 
