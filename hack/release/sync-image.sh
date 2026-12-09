@@ -2,9 +2,13 @@
 # Copy existing compressed layers; never rebuild or recompress the image.
 set -euo pipefail
 
+# Large layers can take longer to upload to ACR than to download from Docker Hub.
+# Keep metadata/download operations short while allowing uploads to make progress.
+upload_timeout=${SYNC_UPLOAD_TIMEOUT:-${RETRY_TIMEOUT:-20m}}
 copy_mode=(--all)
 if [[ "${1:-}" == "--index-only" ]]; then
   copy_mode=(--multi-arch=index-only)
+  upload_timeout=${RETRY_TIMEOUT:-5m}
   shift
 fi
 source_image=$1
@@ -25,7 +29,7 @@ bash "$script_dir/retry.sh" skopeo copy "${copy_mode[@]}" --preserve-digests --a
   "docker://${source_image}" "dir:${cache_dir}/image"
 
 echo "Uploading cached layers to ${target_image}"
-bash "$script_dir/retry.sh" skopeo copy "${copy_mode[@]}" --preserve-digests --authfile "$auth_file" \
+RETRY_TIMEOUT="$upload_timeout" bash "$script_dir/retry.sh" skopeo copy "${copy_mode[@]}" --preserve-digests --authfile "$auth_file" \
   --digestfile "${cache_dir}/uploaded-digest" "dir:${cache_dir}/image" "docker://${target_image}"
 
 [[ "$(cat "${cache_dir}/uploaded-digest")" == "$expected_digest" ]] || {

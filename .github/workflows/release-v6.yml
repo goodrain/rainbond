@@ -399,7 +399,7 @@ jobs:
           (needs.rainbond-allinone.result == 'success' || needs.rainbond-allinone.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: release-v6
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -438,7 +438,8 @@ jobs:
           password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
 
       - name: Sync image to Aliyun by digest
-        timeout-minutes: 33
+        # Three 5-minute downloads plus three 20-minute uploads, with retry delays.
+        timeout-minutes: 80
         env:
           IMAGE: ${{ matrix.image }}
           ARCH: ${{ matrix.arch }}

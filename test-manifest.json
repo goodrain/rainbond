@@ -10058,6 +10058,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.registry-upload-timeout",
+      "title": "Allow slow registry uploads to outlive the download timeout",
+      "title_zh": "Allow slow registry uploads to outlive the download timeout",
+      "interface_type": "workflow",
+      "interface": "hack/release/sync-image.sh",
+      "code_paths": [
+        "hack/release/sync-image.sh",
+        ".github/workflows/release-v6.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/sync_image_test.py",
+          "selector": "SyncImageTest.test_slow_upload_can_outlive_the_download_timeout"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.remaining-noble-helper-source",
       "title": "Bind remaining Noble helper parents and preserve dependency vectors",
       "title_zh": "Bind remaining Noble helper parents and preserve dependency vectors",
