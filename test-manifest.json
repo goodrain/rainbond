@@ -3957,6 +3957,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.catalog-generation",
+      "title": "Write a valid slim CNB catalog and PR report from builder inventory",
+      "title_zh": "Write a valid slim CNB catalog and PR report from builder inventory",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/catalog.py",
+      "code_paths": [
+        "hack/cnb-release/catalog.py",
+        "hack/cnb-release/policy.json"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/cnb_update_test.py",
+          "selector": "CatalogTest"
+        }
+      ],
+      "test_type": "unit",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.catalog-regeneration",
       "title": "Committed CNB catalog regenerates the committed Go constants byte for byte",
       "title_zh": "Committed CNB catalog regenerates the committed Go constants byte for byte",
@@ -4054,6 +4073,25 @@
         }
       ],
       "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-release.update-detection",
+      "title": "Detect upstream CNB input changes against the committed catalog",
+      "title_zh": "Detect upstream CNB input changes against the committed catalog",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/resolve.py",
+      "code_paths": [
+        "hack/cnb-release/resolve.py",
+        ".github/workflows/cnb-update.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/cnb_update_test.py",
+          "selector": "ResolveTest"
+        }
+      ],
+      "test_type": "unit",
       "status": "active"
     },
     {
@@ -9497,6 +9535,24 @@
         {
           "path": "hack/cnb-release/inventory_test.py",
           "selector": "InventoryTest"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-smoke",
+      "title": "Build and run every language fixture with the catalog builder",
+      "title_zh": "Build and run every language fixture with the catalog builder",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/smoke.py",
+      "code_paths": [
+        "hack/cnb-release/smoke.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/cnb_update_test.py",
+          "selector": "SmokeTest"
         }
       ],
       "test_type": "regression",

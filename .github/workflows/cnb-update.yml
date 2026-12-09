@@ -1,0 +1,506 @@
+name: cnb-update
+
+# Weekly CNB catalog refresh. Resolves the newest upstream Paketo/lifecycle/
+# BuildKit/pnpm inputs and the goodrain fork heads, rebuilds the Noble builder
+# when anything changed, mirrors its dependencies to TOS, smoke-tests both
+# architectures and opens (or updates) one PR here and one in rainbond-console.
+# It never merges, tags or releases. Details: hack/cnb-release/README.md.
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild and open PRs even if no upstream input changed
+        type: boolean
+        default: false
+      builder_ref:
+        description: goodrain/ubuntu-noble-builder ref (empty = policy.json)
+        default: ''
+      nodejs_ref:
+        description: goodrain/nodejs ref (empty = policy.json)
+        default: ''
+      pnpm_install_ref:
+        description: goodrain/pnpm-install ref (empty = policy.json)
+        default: ''
+      pnpm_start_ref:
+        description: goodrain/pnpm-start ref (empty = policy.json)
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnb-update
+  cancel-in-progress: false
+
+env:
+  GO_VERSION: '1.27.4'
+  CRANE_VERSION: v0.22.1
+  PACK_VERSION: '0.40.11'
+  TRIVY_IMAGE: docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  ALIYUN_REGISTRY: registry.cn-hangzhou.aliyuncs.com
+  PR_BRANCH: automation/cnb-catalog-update
+
+jobs:
+  detect:
+    if: github.repository == 'goodrain/rainbond'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+      snapshot: ${{ steps.resolve.outputs.snapshot }}
+      tag: ${{ steps.decide.outputs.tag }}
+      registry: ${{ steps.decide.outputs.registry }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Install crane
+        run: go install "github.com/google/go-containerregistry/cmd/crane@${CRANE_VERSION}"
+      - name: Resolve upstream inputs and compare with the catalog
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILDER_REF: ${{ inputs.builder_ref }}
+          NODEJS_REF: ${{ inputs.nodejs_ref }}
+          PNPM_INSTALL_REF: ${{ inputs.pnpm_install_ref }}
+          PNPM_START_REF: ${{ inputs.pnpm_start_ref }}
+        run: |
+          python3 hack/cnb-release/resolve.py --output "$RUNNER_TEMP/lock.json" \
+            --ref "builder=$BUILDER_REF" --ref "nodejs=$NODEJS_REF" \
+            --ref "pnpm-install=$PNPM_INSTALL_REF" --ref "pnpm-start=$PNPM_START_REF"
+      - name: Decide whether to build
+        id: decide
+        env:
+          CHANGED: ${{ steps.resolve.outputs.changed }}
+          FORCE: ${{ inputs.force || false }}
+          SNAPSHOT: ${{ steps.resolve.outputs.snapshot }}
+        run: |
+          build=false
+          if [[ "$CHANGED" == true || "$FORCE" == true ]]; then build=true; fi
+          {
+            echo "build=$build"
+            echo "tag=cnb.${SNAPSHOT}.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+            echo "registry=$(jq -r .registry hack/cnb-release/policy.json)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Build: $build (changed=$CHANGED, force=$FORCE)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnb-lock
+          path: ${{ runner.temp }}/lock.json
+          if-no-files-found: error
+
+  # Package pnpm-install, pnpm-start and the nodejs composite (multi-arch) and
+  # copy the pass-through images to Aliyun with their upstream digests.
+  buildpacks:
+    needs: detect
+    if: needs.detect.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Install crane
+        run: go install "github.com/google/go-containerregistry/cmd/crane@${CRANE_VERSION}"
+      - uses: buildpacks/github-actions/setup-pack@v6.2.5
+        with:
+          pack-version: ${{ env.PACK_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-lock
+          path: ${{ runner.temp }}
+      - name: Fetch the forks at their locked commits
+        run: python3 hack/cnb-release/build.py sources --lock "$RUNNER_TEMP/lock.json" --work "$RUNNER_TEMP/src"
+      # Fork code runs before any registry credential exists on this runner.
+      - name: Compile the pnpm buildpacks
+        run: |
+          for fork in pnpm-install pnpm-start; do
+            (cd "$RUNNER_TEMP/src/$fork" && bash scripts/build.sh --target linux/amd64 --target linux/arm64)
+          done
+      - name: Login to Aliyun Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.ALIYUN_REGISTRY }}
+          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+      - name: Package buildpacks and copy pass-through images
+        env:
+          REGISTRY: ${{ needs.detect.outputs.registry }}
+          TAG: ${{ needs.detect.outputs.tag }}
+        run: |
+          python3 hack/cnb-release/build.py buildpacks --lock "$RUNNER_TEMP/lock.json" --work "$RUNNER_TEMP/src" \
+            --registry "$REGISTRY" --tag "$TAG" --output "$RUNNER_TEMP/buildpacks.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnb-buildpacks
+          path: ${{ runner.temp }}/buildpacks.json
+          if-no-files-found: error
+
+  builder:
+    needs: [detect, buildpacks]
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    environment: release-v6
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Install crane
+        run: go install "github.com/google/go-containerregistry/cmd/crane@${CRANE_VERSION}"
+      - uses: buildpacks/github-actions/setup-pack@v6.2.5
+        with:
+          pack-version: ${{ env.PACK_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-lock
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-buildpacks
+          path: ${{ runner.temp }}
+      - name: Fetch the builder recipe at its locked commit
+        run: python3 hack/cnb-release/build.py sources --lock "$RUNNER_TEMP/lock.json" --work "$RUNNER_TEMP/src"
+      - name: Login to Aliyun Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.ALIYUN_REGISTRY }}
+          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+      - name: Create and push the ${{ matrix.arch }} builder
+        env:
+          REGISTRY: ${{ needs.detect.outputs.registry }}
+          TAG: ${{ needs.detect.outputs.tag }}
+        run: |
+          python3 hack/cnb-release/build.py builder --lock "$RUNNER_TEMP/lock.json" --work "$RUNNER_TEMP/src" \
+            --buildpacks "$RUNNER_TEMP/buildpacks.json" --registry "$REGISTRY" --tag "$TAG" \
+            --arch "${{ matrix.arch }}" --output "$RUNNER_TEMP/builder-${{ matrix.arch }}.ref"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnb-builder-${{ matrix.arch }}
+          path: ${{ runner.temp }}/builder-${{ matrix.arch }}.ref
+          if-no-files-found: error
+
+  manifest-list:
+    needs: [detect, builder]
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Install crane
+        run: go install "github.com/google/go-containerregistry/cmd/crane@${CRANE_VERSION}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-buildpacks
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cnb-builder-*
+          merge-multiple: true
+          path: ${{ runner.temp }}
+      - name: Login to Aliyun Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.ALIYUN_REGISTRY }}
+          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+      - name: Join the per-architecture builders
+        env:
+          REGISTRY: ${{ needs.detect.outputs.registry }}
+          TAG: ${{ needs.detect.outputs.tag }}
+        run: |
+          python3 hack/cnb-release/build.py index --target "$REGISTRY/ubuntu-noble-builder:$TAG" \
+            --output "$RUNNER_TEMP/builder.ref" "$RUNNER_TEMP/builder-amd64.ref" "$RUNNER_TEMP/builder-arm64.ref"
+          jq --arg builder "$(cat "$RUNNER_TEMP/builder.ref")" '.images + {builder: $builder}' \
+            "$RUNNER_TEMP/buildpacks.json" > "$RUNNER_TEMP/images.json"
+          jq -r 'to_entries[] | "- \(.key): `\(.value)`"' "$RUNNER_TEMP/images.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnb-images
+          path: ${{ runner.temp }}/images.json
+          if-no-files-found: error
+
+  catalog:
+    needs: [detect, manifest-list]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Install crane
+        run: go install "github.com/google/go-containerregistry/cmd/crane@${CRANE_VERSION}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-lock
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-images
+          path: ${{ runner.temp }}
+      - name: Inspect the builders and regenerate the catalog
+        run: |
+          cp hack/cnb-release/cnb-catalog.json "$RUNNER_TEMP/previous-catalog.json"
+          python3 hack/cnb-release/catalog.py inspect --lock "$RUNNER_TEMP/lock.json" \
+            --images "$RUNNER_TEMP/images.json" --work "$RUNNER_TEMP/metadata"
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnb-catalog
+          path: |
+            hack/cnb-release/cnb-catalog.json
+            util/constants/cnb_release_generated.go
+          if-no-files-found: error
+
+  mirror:
+    needs: [detect, catalog]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-catalog
+      - name: Install and configure tosutil
+        env:
+          TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+          TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+          TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+          TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+          TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+          TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+        run: |
+          set -euo pipefail
+          [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::configure TOSUTIL_URL/TOSUTIL_SHA256"; exit 1; }
+          curl --proto '=https' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+          printf '%s  %s\n' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tosutil"
+          install -m 600 /dev/null "$RUNNER_TEMP/tosutil.conf"
+          "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" \
+            "-conf=$RUNNER_TEMP/tosutil.conf" > /dev/null
+      - name: Mirror builder dependencies
+        env:
+          TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+        run: |
+          python3 hack/cnb-release/mirror.py --prefix "$TOS_PREFIX" \
+            --tosutil "$RUNNER_TEMP/tosutil" --tosutil-config "$RUNNER_TEMP/tosutil.conf" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove tosutil credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/tosutil.conf"
+
+  verify:
+    needs: [detect, catalog, mirror]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: buildpacks/github-actions/setup-pack@v6.2.5
+        with:
+          pack-version: ${{ env.PACK_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-catalog
+      # Anonymous pulls: this also proves the Aliyun images are public.
+      - name: Build and run every language fixture
+        run: python3 hack/cnb-release/smoke.py --architecture "${{ matrix.arch }}"
+
+  go-test:
+    needs: [detect, catalog]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-catalog
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libzmq3-dev
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Test the code that reads the regenerated constants
+        run: |
+          go test -count=1 ./builder/build/cnb/... ./builder/parser/code/... ./util/constants/... \
+            ./util/cnbruntime/... ./db/mysql/... ./api/controller/...
+
+  # Report only: findings go into the PR body and never block the update.
+  scan:
+    needs: [detect, catalog]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-catalog
+      - name: Trivy HIGH/CRITICAL scan of every image and architecture
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy"
+          jq -r '.image_architectures as $a | .images | to_entries[] | .key as $r | .value as $i | $a[$r][] | "\($r) \(.) \($i)"' \
+            hack/cnb-release/cnb-catalog.json | while read -r role arch image; do
+            docker run --rm -v "$RUNNER_TEMP/trivy:/out" "$TRIVY_IMAGE" image --quiet --scanners vuln \
+              --severity HIGH,CRITICAL --platform "linux/$arch" --format json \
+              --output "/out/$role-$arch.json" "$image" || echo "::warning::scan failed for $role $arch"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnb-trivy
+          path: ${{ runner.temp }}/trivy
+          if-no-files-found: warn
+
+  pr:
+    needs: [detect, catalog, mirror, verify, go-test, scan]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.go-test.result == 'success' && needs.mirror.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Keep the current catalog for the comparison
+        run: cp hack/cnb-release/cnb-catalog.json "$RUNNER_TEMP/previous-catalog.json"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cnb-catalog
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: cnb-trivy
+          path: ${{ runner.temp }}/trivy
+      - name: Write the PR body
+        run: |
+          python3 hack/cnb-release/catalog.py report --old "$RUNNER_TEMP/previous-catalog.json" \
+            --new hack/cnb-release/cnb-catalog.json --trivy-dir "$RUNNER_TEMP/trivy" --output "$RUNNER_TEMP/pr-body.md"
+          cat "$RUNNER_TEMP/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"builder=\(.images.builder)\nphp_builder=\(.images.php_builder)"' hack/cnb-release/cnb-catalog.json >> "$GITHUB_ENV"
+      - name: Open or update the platform PR
+        id: platform-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: ${{ env.PR_BRANCH }}
+          base: main
+          commit-message: 'chore: update CNB catalog to ${{ needs.detect.outputs.snapshot }}'
+          title: 'chore: update CNB catalog to ${{ needs.detect.outputs.snapshot }}'
+          body-path: ${{ runner.temp }}/pr-body.md
+          add-paths: |
+            hack/cnb-release/cnb-catalog.json
+            util/constants/cnb_release_generated.go
+      # PRs opened with GITHUB_TOKEN do not trigger workflows; run CI explicitly.
+      - name: Run PR CI on the update branch
+        if: steps.platform-pr.outputs.pull-request-operation == 'created' || steps.platform-pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pr-ci-build.yml --repo "$GITHUB_REPOSITORY" --ref "$PR_BRANCH"
+      - uses: actions/checkout@v4
+        with:
+          repository: goodrain/rainbond-console
+          ref: main
+          path: console
+          token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+      - name: Point Console defaults at the new builders
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          path = Path('console/console/utils/cnb_build.py')
+          text = path.read_text()
+          for name, key in (('DEFAULT_CNB_BUILDER_IMAGE', 'builder'), ('DEFAULT_PHP_CNB_BUILDER_IMAGE', 'php_builder')):
+              text, count = re.subn(r'^' + name + r' = .*$', name + ' = ' + json.dumps(os.environ[key]), text, flags=re.M)
+              if count != 1:
+                  raise SystemExit(name + ' not found exactly once in ' + str(path))
+          path.write_text(text)
+          PY
+      - name: Open or update the Console PR
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: console
+          token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          branch: ${{ env.PR_BRANCH }}
+          base: main
+          commit-message: 'chore: update CNB builder defaults to ${{ needs.detect.outputs.snapshot }}'
+          title: 'chore: update CNB builder defaults to ${{ needs.detect.outputs.snapshot }}'
+          body: |
+            Companion of ${{ steps.platform-pr.outputs.pull-request-url }}; merge both together.
+
+            - DEFAULT_CNB_BUILDER_IMAGE: `${{ env.builder }}`
+            - DEFAULT_PHP_CNB_BUILDER_IMAGE: `${{ env.php_builder }}`
+          add-paths: console/utils/cnb_build.py

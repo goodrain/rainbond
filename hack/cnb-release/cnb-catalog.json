@@ -3124,7 +3124,7 @@
       "run": "docker.io/paketobuildpacks/ubuntu-noble-run:0.0.167@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71"
     },
     "buildkit": {
-      "image": "docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c",
+      "image": "docker.io/moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c",
       "version": "0.35.1"
     },
     "buildpacks": {

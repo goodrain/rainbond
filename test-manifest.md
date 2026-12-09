@@ -204,11 +204,13 @@
 | rainbond.cluster.upgrade-preserves-component-config | Preserve custom component configuration during image upgrades | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig |
 | rainbond.cnb-release.architecture-catalog | Immutable CNB language architecture inventory | active | regression | util/constants.SupportsCNBArchitecture | util/constants/cnb_architectures_test.go::TestCNBArchitectureCatalogIsImmutableAndRejectsUnknowns |
 | rainbond.cnb-release.architecture-guard | Reject unsupported CNB language target architectures | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage |
+| rainbond.cnb-release.catalog-generation | Write a valid slim CNB catalog and PR report from builder inventory | active | unit | hack/cnb-release/catalog.py | hack/cnb-release/cnb_update_test.py::CatalogTest |
 | rainbond.cnb-release.catalog-regeneration | Committed CNB catalog regenerates the committed Go constants byte for byte | active | regression | hack/cnb-release/platform_sync.generate_files | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest.test_committed_catalog_regenerates_the_committed_go_constants |
 | rainbond.cnb-release.catalog-seeds | Seed and retire database CNB versions against the generated release catalog | active | regression | db/mysql.cnbSeedLanguageVersions | db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy<br>db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions |
 | rainbond.cnb-release.language-architecture-api | Expose actual target architectures without changing language record shape | active | regression | GET /v2/cluster/langVersion | api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence<br>api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesPreserveNilAndEmptyLists |
 | rainbond.cnb-release.platform-generation | Generate platform language and image catalog from verified release | active | regression | hack/cnb-release/platform_sync.py | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest |
 | rainbond.cnb-release.strict-version-selection | Reject unsupported explicit CNB versions without changing major | active | regression | builder/parser/code/cnb_versions.go | builder/parser/code/cnb_release_test.go |
+| rainbond.cnb-release.update-detection | Detect upstream CNB input changes against the committed catalog | active | unit | hack/cnb-release/resolve.py | hack/cnb-release/cnb_update_test.py::ResolveTest |
 | rainbond.cnb-runtime.catalog-policy-preservation | CNB目录退役及恢复保留管理员策略 | active | regression | syncCNBLanguageVersions; retireMissingSystemCNBVersions | db/mysql/cnb_catalog_retirement_cycle_test.go |
 | rainbond.cnb-runtime.default-consistency | 自动默认版本与实际 chaos 发布身份一致性 | active | regression | /v2/builder/cnb-runtime; /v2/cluster/langVersion; CNB build | util/cnbruntime/capabilities_test.go<br>builder/build/cnb/automatic_default_test.go<br>api/controller/cnb_runtime_test.go<br>builder/api/controller/cnb_runtime_test.go<br>builder/build/cnb/architecture_policy_test.go<br>builder/build/cnb/package_workspace_test.go<br>builder/build/cnb/retired_version_fallback_test.go<br>builder/build/cnb/version_policy_test.go |
 | rainbond.cnb-runtime.retired-selection-default | Resolve retired runtime selections using an allowed current default | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/retired_version_fallback_test.go<br>builder/build/cnb/node_inventory_resolution_test.go<br>builder/build/cnb/console_policy_contract_test.go |
@@ -480,6 +482,7 @@
 | rainbond.registry.delete-vm-image-manifest | Delete internal VM image manifest from registry | active | regression | api/handler.ServiceAction.DeleteRegistryImageManifest | api/handler/registry_image_test.go::TestDeleteRegistryImageManifestDeletesInternalVMImage<br>api/handler/registry_image_test.go::TestDeleteRegistryImageManifestRejectsExternalRegistry<br>api/handler/registry_image_test.go::TestDeleteRegistryImageManifestTreatsMissingManifestAsDeleted |
 | rainbond.registry.manifest-exists-oci | 备份校验支持 OCI 镜像清单 | active | regression | builder/sources/registry.Registry.ManifestExists | builder/sources/registry/manifest_test.go::TestManifestExistsAcceptsOCIManifestTypes |
 | rainbond.release.cnb-inventory | Inspect active buildpack graphs and verify offline dependencies | active | regression | hack/cnb-release/inventory.py | hack/cnb-release/inventory_test.py::InventoryTest |
+| rainbond.release.cnb-smoke | Build and run every language fixture with the catalog builder | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/cnb_update_test.py::SmokeTest |
 | rainbond.release.private-e2e-read-capability | 固定E2E helper复用既有专用只读能力并仅报告仓库与ref状态 | active | regression | fixed private E2E helper preparation and status-only read capability check | hack/release/private_e2e_access_test.py |
 | rainbond.release.private-source-log-boundary | Keep private source command output and credentials out of public logs | active | regression | hack/release/private_source_command.py | hack/release/private_source_command_test.py::PrivateCommandTests |
 | rainbond.release.registry-upload-timeout | Allow slow registry uploads to outlive the download timeout | active | regression | hack/release/sync-image.sh | hack/release/sync_image_test.py::SyncImageTest.test_slow_upload_can_outlive_the_download_timeout |
@@ -2900,6 +2903,16 @@
 - 代码路径: `builder/build/cnb/version_policy.go`
 - 测试路径: `builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage`
 
+### Write a valid slim CNB catalog and PR report from builder inventory
+
+- Capability ID: `rainbond.cnb-release.catalog-generation`
+- 状态: `active`
+- 测试类型: `unit`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/catalog.py`
+- 代码路径: `hack/cnb-release/catalog.py`, `hack/cnb-release/policy.json`
+- 测试路径: `hack/cnb-release/cnb_update_test.py::CatalogTest`
+
 ### Committed CNB catalog regenerates the committed Go constants byte for byte
 
 - Capability ID: `rainbond.cnb-release.catalog-regeneration`
@@ -2949,6 +2962,16 @@
 - 业务入口: `builder/parser/code/cnb_versions.go`
 - 代码路径: `builder/parser/code/cnb_versions.go`
 - 测试路径: `builder/parser/code/cnb_release_test.go`
+
+### Detect upstream CNB input changes against the committed catalog
+
+- Capability ID: `rainbond.cnb-release.update-detection`
+- 状态: `active`
+- 测试类型: `unit`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/resolve.py`
+- 代码路径: `hack/cnb-release/resolve.py`, `.github/workflows/cnb-update.yml`
+- 测试路径: `hack/cnb-release/cnb_update_test.py::ResolveTest`
 
 ### CNB目录退役及恢复保留管理员策略
 
@@ -5659,6 +5682,16 @@
 - 业务入口: `hack/cnb-release/inventory.py`
 - 代码路径: `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/inventory_test.py::InventoryTest`
+
+### Build and run every language fixture with the catalog builder
+
+- Capability ID: `rainbond.release.cnb-smoke`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/smoke.py`
+- 代码路径: `hack/cnb-release/smoke.py`
+- 测试路径: `hack/cnb-release/cnb_update_test.py::SmokeTest`
 
 ### 固定E2E helper复用既有专用只读能力并仅报告仓库与ref状态
 

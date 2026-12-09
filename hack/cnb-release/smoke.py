@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Build small real applications with each candidate language/Node package manager."""
+"""Build and run one small application per language with the catalog's builder.
+
+Runs on a native runner of --architecture; languages the catalog does not
+support on that architecture (PHP on arm64) are skipped and reported.
+"""
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -12,11 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import php_header_vex
-import php_smoke_scan
-import noble_header_vex
-import python_smoke_scan
-import upstream_acceptance
+HERE = Path(__file__).resolve().parent
 
 PHP_COMPOSER_JSON = '{"name":"rainbond/php-security-smoke","require":{}}\n'
 # Composer 2.11.3 Locker::getContentHash parses empty objects as arrays, sorts
@@ -28,56 +27,12 @@ PHP_COMPOSER_LOCK = json.dumps({
     'plugin-api-version': '2.11.0'}, indent=2) + '\n'
 
 
-def _header_scan_result(result, label='PHP'):
-    if not isinstance(result, dict) or not isinstance(result.get('blocking'), list):
-        raise ValueError(label + ' scan did not return a complete classification result')
-    if result['blocking']:
-        raise ValueError(label + ' image has ' + str(len(result['blocking'])) + ' unclassified HIGH/CRITICAL findings')
-    if os.environ.get('GITHUB_STEP_SUMMARY'):
-        classified = sum(item.get('status') == 'not_affected' for item in result['dispositions'])
-        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-            summary.write(label + ' header assessment: `' + result['child_digest'] + '` (' + result['architecture']
-                          + '), ' + str(classified) + ' exact userspace-header findings classified as not affected; '
-                          'all original severities retained in the scan evidence; unclassified HIGH/CRITICAL: 0.\n')
-    return result
-
-
-def scan_image(scanner, image, architecture, *, header_evidence_dir=None, header_profile='php'):
-    if not re.fullmatch(r'[a-z0-9./_:-]+@sha256:[a-f0-9]{64}', scanner):
-        raise ValueError('smoke scanner must be pinned by SHA256')
-    if header_evidence_dir is not None:
-        if header_profile not in ('php', 'noble'):
-            raise ValueError('unknown image header assessment profile')
-        if header_profile == 'noble':
-            return _header_scan_result(upstream_acceptance.scan_noble(scanner, image, architecture, header_evidence_dir), 'Noble')
-        return _header_scan_result(php_header_vex.scan_image(scanner, image, architecture, header_evidence_dir, allow_derived=True), 'PHP')
-    loopback = image.startswith('127.0.0.1:')
-    if loopback:
-        match = re.fullmatch(r'127\.0\.0\.1:([0-9]{1,5})/[a-z0-9][a-z0-9./_:-]*@sha256:[a-f0-9]{64}', image)
-        if not match or not 1 <= int(match.group(1)) <= 65535:
-            raise ValueError('loopback scan requires a pinned image and valid registry port')
-    command = ['docker', 'run', '--rm']
-    if loopback:
-        # crane pushes these native candidates only to the host's anonymous
-        # registry. They are absent from Docker's local image store.
-        command += ['--network', 'host']
-    command += ['-v', '/var/run/docker.sock:/var/run/docker.sock']
-    if os.environ.get('DOCKER_CONFIG'):
-        command += ['-v', os.environ['DOCKER_CONFIG'] + ':/root/.docker:ro']
-    command += [scanner, 'image', '--platform', 'linux/' + architecture,
-                '--exit-code', '1', '--severity', 'HIGH,CRITICAL', '--ignorefile', '/dev/null']
-    if loopback:
-        command += ['--image-src', 'remote']
-    command += [image]
-    subprocess.run(command, check=True)
-
-
 def verify_http(image, architecture, timeout=60):
     container = subprocess.run(['docker', 'run', '-d', '--rm', '--platform', 'linux/' + architecture,
         '-e', 'PORT=8080', '-p', '127.0.0.1::8080', image], text=True, capture_output=True, check=True).stdout.strip()
     try:
         address = subprocess.run(['docker', 'port', container, '8080/tcp'], text=True, capture_output=True, check=True).stdout.strip()
-        if not __import__('re').fullmatch(r'127\.0\.0\.1:\d+', address):
+        if not re.fullmatch(r'127\.0\.0\.1:\d+', address):
             raise ValueError('smoke container did not expose a loopback HTTP port')
         deadline = time.monotonic() + timeout
         # This URL comes from the local Docker port binding, never a manifest.
@@ -119,19 +74,17 @@ def fixtures(languages):
             {'BP_NODE_VERSION': defaults['nodejs'], 'BP_NODE_RUN_SCRIPTS': 'build', 'BP_WEB_SERVER': 'nginx', 'BP_WEB_SERVER_ROOT': 'dist'}),
     }
 
-
-
 FIXTURE_LANGUAGES = {"go": "golang", "npm": "nodejs", "pnpm": "nodejs", "yarn": "nodejs", "nginx": "nodejs"}
 
 
-def select_fixtures(manifest, architecture):
+def select_fixtures(catalog, architecture):
     if architecture not in ("amd64", "arm64"):
         raise ValueError('unknown smoke target architecture')
-    scope = manifest.get('language_architectures')
-    if not isinstance(scope, dict) or set(scope) != set(manifest['languages']):
+    scope = catalog.get('language_architectures')
+    if not isinstance(scope, dict) or set(scope) != set(catalog['languages']):
         raise ValueError('smoke requires actual language architecture inventory')
     selected = {}
-    for name, fixture in fixtures(manifest['languages']).items():
+    for name, fixture in fixtures(catalog['languages']).items():
         language = FIXTURE_LANGUAGES.get(name, name)
         supported = scope.get(language)
         if (not isinstance(supported, list) or not supported
@@ -150,89 +103,56 @@ def select_fixtures(manifest, architecture):
         raise ValueError('no verified language fixtures support this architecture')
     return selected
 
-def main():
+
+def smoke(catalog, architecture, name, files, env):
+    php = name == 'php'
+    image = 'cnb-smoke-' + name + ':' + architecture
+    with tempfile.TemporaryDirectory() as directory:
+        for relative, contents in files.items():
+            path = Path(directory) / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(contents)
+        command = ['pack', 'build', image, '--path', directory, '--pull-policy', 'if-not-present',
+                   '--builder', catalog['images']['php_builder' if php else 'builder'],
+                   '--run-image', catalog['images']['php_run' if php else 'run'],
+                   '--platform', 'linux/' + architecture,
+                   '--env', 'BP_DEPENDENCY_MIRROR=' + catalog['dependency_mirror']]
+        for key, value in env.items():
+            command += ['--env', key + '=' + value]
+        subprocess.run(command, check=True)
+    try:
+        if name in ('nginx', 'php'):
+            verify_http(image, architecture)
+        else:
+            result = subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/' + architecture, image],
+                                    text=True, capture_output=True, check=True)
+            if 'cnb-smoke' not in result.stdout:
+                raise ValueError(name + ': built image did not print cnb-smoke')
+    finally:
+        subprocess.run(['docker', 'image', 'rm', '-f', image], check=False, capture_output=True)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--manifest', required=True)
-    parser.add_argument('--lock', help='immutable source lock required for controlled Python runtime acceptance')
+    parser.add_argument('--catalog', type=Path, default=HERE / 'cnb-catalog.json')
     parser.add_argument('--architecture', choices=['amd64', 'arm64'], required=True)
-    parser.add_argument('--scanner', required=True, help='digest-pinned scanner from the dependency lock')
-    parser.add_argument('--all-versions', action='store_true', help='test every manifest UI choice on its declared native architectures')
-    args = parser.parse_args()
-    manifest_raw = Path(args.manifest).read_bytes()
-    manifest = json.loads(manifest_raw)
-    all_result = None
-    if args.all_versions:
-        import selectable_smoke
-        if not args.lock:
-            raise ValueError('all-version acceptance requires its immutable source lock')
-        evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
-        all_result = selectable_smoke.accept(manifest, args.architecture, args.scanner, args.lock,
-                                             evidence / ('all-selectable-' + args.architecture))
-    for name, (files, env) in ({} if args.all_versions else select_fixtures(manifest, args.architecture)).items():
-        with tempfile.TemporaryDirectory() as tmp:
-            for relative, contents in files.items():
-                path = Path(tmp) / relative
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(contents)
-            php = name == 'php'
-            image = 'cnb-smoke-' + name + ':' + args.architecture
-            command = ['pack', 'build', image, '--path', tmp, '--builder', manifest['images']['php_builder' if php else 'builder'],
-                       '--run-image', manifest['images']['php_run' if php else 'run'], '--platform', 'linux/' + args.architecture,
-                       '--env', 'BP_DEPENDENCY_MIRROR=' + manifest['dependency_mirror']]
-            for key, value in env.items():
-                command.extend(['--env', key + '=' + value])
-            subprocess.run(command, check=True)
-            # Runtime downloads are absent from the Builder filesystem. Scan the
-            # finished application image to cover its actual JDK/Node/Nginx/etc.
-            if php:
-                evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
-                result = php_smoke_scan.scan_application(args.scanner, image, args.architecture,
-                                                        evidence / ('application-php-' + args.architecture))
-                _header_scan_result(result)
-            elif name == 'python':
-                evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
-                upstream_acceptance.scan_python(args.scanner, image, args.architecture, manifest,
-                    args.lock or Path(args.manifest).resolve().parent / 'lock.json',
-                    evidence / ('application-python-' + args.architecture))
-            else:
-                scan_image(args.scanner, image, args.architecture)
-            if name == 'python':
-                # The controlled verifier has already run the exact scanned config
-                # with seven checks, including the unchanged default application.
-                pass
-            elif name in ('nginx', 'php'):
-                verify_http(image, args.architecture)
-            else:
-                result = subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/' + args.architecture, image], text=True, capture_output=True, check=True)
-                if 'cnb-smoke' not in result.stdout:
-                    raise SystemExit(name + ': built image did not run successfully')
-            subprocess.run(['docker', 'image', 'rm', '-f', image], check=True)
-    generated=manifest.get('noble_repair',{}).get('selection_kind')=='controlled-runtime-data'
-    if args.lock and Path(args.lock).is_file():
-        raw_lock=Path(args.lock).read_bytes();lock=json.loads(raw_lock);generated=generated or bool(lock.get('runtime_inputs'))
-    if generated and not args.all_versions:
-        import runtime_matrix,release
-        if not args.lock:raise ValueError('generated runtime acceptance requires its immutable lock')
-        raw_lock=Path(args.lock).read_bytes();lock=json.loads(raw_lock)
-        if manifest.get('lock_sha256')!=hashlib.sha256(raw_lock).hexdigest() or lock.get('snapshot')!=manifest.get('snapshot') or lock.get('scanner')!=args.scanner:raise ValueError('generated runtime acceptance lock differs')
-        release.verify_preparers(lock.get('preparer_sha256'));release.verify_noble_repair(lock,manifest)
-        evidence=Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR',str(Path(args.manifest).resolve().parent/'cnb-scan-evidence')))
-        runtime_matrix.accept(lock,manifest,args.architecture,args.scanner,evidence/('generated-runtime-'+args.architecture))
-    if all_result is not None:
-        if all_result.get('complete') is not True:
-            raise ValueError('all-version runtime acceptance is incomplete')
-        manifest['all_version_smoke'] = {args.architecture: {
-            'complete': True,
-            'manifest_identity_sha256': selectable_smoke.manifest_identity(manifest),
-            'plan_sha256': hashlib.sha256(selectable_smoke.canonical(selectable_smoke.matrix(manifest, args.architecture))).hexdigest(),
-            'input_manifest_sha256': hashlib.sha256(manifest_raw).hexdigest(),
-            'supported_ui_choices': all_result['supported_ui_choices'],
-            'cases': len(all_result['cases']), 'unsupported': all_result['unsupported'],
-            'result_sha256': hashlib.sha256((evidence / ('all-selectable-' + args.architecture) / 'result.json').read_bytes()).hexdigest()}}
-        selectable_smoke.validate_receipt(manifest, args.architecture, manifest['all_version_smoke'][args.architecture])
-    manifest['smoke_architectures'] = sorted(set(manifest.get('smoke_architectures', [])) | {args.architecture})
-    Path(args.manifest).write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+    parser.add_argument('--only', action='append', help='run only these fixtures (repeatable)')
+    args = parser.parse_args(argv)
+    catalog = json.loads(args.catalog.read_text())
+    failures = []
+    for name, (files, env) in select_fixtures(catalog, args.architecture).items():
+        if args.only and name not in args.only:
+            continue
+        print('::group::smoke ' + name, flush=True)
+        try:
+            smoke(catalog, args.architecture, name, files, env)
+        except (subprocess.CalledProcessError, ValueError) as error:
+            failures.append(name + ': ' + str(error))
+        print('::endgroup::', flush=True)
+    for line in failures:
+        print('::error::' + line)
+    return 1 if failures else 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

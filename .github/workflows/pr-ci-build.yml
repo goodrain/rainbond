@@ -42,7 +42,7 @@ jobs:
       - name: Test release automation
         run: python3 -m unittest discover -s hack/release -p '*_test.py'
 
-      - name: Test CNB release preparation and hosted handoffs
+      - name: Test CNB catalog update scripts
         run: python3 -m unittest discover -s hack/cnb-release -p '*_test.py'
 
   rainbond:
