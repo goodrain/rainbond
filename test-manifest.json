@@ -5434,6 +5434,23 @@
       "status": "active"
     },
     {
+      "id": "rainbond.database.required-language-migration",
+      "title": "Required language schema migration fails closed and supports retry",
+      "title_zh": "Required language schema migration fails closed and supports retry",
+      "interface_type": "workflow",
+      "interface": "mysql.Manager.CheckTable",
+      "code_paths": [
+        "db/mysql/mysql.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/required_schema_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.delivery.default-publish-registry",
       "title": "Publish delivery artifacts to the configured registry instead of read-only sources",
       "title_zh": "\u4ea4\u4ed8\u4ea7\u7269\u9ed8\u8ba4\u53d1\u5e03\u5230\u5e73\u53f0\u4ed3\u5e93\u800c\u975e\u53ea\u8bfb\u955c\u50cf\u6e90",
