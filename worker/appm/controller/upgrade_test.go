@@ -7,7 +7,11 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/golang/mock/gomock"
+	"github.com/goodrain/rainbond/event"
+	"github.com/goodrain/rainbond/worker/appm/store"
 	appmtypes "github.com/goodrain/rainbond/worker/appm/types/v1"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -16,6 +20,41 @@ import (
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 )
+
+type upgradeReadyStore struct {
+	store.Storer
+	app *appmtypes.AppService
+}
+
+func (s upgradeReadyStore) GetAppService(string) *appmtypes.AppService {
+	return s.app
+}
+
+// capability_id: rainbond.upgrade.waits-for-target-version
+func TestUpgradeWaitingReadyRejectsHealthyOldVersion(t *testing.T) {
+	controller := gomock.NewController(t)
+	logger := event.NewMockLogger(controller)
+	logger.EXPECT().Info(gomock.Any(), gomock.Any()).AnyTimes()
+
+	replicas := int32(1)
+	oldApp := &appmtypes.AppService{AppServiceBase: appmtypes.AppServiceBase{ServiceID: "service-1", DeployVersion: "old", Replicas: 1}}
+	oldApp.SetDeployment(&appsv1.Deployment{
+		Spec:   appsv1.DeploymentSpec{Replicas: &replicas, Template: corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"version": "old"}}}},
+		Status: appsv1.DeploymentStatus{ReadyReplicas: 1},
+	})
+	oldApp.SetPods(&corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "old", Labels: map[string]string{"version": "old"}},
+		Status:     corev1.PodStatus{Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}}},
+	})
+
+	cancel := make(chan struct{})
+	close(cancel)
+	upgrader := &upgradeController{manager: &Manager{store: upgradeReadyStore{app: oldApp}}, stopChan: cancel}
+	target := appmtypes.AppService{AppServiceBase: appmtypes.AppServiceBase{ServiceID: "service-1", DeployVersion: "new", Replicas: 1}, Logger: logger}
+	if err := upgrader.WaitingReady(target); !errors.Is(err, ErrWaitCancel) {
+		t.Fatalf("expected old healthy version to keep waiting until cancellation, got %v", err)
+	}
+}
 
 func configMapForTest(name string) *corev1.ConfigMap {
 	return &corev1.ConfigMap{

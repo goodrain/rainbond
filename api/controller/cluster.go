@@ -460,6 +460,10 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 	}
+	if len(res) > 0 {
+		httputil.Return(r, w, http.StatusConflict, httputil.ResponseBody{List: res})
+		return
+	}
 	httputil.ReturnSuccess(r, w, res)
 }
 

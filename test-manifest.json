@@ -3921,6 +3921,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cluster.upgrade-reports-partial-failure",
+      "title": "Return a conflict for partial component image upgrade failures",
+      "title_zh": "Return a conflict for partial component image upgrade failures",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_test.go",
+          "selector": "TestUpgradeReportsComponentErrorsAndContinues"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.architecture-catalog",
       "title": "Immutable CNB language architecture inventory",
       "title_zh": "Immutable CNB language architecture inventory",
@@ -11780,6 +11798,25 @@
         {
           "path": "worker/appm/controller/upgrade_test.go",
           "selector": "TestUpgradeServiceErrorAggregation"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.waits-for-target-version",
+      "title": "Wait for the requested workload version during upgrades",
+      "title_zh": "Wait for the requested workload version during upgrades",
+      "interface_type": "workflow",
+      "interface": "worker/appm/controller.upgradeController.WaitingReady",
+      "code_paths": [
+        "worker/appm/controller/upgrade.go",
+        "worker/appm/controller/status.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/appm/controller/upgrade_test.go",
+          "selector": "TestUpgradeWaitingReadyRejectsHealthyOldVersion"
         }
       ],
       "test_type": "regression",
