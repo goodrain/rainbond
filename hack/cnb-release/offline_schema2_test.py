@@ -94,4 +94,42 @@ class Schema2ConsumerTests(unittest.TestCase):
             candidate.assert_called_once_with(manifest,inventory,buildkit_proof,json.loads(raw),hashlib.sha256(raw).hexdigest())
 
 
+class RuntimeKitDependencyTests(unittest.TestCase):
+    def test_local_verifier_code_and_preparer_assets_are_all_committed(self):
+        import release
+        root=Path(__file__).resolve().parent;kit=workflow.manifest(root)
+        required={'online.py','release.py','selectable_smoke.py','upstream_acceptance.py','buildkit_repair.py','php_repair.py',
+            'noble_repair.py','noble_selection.py','runtime_vendor.py','runtime_roles.py','console_os_metadata.py'}|set(release.PREPARER_FILES)
+        self.assertTrue(required<=set(kit['modules']),sorted(required-set(kit['modules'])))
+        for name in required:self.assertEqual(kit['modules'][name],hashlib.sha256((root/name).read_bytes()).hexdigest())
+
+    def test_copied_kit_imports_real_verifier_modules_and_keeps_worker_checks_in_checkout(self):
+        import buildkit_proof,offline_pipeline,release,shutil,subprocess,sys
+        source=Path(__file__).resolve().parent;kit=workflow.manifest(source)
+        with tempfile.TemporaryDirectory()as directory:
+            root=Path(directory).resolve();target=root/'hack'/'cnb-release';target.mkdir(parents=True)
+            for name in set(kit['modules'])|set(kit['b_modules']):
+                destination=target/name;destination.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source/name,destination)
+            worker=buildkit_proof.source_hashes(source.parents[1]);self.assertTrue(buildkit_proof.verify_sources(worker,source.parents[1]))
+            script='''import json,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import online,release,selectable_smoke,upstream_acceptance,buildkit_proof,buildkit_repair,php_repair,noble_repair,runtime_vendor,console_os_metadata
+root=Path(sys.argv[1]);expected=json.loads(sys.argv[2])
+assert Path(online.__file__).parent==root
+assert release.verify_preparers(release.preparer_hashes(root),root)
+assert buildkit_repair.load_recipe() and php_repair.load_recipe() and noble_repair.load_recipe()
+assert upstream_acceptance.load_policy() and runtime_vendor.load_contract()
+try:buildkit_proof.verify_sources(expected,root.parents[1])
+except ValueError as error:
+    assert 'missing' in str(error),str(error)
+else:raise AssertionError('a copied runtime kit pretended to be a complete source checkout')
+print('actual verifier imports and assets available; worker source checkout still required')
+'''
+            result=subprocess.run([sys.executable,'-I','-c',script,str(target),json.dumps(worker)],cwd=root,capture_output=True,text=True,timeout=60)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertIn('worker source checkout still required',result.stdout)
+            with self.assertRaises(ValueError):offline_pipeline.check_runtime(kit,target)
+
+
 if __name__=='__main__':unittest.main()

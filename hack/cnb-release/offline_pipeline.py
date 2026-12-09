@@ -69,10 +69,16 @@ def check_runtime(kit,code_root):
     c.require(kit['schema_version']==1 and kit['kind']=='rainbond-offline-runtime-kit')
     required={n+'.py'for n in offline_transport.MODULES}|{'offline_pipeline.py','offline_workflow.py','offline_consumer.py','offline_reuse.py','offline_inputs.py','offline_wire.py','offline_port.py',
         'offline_locked_source.py','offline_locked_package.py','offline_server_client.py','make_test_chart.py','verify_offline_set.py','verify_cnb.go','render_chart.go','free-space.sh'}
+    verifier_files=offline_inputs.online_verifier_files();required|=verifier_files
     c.require(required<=set(kit['modules']))
     for name,digest in{**kit['modules'],**kit['b_modules']}.items():
-        c.relative(name);c.require(c.digest(digest)and namespace.sha(namespace.regular(Path(code_root)/name,4*1024**2))==digest,'offline extension source bytes changed')
+        c.relative(name);limit=offline_inputs.LOCAL_VERIFIER_FILE_LIMIT if name in verifier_files else 4*1024**2
+        c.require(c.digest(digest)and namespace.sha(namespace.regular(Path(code_root)/name,limit))==digest,'offline extension source bytes changed')
     c.require({n+'.py'for n in artifact_handoff.MODULES}<=set(kit['b_modules']))
+    # A copied module kit is not a worker checkout. Candidate verification must
+    # later compare these original files with the same signed dependency lock.
+    import buildkit_proof
+    buildkit_proof.source_hashes(Path(code_root).resolve().parents[1])
 
 
 def validate(raw,expected_sha,root,code_root,online_validator,environment,*,resolver=None):

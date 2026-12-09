@@ -146,6 +146,19 @@ class Resolver:
         return {'run':run,'jobs':jobs}
 
 
+# Local verification keeps original relative paths and runs from a source
+# checkout. These files are commitments, not remote execution-loader modules.
+LOCAL_VERIFIER_FILE_LIMIT=8*1024**2
+
+
+def online_verifier_files():
+    import release
+    modules={'online.py','release.py','selectable_smoke.py','upstream_acceptance.py',
+        'buildkit_repair.py','php_repair.py','noble_repair.py','noble_selection.py',
+        'runtime_vendor.py','runtime_roles.py','console_os_metadata.py'}
+    return frozenset(modules|set(release.PREPARER_FILES))
+
+
 def bind_online_validator(raw_lock,legacy_validator):
     """Keep legacy validation while binding candidate gates to original lock bytes."""
     def validate(value):
