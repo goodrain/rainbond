@@ -10566,6 +10566,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-online-import-isolation",
+      "title": "Keep CNB candidate verification independent of the cached publication module",
+      "title_zh": "Keep CNB candidate verification independent of the cached publication module",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/online.py:candidate_inputs",
+      "code_paths": [
+        "hack/cnb-release/online.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/online_import_order_test.py",
+          "selector": "OnlineImportOrderTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-orchestration",
       "title": "Prepare and publish verified dual architecture CNB dependencies",
       "title_zh": "Prepare and publish verified dual architecture CNB dependencies",

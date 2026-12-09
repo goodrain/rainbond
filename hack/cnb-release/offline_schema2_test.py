@@ -1,6 +1,6 @@
 # capability_id: rainbond.cnb-release.schema2-offline-consumers
 """Schema2 candidate consumers bind the original lock bytes without reserializing."""
-import hashlib,importlib.util,json,runpy,sys,tempfile,types,unittest
+import hashlib,importlib.util,json,runpy,subprocess,sys,tempfile,types,unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
 import buildkit_proof,inventory,online
@@ -95,18 +95,22 @@ class Schema2ConsumerTests(unittest.TestCase):
 
 
 class RuntimeKitDependencyTests(unittest.TestCase):
-    def test_real_schema2_candidate_restores_public_release_after_success_and_rejection(self):
+    def test_real_schema2_candidate_never_rebinds_public_release_on_success_or_rejection(self):
         root=Path(__file__).resolve().parent
         spec=importlib.util.spec_from_file_location('public_release_fixture',root.parent/'release'/'release.py')
         public=importlib.util.module_from_spec(spec);spec.loader.exec_module(public)
         preparer=types.SimpleNamespace(**runpy.run_path(str(root/'release.py')))
         with patch.dict(sys.modules,{'release':public}):
             import online_candidate_test as fixtures
-            # Construct actual accepted evidence with its own original preparer;
-            # the consumer below runs after the publisher module is restored.
-            with patch.object(fixtures,'release',preparer),patch.dict(sys.modules,{'release':preparer}):
+            # The fixture uses real source hashes; only its preparer reference is
+            # supplied explicitly, without changing the process module registry.
+            with patch.object(fixtures,'release',preparer):
                 manifest,lock,_=fixtures.OnlineCandidateTests().accepted()
             raw=fixtures.canonical(lock);legacy=Mock(return_value=False)
+            class ModuleRegistry(dict):
+                def __setitem__(self,name,value):
+                    if name=='release':raise AssertionError('consumer rebound the global publisher module')
+                    super().__setitem__(name,value)
             for previous in(public,None):
                 with self.subTest(previous=previous is public),patch.dict(sys.modules):
                     if previous is None:sys.modules.pop('release',None)
@@ -114,12 +118,54 @@ class RuntimeKitDependencyTests(unittest.TestCase):
                         value=json.loads(json.dumps(manifest))
                         if not accepted:value['online_readiness']['state']='unverified'
                         validator=inputs.bind_online_validator(raw,legacy)
-                        if accepted:self.assertIs(validator(value),True)
-                        else:
-                            with self.assertRaises(ValueError):validator(value)
+                        with patch.object(sys,'modules',ModuleRegistry(sys.modules)):
+                            if accepted:self.assertIs(validator(value),True)
+                            else:
+                                with self.assertRaises(ValueError):validator(value)
                         self.assertIs(sys.modules.get('release'),previous)
             legacy.assert_not_called()
             self.assertEqual(public.parse_tag('v6.13.0-release'),(6,13,0))
+
+    def test_real_platform_and_cnb_import_orders_preserve_both_consumers(self):
+        root=Path(__file__).resolve().parent
+        script='''import json,runpy,sys,types
+from pathlib import Path
+from unittest.mock import Mock,patch
+root=Path(sys.argv[1]);public_first=sys.argv[2]=='platform-first'
+sys.path.insert(0,str(root))
+if public_first:
+    sys.path.insert(0,str(root.parent/'release'))
+    import release
+import offline_inputs
+original=sys.modules.get('release');files=offline_inputs.online_verifier_files()
+assert sys.modules.get('release') is original
+if not public_first:
+    assert original is None
+    sys.path.insert(0,str(root.parent/'release'))
+    import release
+public=release
+assert Path(public.__file__).resolve()==root.parent/'release'/'release.py'
+import offline_workflow
+import online_candidate_test as fixtures
+preparer=types.SimpleNamespace(**runpy.run_path(str(root/'release.py')))
+with patch.object(fixtures,'release',preparer):
+    manifest,lock,_=fixtures.OnlineCandidateTests().accepted()
+assert set(preparer.PREPARER_FILES)<=files
+kit=offline_workflow.manifest(root)
+assert set(preparer.PREPARER_FILES)<=set(kit['modules'])
+validator=offline_inputs.bind_online_validator(fixtures.canonical(lock),Mock(side_effect=AssertionError('legacy fallback')))
+assert validator(manifest) is True
+manifest['online_readiness']['state']='unverified'
+try:validator(manifest)
+except ValueError:pass
+else:raise AssertionError('invalid candidate accepted')
+assert sys.modules['release'] is public
+assert public.parse_tag('v6.13.0-release')==(6,13,0)
+'''
+        for order in('platform-first','cnb-first'):
+            with self.subTest(order=order):
+                result=subprocess.run([sys.executable,'-I','-B','-c',script,str(root),order],capture_output=True,text=True,timeout=60)
+                self.assertEqual(result.returncode,0,result.stderr)
 
     def test_preparer_inventory_ignores_foreign_release_module_without_replacing_it(self):
         root=Path(__file__).resolve().parent

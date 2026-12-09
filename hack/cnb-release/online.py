@@ -1,5 +1,7 @@
 """Keep test recovery and freshly prepared online release candidates distinct."""
 import copy,hashlib,json,re,time,threading
+import importlib.util
+from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import Request
@@ -113,9 +115,19 @@ CANDIDATE_REPOSITORIES={'builder':'ubuntu-noble-builder','run':'ubuntu-noble-run
                         'php_builder':'builder-jammy-full','php_run':'run-jammy-full','buildkit':'buildkit'}
 RECOVERY_FIELDS={'test_recovery','delivery_generation','delivery_images','delivery_images_proof'}
 
+@lru_cache(maxsize=1)
+def _candidate_release():
+    # The publication helper is also named release.py. Keep this sibling private
+    # without changing a caller's cached module or its import search path.
+    spec=importlib.util.spec_from_file_location('_rainbond_cnb_online_release',Path(__file__).resolve().with_name('release.py'))
+    if spec is None or spec.loader is None:raise ValueError('CNB release helper source is missing')
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 def candidate_inputs(manifest,lock,lock_sha256):
     """Bind a fresh normal preparation to immutable lock bytes and one candidate run."""
-    import release
+    release=_candidate_release()
     import buildkit_proof
     if not isinstance(lock,dict) or lock.get('schema_version')!=1:raise ValueError('complete candidate dependency lock required')
     version=lock.get('release','')

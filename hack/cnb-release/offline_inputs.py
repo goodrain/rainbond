@@ -1,5 +1,5 @@
 """Bounded immutable metadata and actual attempt-specific GitHub API reads."""
-import hashlib,importlib.util,io,json,os,stat,sys,zipfile
+import hashlib,importlib.util,io,json,os,stat,zipfile
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -177,16 +177,7 @@ def bind_online_validator(raw_lock,legacy_validator):
             c.require(isinstance(lock,dict)and lock.get('release')==value.get('release'),
                 'original candidate lock release differs')
             import online,inventory,buildkit_proof
-            # The existing candidate verifier imports its preparer lazily. Keep
-            # that binding local to validation and restore the publisher on all exits.
-            preparer=_cnb_release_preparer();missing=object()
-            previous=sys.modules.get('release',missing)
-            sys.modules['release']=preparer
-            try:
-                return online.verify_candidate(value,inventory,buildkit_proof,lock,hashlib.sha256(raw_lock).hexdigest())
-            finally:
-                if previous is missing:sys.modules.pop('release',None)
-                else:sys.modules['release']=previous
+            return online.verify_candidate(value,inventory,buildkit_proof,lock,hashlib.sha256(raw_lock).hexdigest())
         return legacy_validator(value)
     return validate
 
