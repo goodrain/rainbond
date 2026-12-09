@@ -441,6 +441,9 @@
 | rainbond.ns-resource.ingress-summary | 汇总 Ingress 资源路由元数据 | active | regression | api/handler.toNsResourceInfo | api/handler/ns_resource_test.go::TestToNsResourceInfoIncludesIngressSummary |
 | rainbond.ns-resource.mark-source | 标记命名空间资源来源 | active | regression | api/handler.injectSourceLabel | api/handler/ns_resource_test.go::TestInjectSourceLabelYaml<br>api/handler/ns_resource_test.go::TestInjectSourceLabelManual |
 | rainbond.ns-resource.resolve-tenant-namespace | 解析团队命名空间 | active | regression | api/handler.(*NsResourceHandler).getTenantNamespace | api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField<br>api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty |
+| rainbond.offline-package.publish | Publish content-bound signed offline archives | active | regression | pkg/offlinepackager.Build | pkg/offlinepackager/pack_test.go |
+| rainbond.offline.bundle-verification | Verify signed offline archives and OCI content | active | regression | pkg/offlinebundle.Inspect | pkg/offlinebundle/bundle_test.go<br>pkg/offlinebundle/integrity_test.go |
+| rainbond.offline.unverified-image-preview | Preview Docker and OCI image labels without granting upgrade authority | active | regression | pkg/offlinebundle/preview.go | pkg/offlinebundle/preview_test.go |
 | rainbond.overview.deployment-replica-status | Verify Deployment replica health without counting rollout history | active | regression | clusterAction.ListRainbondComponents | api/handler/component_replica_status_test.go::TestRainbondComponentDeploymentReplicaStatus<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusQueriesAreDemandDriven<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRequestCacheAndLegacyOrdering<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRespectsRequestDeadline<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusCachesFailedLookups |
 | rainbond.overview.disk-availability | Distinguish missing node filesystem measurements | active | regression | nodesHandle.ListNodes | api/handler/overview_truthful_data_test.go::TestOverviewDiskStatsAvailability |
 | rainbond.overview.empty-installed-plugins | Empty installed plugin results encode as an array | active | regression | clusterAction.ListPlugins | api/handler/overview_truthful_data_test.go::TestOverviewEmptyInstalledPluginsAreAnArray |
@@ -5305,6 +5308,36 @@
 - 业务入口: `api/handler.(*NsResourceHandler).getTenantNamespace`
 - 代码路径: `api/handler/ns_resource.go`
 - 测试路径: `api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField`, `api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty`
+
+### Publish content-bound signed offline archives
+
+- Capability ID: `rainbond.offline-package.publish`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlinepackager.Build`
+- 代码路径: `pkg/offlinepackager/pack.go`, `cmd/offline-package/main.go`
+- 测试路径: `pkg/offlinepackager/pack_test.go`
+
+### Verify signed offline archives and OCI content
+
+- Capability ID: `rainbond.offline.bundle-verification`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlinebundle.Inspect`
+- 代码路径: `pkg/offlinebundle/bundle.go`, `pkg/offlinebundle/archive.go`, `pkg/offlinebundle/oci.go`, `pkg/offlinebundle/types.go`
+- 测试路径: `pkg/offlinebundle/bundle_test.go`, `pkg/offlinebundle/integrity_test.go`
+
+### Preview Docker and OCI image labels without granting upgrade authority
+
+- Capability ID: `rainbond.offline.unverified-image-preview`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/offlinebundle/preview.go`
+- 代码路径: `pkg/offlinebundle/preview.go`
+- 测试路径: `pkg/offlinebundle/preview_test.go`
 
 ### Verify Deployment replica health without counting rollout history
 

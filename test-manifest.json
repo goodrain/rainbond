@@ -8635,6 +8635,64 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline-package.publish",
+      "title": "Publish content-bound signed offline archives",
+      "title_zh": "Publish content-bound signed offline archives",
+      "interface_type": "workflow",
+      "interface": "pkg/offlinepackager.Build",
+      "code_paths": [
+        "pkg/offlinepackager/pack.go",
+        "cmd/offline-package/main.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlinepackager/pack_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.bundle-verification",
+      "title": "Verify signed offline archives and OCI content",
+      "title_zh": "Verify signed offline archives and OCI content",
+      "interface_type": "workflow",
+      "interface": "pkg/offlinebundle.Inspect",
+      "code_paths": [
+        "pkg/offlinebundle/bundle.go",
+        "pkg/offlinebundle/archive.go",
+        "pkg/offlinebundle/oci.go",
+        "pkg/offlinebundle/types.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlinebundle/bundle_test.go"
+        },
+        {
+          "path": "pkg/offlinebundle/integrity_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.unverified-image-preview",
+      "title": "Preview Docker and OCI image labels without granting upgrade authority",
+      "title_zh": "Preview Docker and OCI image labels without granting upgrade authority",
+      "interface_type": "workflow",
+      "interface": "pkg/offlinebundle/preview.go",
+      "code_paths": [
+        "pkg/offlinebundle/preview.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlinebundle/preview_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.overview.deployment-replica-status",
       "title": "Verify Deployment replica health without counting rollout history",
       "title_zh": "Verify Deployment replica health without counting rollout history",
