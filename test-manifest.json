@@ -3957,6 +3957,26 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.catalog-regeneration",
+      "title": "Committed CNB catalog regenerates the committed Go constants byte for byte",
+      "title_zh": "Committed CNB catalog regenerates the committed Go constants byte for byte",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/platform_sync.generate_files",
+      "code_paths": [
+        "hack/cnb-release/platform_sync.py",
+        "hack/cnb-release/cnb-catalog.json",
+        "util/constants/cnb_release_generated.go"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/platform_sync_test.py",
+          "selector": "PlatformReleaseTest.test_committed_catalog_regenerates_the_committed_go_constants"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.catalog-seeds",
       "title": "Seed and retire database CNB versions against the generated release catalog",
       "title_zh": "Seed and retire database CNB versions against the generated release catalog",

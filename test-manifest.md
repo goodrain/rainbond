@@ -204,6 +204,7 @@
 | rainbond.cluster.upgrade-preserves-component-config | Preserve custom component configuration during image upgrades | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig |
 | rainbond.cnb-release.architecture-catalog | Immutable CNB language architecture inventory | active | regression | util/constants.SupportsCNBArchitecture | util/constants/cnb_architectures_test.go::TestCNBArchitectureCatalogIsImmutableAndRejectsUnknowns |
 | rainbond.cnb-release.architecture-guard | Reject unsupported CNB language target architectures | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage |
+| rainbond.cnb-release.catalog-regeneration | Committed CNB catalog regenerates the committed Go constants byte for byte | active | regression | hack/cnb-release/platform_sync.generate_files | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest.test_committed_catalog_regenerates_the_committed_go_constants |
 | rainbond.cnb-release.catalog-seeds | Seed and retire database CNB versions against the generated release catalog | active | regression | db/mysql.cnbSeedLanguageVersions | db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy<br>db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions |
 | rainbond.cnb-release.language-architecture-api | Expose actual target architectures without changing language record shape | active | regression | GET /v2/cluster/langVersion | api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence<br>api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesPreserveNilAndEmptyLists |
 | rainbond.cnb-release.platform-generation | Generate platform language and image catalog from verified release | active | regression | hack/cnb-release/platform_sync.py | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest |
@@ -2929,6 +2930,16 @@
 - 业务入口: `builder/build/cnb.applyVersionPolicy`
 - 代码路径: `builder/build/cnb/version_policy.go`
 - 测试路径: `builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage`
+
+### Committed CNB catalog regenerates the committed Go constants byte for byte
+
+- Capability ID: `rainbond.cnb-release.catalog-regeneration`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/platform_sync.generate_files`
+- 代码路径: `hack/cnb-release/platform_sync.py`, `hack/cnb-release/cnb-catalog.json`, `util/constants/cnb_release_generated.go`
+- 测试路径: `hack/cnb-release/platform_sync_test.py::PlatformReleaseTest.test_committed_catalog_regenerates_the_committed_go_constants`
 
 ### Seed and retire database CNB versions against the generated release catalog
 

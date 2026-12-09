@@ -98,11 +98,27 @@ class PlatformReleaseTest(unittest.TestCase):
         self.assertIn('@sha256:', go)
         self.assertRegex(go, r'CNBNginxBuildpackVersion\s*= "1.3.8"')
 
-    def test_generated_file_hashes_do_not_change_snapshot_identity(self):
+    def test_catalog_identity_is_its_canonical_digest_unless_pinned(self):
         manifest = fixture()
-        baseline = platform.generate_files(manifest)
-        manifest["generated_files"] = {"util/constants/cnb_release_generated.go": "a" * 64}
-        self.assertEqual(baseline, platform.generate_files(manifest))
+        computed = platform.catalog_sha256(manifest)
+        self.assertRegex(computed, r'^[0-9a-f]{64}$')
+        self.assertEqual(computed, platform.catalog_sha256(dict(reversed(list(manifest.items())))))
+        manifest["nginx_buildpack_version"] = "1.3.9"
+        self.assertNotEqual(computed, platform.catalog_sha256(manifest))
+        manifest["manifest_sha256"] = "c" * 64
+        self.assertRegex(platform.generate_files(manifest)[platform.GENERATED_PATH],
+                         r'CNBReleaseManifestSHA256\s*= "c{64}"')
+        manifest["manifest_sha256"] = "not-a-digest"
+        with self.assertRaisesRegex(ValueError, "manifest_sha256"):
+            platform.validate_manifest(manifest)
+
+    # capability_id: rainbond.cnb-release.catalog-regeneration
+    def test_committed_catalog_regenerates_the_committed_go_constants(self):
+        repo = Path(__file__).resolve().parents[2]
+        catalog = platform.load_manifest(platform.CATALOG_PATH)
+        self.assertEqual([], platform.apply_manifest(catalog, repo, check=True))
+        generated = platform.generate_files(catalog)[platform.GENERATED_PATH]
+        self.assertEqual(generated.encode(), (repo / platform.GENERATED_PATH).read_bytes())
 
     def test_rejects_non_snapshot_dependency_mirrors(self):
         for mirror in ("http://example.invalid/cnb", "https://user:password@example.invalid/cnb", "https://example.invalid/cnb?key=value", "file:///tmp/cnb", "https://example.invalid"):
