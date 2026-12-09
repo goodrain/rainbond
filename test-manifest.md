@@ -426,6 +426,7 @@
 | rainbond.maven.list-modules | 列出 Maven 多服务模块 | active | regression | builder/parser/code/multisvc.maven.ListModules | builder/parser/code/multisvc/maven_test.go::TestMaven_ListModules |
 | rainbond.maven.parse-pom | 解析 Maven 父 pom 的模块与打包方式 | active | regression | builder/parser/code/multisvc.parsePom | builder/parser/code/multisvc/maven_test.go::TestMaven_ParsePom |
 | rainbond.mq.cancelable-dequeue | 消息队列出队响应取消并保留待处理消息 | active | regression | mq/api/mq.etcdQueue.Dequeue | mq/api/mq/store_test.go::TestDequeueCanceledRequestPreservesQueuedMessage<br>mq/api/mq/store_test.go::TestDequeueHonorsCallerDeadline<br>mq/api/mq/store_test.go::TestCanceledDequeueDoesNotConsumeLaterMessage<br>mq/api/mq/store_test.go::TestDequeueWaitsForMessagesInFIFOOrder |
+| rainbond.mq.prefixed-message-queue-size | Queue length reads the prefixed storage key without consuming messages | active | regression | mq/api/mq.etcdQueue.MessageQueueSize | mq/api/mq/queue_size_test.go::TestMessageQueueSizeUsesConfiguredPrefixAndTopic<br>mq/api/mq/queue_size_test.go::TestMessageQueueSizeDoesNotConsumeAndTracksDequeue<br>mq/api/mq/queue_size_test.go::TestMessageQueueSizeConcurrentWithQueueOperations |
 | rainbond.multisvc.ignore-non-java | 在多服务解析器选择中忽略非 Java 语言 | active | regression | builder/parser/code/multisvc.NewMultiServiceI | builder/parser/code/multisvc/multi_services_test.go::TestNewMultiServiceI_IgnoresLanguagesWithoutJavaMaven |
 | rainbond.multisvc.select-java-maven | 为复合语言选择 Java Maven 多服务解析器 | active | regression | builder/parser/code/multisvc.NewMultiServiceI | builder/parser/code/multisvc/multi_services_test.go::TestNewMultiServiceI_SupportsCompositeJavaMaven |
 | rainbond.node-version.display-info | 汇总 Node 版本展示与派生信息 | active | regression | builder/parser/code.NodeVersionInfo helpers | builder/parser/code/node_version_test.go::TestCleanVersionSpec<br>builder/parser/code/node_version_test.go::TestExtractMajorVersion<br>builder/parser/code/node_version_test.go::TestExtractMinorPatch<br>builder/parser/code/node_version_test.go::TestNodeVersionInfo_IsLTS<br>builder/parser/code/node_version_test.go::TestNodeVersionInfo_GetNodeVersionDisplay |
@@ -602,7 +603,15 @@
 | rainbond.upgrade-configmap-aggregates-create-update-errors | Aggregate ConfigMap create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapErrorAggregation |
 | rainbond.upgrade-configmap-preserves-resource-version | Use observed ConfigMap versions and retain data on failed updates | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUsesCurrentVersionAndRetriesConflicts<br>worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUpdateFailurePreservesExistingData |
 | rainbond.upgrade-service-aggregates-create-update-errors | Aggregate Service create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeService | worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation |
+| rainbond.upgrade.configured-namespace-isolation | Upgrade preflight and image patches share the configured namespace | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages |
+| rainbond.upgrade.desired-image-read-failure | Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage |
+| rainbond.upgrade.http-component-results | Return structured per-component upgrade failures with a non-success HTTP status | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPComponentResults |
+| rainbond.upgrade.http-invalid-targets | Reject invalid image targets before any upgrade mutation | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation |
+| rainbond.upgrade.http-preflight-blocks-images | Upgrade preflight failure blocks every requested image change | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPPreflightBlocksAllImages |
+| rainbond.upgrade.http-status-targets | Forward explicitly requested images to rollout verification | active | regression | GET /v2/cluster/rbd-upgrade/status | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets |
+| rainbond.upgrade.mq-replacement-requires-maintenance | Online upgrade blocks volatile MQ replacement before any component patch | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch |
 | rainbond.upgrade.registry-coordination-preflight | Block unsafe legacy registry coordination before image changes | active | regression | upgradepreflight.CheckRegistryCoordination | pkg/upgradepreflight/registry_test.go |
+| rainbond.upgrade.target-rollout-status | Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence |
 | rainbond.util.array-deduplicate | 对字符串切片去重并保留非空元素 | active | regression | util.Deweight | util/comman_test.go::TestDeweight |
 | rainbond.util.bytes-equality | 比较字节切片是否完全相等并区分 nil 情况 | active | regression | util.BytesSliceEqual | util/bytes_test.go::TestBytesSliceEqual |
 | rainbond.util.bytes-to-string | 使用零拷贝辅助将字节切片转换为字符串 | active | regression | util.ToString | util/bytes_test.go::TestToString |
@@ -5155,6 +5164,16 @@
 - 代码路径: `mq/api/mq/mq.go`, `mq/api/mq/store.go`
 - 测试路径: `mq/api/mq/store_test.go::TestDequeueCanceledRequestPreservesQueuedMessage`, `mq/api/mq/store_test.go::TestDequeueHonorsCallerDeadline`, `mq/api/mq/store_test.go::TestCanceledDequeueDoesNotConsumeLaterMessage`, `mq/api/mq/store_test.go::TestDequeueWaitsForMessagesInFIFOOrder`
 
+### Queue length reads the prefixed storage key without consuming messages
+
+- Capability ID: `rainbond.mq.prefixed-message-queue-size`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `mq/api/mq.etcdQueue.MessageQueueSize`
+- 代码路径: `mq/api/mq/mq.go`, `mq/api/mq/store.go`
+- 测试路径: `mq/api/mq/queue_size_test.go::TestMessageQueueSizeUsesConfiguredPrefixAndTopic`, `mq/api/mq/queue_size_test.go::TestMessageQueueSizeDoesNotConsumeAndTracksDequeue`, `mq/api/mq/queue_size_test.go::TestMessageQueueSizeConcurrentWithQueueOperations`
+
 ### 在多服务解析器选择中忽略非 Java 语言
 
 - Capability ID: `rainbond.multisvc.ignore-non-java`
@@ -6915,6 +6934,76 @@
 - 代码路径: `worker/appm/controller/upgrade.go`
 - 测试路径: `worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation`
 
+### Upgrade preflight and image patches share the configured namespace
+
+- Capability ID: `rainbond.upgrade.configured-namespace-isolation`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages`
+
+### Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors
+
+- Capability ID: `rainbond.upgrade.desired-image-read-failure`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `clusterAction.ListUpgradeStatus`
+- 代码路径: `api/handler/cluster_upgrade_status.go`
+- 测试路径: `api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage`
+
+### Return structured per-component upgrade failures with a non-success HTTP status
+
+- Capability ID: `rainbond.upgrade.http-component-results`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`, `api/model/upgrade.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPComponentResults`
+
+### Reject invalid image targets before any upgrade mutation
+
+- Capability ID: `rainbond.upgrade.http-invalid-targets`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation`
+
+### Upgrade preflight failure blocks every requested image change
+
+- Capability ID: `rainbond.upgrade.http-preflight-blocks-images`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPPreflightBlocksAllImages`
+
+### Forward explicitly requested images to rollout verification
+
+- Capability ID: `rainbond.upgrade.http-status-targets`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `GET /v2/cluster/rbd-upgrade/status`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets`
+
+### Online upgrade blocks volatile MQ replacement before any component patch
+
+- Capability ID: `rainbond.upgrade.mq-replacement-requires-maintenance`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch`
+
 ### Block unsafe legacy registry coordination before image changes
 
 - Capability ID: `rainbond.upgrade.registry-coordination-preflight`
@@ -6924,6 +7013,16 @@
 - 业务入口: `upgradepreflight.CheckRegistryCoordination`
 - 代码路径: `pkg/upgradepreflight/registry.go`
 - 测试路径: `pkg/upgradepreflight/registry_test.go`
+
+### Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion
+
+- Capability ID: `rainbond.upgrade.target-rollout-status`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `clusterAction.ListUpgradeStatus`
+- 代码路径: `api/handler/cluster.go`, `api/handler/cluster_upgrade_status.go`, `api/model/ability.go`
+- 测试路径: `api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence`
 
 ### 对字符串切片去重并保留非空元素
 

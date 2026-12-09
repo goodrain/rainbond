@@ -8299,6 +8299,33 @@
       "status": "active"
     },
     {
+      "id": "rainbond.mq.prefixed-message-queue-size",
+      "title": "Queue length reads the prefixed storage key without consuming messages",
+      "title_zh": "Queue length reads the prefixed storage key without consuming messages",
+      "interface_type": "workflow",
+      "interface": "mq/api/mq.etcdQueue.MessageQueueSize",
+      "code_paths": [
+        "mq/api/mq/mq.go",
+        "mq/api/mq/store.go"
+      ],
+      "tests": [
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeUsesConfiguredPrefixAndTopic"
+        },
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeDoesNotConsumeAndTracksDequeue"
+        },
+        {
+          "path": "mq/api/mq/queue_size_test.go",
+          "selector": "TestMessageQueueSizeConcurrentWithQueueOperations"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.multisvc.ignore-non-java",
       "title": "Ignore non-Java languages in multi-service parser selection",
       "title_zh": "\u5728\u591a\u670d\u52a1\u89e3\u6790\u5668\u9009\u62e9\u4e2d\u5ffd\u7565\u975e Java \u8bed\u8a00",
@@ -11803,6 +11830,133 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade.configured-namespace-isolation",
+      "title": "Upgrade preflight and image patches share the configured namespace",
+      "title_zh": "Upgrade preflight and image patches share the configured namespace",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeUsesConfiguredNamespaceForPreflightAndImages"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.desired-image-read-failure",
+      "title": "Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors",
+      "title_zh": "Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors",
+      "interface_type": "handler_method",
+      "interface": "clusterAction.ListUpgradeStatus",
+      "code_paths": [
+        "api/handler/cluster_upgrade_status.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeStatusCannotCompleteWithoutDesiredImage"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-component-results",
+      "title": "Return structured per-component upgrade failures with a non-success HTTP status",
+      "title_zh": "Return structured per-component upgrade failures with a non-success HTTP status",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go",
+        "api/model/upgrade.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeHTTPComponentResults"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-invalid-targets",
+      "title": "Reject invalid image targets before any upgrade mutation",
+      "title_zh": "Reject invalid image targets before any upgrade mutation",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-preflight-blocks-images",
+      "title": "Upgrade preflight failure blocks every requested image change",
+      "title_zh": "Upgrade preflight failure blocks every requested image change",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeHTTPPreflightBlocksAllImages"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-status-targets",
+      "title": "Forward explicitly requested images to rollout verification",
+      "title_zh": "Forward explicitly requested images to rollout verification",
+      "interface_type": "view_endpoint",
+      "interface": "GET /v2/cluster/rbd-upgrade/status",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeHTTPStatusTargets"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.mq-replacement-requires-maintenance",
+      "title": "Online upgrade blocks volatile MQ replacement before any component patch",
+      "title_zh": "Online upgrade blocks volatile MQ replacement before any component patch",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.upgrade.registry-coordination-preflight",
       "title": "Block unsafe legacy registry coordination before image changes",
       "title_zh": "Block unsafe legacy registry coordination before image changes",
@@ -11814,6 +11968,42 @@
       "tests": [
         {
           "path": "pkg/upgradepreflight/registry_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.target-rollout-status",
+      "title": "Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion",
+      "title_zh": "Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion",
+      "interface_type": "handler_method",
+      "interface": "clusterAction.ListUpgradeStatus",
+      "code_paths": [
+        "api/handler/cluster.go",
+        "api/handler/cluster_upgrade_status.go",
+        "api/model/ability.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeDeploymentStatusRequiresTargetRollout"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeDeploymentStatusDoesNotHideAPIFailure"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeStatusBindsRequestedTargets"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeDaemonSetStatusRequiresTargetRollout"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_status_test.go",
+          "selector": "TestUpgradeRuntimeImageEvidence"
         }
       ],
       "test_type": "regression",
