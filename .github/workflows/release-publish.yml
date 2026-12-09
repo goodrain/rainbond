@@ -161,6 +161,19 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Install release helper test dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends skopeo
+
       - name: Unit tests for release helpers
         run: python3 -m unittest discover -s hack/release -p '*_test.py'
 
