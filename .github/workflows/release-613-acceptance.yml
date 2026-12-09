@@ -57,6 +57,7 @@ jobs:
           ACCEPTANCE_INPUTS_REF_AP: ${{ inputs.acceptance_inputs_ref_ap }}
           NATIVE_ARCH: ${{ matrix.arch }}
           OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256: ${{ vars.OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256 }}
+          OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS }}
         run: |
           python3 hack/upgrade-validation/release_acceptance.py run \
             --version "$VERSION" --producer-ref-ap "$PRODUCER_REF_AP" \

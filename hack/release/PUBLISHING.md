@@ -46,6 +46,8 @@ gh workflow run release.yml --repo goodrain/rainbond --ref main \
 
 使用候选 producer 执行既有离线生产/continuation 流程，取得原始 `continuation-result.json` 的 原始 immutable typed ref（官方 GitHub artifact，或固定 `buildpack.rainbond.com` HTTPS 引用，均验证 SHA256/size）。`offline_set_ref_ap` 传的是这个原始结果引用，内含固定 `offline_descriptor`；不能只传孤立 set 文档。复用 production ROI folder/test-bundle/SHA256SUMS，不新建另一种外层包。
 
+资产配置必须预先由管理员固定 `OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256`，并在 `OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS` 中批准实际 top-level signing caller；不从传入资产或当前运行自动自授权。缺配置时阻断，格式与来源证明按资产 PR #2810 的校验入口执行。
+
 准备验收输入的原始 typed ref `acceptance_inputs_ref_ap`：关联当前完整包、官方 6.12 冷基线、已签名 A/B 构建环境及内网语言依赖源。缺少这些完整输入时，实际 runtime 验收必须失败，不得将消耗工具帮助、Helm render 或数据库检查改标为业务通过。
 
 ```sh
