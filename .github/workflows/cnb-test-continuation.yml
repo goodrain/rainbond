@@ -1,0 +1,629 @@
+name: cnb-reviewed-header-continuation-6d76
+
+# Test-only, one reviewed push. The former failed dependency jobs are never
+# treated as success. New producer raw parts, proofs, run and jobs are sealed.
+on:
+  push:
+    branches: [codex/cnb-test-continuation-6d76]
+    paths: [.github/workflows/cnb-test-continuation.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cnb-test-continuation-6d76
+  cancel-in-progress: false
+jobs:
+  header-data-noble:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-test-continuation-6d76'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      part0: ${{ steps.data.outputs.part0 }}
+      part1: ${{ steps.data.outputs.part1 }}
+      part2: ${{ steps.data.outputs.part2 }}
+      part3: ${{ steps.data.outputs.part3 }}
+      part4: ${{ steps.data.outputs.part4 }}
+      part5: ${{ steps.data.outputs.part5 }}
+      part6: ${{ steps.data.outputs.part6 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: data
+        name: Validate and pass only the exact reviewed noble public data bytes
+        shell: python3 {0}
+        run: |
+          import base64,gzip,hashlib,json,os,stat
+          from pathlib import Path
+          file=Path('.github/cnb-test-data/noble-header-evidence.payload')
+          if any(p.is_symlink()for p in(file,*file.parents)) or not stat.S_ISREG(file.lstat().st_mode):raise SystemExit('public data must be an unlinked regular file')
+          original=file.read_bytes()
+          if hashlib.sha256(original).hexdigest()!='38a0fca98dba05c4aae1c349f70a07f0eb2022215c7f29a0d51b15e6bb8dc53a' or not original.endswith(b'\n'):raise SystemExit('fixed caller data bytes changed')
+          value=original[:-1].decode('ascii')
+          raw=gzip.decompress(base64.b64decode(value,validate=True))
+          if len(raw)>4*1024*1024 or len(value)>512*1024 or len(value.encode('utf-16-le'))+1024>=1024*1024:raise SystemExit('original metadata codec or GitHub output bound exceeded')
+          if hashlib.sha256(raw).hexdigest()!='c72fb0e36ed68a2fa88072dd8cea880cbaffbb4b96e6fd73b2860b4bf36a84d4':raise SystemExit('reviewed public evidence bytes changed')
+          data=json.loads(raw)
+          if set(data)!= {'files','sha256'}or set(data['files'])!=set(data['sha256']):raise SystemExit('incomplete public evidence map')
+          for name,text in data['files'].items():
+              if hashlib.sha256(text.encode('utf8')).hexdigest()!=data['sha256'][name]:raise SystemExit('original file bytes differ after UTF8 roundtrip')
+          with open(os.environ['GITHUB_OUTPUT'],'a')as output:
+              for index in range(7):output.write('part'+str(index)+'='+value[index*60000:(index+1)*60000]+'\n')
+          print(json.dumps({'profile':'noble','files':len(data['files']),'raw_bytes':len(raw),'output_characters':len(value),'output_utf16_bytes':len(value.encode('utf-16-le'))},sort_keys=True))
+
+  header-data-php:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-test-continuation-6d76'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      part0: ${{ steps.data.outputs.part0 }}
+      part1: ${{ steps.data.outputs.part1 }}
+      part2: ${{ steps.data.outputs.part2 }}
+      part3: ${{ steps.data.outputs.part3 }}
+      part4: ${{ steps.data.outputs.part4 }}
+      part5: ${{ steps.data.outputs.part5 }}
+      part6: ${{ steps.data.outputs.part6 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: data
+        name: Validate and pass only the exact reviewed php public data bytes
+        shell: python3 {0}
+        run: |
+          import base64,gzip,hashlib,json,os,stat
+          from pathlib import Path
+          file=Path('.github/cnb-test-data/php-header-evidence.payload')
+          if any(p.is_symlink()for p in(file,*file.parents)) or not stat.S_ISREG(file.lstat().st_mode):raise SystemExit('public data must be an unlinked regular file')
+          original=file.read_bytes()
+          if hashlib.sha256(original).hexdigest()!='d251488796f529ff023d8debc4304189c4da6d02223664b7e8d3b9a86c0d07c0' or not original.endswith(b'\n'):raise SystemExit('fixed caller data bytes changed')
+          value=original[:-1].decode('ascii')
+          raw=gzip.decompress(base64.b64decode(value,validate=True))
+          if len(raw)>4*1024*1024 or len(value)>512*1024 or len(value.encode('utf-16-le'))+1024>=1024*1024:raise SystemExit('original metadata codec or GitHub output bound exceeded')
+          if hashlib.sha256(raw).hexdigest()!='0ed4dea1f9c7f0dee2a11b2082c4fb2e365b6d3b3ed968446f9f8cde8ece97ed':raise SystemExit('reviewed public evidence bytes changed')
+          data=json.loads(raw)
+          if set(data)!= {'files','sha256'}or set(data['files'])!=set(data['sha256']):raise SystemExit('incomplete public evidence map')
+          for name,text in data['files'].items():
+              if hashlib.sha256(text.encode('utf8')).hexdigest()!=data['sha256'][name]:raise SystemExit('original file bytes differ after UTF8 roundtrip')
+          with open(os.environ['GITHUB_OUTPUT'],'a')as output:
+              for index in range(7):output.write('part'+str(index)+'='+value[index*60000:(index+1)*60000]+'\n')
+          print(json.dumps({'profile':'php','files':len(data['files']),'raw_bytes':len(raw),'output_characters':len(value),'output_utf16_bytes':len(value.encode('utf-16-le'))},sort_keys=True))
+
+  assemble:
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/codex/cnb-test-continuation-6d76'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      header_code: ${{ steps.header-code.outputs.payload }}
+      manifest: ${{ steps.payload.outputs.payload }}
+      lock: ${{ steps.lock-payload.outputs.payload }}
+      go: ${{ steps.restore.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify only the isolated workflow and three exact public data files differ
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor c485ab7cecac26da98ab1ecefbc29d2d33b3d4ce HEAD
+          git diff --exit-code c485ab7cecac26da98ab1ecefbc29d2d33b3d4ce HEAD -- . ':(exclude).github/workflows/cnb-test-continuation.yml' ':(exclude).github/cnb-test-data/noble-header-evidence.payload' ':(exclude).github/cnb-test-data/original-6d76-inputs.payload' ':(exclude).github/cnb-test-data/php-header-evidence.payload'
+          python3 - <<'PYSOURCEDATA'
+          import hashlib,os,stat
+          from pathlib import Path
+          expected={'.github/cnb-test-data/noble-header-evidence.payload': '38a0fca98dba05c4aae1c349f70a07f0eb2022215c7f29a0d51b15e6bb8dc53a', '.github/cnb-test-data/php-header-evidence.payload': 'd251488796f529ff023d8debc4304189c4da6d02223664b7e8d3b9a86c0d07c0', '.github/cnb-test-data/original-6d76-inputs.payload': '934da7e0e18f2947173ce1b637c9c4ab0121af3cde8f2682cdc2a4e850969186'}
+          target=Path(os.environ['RUNNER_TEMP'])/'cnb-frozen-test-inputs';target.mkdir(mode=0o700)
+          for name,checksum in expected.items():
+              path=Path(name)
+              if any(p.is_symlink()for p in(path,*path.parents)) or not stat.S_ISREG(path.lstat().st_mode):raise SystemExit('caller public data must be an unlinked regular file')
+              data=path.read_bytes()
+              if len(data)>1024*1024 or not data.endswith(b'\n') or hashlib.sha256(data).hexdigest()!=checksum:raise SystemExit('caller public data bytes changed')
+              (target/path.name).write_bytes(data)
+          PYSOURCEDATA
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore sealed original base and genuine new producer facts
+        id: restore
+        run: |
+          python3 - <<'PYRESTORE'
+          import base64,gzip,hashlib,json,os
+          from pathlib import Path
+          expected={'base-manifest.json': 'd2598c48ec7deee85b6e314735af5c0ca5934dc95f921830235e3d07d61dc7ba', 'lock.json': 'e48d72b379722df7ab9bdc3f2ef0576e6d5f0112b92b727fff71c5feffc219d0', 'image_receipt.py': '1ba61be7918bd67b28fda2098a3282bd2d0ae8a39f1eafed99135eed16413f7d', 'continuation.py': '8c5d8d6185968917175109350875a5310fd585ae479d7bad66cc3641c2772558', 'new-dependency-inputs.json': 'b4fbdcd4c0991a55477f5e9978038b94139c9be6d71e010658c2eec462277663', 'original-image-part.json': '49d0e0238310cc8b6741e976e65693dfcc911a38e11d02f37901711f7177940a', 'original-image-archive-proof.json': '22ad49cd49d9cf16284c6edd1f18434d8dc6271e578db6ca541f1e3c7698b2d1'}
+          encoded=(Path(os.environ['RUNNER_TEMP'])/'cnb-frozen-test-inputs/original-6d76-inputs.payload').read_bytes()[:-1].decode('ascii')
+          root=Path(os.environ['RUNNER_TEMP'])/'cnb-continuation'
+          root.mkdir(mode=0o700)
+          for name,value in json.loads(gzip.decompress(base64.b64decode(encoded))).items():
+              data=base64.b64decode(value,validate=True)
+              if hashlib.sha256(data).hexdigest()!=expected[name]:raise SystemExit('sealed source/input bytes changed: '+name)
+              (root/name).write_bytes(data)
+          lock=json.loads((root/'lock.json').read_bytes())
+          if len(lock['preparer_sha256'])!=22 or len(lock['worker_sha256'])!=4:raise SystemExit('original source file set changed')
+          for name,digest in lock['preparer_sha256'].items():
+              if hashlib.sha256((Path('hack/cnb-release')/name).read_bytes()).hexdigest()!=digest:raise SystemExit('original preparer differs: '+name)
+          for name,digest in lock['worker_sha256'].items():
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest()!=digest:raise SystemExit('original worker differs: '+name)
+          with open(os.environ['GITHUB_ENV'],'a')as output:output.write('CONTINUATION_ROOT='+str(root)+'\n')
+          with open(os.environ['GITHUB_OUTPUT'],'a')as output:output.write('go='+lock['go_version']+'\n')
+          PYRESTORE
+      - name: Restore the sealed small reviewed header code contract
+        shell: python3 {0}
+        run: |
+          import base64,gzip,hashlib,os
+          from pathlib import Path
+          raw=gzip.decompress(base64.b64decode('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',validate=True))
+          if hashlib.sha256(raw).hexdigest()!='195f9abedc602d09cc369bc147834ab5760804d37bb2015cead339618fc6109c':raise SystemExit('reviewed header code bytes changed')
+          (Path(os.environ['RUNNER_TEMP'])/'header-code.json').write_bytes(raw)
+
+      - id: header-code
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/header-code.json"
+      - name: Require both NEW cached dependency producers genuinely completed successfully
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 "$CONTINUATION_ROOT/continuation.py" dependencies --base "$CONTINUATION_ROOT/base-manifest.json" --inputs "$CONTINUATION_ROOT/new-dependency-inputs.json" --output-dir "$CONTINUATION_ROOT/deps"
+      - name: Require successful all-OCI producer and verify actual immutable public package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 "$CONTINUATION_ROOT/continuation.py" image --base "$CONTINUATION_ROOT/base-manifest.json" --output-dir "$CONTINUATION_ROOT/image"
+      - name: Assemble ORIGINAL base and all three original successful producer part bytes
+        run: |
+          set -euo pipefail
+          mkdir "$CONTINUATION_ROOT/parts"
+          cp "$CONTINUATION_ROOT/deps/deps-amd64.json" "$CONTINUATION_ROOT/parts/deps-amd64.json"
+          cp "$CONTINUATION_ROOT/deps/deps-arm64.json" "$CONTINUATION_ROOT/parts/deps-arm64.json"
+          cp "$CONTINUATION_ROOT/image/images-all.json" "$CONTINUATION_ROOT/parts/images-all.json"
+          python3 hack/cnb-release/hosted.py assemble --manifest "$CONTINUATION_ROOT/base-manifest.json" --parts-dir "$CONTINUATION_ROOT/parts" --output "$CONTINUATION_ROOT/assembled.json"
+          python3 "$CONTINUATION_ROOT/continuation.py" annotate --base "$CONTINUATION_ROOT/base-manifest.json" --assembled "$CONTINUATION_ROOT/assembled.json" --deps-dir "$CONTINUATION_ROOT/deps" --image-dir "$CONTINUATION_ROOT/image" --output "$RUNNER_TEMP/manifest.json"
+          python3 - <<'PYHEADER'
+          import json,os
+          from pathlib import Path
+          path=Path(os.environ['RUNNER_TEMP'])/'manifest.json';manifest=json.loads(path.read_bytes())
+          manifest['test_recovery']['header_delta_contract']={'schema_version': 1, 'test_only': True, 'source_commit': '855448ecffc73d47a2e16964a130894e784cf172', 'snapshot': '6d76cd1fd77dcac7', 'original_base_manifest_sha256': 'd2598c48ec7deee85b6e314735af5c0ca5934dc95f921830235e3d07d61dc7ba', 'lock_sha256': 'e48d72b379722df7ab9bdc3f2ef0576e6d5f0112b92b727fff71c5feffc219d0', 'scanner': 'docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36', 'images': {'builder': 'docker.io/rainbond/ubuntu-noble-builder:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:170c433eea0fea2cf747e798d5b3a84555ce4a6b652038292c7b77aef39b7a61', 'buildkit': 'docker.io/rainbond/buildkit:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:eb3ce34bbc2202a04ddd88f9bdc933957ba4a768290249e2549f1a85c78c408e', 'php_builder': 'docker.io/rainbond/builder-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.recover.47149935558.1@sha256:8e9019fe5f8d94f244a8def0bb35c9689f1976d3949468a4b84ed2dce2f0746d', 'php_run': 'docker.io/rainbond/run-jammy-full:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f', 'run': 'docker.io/rainbond/ubuntu-noble-run:0.0.0-cnb.6d76cd1fd77dcac7.47110179448.1@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71'}, 'image_architectures': {'builder': ['amd64', 'arm64'], 'buildkit': ['amd64', 'arm64'], 'php_builder': ['amd64'], 'php_run': ['amd64', 'arm64'], 'run': ['amd64', 'arm64']}, 'new_code_sha256': {'native_smoke.py': '227ed24478338537e4bcbcd3ed3793796a52add19bc86187000f47c0435d54c0', 'delta_verify.py': '2a1631836d777c3f5f5da23834b5bc79bee23db8a2f9e8b69afa5f70a9b1e121', 'php_delta_verify.py': '19b0aec148e8d1e23b6af7031991b4636617abf376265e6118d572c29588d557'}, 'profiles': {'noble': {'module': 'delta_verify', 'helper_sha256': '2a1631836d777c3f5f5da23834b5bc79bee23db8a2f9e8b69afa5f70a9b1e121', 'assessment': 'noble/assessment.json', 'assessment_sha256': 'a4326d7800f2c735076816dbcd39c04e7f12d42afd38639929ee005467f3664f', 'base_assessment_sha256': 'dc57f7bf5cef5afd22d3787513c3d5eb83d625162964ef0dc9be534bd5e740da', 'environment_children': {'builder': {'amd64': 'sha256:7476f6923ff4f6af8f2e7f04c1628c400d71307d59f78bc4bd8543d15b6849e8', 'arm64': 'sha256:5d21c5c79dc07ef1787a5ae69e43c42f40583df355ee3225f3f67d4c89360e89'}}}, 'php': {'module': 'php_delta_verify', 'helper_sha256': '19b0aec148e8d1e23b6af7031991b4636617abf376265e6118d572c29588d557', 'assessment': 'php/assessment.json', 'assessment_sha256': '472ec84307b51491434be7fa7a9a871bbe7864db76ca1220679243d7556ba2ef', 'base_assessment_sha256': '1155b85d02d6c0bda6a50d14e17fb0c3829d10c9b0e72847f61140143903c126', 'environment_children': {'php_builder': {'amd64': 'sha256:8e9019fe5f8d94f244a8def0bb35c9689f1976d3949468a4b84ed2dce2f0746d'}, 'php_run': {'amd64': 'sha256:d75676e487c5e8efade2aaedd5596cd43d9bccefe1878adc704b64a727fd959b', 'arm64': 'sha256:1cca5109ec7cce22f592982eaaac79ed52ad12a6dc605ec752e2c2d4b283cd72'}}}}, 'profile_data_sha256': {'noble': 'c72fb0e36ed68a2fa88072dd8cea880cbaffbb4b96e6fd73b2860b4bf36a84d4', 'php': '0ed4dea1f9c7f0dee2a11b2082c4fb2e365b6d3b3ed968446f9f8cde8ece97ed'}, 'original_scan_run': 47212975778, 'all_role_diagnostic_run': 47220760893, 'source_data_files_sha256': {'.github/cnb-test-data/noble-header-evidence.payload': '38a0fca98dba05c4aae1c349f70a07f0eb2022215c7f29a0d51b15e6bb8dc53a', '.github/cnb-test-data/php-header-evidence.payload': 'd251488796f529ff023d8debc4304189c4da6d02223664b7e8d3b9a86c0d07c0', '.github/cnb-test-data/original-6d76-inputs.payload': '934da7e0e18f2947173ce1b637c9c4ab0121af3cde8f2682cdc2a4e850969186'}}
+          manifest['test_recovery']['header_delta_codekit_sha256']='195f9abedc602d09cc369bc147834ab5760804d37bb2015cead339618fc6109c'
+          path.write_text(json.dumps(manifest,sort_keys=True,indent=2)+'\n')
+          PYHEADER
+      - id: lock-payload
+        run: python3 hack/cnb-release/payload.py emit --file "$CONTINUATION_ROOT/lock.json"
+      - id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+
+  smoke-amd64:
+    needs: [assemble, header-data-noble, header-data-php]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+      headers: ${{ steps.header-result.outputs.payload }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 855448ecffc73d47a2e16964a130894e784cf172
+          persist-credentials: false
+      - name: Free unused hosted SDKs
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore original inputs and guard the actual native host
+        env:
+          LOCK: ${{ needs.assemble.outputs.lock }}
+          MANIFEST: ${{ needs.assemble.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          case "amd64/ubuntu-24.04/$(uname -m)" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) exit 1 ;; esac
+          test "$(git rev-parse HEAD)" = 855448ecffc73d47a2e16964a130894e784cf172
+          CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/lock.json"
+          CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/manifest.json"
+          install -d -m700 "$RUNNER_TEMP/cnb-native-anonymous"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/cnb-native-anonymous/config.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-native-anonymous" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ needs.assemble.outputs.go }}
+          cache: false
+      - name: Require standard Linux metadata transport limits
+        run: |
+          test "$(getconf ARG_MAX)" -ge 1048576
+          test "$(getconf PAGESIZE)" -ge 4096
+      - name: Restore all sealed header code and both complete original evidence data outputs
+        env:
+          HEADER_CODE: ${{ needs.assemble.outputs.header_code }}
+          NOBLE0: ${{ needs.header-data-noble.outputs.part0 }}
+          NOBLE1: ${{ needs.header-data-noble.outputs.part1 }}
+          NOBLE2: ${{ needs.header-data-noble.outputs.part2 }}
+          NOBLE3: ${{ needs.header-data-noble.outputs.part3 }}
+          NOBLE4: ${{ needs.header-data-noble.outputs.part4 }}
+          NOBLE5: ${{ needs.header-data-noble.outputs.part5 }}
+          NOBLE6: ${{ needs.header-data-noble.outputs.part6 }}
+          PHP0: ${{ needs.header-data-php.outputs.part0 }}
+          PHP1: ${{ needs.header-data-php.outputs.part1 }}
+          PHP2: ${{ needs.header-data-php.outputs.part2 }}
+          PHP3: ${{ needs.header-data-php.outputs.part3 }}
+          PHP4: ${{ needs.header-data-php.outputs.part4 }}
+          PHP5: ${{ needs.header-data-php.outputs.part5 }}
+          PHP6: ${{ needs.header-data-php.outputs.part6 }}
+        shell: python3 {0}
+        run: |
+          import hashlib,json,os,sys
+          from pathlib import Path,PurePosixPath
+          sys.path.insert(0,'hack/cnb-release')
+          import payload
+          EXPECTED={'code': '195f9abedc602d09cc369bc147834ab5760804d37bb2015cead339618fc6109c', 'noble': 'c72fb0e36ed68a2fa88072dd8cea880cbaffbb4b96e6fd73b2860b4bf36a84d4', 'php': '0ed4dea1f9c7f0dee2a11b2082c4fb2e365b6d3b3ed968446f9f8cde8ece97ed'}
+          root=Path(os.environ['RUNNER_TEMP'])/'cnb-reviewed-header-code';root.mkdir(mode=0o700)
+          for kind,key in [('code','HEADER_CODE'),('noble','NOBLE'),('php','PHP')]:
+           encoded=os.environ[key]if kind=='code'else''.join(os.environ[key+str(index)]for index in range(7))
+           raw=payload.decode(encoded)
+           if hashlib.sha256(raw).hexdigest()!=EXPECTED[kind]:raise SystemExit('reviewed header data output changed')
+           value=json.loads(raw)
+           if set(value)!={'files','sha256'}or set(value['files'])!=set(value['sha256']):raise SystemExit('incomplete reviewed header file set')
+           target=root if kind=='code'else root/kind
+           if kind!='code':target.mkdir(mode=0o700)
+           for name,text in value['files'].items():
+            parts=PurePosixPath(name)
+            if not name or parts.is_absolute()or '..'in parts.parts or '\\'in name or not isinstance(text,str):raise SystemExit('unsafe public header evidence path')
+            data=text.encode('utf8')
+            if hashlib.sha256(data).hexdigest()!=value['sha256'][name]:raise SystemExit('original header evidence bytes changed')
+            destination=target/name;destination.parent.mkdir(parents=True,exist_ok=True)
+            with destination.open('xb')as output:output.write(data)
+          with open(os.environ['GITHUB_ENV'],'a')as output:output.write('HEADER_ROOT='+str(root)+'\n')
+
+      - name: Install original locked build and inspection tools
+        run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools pack crane registry kind
+      - name: Run genuine native BuildKit engine and Kubernetes Pod acceptance
+        run: python3 hack/cnb-release/buildkit_smoke.py --lock "$RUNNER_TEMP/lock.json" --manifest "$RUNNER_TEMP/manifest.json" --architecture amd64 --work-dir "$RUNNER_TEMP/cnb-buildkit-engine"
+      - name: Strictly verify every supported environment and build, scan and run every original application
+        run: python3 "$HEADER_ROOT/native_smoke.py" run --contract "$HEADER_ROOT/contract.json" --contract-sha256 e9ece712024cb4a5db46a13828cc3bbcbca6ef995267d7164def98cfc8a057ca --lock "$RUNNER_TEMP/lock.json" --manifest "$RUNNER_TEMP/manifest.json" --architecture amd64 --evidence-dir "$RUNNER_TEMP/cnb-header-delta-evidence" --output "$RUNNER_TEMP/header-native.json"
+      - id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+      - id: header-result
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/header-native.json"
+      - name: Retain all untouched original scan findings and separate header dispositions
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnb-reviewed-native-amd64-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/cnb-header-delta-evidence/**/*.json
+            !${{ runner.temp }}/cnb-header-delta-evidence/**/auth/**
+            ${{ runner.temp }}/header-native.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  smoke-arm64:
+    needs: [assemble, header-data-noble, header-data-php]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    outputs:
+      payload: ${{ steps.payload.outputs.payload }}
+      headers: ${{ steps.header-result.outputs.payload }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 855448ecffc73d47a2e16964a130894e784cf172
+          persist-credentials: false
+      - name: Free unused hosted SDKs
+        run: bash hack/cnb-release/free-space.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore original inputs and guard the actual native host
+        env:
+          LOCK: ${{ needs.assemble.outputs.lock }}
+          MANIFEST: ${{ needs.assemble.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          case "arm64/ubuntu-24.04-arm/$(uname -m)" in amd64/ubuntu-24.04/x86_64|arm64/ubuntu-24.04-arm/aarch64) ;; *) exit 1 ;; esac
+          test "$(git rev-parse HEAD)" = 855448ecffc73d47a2e16964a130894e784cf172
+          CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/lock.json"
+          CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/manifest.json"
+          install -d -m700 "$RUNNER_TEMP/cnb-native-anonymous"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/cnb-native-anonymous/config.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-native-anonymous" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ needs.assemble.outputs.go }}
+          cache: false
+      - name: Require standard Linux metadata transport limits
+        run: |
+          test "$(getconf ARG_MAX)" -ge 1048576
+          test "$(getconf PAGESIZE)" -ge 4096
+      - name: Restore all sealed header code and both complete original evidence data outputs
+        env:
+          HEADER_CODE: ${{ needs.assemble.outputs.header_code }}
+          NOBLE0: ${{ needs.header-data-noble.outputs.part0 }}
+          NOBLE1: ${{ needs.header-data-noble.outputs.part1 }}
+          NOBLE2: ${{ needs.header-data-noble.outputs.part2 }}
+          NOBLE3: ${{ needs.header-data-noble.outputs.part3 }}
+          NOBLE4: ${{ needs.header-data-noble.outputs.part4 }}
+          NOBLE5: ${{ needs.header-data-noble.outputs.part5 }}
+          NOBLE6: ${{ needs.header-data-noble.outputs.part6 }}
+          PHP0: ${{ needs.header-data-php.outputs.part0 }}
+          PHP1: ${{ needs.header-data-php.outputs.part1 }}
+          PHP2: ${{ needs.header-data-php.outputs.part2 }}
+          PHP3: ${{ needs.header-data-php.outputs.part3 }}
+          PHP4: ${{ needs.header-data-php.outputs.part4 }}
+          PHP5: ${{ needs.header-data-php.outputs.part5 }}
+          PHP6: ${{ needs.header-data-php.outputs.part6 }}
+        shell: python3 {0}
+        run: |
+          import hashlib,json,os,sys
+          from pathlib import Path,PurePosixPath
+          sys.path.insert(0,'hack/cnb-release')
+          import payload
+          EXPECTED={'code': '195f9abedc602d09cc369bc147834ab5760804d37bb2015cead339618fc6109c', 'noble': 'c72fb0e36ed68a2fa88072dd8cea880cbaffbb4b96e6fd73b2860b4bf36a84d4', 'php': '0ed4dea1f9c7f0dee2a11b2082c4fb2e365b6d3b3ed968446f9f8cde8ece97ed'}
+          root=Path(os.environ['RUNNER_TEMP'])/'cnb-reviewed-header-code';root.mkdir(mode=0o700)
+          for kind,key in [('code','HEADER_CODE'),('noble','NOBLE'),('php','PHP')]:
+           encoded=os.environ[key]if kind=='code'else''.join(os.environ[key+str(index)]for index in range(7))
+           raw=payload.decode(encoded)
+           if hashlib.sha256(raw).hexdigest()!=EXPECTED[kind]:raise SystemExit('reviewed header data output changed')
+           value=json.loads(raw)
+           if set(value)!={'files','sha256'}or set(value['files'])!=set(value['sha256']):raise SystemExit('incomplete reviewed header file set')
+           target=root if kind=='code'else root/kind
+           if kind!='code':target.mkdir(mode=0o700)
+           for name,text in value['files'].items():
+            parts=PurePosixPath(name)
+            if not name or parts.is_absolute()or '..'in parts.parts or '\\'in name or not isinstance(text,str):raise SystemExit('unsafe public header evidence path')
+            data=text.encode('utf8')
+            if hashlib.sha256(data).hexdigest()!=value['sha256'][name]:raise SystemExit('original header evidence bytes changed')
+            destination=target/name;destination.parent.mkdir(parents=True,exist_ok=True)
+            with destination.open('xb')as output:output.write(data)
+          with open(os.environ['GITHUB_ENV'],'a')as output:output.write('HEADER_ROOT='+str(root)+'\n')
+
+      - name: Install original locked build and inspection tools
+        run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/lock.json" --tools pack crane registry kind
+      - name: Run genuine native BuildKit engine and Kubernetes Pod acceptance
+        run: python3 hack/cnb-release/buildkit_smoke.py --lock "$RUNNER_TEMP/lock.json" --manifest "$RUNNER_TEMP/manifest.json" --architecture arm64 --work-dir "$RUNNER_TEMP/cnb-buildkit-engine"
+      - name: Strictly verify every supported environment and build, scan and run every original application
+        run: python3 "$HEADER_ROOT/native_smoke.py" run --contract "$HEADER_ROOT/contract.json" --contract-sha256 e9ece712024cb4a5db46a13828cc3bbcbca6ef995267d7164def98cfc8a057ca --lock "$RUNNER_TEMP/lock.json" --manifest "$RUNNER_TEMP/manifest.json" --architecture arm64 --evidence-dir "$RUNNER_TEMP/cnb-header-delta-evidence" --output "$RUNNER_TEMP/header-native.json"
+      - id: payload
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/manifest.json"
+      - id: header-result
+        run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/header-native.json"
+      - name: Retain all untouched original scan findings and separate header dispositions
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnb-reviewed-native-arm64-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/cnb-header-delta-evidence/**/*.json
+            !${{ runner.temp }}/cnb-header-delta-evidence/**/auth/**
+            ${{ runner.temp }}/header-native.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  finalize:
+    needs: [assemble, header-data-noble, header-data-php, smoke-amd64, smoke-arm64]
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      CONSOLE_REPO: goodrain/rainbond-console
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 855448ecffc73d47a2e16964a130894e784cf172
+          path: rainbond
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CONSOLE_REPO }}
+          ref: 1356a21d80703868c4c9003afb3e7bedeb5bf292
+          path: console
+          token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ needs.assemble.outputs.go }}
+      - name: Install native Go build dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y pkg-config libzmq3-dev
+      - name: Restore lock and assembled manifest
+        working-directory: rainbond
+        env:
+          LOCK: ${{ needs.assemble.outputs.lock }}
+          MANIFEST: ${{ needs.assemble.outputs.manifest }}
+        run: |
+          CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file hack/cnb-release/lock.json
+          CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/manifest.json"
+      - name: Require standard Linux metadata transport limits
+        run: |
+          test "$(getconf ARG_MAX)" -ge 1048576
+          test "$(getconf PAGESIZE)" -ge 4096
+      - name: Restore all sealed header code and both complete original evidence data outputs
+        working-directory: rainbond
+        env:
+          HEADER_CODE: ${{ needs.assemble.outputs.header_code }}
+          NOBLE0: ${{ needs.header-data-noble.outputs.part0 }}
+          NOBLE1: ${{ needs.header-data-noble.outputs.part1 }}
+          NOBLE2: ${{ needs.header-data-noble.outputs.part2 }}
+          NOBLE3: ${{ needs.header-data-noble.outputs.part3 }}
+          NOBLE4: ${{ needs.header-data-noble.outputs.part4 }}
+          NOBLE5: ${{ needs.header-data-noble.outputs.part5 }}
+          NOBLE6: ${{ needs.header-data-noble.outputs.part6 }}
+          PHP0: ${{ needs.header-data-php.outputs.part0 }}
+          PHP1: ${{ needs.header-data-php.outputs.part1 }}
+          PHP2: ${{ needs.header-data-php.outputs.part2 }}
+          PHP3: ${{ needs.header-data-php.outputs.part3 }}
+          PHP4: ${{ needs.header-data-php.outputs.part4 }}
+          PHP5: ${{ needs.header-data-php.outputs.part5 }}
+          PHP6: ${{ needs.header-data-php.outputs.part6 }}
+        shell: python3 {0}
+        run: |
+          import hashlib,json,os,sys
+          from pathlib import Path,PurePosixPath
+          sys.path.insert(0,'hack/cnb-release')
+          import payload
+          EXPECTED={'code': '195f9abedc602d09cc369bc147834ab5760804d37bb2015cead339618fc6109c', 'noble': 'c72fb0e36ed68a2fa88072dd8cea880cbaffbb4b96e6fd73b2860b4bf36a84d4', 'php': '0ed4dea1f9c7f0dee2a11b2082c4fb2e365b6d3b3ed968446f9f8cde8ece97ed'}
+          root=Path(os.environ['RUNNER_TEMP'])/'cnb-reviewed-header-code';root.mkdir(mode=0o700)
+          for kind,key in [('code','HEADER_CODE'),('noble','NOBLE'),('php','PHP')]:
+           encoded=os.environ[key]if kind=='code'else''.join(os.environ[key+str(index)]for index in range(7))
+           raw=payload.decode(encoded)
+           if hashlib.sha256(raw).hexdigest()!=EXPECTED[kind]:raise SystemExit('reviewed header data output changed')
+           value=json.loads(raw)
+           if set(value)!={'files','sha256'}or set(value['files'])!=set(value['sha256']):raise SystemExit('incomplete reviewed header file set')
+           target=root if kind=='code'else root/kind
+           if kind!='code':target.mkdir(mode=0o700)
+           for name,text in value['files'].items():
+            parts=PurePosixPath(name)
+            if not name or parts.is_absolute()or '..'in parts.parts or '\\'in name or not isinstance(text,str):raise SystemExit('unsafe public header evidence path')
+            data=text.encode('utf8')
+            if hashlib.sha256(data).hexdigest()!=value['sha256'][name]:raise SystemExit('original header evidence bytes changed')
+            destination=target/name;destination.parent.mkdir(parents=True,exist_ok=True)
+            with destination.open('xb')as output:output.write(data)
+          with open(os.environ['GITHUB_ENV'],'a')as output:output.write('HEADER_ROOT='+str(root)+'\n')
+
+      - name: Restore amd64 smoke result
+        working-directory: rainbond
+        env:
+          CNB_PAYLOAD: ${{ needs.smoke-amd64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/smokes/amd64.json"
+      - name: Restore arm64 smoke result
+        working-directory: rainbond
+        env:
+          CNB_PAYLOAD: ${{ needs.smoke-arm64.outputs.payload }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/smokes/arm64.json"
+      - name: Restore amd64 actual header and application result
+        working-directory: rainbond
+        env:
+          CNB_PAYLOAD: ${{ needs.smoke-amd64.outputs.headers }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/header-results/amd64.json"
+      - name: Restore arm64 actual header and application result
+        working-directory: rainbond
+        env:
+          CNB_PAYLOAD: ${{ needs.smoke-arm64.outputs.headers }}
+        run: python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/header-results/arm64.json"
+      - name: Merge strictly verified smoke results and generate source changes
+        working-directory: rainbond
+        run: |
+          set -euo pipefail
+          if [ -f hack/cnb-release/cnb-release.json ]; then cp hack/cnb-release/cnb-release.json "$RUNNER_TEMP/previous-cnb-release.json"; fi
+          python3 hack/cnb-release/hosted.py merge-smoke --manifest "$RUNNER_TEMP/manifest.json" --results-dir "$RUNNER_TEMP/smokes" --output hack/cnb-release/cnb-release.json
+          python3 "$HEADER_ROOT/native_smoke.py" merge --contract "$HEADER_ROOT/contract.json" --contract-sha256 e9ece712024cb4a5db46a13828cc3bbcbca6ef995267d7164def98cfc8a057ca --lock hack/cnb-release/lock.json --manifest hack/cnb-release/cnb-release.json --results-dir "$RUNNER_TEMP/header-results"
+          python3 hack/cnb-release/release.py finalize --manifest hack/cnb-release/cnb-release.json --repo . --console ../console
+          python3 hack/cnb-release/release.py summary --manifest hack/cnb-release/cnb-release.json --previous "$RUNNER_TEMP/previous-cnb-release.json" --output "$RUNNER_TEMP/cnb-summary.md"
+          python3 - <<'PYHANDOFF'
+          import os
+          from pathlib import Path
+          path = Path(os.environ['RUNNER_TEMP']) / 'cnb-summary.md'
+          text = path.read_text()
+          original = 'Merge the matching Console source update, run full prerelease E2E on merged commits, then run release. The two publication approvals remain required.'
+          if text.count(original) != 1:
+              raise SystemExit('production summary contract changed')
+          text = text.replace(original, 'Use the matching source candidates only for the reviewed dev-cnb test package. No formal platform release, Git tag, latest image, or deployment is authorized.')
+          path.write_text('Test-only continuation of original snapshot 6d76cd1fd77dcac7 using new successful cached dependency package producers. Failed original dependency outputs are not recreated. The original internal CNB release identifier remains unchanged.\n\n' + text)
+          PYHANDOFF
+      - name: Verify generated platform sources
+        working-directory: rainbond
+        run: |
+          set -euo pipefail
+          go test ./builder/parser/code ./builder/build/cnb ./db/mysql ./util/constants
+          go build ./...
+          go vet ./...
+      - name: Install checksum-pinned TOS client
+        env:
+          TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+          TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${TOSUTIL_URL:?configure TOSUTIL_URL}"
+          : "${TOSUTIL_SHA256:?configure TOSUTIL_SHA256}"
+          [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+          printf '%s  %s\n' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tosutil"
+      - name: Publish only immutable readiness metadata and checksum
+        working-directory: rainbond
+        env:
+          TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+          TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+          TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+          TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+          TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+        run: |
+          set -euo pipefail
+          : "${TOS_ACCESS_KEY:?configure dedicated CNB_TOS_ACCESS_KEY in cnb-release}"
+          : "${TOS_SECRET_KEY:?configure dedicated CNB_TOS_SECRET_KEY in cnb-release}"
+          : "${TOS_ENDPOINT:?configure CNB_TOS_ENDPOINT}"
+          : "${TOS_REGION:?configure CNB_TOS_REGION}"
+          : "${TOS_PREFIX:?configure CNB_TOS_PREFIX}"
+          export TOSUTIL_CONFIG="$RUNNER_TEMP/cnb-final-tos.config"
+          install -m 600 /dev/null "$TOSUTIL_CONFIG"
+          "$RUNNER_TEMP/tosutil" config -i "$TOS_ACCESS_KEY" -k "$TOS_SECRET_KEY" -e "$TOS_ENDPOINT" -re "$TOS_REGION" -conf="$TOSUTIL_CONFIG" >/dev/null
+          chmod 600 "$TOSUTIL_CONFIG"
+          python3 - <<'PY'
+          import os, re, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/cnb-release')
+          import release
+          manifest = Path('hack/cnb-release/cnb-release.json')
+          import json
+          value = json.loads(manifest.read_text())
+          snapshot = value['snapshot']
+          if snapshot != '6d76cd1fd77dcac7' or value['release'] != 'v0.0.0-release' or value.get('test_recovery', {}).get('test_only') is not True:
+              raise SystemExit('readiness upload requires this exact recovered test snapshot')
+          prefix = os.environ['TOS_PREFIX'].rstrip('/') + '/releases/' + snapshot + '/manifests/' + release.sha256(manifest)
+          if not re.fullmatch(r'tos://[a-z0-9-]+/[A-Za-z0-9/_-]+', prefix):
+              raise SystemExit('invalid immutable TOS metadata prefix')
+          for path in (manifest, Path(str(manifest) + '.sha256')):
+              release.upload_verified(path, prefix + '/' + path.name, os.environ['RUNNER_TEMP'] + '/tosutil')
+          PY
+      - name: Open Console source update PR
+        id: console-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: console
+          token: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          branch: codex/cnb-test-catalog-6d76
+          base: main
+          commit-message: 'chore: prepare CNB test image defaults'
+          title: 'chore: synchronize CNB defaults for test snapshot 6d76cd1fd77dcac7'
+          body: 'Test-only catalog for the original 6d76cd1fd77dcac7 snapshot. No formal platform release, Git tag or deployment is authorized.'
+          add-paths: console/utils/cnb_build.py
+      - name: Open platform preparation PR
+        id: platform-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: rainbond
+          branch: codex/cnb-test-catalog-6d76
+          base: main
+          commit-message: 'chore: prepare locked CNB test dependencies'
+          title: 'chore: prepare CNB dependencies for test snapshot 6d76cd1fd77dcac7'
+          body-path: ${{ runner.temp }}/cnb-summary.md
+          add-paths: |
+            hack/cnb-release/lock.json
+            hack/cnb-release/cnb-release.json
+            hack/cnb-release/cnb-release.json.sha256
+            util/constants/cnb_release_generated.go
+      - name: Run required checks for the generated platform PR
+        if: steps.platform-pr.outputs.pull-request-operation == 'created' || steps.platform-pr.outputs.pull-request-operation == 'updated'
+        working-directory: rainbond
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: codex/cnb-test-catalog-6d76
+        run: gh workflow run pr-ci-build.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+      - name: Describe release handoff
+        env:
+          PLATFORM_PR: ${{ steps.platform-pr.outputs.pull-request-url }}
+          CONSOLE_PR: ${{ steps.console-pr.outputs.pull-request-url }}
+        run: |
+          printf 'Platform: %s\n\nConsole: %s\n\nTest-only source candidates. Build only the reviewed dev-cnb test package; do not invoke a formal release or deployment.\n' "$PLATFORM_PR" "$CONSOLE_PR" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove temporary TOS credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cnb-final-tos.config"
