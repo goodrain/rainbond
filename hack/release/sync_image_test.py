@@ -13,6 +13,7 @@ import subprocess
 import tarfile
 import tempfile
 import threading
+import time
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
@@ -71,6 +72,7 @@ class Registry(BaseHTTPRequestHandler):
                 self.respond(404)
         elif path.endswith("/blobs/uploads/") and self.command == "POST":
             server.uploads += 1
+            time.sleep(server.upload_delay)
             if server.fail_uploads:
                 server.fail_uploads -= 1
                 self.respond(503)
@@ -105,7 +107,8 @@ class Registry(BaseHTTPRequestHandler):
 
 
 class SyncImageTest(unittest.TestCase):
-    def run_sync(self, arch, oci=False, failures=0, index_only=False):
+    def run_sync(self, arch, oci=False, failures=0, index_only=False, upload_delay=0,
+                 retry_timeout="5m", upload_timeout="5s"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             servers = []
@@ -120,6 +123,7 @@ class SyncImageTest(unittest.TestCase):
                     server.auth_methods, server.blobs, server.pending = [], {}, {}
                     server.published, server.manifest_reads, server.uploads = None, 0, 0
                     server.fail_uploads = failures if not source else 0
+                    server.upload_delay = upload_delay if not source else 0
                     servers.append(server)
                     threading.Thread(target=server.serve_forever, daemon=True).start()
                 source, target = servers
@@ -164,7 +168,8 @@ class SyncImageTest(unittest.TestCase):
                     [source.url.removeprefix("http://") + "/test@" + digest(source.manifest),
                      target.url.removeprefix("http://") + "/test:version-" + arch],
                     env={**os.environ, "PATH": directory + os.pathsep + os.environ["PATH"],
-                         "DOCKER_CONFIG": str(auth_dir), "RUNNER_TEMP": directory, "RETRY_DELAY": "0"},
+                         "DOCKER_CONFIG": str(auth_dir), "RUNNER_TEMP": directory, "RETRY_DELAY": "0",
+                         "RETRY_TIMEOUT": retry_timeout, "SYNC_UPLOAD_TIMEOUT": upload_timeout},
                     capture_output=True, text=True, timeout=30,
                 )
                 return result, source.manifest, target.published, source.blobs, target.blobs, \
@@ -201,4 +206,13 @@ class SyncImageTest(unittest.TestCase):
         result, _, published, _, _, reads, _ = self.run_sync("amd64", failures=100)
         self.assertNotEqual(result.returncode, 0)
         self.assertIsNone(published)
+        self.assertEqual(reads, 1)
+
+    # capability_id: rainbond.release.registry-upload-timeout
+    def test_slow_upload_can_outlive_the_download_timeout(self):
+        result, manifest, published, blobs, copied, reads, _ = self.run_sync(
+            "amd64", upload_delay=1.2, retry_timeout="1s", upload_timeout="5s")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(published, manifest)
+        self.assertEqual(copied, blobs)
         self.assertEqual(reads, 1)
