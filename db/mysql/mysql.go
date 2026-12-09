@@ -48,6 +48,7 @@ type Manager struct {
 	db      *gorm.DB
 	config  config.Config
 	initOne sync.Once
+	initErr error
 	models  []model.Interface
 }
 
@@ -146,7 +147,10 @@ func CreateManager(config config.Config) (*Manager, error) {
 	logrus.Info("register table model")
 	manager.RegisterTableModel()
 	logrus.Info("check table")
-	manager.CheckTable()
+	if err := manager.CheckTable(); err != nil {
+		_ = manager.CloseManager()
+		return nil, fmt.Errorf("required database migration failed: %w", err)
+	}
 	logrus.Debug("mysql db driver create")
 	return manager, nil
 }
@@ -244,9 +248,22 @@ func (m *Manager) RegisterTableModel() {
 }
 
 // CheckTable check and create tables
-func (m *Manager) CheckTable() {
+func (m *Manager) CheckTable() error {
 	m.initOne.Do(func() {
 		for _, md := range m.models {
+			// Only the language catalog is a required 6.13 migration here.
+			// Leave unrelated historical best-effort DDL unchanged.
+			if _, required := md.(*model.EnterpriseLanguageVersion); required {
+				database := m.db
+				if m.config.DBType == "mysql" {
+					database = database.Set("gorm:table_options", "ENGINE=InnoDB charset=utf8mb4")
+				}
+				if err := database.AutoMigrate(md).Error; err != nil {
+					m.initErr = fmt.Errorf("migrate required table %s: %w", md.TableName(), err)
+					return
+				}
+				continue
+			}
 			if !m.db.HasTable(md) {
 				if m.config.DBType == "mysql" {
 					err := m.db.Set("gorm:table_options", "ENGINE=InnoDB charset=utf8mb4").CreateTable(md).Error
@@ -278,30 +295,36 @@ func (m *Manager) CheckTable() {
 				}
 			}
 		}
-		m.patchTable()
+		m.initErr = m.patchTable()
 	})
+	return m.initErr
 }
 
-func (m *Manager) patchTable() {
+func (m *Manager) patchTable() error {
 	count := -1
 	if err := backfillLegacyLongVersionStrategy(m.db); err != nil {
-		logrus.Errorf("backfill legacy language versions error: %s", err.Error())
+		return fmt.Errorf("backfill legacy language versions: %w", err)
 	}
 	if err := deduplicateLanguageVersions(m.db); err != nil {
-		logrus.Errorf("deduplicate enterprise_language_version rows error: %s", err.Error())
+		return fmt.Errorf("deduplicate enterprise_language_version rows: %w", err)
 	}
 	if err := m.patchLanguageVersionUniqueIndex(); err != nil {
-		logrus.Errorf("patch enterprise_language_version unique index error: %s", err.Error())
+		return fmt.Errorf("patch enterprise_language_version unique index: %w", err)
 	}
-	m.db.Model(&model.EnterpriseLanguageVersion{}).Count(&count)
+	if err := m.db.Model(&model.EnterpriseLanguageVersion{}).Count(&count).Error; err != nil {
+		return fmt.Errorf("count language versions: %w", err)
+	}
+	var err error
 	if count == 0 {
-		m.initLanguageVersion()
+		err = m.initLanguageVersion()
 	} else {
-		// Update existing or insert new language versions
-		m.updateLanguageVersions()
+		err = m.updateLanguageVersions()
+	}
+	if err != nil {
+		return fmt.Errorf("initialize language versions: %w", err)
 	}
 	if m.config.DBType == "sqlite" {
-		return
+		return nil
 	}
 	if err := m.db.Exec("alter table tenant_services_envs modify column attr_value text;").Error; err != nil {
 		logrus.Errorf("alter table tenant_services_envs error %s", err.Error())
@@ -340,34 +363,35 @@ func (m *Manager) patchTable() {
 	if err := m.db.Exec("alter table tenant_services_volume_type modify column storage_class_detail longtext;").Error; err != nil {
 		logrus.Errorf("alter table applications error: %s", err.Error())
 	}
+	return nil
 }
 
-func (m *Manager) initLanguageVersion() {
+func (m *Manager) initLanguageVersion() error {
 	versions := allSeedLanguageVersions()
 	dbType := m.db.Dialect().GetName()
 	if dbType == "sqlite3" {
 		for _, version := range versions {
 			if err := m.db.Create(version).Error; err != nil {
-				logrus.Error("batch Update or update k8sResources error:", err)
+				return err
 			}
 		}
-		return
+		return nil
 	}
 	var objects []interface{}
 	for _, version := range versions {
 		objects = append(objects, *version)
 	}
-	if err := gormbulkups.BulkUpsert(m.db, objects, 2000); err != nil {
-		logrus.Errorf("create K8sResource groups in batch failure: %v", err)
-	}
+	return gormbulkups.BulkUpsert(m.db, objects, 2000)
 }
 
-func (m *Manager) updateLanguageVersions() {
+func (m *Manager) updateLanguageVersions() (err error) {
 	versions := slugSeedLanguageVersions()
 	cnbVersions := cnbSeedLanguageVersions()
 	defer func() {
-		if err := syncCNBLanguageVersions(m.db, cnbVersions); err != nil {
-			logrus.Errorf("sync cnb language versions failure: %v", err)
+		if err == nil {
+			if syncErr := syncCNBLanguageVersions(m.db, cnbVersions); syncErr != nil {
+				err = fmt.Errorf("sync CNB language versions: %w", syncErr)
+			}
 		}
 	}()
 
@@ -380,10 +404,12 @@ func (m *Manager) updateLanguageVersions() {
 				if gorm.IsRecordNotFoundError(err) {
 					// Version doesn't exist, create it
 					if err := m.db.Create(version).Error; err != nil {
-						logrus.Errorf("create language version %s-%s error: %v", version.Lang, version.Version, err)
+						return fmt.Errorf("create language version %s-%s: %w", version.Lang, version.Version, err)
 					} else {
 						logrus.Infof("added new language version: %s-%s", version.Lang, version.Version)
 					}
+				} else {
+					return err
 				}
 			} else {
 				// Version exists, update if it's a system version
@@ -395,12 +421,12 @@ func (m *Manager) updateLanguageVersions() {
 					existing.BuildStrategy = version.BuildStrategy
 					existing.IsAllowed = version.IsAllowed
 					if err := m.db.Save(&existing).Error; err != nil {
-						logrus.Errorf("update language version %s-%s error: %v", version.Lang, version.Version, err)
+						return fmt.Errorf("update language version %s-%s: %w", version.Lang, version.Version, err)
 					}
 				}
 			}
 		}
-		return
+		return nil
 	}
 
 	// For MySQL/CockroachDB, use bulk upsert
@@ -413,11 +439,12 @@ func (m *Manager) updateLanguageVersions() {
 	}
 	if len(objects) > 0 {
 		if err := gormbulkups.BulkUpsert(m.db, objects, 2000); err != nil {
-			logrus.Errorf("update language versions in batch failure: %v", err)
+			return fmt.Errorf("update language versions in batch: %w", err)
 		} else {
 			logrus.Info("successfully updated language versions")
 		}
 	}
+	return nil
 }
 
 func (m *Manager) patchLanguageVersionUniqueIndex() error {
