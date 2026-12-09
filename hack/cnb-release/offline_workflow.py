@@ -9,9 +9,10 @@ import offline_inputs,offline_wire,offline_transport,artifact_handoff,artifact_u
 HERE=Path(__file__).resolve().parent
 
 
-def online_validator(value):
+def online_validator(value,*,raw_lock=None):
     import online,inventory,buildkit_proof
-    return online.verify(value,inventory,buildkit_proof)
+    legacy=lambda current:online.verify(current,inventory,buildkit_proof)
+    return offline_inputs.bind_online_validator(raw_lock,legacy)(value)
 
 
 def output(name,value):

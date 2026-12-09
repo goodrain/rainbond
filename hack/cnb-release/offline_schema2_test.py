@@ -1,0 +1,97 @@
+# capability_id: rainbond.cnb-release.schema2-offline-consumers
+"""Schema2 candidate consumers bind the original lock bytes without reserializing."""
+import hashlib,json,tempfile,unittest
+from pathlib import Path
+from unittest.mock import Mock,patch
+import buildkit_proof,inventory,online
+import offline_continuation as continuation
+import offline_inputs as inputs
+import offline_workflow as workflow
+
+
+class Schema2ConsumerTests(unittest.TestCase):
+    def fixture(self):
+        raw=b'{ "release": "v6.13.0-release", "original": true }\n'
+        manifest={'schema_version':1,'release':'v6.13.0-release','snapshot':'1'*16,
+            'lock_sha256':hashlib.sha256(raw).hexdigest(),'packages':[],
+            'online_readiness':{'schema_version':2,'purpose':'release_candidate','test_only':False}}
+        return raw,manifest
+
+    def test_bound_candidate_validator_uses_exact_raw_lock_hash_and_candidate_api(self):
+        raw,manifest=self.fixture();legacy=Mock(return_value=False)
+        with patch.object(online,'verify_candidate',create=True,return_value=True)as candidate:
+            self.assertIs(inputs.bind_online_validator(raw,legacy)(manifest),True)
+        candidate.assert_called_once_with(manifest,inventory,buildkit_proof,json.loads(raw),hashlib.sha256(raw).hexdigest())
+        legacy.assert_not_called()
+        self.assertNotEqual(hashlib.sha256(raw).hexdigest(),hashlib.sha256(json.dumps(json.loads(raw)).encode()).hexdigest())
+
+    def test_corrupt_missing_or_reformatted_lock_cannot_reach_candidate_validator(self):
+        raw,manifest=self.fixture()
+        for changed in(None,b'not-json',raw+b' ',b'{}'):
+            with self.subTest(lock=changed),patch.object(online,'verify_candidate',create=True,return_value=True)as candidate:
+                with self.assertRaises(ValueError):inputs.bind_online_validator(changed,lambda _:True)(manifest)
+                candidate.assert_not_called()
+
+    def test_legacy_schema_uses_existing_callback_unchanged(self):
+        _,manifest=self.fixture();manifest['online_readiness']={'schema_version':1,'test_only':True}
+        legacy=Mock(return_value=True)
+        with patch.object(online,'verify_candidate',create=True)as candidate:
+            self.assertIs(inputs.bind_online_validator(None,legacy)(manifest),True)
+        legacy.assert_called_once_with(manifest);candidate.assert_not_called()
+
+    def test_workflow_validator_accepts_schema2_only_with_bound_raw_lock(self):
+        raw,manifest=self.fixture()
+        with patch.object(online,'verify_candidate',create=True,return_value=True)as candidate,patch.object(online,'verify')as legacy:
+            self.assertIs(workflow.online_validator(manifest,raw_lock=raw),True)
+            candidate.assert_called_once_with(manifest,inventory,buildkit_proof,json.loads(raw),hashlib.sha256(raw).hexdigest())
+            legacy.assert_not_called()
+
+    def test_continuation_cli_binds_original_fixed_lock_before_its_validator(self):
+        raw,manifest=self.fixture()
+        with tempfile.TemporaryDirectory()as directory:
+            root=Path(directory).resolve();(root/'lock.json').write_bytes(raw)
+            request={'lock':{'path':'lock.json','sha256':hashlib.sha256(raw).hexdigest()}}
+            request_raw=json.dumps(request).encode();(root/'request.json').write_bytes(request_raw)
+            def plan(value,directory,*,online_validator):
+                self.assertIs(online_validator(manifest),True);return {'validated':True}
+            argv=['offline_continuation','plan','--request',str(root/'request.json'),'--request-sha256',hashlib.sha256(request_raw).hexdigest(),'--root',str(root),'--output',str(root/'result.json')]
+            with patch('sys.argv',argv),patch.object(continuation,'plan',side_effect=plan),patch.object(online,'verify_candidate',create=True,return_value=True)as candidate,patch.object(online,'verify',return_value=False)as legacy:
+                continuation.main()
+                candidate.assert_called_once_with(manifest,inventory,buildkit_proof,json.loads(raw),hashlib.sha256(raw).hexdigest());legacy.assert_not_called()
+
+
+    def test_input_gate_binds_its_resolver_lock_and_rejects_byte_drift(self):
+        import offline_pipeline_test as fixtures
+        with tempfile.TemporaryDirectory()as directory:
+            root=Path(directory).resolve();request,resolver,_,objects,put=fixtures.PipelineTests().fixture(root)
+            raw=objects[request['lock']['sha256']];manifest=json.loads(objects[request['online_manifest']['sha256']])
+            manifest['online_readiness']={'schema_version':2,'purpose':'release_candidate','test_only':False}
+            request['online_manifest']=put(manifest)
+            gates=json.loads(objects[request['online_gates']['sha256']]);gates['online_manifest_sha256']=request['online_manifest']['sha256'];request['online_gates']=put(gates)
+            legacy=Mock(return_value=False)
+            with patch.object(online,'verify_candidate',create=True,return_value=True)as candidate:
+                self.assertEqual(inputs.verify_online_gates(request,resolver,legacy)[1],raw)
+                candidate.assert_called_once_with(manifest,inventory,buildkit_proof,json.loads(raw),hashlib.sha256(raw).hexdigest());legacy.assert_not_called()
+            objects[request['lock']['sha256']]=raw+b' '
+            with patch.object(online,'verify_candidate',create=True,return_value=True)as candidate:
+                with self.assertRaises(ValueError):inputs.verify_online_gates(request,resolver,legacy)
+                candidate.assert_not_called()
+
+    def test_final_acceptance_requires_bound_raw_lock_for_schema2(self):
+        raw,manifest=self.fixture();online_raw=json.dumps(manifest).encode()
+        descriptor=json.dumps({'kind':'rainbond-offline-continuation','online_mutated':False,
+            'original_platform_producer':{},'original_online_manifest_sha256':hashlib.sha256(online_raw).hexdigest(),
+            'original_lock_sha256':hashlib.sha256(raw).hexdigest()}).encode()
+        for lock in(None,raw+b' '):
+            with self.subTest(lock=lock),patch.object(continuation,'validate_producer',return_value=True),patch.object(online,'verify_candidate',create=True,return_value=True)as candidate:
+                with self.assertRaises(ValueError):continuation.finalize_acceptance(descriptor,{}, {}, {},
+                    original_platform_records={},original_online_bytes=online_raw,original_lock_bytes=lock,online_validator=lambda _:True)
+                candidate.assert_not_called()
+        with patch.object(continuation,'validate_producer',return_value=True),patch.object(online,'verify_candidate',create=True,return_value=True)as candidate:
+            # Native receipts are deliberately absent: this only verifies the lock boundary.
+            with self.assertRaises(ValueError):continuation.finalize_acceptance(descriptor,{}, {}, {},
+                original_platform_records={},original_online_bytes=online_raw,original_lock_bytes=raw,online_validator=lambda _:False)
+            candidate.assert_called_once_with(manifest,inventory,buildkit_proof,json.loads(raw),hashlib.sha256(raw).hexdigest())
+
+
+if __name__=='__main__':unittest.main()

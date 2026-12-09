@@ -1,6 +1,7 @@
 """Append-only offline metadata from exact accepted online inputs; no resolve/build.
 
-The online validator is supplied by the checked-out runtime (online.verify).
+Legacy online validation is supplied by the checked-out runtime; schema2
+candidates also bind their original lock bytes to online.verify_candidate.
 Original manifest/lock/SDK/platform evidence bytes are retained by hash, never
 rewritten into a successful producer or silently rebound to a new descriptor.
 """
@@ -134,13 +135,14 @@ def validate_producer(records,expected,*,require_run_success=True):
 
 
 def validate_inputs(request,root,*,online_validator):
+    import offline_inputs
     require(request.get('schema_version')==1 and request.get('kind')=='offline-continuation-request')
     mode=request.get('mode','test');require(mode in('test','production'),'explicit test/production input contract required')
     originals={name:fixed(root,request[name])for name in('online_manifest','lock','platform_provenance','platform_producer_records')}
     online=json.loads(originals['online_manifest']);lock=json.loads(originals['lock']);published=json.loads(originals['platform_provenance'])
     require(online.get('packages')==[] and online.get('lock_sha256')==sha(originals['lock']))
     require(lock.get('release')==online['release']and request['snapshot']==online['snapshot'])
-    require(online_validator(online)is True,'original online native/security acceptance has not passed')
+    require(offline_inputs.bind_online_validator(originals['lock'],online_validator)(online)is True,'original online native/security acceptance has not passed')
     require(published.get('cnb_manifest_sha256')==sha(originals['online_manifest'])and published.get('cnb_snapshot')==online['snapshot'])
     require(len(published.get('images',{}))==8 and len(published.get('baseline_images',{}))==11
             and len(set(published['images'])|set(published['baseline_images']))==19,'actual eight plus eleven image set required')
@@ -241,9 +243,10 @@ def verify_projection(derived):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=('plan','project-cnb'));parser.add_argument('--request',required=True);parser.add_argument('--request-sha256',required=True);parser.add_argument('--root',required=True);parser.add_argument('--output',required=True)
     a=parser.parse_args();raw=Path(a.request).read_bytes();require(len(raw)<=MAX_META and sha(raw)==a.request_sha256)
-    import online,inventory,buildkit_proof
-    validator=lambda value:online.verify(value,inventory,buildkit_proof)
-    request=json.loads(raw);body=canonical(plan(request,a.root,online_validator=validator))+b'\n'if a.command=='plan'else project_cnb(request,a.root,online_validator=validator)
+    import online,inventory,buildkit_proof,offline_inputs
+    request=json.loads(raw);raw_lock=fixed(a.root,request['lock'])
+    validator=offline_inputs.bind_online_validator(raw_lock,lambda value:online.verify(value,inventory,buildkit_proof))
+    body=canonical(plan(request,a.root,online_validator=validator))+b'\n'if a.command=='plan'else project_cnb(request,a.root,online_validator=validator)
     target=Path(a.output);require(not target.exists());target.write_bytes(body)
 
 
@@ -265,12 +268,17 @@ def delivery_descriptor(plan_value,offline_cnb_ref,offline_set_ref,platform_arti
 
 
 def finalize_acceptance(descriptor_bytes,receipts,producer_records,producer_expectations,*,
-                        original_platform_records=None,original_online_bytes=None,online_validator=None):
+                        original_platform_records=None,original_online_bytes=None,original_lock_bytes=None,online_validator=None):
+    import offline_inputs
     descriptor=json.loads(descriptor_bytes);require(descriptor.get('kind')=='rainbond-offline-continuation'and descriptor.get('online_mutated')is False)
     require(isinstance(original_platform_records,dict)and isinstance(original_online_bytes,bytes)and callable(online_validator),
         'final acceptance needs original platform parent and fresh original online gates')
     validate_producer(original_platform_records,descriptor['original_platform_producer'])
-    require(sha(original_online_bytes)==descriptor['original_online_manifest_sha256']and online_validator(json.loads(original_online_bytes))is True,
+    if original_lock_bytes is not None:
+        require(isinstance(original_lock_bytes,bytes)and sha(original_lock_bytes)==descriptor['original_lock_sha256'],
+            'original lock bytes differ from the accepted descriptor')
+    validator=offline_inputs.bind_online_validator(original_lock_bytes,online_validator)
+    require(sha(original_online_bytes)==descriptor['original_online_manifest_sha256']and validator(json.loads(original_online_bytes))is True,
         'original online native/security gates no longer accepted')
     require(set(receipts)==set(ARCHES)and set(producer_records)==set(ARCHES)and set(producer_expectations)==set(ARCHES))
     hashes={}

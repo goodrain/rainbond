@@ -146,11 +146,26 @@ class Resolver:
         return {'run':run,'jobs':jobs}
 
 
+def bind_online_validator(raw_lock,legacy_validator):
+    """Keep legacy validation while binding candidate gates to original lock bytes."""
+    def validate(value):
+        if value.get('online_readiness',{}).get('schema_version')==2:
+            c.require(isinstance(raw_lock,bytes)and hashlib.sha256(raw_lock).hexdigest()==value.get('lock_sha256'),
+                'candidate validation requires the original lock bytes and SHA256')
+            lock=json.loads(raw_lock)
+            c.require(isinstance(lock,dict)and lock.get('release')==value.get('release'),
+                'original candidate lock release differs')
+            import online,inventory,buildkit_proof
+            return online.verify_candidate(value,inventory,buildkit_proof,lock,hashlib.sha256(raw_lock).hexdigest())
+        return legacy_validator(value)
+    return validate
+
+
 def verify_online_gates(request,resolver,online_validator,*,fresh=False):
     online_raw=resolver.read(request['online_manifest']);lock_raw=resolver.read(request['lock']);online=json.loads(online_raw)
     c.require(online.get('packages')==[]and online.get('lock_sha256')==hashlib.sha256(lock_raw).hexdigest()
         and online.get('snapshot')==request['intent']['snapshot']and online.get('release')==request['intent']['release'])
-    c.require(online_validator(online)is True,'original online native/security acceptance failed')
+    c.require(bind_online_validator(lock_raw,online_validator)(online)is True,'original online native/security acceptance failed')
     gates=json.loads(resolver.read(request['online_gates']))
     c.exact(gates,('schema_version','kind','online_manifest_sha256','lock_sha256','producer','successful_jobs','producer_records'))
     c.require(gates['schema_version']==1 and gates['kind']=='rainbond-online-acceptance-gates'

@@ -360,7 +360,7 @@ def finalize(root,code_root,environment,action,native_refs,online_validator,*,re
     import offline_continuation as core
     bundle=Bundle(root);state=bundle.load();request=state['request'];environment=require_server(state['tools'],environment)
     resolver=resolver or offline_inputs.Resolver(bundle.root/'final-api',environment)
-    offline_inputs.verify_online_gates(request,resolver,online_validator,fresh=True)
+    online_raw,lock_raw=offline_inputs.verify_online_gates(request,resolver,online_validator,fresh=True)
     parent=wait_original_parent(request,resolver,parent_wait_seconds)
     identity,actual=producer_records(environment,resolver)
     descriptor_ref=metadata_ref(state['server_result']['metadata']['offline-continuation.json']);descriptor_raw=resolver.read(descriptor_ref);descriptor=json.loads(descriptor_raw)
@@ -376,7 +376,7 @@ def finalize(root,code_root,environment,action,native_refs,online_validator,*,re
         receipts[arch]=body;expectations[arch]=dict(native_identity,jobs={arch:job_id});records[arch]=native_records
         native[arch]={'receipt':reference,'producer':native_identity,'job_id':job_id}
     acceptance=core.finalize_acceptance(descriptor_raw,receipts,records,expectations,
-        original_platform_records=parent,original_online_bytes=resolver.read(request['online_manifest']),online_validator=online_validator)
+        original_platform_records=parent,original_online_bytes=online_raw,original_lock_bytes=lock_raw,online_validator=online_validator)
     cnb_ref={'kind':'https',**descriptor['offline_cnb']};view_ref={'kind':'https',**descriptor['platform_view']}
     cnb=bundle.put(resolver.read(cnb_ref));view=bundle.put(resolver.read(view_ref));descriptor_meta=bundle.put(descriptor_raw)
     parent_ref=bundle.put(roi_authority.canonical(parent)+b'\n');publication_ref=bundle.put(roi_authority.canonical(state['server_result'])+b'\n')

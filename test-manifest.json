@@ -4020,6 +4020,26 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.schema2-offline-consumers",
+      "title": "Bind schema2 offline candidate validation to original lock bytes",
+      "title_zh": "Bind schema2 offline candidate validation to original lock bytes",
+      "interface_type": "workflow",
+      "interface": "offline_inputs.bind_online_validator",
+      "code_paths": [
+        "hack/cnb-release/offline_workflow.py",
+        "hack/cnb-release/offline_continuation.py",
+        "hack/cnb-release/offline_inputs.py",
+        "hack/cnb-release/offline_pipeline.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/offline_schema2_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.strict-version-selection",
       "title": "Reject unsupported explicit CNB versions without changing major",
       "title_zh": "Reject unsupported explicit CNB versions without changing major",
