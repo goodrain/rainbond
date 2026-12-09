@@ -602,6 +602,7 @@
 | rainbond.upgrade-configmap-aggregates-create-update-errors | Aggregate ConfigMap create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapErrorAggregation |
 | rainbond.upgrade-configmap-preserves-resource-version | Use observed ConfigMap versions and retain data on failed updates | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUsesCurrentVersionAndRetriesConflicts<br>worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUpdateFailurePreservesExistingData |
 | rainbond.upgrade-service-aggregates-create-update-errors | Aggregate Service create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeService | worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation |
+| rainbond.upgrade.registry-coordination-preflight | Block unsafe legacy registry coordination before image changes | active | regression | upgradepreflight.CheckRegistryCoordination | pkg/upgradepreflight/registry_test.go |
 | rainbond.util.array-deduplicate | 对字符串切片去重并保留非空元素 | active | regression | util.Deweight | util/comman_test.go::TestDeweight |
 | rainbond.util.bytes-equality | 比较字节切片是否完全相等并区分 nil 情况 | active | regression | util.BytesSliceEqual | util/bytes_test.go::TestBytesSliceEqual |
 | rainbond.util.bytes-to-string | 使用零拷贝辅助将字节切片转换为字符串 | active | regression | util.ToString | util/bytes_test.go::TestToString |
@@ -6913,6 +6914,16 @@
 - 业务入口: `worker/appm/controller.upgradeController.upgradeService`
 - 代码路径: `worker/appm/controller/upgrade.go`
 - 测试路径: `worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation`
+
+### Block unsafe legacy registry coordination before image changes
+
+- Capability ID: `rainbond.upgrade.registry-coordination-preflight`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `upgradepreflight.CheckRegistryCoordination`
+- 代码路径: `pkg/upgradepreflight/registry.go`
+- 测试路径: `pkg/upgradepreflight/registry_test.go`
 
 ### 对字符串切片去重并保留非空元素
 

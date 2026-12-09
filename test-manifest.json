@@ -11803,6 +11803,23 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade.registry-coordination-preflight",
+      "title": "Block unsafe legacy registry coordination before image changes",
+      "title_zh": "Block unsafe legacy registry coordination before image changes",
+      "interface_type": "package_function",
+      "interface": "upgradepreflight.CheckRegistryCoordination",
+      "code_paths": [
+        "pkg/upgradepreflight/registry.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/upgradepreflight/registry_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.util.array-deduplicate",
       "title": "Deduplicate string slices while preserving non-empty entries",
       "title_zh": "\u5bf9\u5b57\u7b26\u4e32\u5207\u7247\u53bb\u91cd\u5e76\u4fdd\u7559\u975e\u7a7a\u5143\u7d20",
