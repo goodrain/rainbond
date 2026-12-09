@@ -62,12 +62,13 @@ ESGZ_IMAGES = [image for image in RELEASE_IMAGES if not image.endswith("/rainbon
 REQUIRED_ARCHES = {"amd64", "arm64"}
 
 # Components the console upgrades in place, and the repository each one is
-# published under in the official namespace.
+# published under in the official namespace. Preserve the existing in-memory
+# MQ process during normal upgrades; complete release/install images above
+# still include the new MQ.
 UPGRADE_COMPONENTS = {
     "rbd-api": "rbd-api",
     "rbd-app-ui": "rainbond",
     "rbd-chaos": "rbd-chaos",
-    "rbd-mq": "rbd-mq",
     "rbd-worker": "rbd-worker",
 }
 
