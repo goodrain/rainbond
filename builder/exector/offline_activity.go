@@ -24,15 +24,11 @@ func (e *exectorManager) registerOfflineActivity(task *pb.TaskMessage) (func(), 
 	if pod == "" {
 		pod, _ = os.Hostname()
 	}
-	namespace := os.Getenv("RBD_NAMESPACE")
-	if namespace == "" {
-		namespace = "rbd-system"
-	}
 	taskID := task.TaskId
 	if taskID == "" {
 		taskID = uuid.NewString()
 	}
-	return offlineupgrade.RegisterBuildActivity(ctx, e.KubeClient, namespace, pod, taskID)
+	return offlineupgrade.RegisterBuildActivity(ctx, e.KubeClient, configs.RbdNamespace(), pod, taskID)
 }
 func (e *exectorManager) finishOfflineActivity(task *pb.TaskMessage) {
 	if value, ok := e.offlineActivities.LoadAndDelete(task); ok {

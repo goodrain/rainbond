@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/goodrain/rainbond/config/configs"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -84,10 +85,7 @@ func (s *Service) submitJob(ctx context.Context, op *Operation) error {
 	return err
 }
 func configFromEnvironment() Config {
-	namespace := os.Getenv("RBD_NAMESPACE")
-	if namespace == "" {
-		namespace = "rbd-system"
-	}
+	namespace := configs.RbdNamespace()
 	root := os.Getenv("OFFLINE_UPGRADE_ROOT")
 	if root == "" {
 		root = "/offline-upgrades"

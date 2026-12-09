@@ -3,8 +3,8 @@ package handler
 import (
 	"context"
 	"fmt"
-	"os"
 
+	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -16,11 +16,7 @@ func checkOfflineBuildAdmission(ctx context.Context) error {
 	if component == nil || component.Clientset == nil {
 		return nil
 	}
-	namespace := os.Getenv("RBD_NAMESPACE")
-	if namespace == "" {
-		namespace = "rbd-system"
-	}
-	return checkOfflineBuildAdmissionWithClient(ctx, component.Clientset, namespace)
+	return checkOfflineBuildAdmissionWithClient(ctx, component.Clientset, configs.RbdNamespace())
 }
 
 func checkOfflineBuildAdmissionWithClient(ctx context.Context, client kubernetes.Interface, namespace string) error {

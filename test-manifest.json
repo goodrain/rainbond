@@ -9161,6 +9161,28 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline.namespace-authority",
+      "title": "Resolve offline and build environment namespaces from parsed server configuration",
+      "title_zh": "Resolve offline and build environment namespaces from parsed server configuration",
+      "interface_type": "package_function",
+      "interface": "configs.RbdNamespace",
+      "code_paths": [
+        "config/configs/public_config.go"
+      ],
+      "tests": [
+        {
+          "path": "config/configs/public_config_test.go",
+          "selector": "TestRbdNamespaceUsesParsedCLIOverEnvironment"
+        },
+        {
+          "path": "config/configs/public_config_test.go",
+          "selector": "TestRbdNamespacePreservesUninitializedEnvironmentAndDefaultFallback"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.offline.native-verification-protocol",
       "title": "native verification protocol",
       "title_zh": "native verification protocol",
@@ -9172,6 +9194,24 @@
       "tests": [
         {
           "path": "pkg/offlineupgrade/verifier_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.negative-acceptance-assets",
+      "title": "Authentic signed inputs for architecture rejection acceptance",
+      "title_zh": "Authentic signed inputs for architecture rejection acceptance",
+      "interface_type": "workflow",
+      "interface": "hack/offline-acceptance-assets/negative_assets.py verify",
+      "code_paths": [
+        "hack/offline-acceptance-assets/negative_assets.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/offline-acceptance-assets/negative_assets_test.py",
+          "selector": "NegativeAssetInputTests"
         }
       ],
       "test_type": "regression",
@@ -12934,6 +12974,96 @@
         {
           "path": "api/controller/cluster_upgrade_results_test.go",
           "selector": "TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.mysql-evidence-boundaries",
+      "title": "Require pinned cached images and clean immutable MySQL sources",
+      "title_zh": "Require pinned cached images and clean immutable MySQL sources",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/migrations/mysql_runner.py",
+      "code_paths": [
+        "hack/upgrade-validation/migrations/mysql_runner.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/migrations/mysql_runner_test.py",
+          "selector": "MysqlEvidenceTests.test_requires_full_digest_empty_output_and_clean_full_commit"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.mysql-evidence-cleanup",
+      "title": "Clean only resources owned by the current MySQL run",
+      "title_zh": "Clean only resources owned by the current MySQL run",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/migrations/mysql_runner.py",
+      "code_paths": [
+        "hack/upgrade-validation/migrations/mysql_runner.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/migrations/mysql_runner_test.py",
+          "selector": "MysqlEvidenceTests.test_cleanup_refuses_resources_without_this_runs_label"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.mysql-evidence-privacy",
+      "title": "Suppress raw database subprocess diagnostics",
+      "title_zh": "Suppress raw database subprocess diagnostics",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/migrations/mysql_runner.py",
+      "code_paths": [
+        "hack/upgrade-validation/migrations/mysql_runner.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/migrations/mysql_runner_test.py",
+          "selector": "MysqlEvidenceTests.test_subprocess_failure_never_echoes_raw_output"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.mysql-evidence-readiness",
+      "title": "Wait for final MySQL TCP and database readiness",
+      "title_zh": "Wait for final MySQL TCP and database readiness",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/migrations/mysql_runner.py",
+      "code_paths": [
+        "hack/upgrade-validation/migrations/mysql_runner.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/migrations/mysql_runner_test.py",
+          "selector": "MysqlEvidenceTests.test_readiness_uses_final_tcp_and_database_select"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.mysql-evidence-receipt",
+      "title": "Require real DDL rejection and policy-preserving recovery",
+      "title_zh": "Require real DDL rejection and policy-preserving recovery",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/migrations/mysql_runner.py",
+      "code_paths": [
+        "hack/upgrade-validation/migrations/mysql_runner.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/migrations/mysql_runner_test.py",
+          "selector": "MysqlEvidenceTests.test_complete_requires_real_denial_no_seed_write_and_recovery"
         }
       ],
       "test_type": "regression",

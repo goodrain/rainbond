@@ -6,8 +6,10 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/goodrain/rainbond/util/constants"
+	"github.com/spf13/pflag"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -51,7 +53,7 @@ func TestCNBEnvironmentStartupRecoversOriginalPendingBootstrapBeforeCatalogSync(
 	}
 	failPointerCreate = false
 	synced := false
-	err = initializeCNBEnvironmentSource(ctx, cnbruntime.NewSnapshotStore(client, "rbd-system"), func() error {
+	err = initializeCNBEnvironmentSource(ctx, client, func() error {
 		snapshot, err := cnbruntime.CurrentSnapshot()
 		if err != nil {
 			return err
@@ -98,7 +100,7 @@ func TestCNBEnvironmentStartupRejectsLostCommittedPointerBeforeInstallingSource(
 		t.Fatal(err)
 	}
 	synced := false
-	err := initializeCNBEnvironmentSource(ctx, store, func() error { synced = true; return nil })
+	err := initializeCNBEnvironmentSource(ctx, client, func() error { synced = true; return nil })
 	if err == nil || synced || cnbruntime.SnapshotSourceConfigured() {
 		t.Fatalf("lost committed pointer was replaced or exposed: synced=%v configured=%v err=%v", synced, cnbruntime.SnapshotSourceConfigured(), err)
 	}
@@ -115,7 +117,7 @@ func TestCNBEnvironmentStartupPropagatesCatalogFailureWithoutRetainingPartialSou
 		t.Fatal(err)
 	}
 	failure := errors.New("catalog synchronization failed")
-	err = initializeCNBEnvironmentSource(context.Background(), store, func() error {
+	err = initializeCNBEnvironmentSource(context.Background(), client, func() error {
 		snapshot, err := cnbruntime.CurrentSnapshot()
 		if err != nil {
 			return err
@@ -127,5 +129,47 @@ func TestCNBEnvironmentStartupPropagatesCatalogFailureWithoutRetainingPartialSou
 	})
 	if !errors.Is(err, failure) || cnbruntime.SnapshotSourceConfigured() {
 		t.Fatalf("catalog error ignored or partial source retained: %v", err)
+	}
+}
+
+// capability_id: rainbond.cnb.startup-environment-recovery
+func TestCNBEnvironmentStartupUsesConfiguredNamespaceAndIsolatesSnapshots(t *testing.T) {
+	previous := configs.Default().PublicConfig
+	t.Cleanup(func() { configs.Default().PublicConfig = previous })
+	restore := cnbruntime.SetSnapshotSource(nil, nil)
+	defer restore()
+	for _, environment := range []string{"", "rbd-system"} {
+		t.Run(environment, func(t *testing.T) {
+			t.Setenv("RBD_NAMESPACE", environment)
+			public := &configs.PublicConfig{}
+			flags := pflag.NewFlagSet("namespace", pflag.ContinueOnError)
+			configs.AddPublicFlags(flags, public)
+			if err := flags.Parse([]string{"--rbd-namespace=custom-system"}); err != nil {
+				t.Fatal(err)
+			}
+			configs.Default().PublicConfig = public
+			ctx := context.Background()
+			client := fake.NewSimpleClientset()
+			other := startupBootstrapFixture()
+			other.ActualImages["nodejs"] = cnbruntime.Images{Builder: "goodrain.me/wrong-builder:v2", Run: "goodrain.me/wrong-run:v2"}
+			wrong, _, err := cnbruntime.NewSnapshotStore(client, "rbd-system").EnsureBootstrap(ctx, other, "*")
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected, _, err := cnbruntime.NewSnapshotStore(client, "custom-system").EnsureBootstrap(ctx, startupBootstrapFixture(), "*")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := initializeCNBEnvironmentSource(ctx, client, nil); err != nil {
+				t.Fatal(err)
+			}
+			active, err := cnbruntime.CurrentSnapshot()
+			if err != nil || active == nil || active.ID != expected.ID {
+				t.Fatalf("startup selected another namespace's active pointer: got %#v, err %v", active, err)
+			}
+			if _, err := cnbruntime.SnapshotByID(wrong.ID); err == nil {
+				t.Fatal("frozen snapshot lookup escaped the configured namespace")
+			}
+		})
 	}
 }

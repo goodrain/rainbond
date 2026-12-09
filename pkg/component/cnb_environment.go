@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 
+	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/db"
 	"github.com/goodrain/rainbond/db/mysql"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/util/cnbruntime"
+	"k8s.io/client-go/kubernetes"
 )
 
 // The environment source is installed only after Kubernetes initialization,
@@ -20,12 +21,7 @@ func (c *cnbK8sComponent) Start(ctx context.Context) error {
 	if err := c.Component.Start(ctx); err != nil {
 		return err
 	}
-	namespace := os.Getenv("RBD_NAMESPACE")
-	if namespace == "" {
-		namespace = "rbd-system"
-	}
-	snapshots := cnbruntime.NewSnapshotStore(c.Clientset, namespace)
-	return initializeCNBEnvironmentSource(ctx, snapshots, func() error {
+	return initializeCNBEnvironmentSource(ctx, c.Clientset, func() error {
 		if manager := db.GetManager(); manager != nil {
 			return mysql.SyncCurrentCNBLanguageVersions(manager.DB())
 		}
@@ -35,7 +31,8 @@ func (c *cnbK8sComponent) Start(ctx context.Context) error {
 
 // initializeCNBEnvironmentSource binds startup catalog synchronization to durable
 // cluster state before later components expose runtime choices or accept builds.
-func initializeCNBEnvironmentSource(ctx context.Context, snapshots *cnbruntime.SnapshotStore, syncCatalog func() error) error {
+func initializeCNBEnvironmentSource(ctx context.Context, client kubernetes.Interface, syncCatalog func() error) error {
+	snapshots := cnbruntime.NewSnapshotStore(client, configs.RbdNamespace())
 	// Recover only the original pending ID recorded by the interrupted first
 	// activation. A lost committed pointer remains an error; process defaults
 	// must never replace persisted environment history during startup.
