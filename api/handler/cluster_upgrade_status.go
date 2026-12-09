@@ -1,0 +1,342 @@
+package handler
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/distribution/reference"
+	operator "github.com/goodrain/rainbond-operator/api/v1alpha1"
+	"github.com/goodrain/rainbond/api/model"
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+)
+
+// ListUpgradeStatus accepts the original target images so a failed CR patch can
+// never be mistaken for a completed rollout of the previously installed image.
+// Calls without targets retain the legacy inventory and verify current CR images.
+func (c *clusterAction) ListUpgradeStatus(targets ...map[string]string) ([]model.ComponentStatus, error) {
+	components := []string{ComponentRainbondOperator, ComponentRBDAPI, ComponentRBDWorker, ComponentRBDAPPUI, ComponentRBDChaos, ComponentRBDMQ}
+	requested := map[string]string{}
+	if len(targets) > 0 && len(targets[0]) > 0 {
+		requested = targets[0]
+		components = make([]string, 0, len(requested))
+		for name := range requested {
+			components = append(components, name)
+		}
+		sort.Strings(components)
+	}
+	statuses := make([]model.ComponentStatus, 0, len(components))
+	for _, name := range components {
+		var status model.ComponentStatus
+		var err error
+		if name == ComponentRBDChaos {
+			status, err = c.checkDaemonSetStatus(name, requested[name])
+		} else {
+			status, err = c.checkDeploymentStatus(name, requested[name])
+		}
+		if err != nil {
+			if name == ComponentRBDAPPUI && requested[name] == "" && apierrors.IsNotFound(err) {
+				continue
+			}
+			status.Name = name
+			if status.TargetImage == "" {
+				status.TargetImage = requested[name]
+			}
+			status.Status = "Failed"
+			status.Message = err.Error()
+			if status.PodImages == nil {
+				status.PodImages = []model.UpgradePodImage{}
+			}
+		}
+		statuses = append(statuses, status)
+	}
+	return statuses, nil
+}
+
+func (c *clusterAction) upgradeDesiredImage(name, requested, template string) (string, bool, error) {
+	if name == ComponentRainbondOperator {
+		if requested != "" {
+			return requested, true, nil
+		}
+		return template, true, nil
+	}
+	if c.client == nil {
+		return requested, false, fmt.Errorf("cannot read component %s desired image", name)
+	}
+	var component operator.RbdComponent
+	if err := c.client.Get(context.Background(), types.NamespacedName{Namespace: c.namespace, Name: name}, &component); err != nil {
+		return requested, false, fmt.Errorf("read component %s desired image: %w", name, err)
+	}
+	if requested != "" {
+		return requested, upgradeImagesMatch(component.Spec.Image, requested), nil
+	}
+	if component.Spec.Image == "" {
+		return "", false, fmt.Errorf("component %s has no desired image", name)
+	}
+	return component.Spec.Image, true, nil
+}
+
+func upgradeImagesMatch(actual, target string) bool {
+	if actual == "" || target == "" {
+		return false
+	}
+	actualRef, actualErr := reference.ParseNormalizedNamed(actual)
+	targetRef, targetErr := reference.ParseNormalizedNamed(target)
+	if actualErr != nil || targetErr != nil {
+		return false
+	}
+	actualDigest, actualHasDigest := actualRef.(reference.Digested)
+	targetDigest, targetHasDigest := targetRef.(reference.Digested)
+	if actualHasDigest && targetHasDigest {
+		return actualRef.Name() == targetRef.Name() && actualDigest.Digest() == targetDigest.Digest()
+	}
+	return reference.TagNameOnly(actualRef).String() == reference.TagNameOnly(targetRef).String()
+}
+
+func upgradeContainer(containers []corev1.Container, component string) (corev1.Container, bool) {
+	for _, container := range containers {
+		if container.Name == component {
+			return container, true
+		}
+	}
+	// Older operator installations may use a different container name. A single
+	// container is unambiguous; never pick a sidecar from a multi-container Pod.
+	if len(containers) == 1 {
+		return containers[0], true
+	}
+	return corev1.Container{}, false
+}
+
+func upgradeProgress(updated, available, desired int32) int64 {
+	if desired <= 0 {
+		return 0
+	}
+	progress := (int64(updated) + int64(available)) * 50 / int64(desired)
+	if progress > 99 {
+		return 99
+	}
+	if progress < 0 {
+		return 0
+	}
+	return progress
+}
+
+func (c *clusterAction) checkDeploymentStatus(name string, requested ...string) (model.ComponentStatus, error) {
+	deployment, err := c.clientset.AppsV1().Deployments(c.namespace).Get(context.Background(), name, metav1.GetOptions{})
+	if err != nil {
+		return model.ComponentStatus{}, fmt.Errorf("get deployment %s: %w", name, err)
+	}
+	container, found := upgradeContainer(deployment.Spec.Template.Spec.Containers, name)
+	target := ""
+	if len(requested) > 0 {
+		target = requested[0]
+	}
+	target, desiredMatches, err := c.upgradeDesiredImage(name, target, container.Image)
+	if err != nil {
+		return model.ComponentStatus{}, err
+	}
+	status := model.ComponentStatus{Name: name, TargetImage: target, Generation: deployment.Generation, ObservedGeneration: deployment.Status.ObservedGeneration, Status: "Upgrading", Message: "Waiting for target image rollout", PodImages: []model.UpgradePodImage{}}
+	if !desiredMatches {
+		status.Status = "Failed"
+		status.Message = "Component desired image does not match the requested upgrade target"
+		return status, nil
+	}
+	for _, condition := range deployment.Status.Conditions {
+		if (condition.Type == appsv1.DeploymentProgressing && condition.Status == corev1.ConditionFalse && condition.Reason == "ProgressDeadlineExceeded") || (condition.Type == appsv1.DeploymentReplicaFailure && condition.Status == corev1.ConditionTrue) {
+			status.Status = "Failed"
+			status.Message = condition.Reason + ": " + condition.Message
+			return status, nil
+		}
+	}
+	if !found || !upgradeImagesMatch(container.Image, target) {
+		status.Message = "Waiting for operator to reconcile the target image"
+		return status, nil
+	}
+	if deployment.Spec.Replicas == nil || *deployment.Spec.Replicas <= 0 {
+		status.Message = "No desired replicas to verify"
+		return status, nil
+	}
+	desired := *deployment.Spec.Replicas
+	status.Progress = upgradeProgress(deployment.Status.UpdatedReplicas, deployment.Status.AvailableReplicas, desired)
+	ready, message, failed, err := c.verifyUpgradePods(name, container.Name, target, deployment.Spec.Selector, "Deployment", deployment.UID, desired, &status)
+	if err != nil {
+		return status, err
+	}
+	if message != "" {
+		status.Message = message
+	}
+	if failed {
+		status.Status = "Failed"
+		return status, nil
+	}
+	if deployment.DeletionTimestamp == nil && deployment.Generation > 0 && deployment.Status.ObservedGeneration >= deployment.Generation &&
+		deployment.Status.Replicas == desired && deployment.Status.UpdatedReplicas == desired && deployment.Status.ReadyReplicas == desired &&
+		deployment.Status.AvailableReplicas == desired && deployment.Status.UnavailableReplicas == 0 && ready {
+		status.Status = "Completed"
+		status.Progress = 100
+		status.Message = "Target image rollout completed"
+	} else if deployment.Status.ObservedGeneration < deployment.Generation {
+		status.Message = "Waiting for deployment controller to observe the current generation"
+	}
+	return status, nil
+}
+
+func (c *clusterAction) checkDaemonSetStatus(name string, requested ...string) (model.ComponentStatus, error) {
+	daemonSet, err := c.clientset.AppsV1().DaemonSets(c.namespace).Get(context.Background(), name, metav1.GetOptions{})
+	if err != nil {
+		return model.ComponentStatus{}, fmt.Errorf("get daemonset %s: %w", name, err)
+	}
+	container, found := upgradeContainer(daemonSet.Spec.Template.Spec.Containers, name)
+	target := ""
+	if len(requested) > 0 {
+		target = requested[0]
+	}
+	target, desiredMatches, err := c.upgradeDesiredImage(name, target, container.Image)
+	if err != nil {
+		return model.ComponentStatus{}, err
+	}
+	status := model.ComponentStatus{Name: name, TargetImage: target, Generation: daemonSet.Generation, ObservedGeneration: daemonSet.Status.ObservedGeneration, Status: "Upgrading", Message: "Waiting for target image rollout", PodImages: []model.UpgradePodImage{}}
+	if !desiredMatches {
+		status.Status = "Failed"
+		status.Message = "Component desired image does not match the requested upgrade target"
+		return status, nil
+	}
+	if !found || !upgradeImagesMatch(container.Image, target) {
+		status.Message = "Waiting for operator to reconcile the target image"
+		return status, nil
+	}
+	desired := daemonSet.Status.DesiredNumberScheduled
+	if desired <= 0 {
+		status.Message = "No scheduled nodes to verify"
+		return status, nil
+	}
+	status.Progress = upgradeProgress(daemonSet.Status.UpdatedNumberScheduled, daemonSet.Status.NumberAvailable, desired)
+	ready, message, failed, err := c.verifyUpgradePods(name, container.Name, target, daemonSet.Spec.Selector, "DaemonSet", daemonSet.UID, desired, &status)
+	if err != nil {
+		return status, err
+	}
+	if message != "" {
+		status.Message = message
+	}
+	if failed {
+		status.Status = "Failed"
+		return status, nil
+	}
+	if daemonSet.DeletionTimestamp == nil && daemonSet.Generation > 0 && daemonSet.Status.ObservedGeneration >= daemonSet.Generation &&
+		daemonSet.Status.CurrentNumberScheduled == desired && daemonSet.Status.UpdatedNumberScheduled == desired && daemonSet.Status.NumberReady == desired &&
+		daemonSet.Status.NumberAvailable == desired && daemonSet.Status.NumberUnavailable == 0 && daemonSet.Status.NumberMisscheduled == 0 && ready {
+		status.Status = "Completed"
+		status.Progress = 100
+		status.Message = "Target image rollout completed"
+	} else if daemonSet.Status.ObservedGeneration < daemonSet.Generation {
+		status.Message = "Waiting for daemonset controller to observe the current generation"
+	}
+	return status, nil
+}
+
+func (c *clusterAction) verifyUpgradePods(component, container, target string, selector *metav1.LabelSelector, kind string, uid types.UID, desired int32, status *model.ComponentStatus) (bool, string, bool, error) {
+	if selector == nil || uid == "" {
+		return false, "Workload selector or identity is unavailable", false, nil
+	}
+	labelSelector, err := metav1.LabelSelectorAsSelector(selector)
+	if err != nil {
+		return false, "", false, fmt.Errorf("invalid selector for %s: %w", component, err)
+	}
+	pods, err := c.clientset.CoreV1().Pods(c.namespace).List(context.Background(), metav1.ListOptions{LabelSelector: labelSelector.String()})
+	if err != nil {
+		return false, "", false, fmt.Errorf("list pods for %s: %w", component, err)
+	}
+	active, ready := int32(0), int32(0)
+	message := "Waiting for target image Pods"
+	replicaSets := map[string]*appsv1.ReplicaSet{}
+	for _, pod := range pods.Items {
+		if terminalComponentPod(pod) {
+			continue
+		}
+		owned, err := c.upgradePodOwnedBy(pod, kind, component, uid, replicaSets)
+		if err != nil {
+			return false, "", false, err
+		}
+		if !owned {
+			continue
+		}
+		active++
+		podReady, podMessage, failed, evidence := upgradePodImage(pod, container, target)
+		status.PodImages = append(status.PodImages, evidence)
+		if failed {
+			return false, podMessage, true, nil
+		}
+		if podReady {
+			ready++
+		} else {
+			message = podMessage
+		}
+	}
+	return active == desired && ready == desired, message, false, nil
+}
+
+func (c *clusterAction) upgradePodOwnedBy(pod corev1.Pod, kind, name string, uid types.UID, replicaSets map[string]*appsv1.ReplicaSet) (bool, error) {
+	if pod.Namespace != c.namespace {
+		return false, nil
+	}
+	if kind == "DaemonSet" {
+		owner := componentControllerOwner(pod.OwnerReferences, kind)
+		return owner != nil && owner.Name == name && owner.UID == uid, nil
+	}
+	owner := componentControllerOwner(pod.OwnerReferences, "ReplicaSet")
+	if owner == nil {
+		return false, nil
+	}
+	rs, found := replicaSets[owner.Name]
+	if !found {
+		var err error
+		rs, err = c.clientset.AppsV1().ReplicaSets(c.namespace).Get(context.Background(), owner.Name, metav1.GetOptions{})
+		if err != nil {
+			return false, fmt.Errorf("get pod %s replica set: %w", pod.Name, err)
+		}
+		replicaSets[owner.Name] = rs
+	}
+	controller := componentControllerOwner(rs.OwnerReferences, "Deployment")
+	return rs.Namespace == c.namespace && rs.UID == owner.UID && controller != nil && controller.Name == name && controller.UID == uid, nil
+}
+
+func upgradePodImage(pod corev1.Pod, container, target string) (bool, string, bool, model.UpgradePodImage) {
+	evidence := model.UpgradePodImage{PodName: pod.Name, ContainerName: container}
+	for _, spec := range pod.Spec.Containers {
+		if spec.Name == container {
+			evidence.Image = spec.Image
+			break
+		}
+	}
+	for _, cs := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
+		if cs.Name == container {
+			evidence.RuntimeImage = cs.Image
+			evidence.ImageID = cs.ImageID
+			evidence.Ready = cs.Ready
+		}
+		if cs.State.Waiting != nil && (strings.Contains(cs.State.Waiting.Reason, "BackOff") || cs.State.Waiting.Reason == "ErrImagePull" || cs.State.Waiting.Reason == "CreateContainerConfigError" || cs.State.Waiting.Reason == "RunContainerError") {
+			return false, fmt.Sprintf("Pod %s container %s: %s", pod.Name, cs.Name, cs.State.Waiting.Reason), true, evidence
+		}
+		if cs.State.Terminated != nil && cs.State.Terminated.ExitCode != 0 {
+			return false, fmt.Sprintf("Pod %s container %s exited with code %d", pod.Name, cs.Name, cs.State.Terminated.ExitCode), true, evidence
+		}
+	}
+	if !upgradeImagesMatch(evidence.Image, target) || !upgradeImagesMatch(evidence.RuntimeImage, target) {
+		return false, fmt.Sprintf("Pod %s is not running the target image", pod.Name), false, evidence
+	}
+	// ImageID may be a platform manifest or config digest, even when the target
+	// is a multi-architecture index. RuntimeImage confirms the requested image;
+	// retain ImageID as evidence without equating these different digest kinds.
+	if evidence.ImageID == "" {
+		return false, fmt.Sprintf("Pod %s has no runtime image ID", pod.Name), false, evidence
+	}
+	if pod.DeletionTimestamp != nil || !podReadyForOverview(pod) || !evidence.Ready {
+		return false, fmt.Sprintf("Pod %s is not ready", pod.Name), false, evidence
+	}
+	return true, "", false, evidence
+}

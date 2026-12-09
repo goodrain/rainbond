@@ -130,8 +130,8 @@ func TestUpgradeReportsComponentErrorsAndContinues(t *testing.T) {
 		failMethod string
 		message    string
 	}{
-		{name: "get failure", failMethod: http.MethodGet, message: "rbd-failed获取异常"},
-		{name: "patch failure", failMethod: http.MethodPatch, message: "rbd-failed更新异常"},
+		{name: "get failure", failMethod: http.MethodGet, message: "rbd-failed: access denied"},
+		{name: "patch failure", failMethod: http.MethodPatch, message: "rbd-failed: access denied"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("RBD_NAMESPACE", "rbd-system")
@@ -154,7 +154,7 @@ func TestUpgradeReportsComponentErrorsAndContinues(t *testing.T) {
 				_, _ = io.WriteString(w, `{"apiVersion":"rainbond.io/v1alpha1","kind":"RbdComponent","metadata":{"name":"`+name+`","namespace":"rbd-system"},"spec":{"image":"example.invalid/rainbond:old"}}`)
 			})
 
-			response := runUpgradeRequest(t, `{"rbd-failed":"example.invalid/rainbond:new","rbd-success":"example.invalid/rainbond:new"}`)
+			response := runUpgradeRequest(t, `{"rbd-failed":"example.invalid/rainbond:new","rbd-success":"example.invalid/rainbond:new"}`, http.StatusBadGateway)
 			failures, ok := response.List.([]interface{})
 			if !ok || len(failures) != 1 {
 				t.Fatalf("expected one component error, got %v", response.List)
@@ -169,13 +169,17 @@ func TestUpgradeReportsComponentErrorsAndContinues(t *testing.T) {
 	}
 }
 
-func runUpgradeRequest(t *testing.T, body string) httputil.ResponseBody {
+func runUpgradeRequest(t *testing.T, body string, expectedStatus ...int) httputil.ResponseBody {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/v2/cluster/rbd-upgrade", strings.NewReader(body))
 	recorder := httptest.NewRecorder()
-	(&ClusterController{}).Upgrade(recorder, req)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String())
+	(&ClusterController{upgradePreflight: allowUpgradeTestPreflight}).Upgrade(recorder, req)
+	wantStatus := http.StatusOK
+	if len(expectedStatus) > 0 {
+		wantStatus = expectedStatus[0]
+	}
+	if recorder.Code != wantStatus {
+		t.Fatalf("expected status %d, got %d: %s", wantStatus, recorder.Code, recorder.Body.String())
 	}
 	var response httputil.ResponseBody
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {

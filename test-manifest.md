@@ -602,7 +602,13 @@
 | rainbond.upgrade-configmap-aggregates-create-update-errors | Aggregate ConfigMap create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapErrorAggregation |
 | rainbond.upgrade-configmap-preserves-resource-version | Use observed ConfigMap versions and retain data on failed updates | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUsesCurrentVersionAndRetriesConflicts<br>worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUpdateFailurePreservesExistingData |
 | rainbond.upgrade-service-aggregates-create-update-errors | Aggregate Service create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeService | worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation |
+| rainbond.upgrade.desired-image-read-failure | Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage |
+| rainbond.upgrade.http-component-results | Return structured per-component upgrade failures with a non-success HTTP status | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPComponentResults |
+| rainbond.upgrade.http-invalid-targets | Reject invalid image targets before any upgrade mutation | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation |
+| rainbond.upgrade.http-preflight-blocks-images | Upgrade preflight failure blocks every requested image change | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPPreflightBlocksAllImages |
+| rainbond.upgrade.http-status-targets | Forward explicitly requested images to rollout verification | active | regression | GET /v2/cluster/rbd-upgrade/status | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets |
 | rainbond.upgrade.registry-coordination-preflight | Block unsafe legacy registry coordination before image changes | active | regression | upgradepreflight.CheckRegistryCoordination | pkg/upgradepreflight/registry_test.go |
+| rainbond.upgrade.target-rollout-status | Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence |
 | rainbond.util.array-deduplicate | 对字符串切片去重并保留非空元素 | active | regression | util.Deweight | util/comman_test.go::TestDeweight |
 | rainbond.util.bytes-equality | 比较字节切片是否完全相等并区分 nil 情况 | active | regression | util.BytesSliceEqual | util/bytes_test.go::TestBytesSliceEqual |
 | rainbond.util.bytes-to-string | 使用零拷贝辅助将字节切片转换为字符串 | active | regression | util.ToString | util/bytes_test.go::TestToString |
@@ -6915,6 +6921,56 @@
 - 代码路径: `worker/appm/controller/upgrade.go`
 - 测试路径: `worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation`
 
+### Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors
+
+- Capability ID: `rainbond.upgrade.desired-image-read-failure`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `clusterAction.ListUpgradeStatus`
+- 代码路径: `api/handler/cluster_upgrade_status.go`
+- 测试路径: `api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage`
+
+### Return structured per-component upgrade failures with a non-success HTTP status
+
+- Capability ID: `rainbond.upgrade.http-component-results`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`, `api/model/upgrade.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPComponentResults`
+
+### Reject invalid image targets before any upgrade mutation
+
+- Capability ID: `rainbond.upgrade.http-invalid-targets`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation`
+
+### Upgrade preflight failure blocks every requested image change
+
+- Capability ID: `rainbond.upgrade.http-preflight-blocks-images`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cluster/rbd-upgrade`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPPreflightBlocksAllImages`
+
+### Forward explicitly requested images to rollout verification
+
+- Capability ID: `rainbond.upgrade.http-status-targets`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `GET /v2/cluster/rbd-upgrade/status`
+- 代码路径: `api/controller/cluster.go`
+- 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets`
+
 ### Block unsafe legacy registry coordination before image changes
 
 - Capability ID: `rainbond.upgrade.registry-coordination-preflight`
@@ -6924,6 +6980,16 @@
 - 业务入口: `upgradepreflight.CheckRegistryCoordination`
 - 代码路径: `pkg/upgradepreflight/registry.go`
 - 测试路径: `pkg/upgradepreflight/registry_test.go`
+
+### Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion
+
+- Capability ID: `rainbond.upgrade.target-rollout-status`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `clusterAction.ListUpgradeStatus`
+- 代码路径: `api/handler/cluster.go`, `api/handler/cluster_upgrade_status.go`, `api/model/ability.go`
+- 测试路径: `api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence`
 
 ### 对字符串切片去重并保留非空元素
 
