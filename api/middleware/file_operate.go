@@ -10,7 +10,7 @@ import (
 )
 
 // FileOperationScope requires the component scope supplied by the authenticated
-// Console proxy. It must run after FullToken, before parsing uploaded files.
+// Console proxy. It must run after PlatformIdentity, before parsing uploaded files.
 func FileOperationScope(next http.Handler) http.Handler {
 	return fileOperationScope(func(serviceID, tenantID, podName, namespace, containerName string) error {
 		return handler.GetServiceManager().ValidateFileTarget(serviceID, tenantID, podName, namespace, containerName)

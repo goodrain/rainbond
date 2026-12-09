@@ -298,11 +298,13 @@
 | rainbond.file-manager.atomic-upload | Preserve files on interrupted uploads | active | regression | pkg/filemanager.Manager.Put | pkg/filemanager/manager_test.go::TestAtomicUpload |
 | rainbond.file-manager.authoritative-volume-scope | Resolve configured volumes against actual container mounts | active | regression | api/handler.ServiceAction.ResolveFileVolume | api/handler/file_volume_test.go::TestResolveMountedFileScope |
 | rainbond.file-manager.scoped-operations | Constrain file operations to an authorized volume | active | regression | pkg/filemanager.Manager.Delete | pkg/filemanager/manager_test.go::TestScopedOperations<br>pkg/filemanager/manager_test.go::TestLimitsAndNestedMounts<br>pkg/filemanager/manager_test.go::TestDeleteValidatesWholeSelectionBeforeMutation<br>pkg/filemanager/manager_test.go::TestListPreservesNamesAndRejectsIncompleteOutput |
+| rainbond.file-operate.api-listener | File operations are available on the authenticated API listener | active | regression | server.apiRouter | api/server/file_operate_test.go::TestAPIRouterServesAuthenticatedFileOperations<br>api/server/file_operate_test.go::TestAPIRouterPreservesOrdinaryRoutes |
 | rainbond.file-operate.authentication | Require authentication before accessing file handlers | active | regression | websocket.FileOperateRoutes | api/api_routers/websocket/file_operate_test.go::TestFileOperateRoutesRejectAnonymousRequests<br>api/api_routers/websocket/file_operate_test.go::TestFileOperateRoutesRequireTrustedScopeAfterAuthentication |
 | rainbond.file-operate.component-target-authorization | Reject file operations on foreign component targets | active | regression | api/handler.ServiceAction.ValidateFileTarget | api/handler/file_access_test.go::TestValidateFileTarget<br>api/handler/file_access_test.go::TestFileManageListRejectsForeignPodBeforeExec |
 | rainbond.file-operate.trusted-component-scope | Require trusted component scope for file operations | active | regression | middleware.FileOperationScope | api/middleware/file_operate_test.go::TestFileOperationScope |
 | rainbond.file-operate.upload-folder-path-traversal | 文件操作上传拒绝不安全相对路径 | active | regression | api/controller.resolveUploadRelativePath | api/controller/service_monitor_upload_test.go::TestResolveUploadRelativePathRejectsTraversal |
 | rainbond.file-operate.upload-folder-relative-path | 文件操作上传保留文件夹路径 | active | regression | api/controller.resolveUploadRelativePath | api/controller/service_monitor_upload_test.go::TestResolveUploadRelativePathPreservesFolderFromContentDisposition |
+| rainbond.file-operate.verified-client-identity | File operations authenticate verified mutual TLS clients and configured tokens | active | regression | websocket.FileOperateRoutes | api/api_routers/websocket/file_operate_test.go::TestFileOperateRoutesAuthenticateVerifiedClientsBeforeScope |
 | rainbond.file-transfer.http-protocol | Component transfer HTTP protocol preserves binding and native ranges | active | regression | controller.FileManage.UploadFileChunk | api/controller/file_transfer_test.go::TestFileTransferHTTPProtocol |
 | rainbond.file-transfer.immutable-download | Immutable downloads support native HTTP range resume | active | regression | pkg/filetransfer.Store.Serve | pkg/filetransfer/store_test.go::TestImmutableDownloadRanges |
 | rainbond.file-transfer.resource-limits | Transfer quotas ownership expiry and cancellation | active | regression | pkg/filetransfer.Store.Create | pkg/filetransfer/store_test.go::TestLimitsCleanupAndCancellation |
@@ -3867,6 +3869,16 @@
 - 代码路径: `pkg/filemanager/manager.go`
 - 测试路径: `pkg/filemanager/manager_test.go::TestScopedOperations`, `pkg/filemanager/manager_test.go::TestLimitsAndNestedMounts`, `pkg/filemanager/manager_test.go::TestDeleteValidatesWholeSelectionBeforeMutation`, `pkg/filemanager/manager_test.go::TestListPreservesNamesAndRejectsIncompleteOutput`
 
+### File operations are available on the authenticated API listener
+
+- Capability ID: `rainbond.file-operate.api-listener`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `server.apiRouter`
+- 代码路径: `api/server/api.go`, `api/server/file_operate.go`
+- 测试路径: `api/server/file_operate_test.go::TestAPIRouterServesAuthenticatedFileOperations`, `api/server/file_operate_test.go::TestAPIRouterPreservesOrdinaryRoutes`
+
 ### Require authentication before accessing file handlers
 
 - Capability ID: `rainbond.file-operate.authentication`
@@ -3916,6 +3928,16 @@
 - 业务入口: `api/controller.resolveUploadRelativePath`
 - 代码路径: `api/controller/service_monitor.go`
 - 测试路径: `api/controller/service_monitor_upload_test.go::TestResolveUploadRelativePathPreservesFolderFromContentDisposition`
+
+### File operations authenticate verified mutual TLS clients and configured tokens
+
+- Capability ID: `rainbond.file-operate.verified-client-identity`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `websocket.FileOperateRoutes`
+- 代码路径: `api/api_routers/websocket/websocket.go`, `api/middleware/platform_identity.go`
+- 测试路径: `api/api_routers/websocket/file_operate_test.go::TestFileOperateRoutesAuthenticateVerifiedClientsBeforeScope`
 
 ### Component transfer HTTP protocol preserves binding and native ranges
 

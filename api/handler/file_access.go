@@ -30,12 +30,11 @@ func (s *ServiceAction) ValidateFileTarget(serviceID, tenantID, podName, namespa
 	if tenant == nil || tenant.UUID != tenantID {
 		return ErrFileTargetForbidden
 	}
-	expectedNamespace := service.Namespace
-	if expectedNamespace == "" || expectedNamespace == tenantID {
-		expectedNamespace = tenant.Namespace
-		if expectedNamespace == "" {
-			expectedNamespace = tenantID
-		}
+	// Match the worker's tenant-owned runtime namespace. Legacy component
+	// records may use service.Namespace for the image publishing namespace.
+	expectedNamespace := tenant.Namespace
+	if expectedNamespace == "" {
+		expectedNamespace = tenantID
 	}
 	if namespace != expectedNamespace {
 		return ErrFileTargetForbidden
