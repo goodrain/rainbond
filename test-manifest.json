@@ -3957,6 +3957,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.catalog-binding",
+      "title": "Bind generated Core and Console catalogs to the candidate",
+      "title_zh": "Bind generated Core and Console catalogs to the candidate",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.py:verify_generated_catalogs",
+      "code_paths": [
+        "hack/cnb-release/release.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/catalog_binding_test.py",
+          "selector": "CatalogBindingTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.catalog-seeds",
       "title": "Seed and retire database CNB versions against the generated release catalog",
       "title_zh": "Seed and retire database CNB versions against the generated release catalog",
@@ -9584,6 +9602,61 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-candidate-lock",
+      "title": "Reject stale preparation locks before native jobs",
+      "title_zh": "Reject stale preparation locks before native jobs",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.py:load_candidate_lock",
+      "code_paths": [
+        "hack/cnb-release/release.py",
+        "hack/cnb-release/policy.json"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/candidate_lock_test.py",
+          "selector": "CandidateLockTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-candidate-receipt",
+      "title": "Reference original verified online candidate files and producer artifacts",
+      "title_zh": "Reference original verified online candidate files and producer artifacts",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/candidate_receipt.py create/emit-ref",
+      "code_paths": [
+        "hack/cnb-release/candidate_receipt.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/candidate_receipt_test.py",
+          "selector": "CandidateReceiptTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-candidate-workflow",
+      "title": "Self-verify exact CNB candidates before opening PRs",
+      "title_zh": "Self-verify exact CNB candidates before opening PRs",
+      "interface_type": "workflow",
+      "interface": ".github/workflows/prepare-cnb-release.yml",
+      "code_paths": [
+        ".github/workflows/prepare-cnb-release.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/candidate_workflow_test.py",
+          "selector": "CandidateWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-hosted",
       "title": "Prepare immutable CNB packages on bounded-disk hosted runners",
       "title_zh": "Prepare immutable CNB packages on bounded-disk hosted runners",
@@ -9637,6 +9710,62 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-manual-intent-workflow",
+      "title": "Checkpoint explicit manual CNB release intents with reviewed private source pins",
+      "title_zh": "Checkpoint explicit manual CNB release intents with reviewed private source pins",
+      "interface_type": "workflow",
+      "interface": ".github/workflows/prepare-cnb-release.yml",
+      "code_paths": [
+        ".github/workflows/prepare-cnb-release.yml",
+        ".github/workflows/cnb-release-continuation.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/manual_intent_workflow_test.py",
+          "selector": "ManualIntentWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-online-candidate",
+      "title": "Bind fresh online CNB candidates to exact locks and native acceptance",
+      "title_zh": "Bind fresh online CNB candidates to exact locks and native acceptance",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/hosted.py assemble-online/merge-smoke",
+      "code_paths": [
+        "hack/cnb-release/online.py",
+        "hack/cnb-release/hosted.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/online_candidate_test.py",
+          "selector": "OnlineCandidateTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-online-candidate-gate",
+      "title": "Validate production online gates against original candidate lock bytes",
+      "title_zh": "Validate production online gates against original candidate lock bytes",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/online_gate.py capture",
+      "code_paths": [
+        "hack/cnb-release/online_gate.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/online_gate_candidate_test.py",
+          "selector": "OnlineCandidateGateTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-orchestration",
       "title": "Prepare and publish verified dual architecture CNB dependencies",
       "title_zh": "Prepare and publish verified dual architecture CNB dependencies",
@@ -9667,6 +9796,24 @@
         {
           "path": "hack/cnb-release/payload_test.py",
           "selector": "PayloadTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-restore-intent-lock",
+      "title": "Reject mismatched or finalized intents before restoring preparation locks",
+      "title_zh": "Reject mismatched or finalized intents before restoring preparation locks",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release_entry.py:main.restore-lock",
+      "code_paths": [
+        "hack/cnb-release/release_entry.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/restore_intent_lock_test.py",
+          "selector": "RestoreIntentLockTests"
         }
       ],
       "test_type": "regression",

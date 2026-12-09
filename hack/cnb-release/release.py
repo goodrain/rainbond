@@ -28,7 +28,7 @@ import runtime_roles
 import console_os_metadata
 
 HERE = Path(__file__).resolve().parent
-PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
+PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release_entry.py', 'release_intent.py', 'continuation.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
@@ -1058,6 +1058,31 @@ def validate_pnpm_inventory(manifest, pnpm):
         raise ValueError('completed PNPM integrity differs from the lock')
 
 
+def load_candidate_lock(path, release=None, repo=None):
+    """Fail stale retries before starting any credential-bearing native jobs."""
+    lock = json.loads(Path(path).read_text())
+    expected = lock.pop('snapshot')
+    if expected != snapshot_id(lock):
+        raise ValueError('lock snapshot checksum does not match')
+    lock['snapshot'] = expected
+    if (lock.get('schema_version') != 1 or not RELEASE.fullmatch(lock.get('release', ''))
+            or (release is not None and lock['release'] != release)):
+        raise ValueError('dependency lock does not match the requested release')
+    if not re.fullmatch(r'\d+\.\d+\.\d+', lock.get('go_version', '')):
+        raise ValueError('dependency lock must select a stable Go toolchain')
+    root = Path(repo) if repo is not None else HERE.parent.parent
+    directory = root / 'hack/cnb-release'
+    if lock.get('policy') != json.loads((directory / 'policy.json').read_text()):
+        raise ValueError('preparation policy changed; explicitly refresh the dependency lock')
+    verify_preparers(lock.get('preparer_sha256'), directory)
+    buildkit_proof.verify_sources(lock.get('worker_sha256'), root)
+    if lock.get('noble_repair') != resolve_noble_repair(lock['buildpacks'], lock.get('runtime_inputs')):
+        raise ValueError('Noble repair recipe changed; explicitly refresh the dependency lock')
+    if lock.get('php', {}).get('repair') != resolve_php_repair(lock['php']['builder']):
+        raise ValueError('PHP repair recipe changed; explicitly refresh the dependency lock')
+    return lock
+
+
 def build(args):
     import inventory
     lock = json.loads(Path(args.lock).read_text())
@@ -1222,6 +1247,38 @@ def console_files(manifest, root):
     return {str(path.relative_to(root)): source}
 
 
+def _verify_catalog_files(root, hashes, label):
+    root = Path(root)
+    for relative, expected in hashes.items():
+        path = root / relative
+        if path.is_symlink() or any(parent.is_symlink() for parent in path.parents if parent != root and root in parent.parents):
+            raise ValueError(label + ' catalog contains a linked source: ' + relative)
+        if not path.is_file() or sha256(path) != expected:
+            raise ValueError(label + ' catalog changed after CNB preparation: ' + relative)
+
+
+def verify_generated_catalogs(manifest, repo, console=None):
+    """Require the complete generated-file contract and its candidate-derived bytes."""
+    import platform_sync
+    generated = {path: hashlib.sha256(content.encode()).hexdigest()
+                 for path, content in platform_sync.generate_files(manifest).items()}
+    if manifest.get('generated_files') != generated:
+        raise ValueError('platform catalog receipt differs from the generated candidate contract')
+    _verify_catalog_files(repo, generated, 'platform')
+    if console is None:
+        return
+    recorded = manifest.get('console_generated_files')
+    required = {'console/utils/cnb_build.py'}
+    metadata_paths = set(console_os_metadata.FILES)
+    if (not isinstance(recorded, dict) or set(recorded) not in (required, required | metadata_paths)
+            or any(not isinstance(value, str) or not re.fullmatch(r'[a-f0-9]{64}', value) for value in recorded.values())):
+        raise ValueError('console catalog receipt must bind image defaults and the complete optional OS metadata')
+    _verify_catalog_files(console, recorded, 'console')
+    for relative, content in console_files(manifest, Path(console)).items():
+        if recorded[relative] != hashlib.sha256(content.encode()).hexdigest():
+            raise ValueError('console image defaults differ from the generated candidate catalog')
+
+
 def finalize(args):
     import platform_sync
     manifest = json.loads(Path(args.manifest).read_text())
@@ -1366,7 +1423,9 @@ def verify_prepared(manifest, repo, release, console=None, delivery="offline"):
     if delivery not in ('online', 'offline'): raise ValueError('unknown delivery contract')
     if delivery == 'online':
         import online
-        online.verify(manifest, inventory, buildkit_proof)
+        candidate_lock = Path(repo) / 'hack/cnb-release/lock.json'
+        online.verify_candidate(manifest, inventory, buildkit_proof,
+                                json.loads(candidate_lock.read_text()), sha256(candidate_lock))
     packages = manifest.get('packages', [])
     pairs = {(p.get('architecture'), p.get('kind')) for p in packages}
     if delivery == 'offline' and (pairs != {('amd64', 'dependencies'), ('arm64', 'dependencies'), ('all', 'images')} or len(packages) != 3):
@@ -1403,24 +1462,10 @@ def verify_prepared(manifest, repo, release, console=None, delivery="offline"):
             raise ValueError('PHP Builder image differs from its complete native repair proof')
     buildkit_proof.verify_sources(lock.get('worker_sha256'), repo)
     verify_preparers(lock.get('preparer_sha256'), Path(repo) / 'hack/cnb-release')
-    platform_sync.apply_manifest(manifest, repo, check=True)
     for key in ('builder', 'run', 'php_builder', 'php_run'):
         if not IMAGE.fullmatch(manifest.get('images', {}).get(key, '')):
             raise ValueError('all runtime images must be pinned by digest')
-    generated = manifest.get('generated_files', {})
-    if 'util/constants/cnb_release_generated.go' not in generated:
-        raise ValueError('platform language version code was not generated')
-    for filename, expected in generated.items():
-        path = PurePosixPath(filename)
-        if path.is_absolute() or '..' in path.parts or sha256(Path(repo) / path) != expected:
-            raise ValueError('platform code changed after CNB preparation: ' + filename)
-    if console is not None:
-        if not manifest.get('console_generated_files'):
-            raise ValueError('console image defaults were not synchronized')
-        for filename, expected in manifest['console_generated_files'].items():
-            path = PurePosixPath(filename)
-            if path.is_absolute() or '..' in path.parts or sha256(Path(console) / path) != expected:
-                raise ValueError('console source changed after CNB preparation: ' + filename)
+    verify_generated_catalogs(manifest, repo, console)
     for package in packages:
         # Preparation already read back every byte and verified SHA256. The
         # release gate checks availability; installers recheck the full digest.
@@ -1438,6 +1483,10 @@ def main():
         p.add_argument('--' + name, required=True)
     p.add_argument('--policy', default=str(HERE / 'policy.json'))
     p.set_defaults(func=resolve)
+    p = sub.add_parser('check-lock')
+    p.add_argument('--lock', required=True)
+    p.add_argument('--release', required=True)
+    p.set_defaults(func=lambda args: load_candidate_lock(args.lock, args.release))
     p = sub.add_parser('install-tools')
     p.add_argument('--lock', required=True)
     p.add_argument('--tools', nargs='+')

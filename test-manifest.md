@@ -204,6 +204,7 @@
 | rainbond.cluster.upgrade-preserves-component-config | Preserve custom component configuration during image upgrades | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig |
 | rainbond.cnb-release.architecture-catalog | Immutable CNB language architecture inventory | active | regression | util/constants.SupportsCNBArchitecture | util/constants/cnb_architectures_test.go::TestCNBArchitectureCatalogIsImmutableAndRejectsUnknowns |
 | rainbond.cnb-release.architecture-guard | Reject unsupported CNB language target architectures | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage |
+| rainbond.cnb-release.catalog-binding | Bind generated Core and Console catalogs to the candidate | active | regression | hack/cnb-release/release.py:verify_generated_catalogs | hack/cnb-release/catalog_binding_test.py::CatalogBindingTests |
 | rainbond.cnb-release.catalog-seeds | Seed and retire database CNB versions against the generated release catalog | active | regression | db/mysql.cnbSeedLanguageVersions | db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy<br>db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions |
 | rainbond.cnb-release.language-architecture-api | Expose actual target architectures without changing language record shape | active | regression | GET /v2/cluster/langVersion | api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence<br>api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesPreserveNilAndEmptyLists |
 | rainbond.cnb-release.platform-generation | Generate platform language and image catalog from verified release | active | regression | hack/cnb-release/platform_sync.py | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest |
@@ -483,11 +484,18 @@
 | rainbond.release.all-selectable-runtime-smoke | Accept every published UI runtime choice on its actual native architecture | active | regression | smoke.py:all-versions | hack/cnb-release/selectable_smoke_test.py::SelectableSmokeTests |
 | rainbond.release.calico-original-checksum-repair | Verify same-version Calico fallback against original checksum | active | regression | sdk_sources.resolve and server_offline_continuation.Transaction.complete | hack/cnb-release/calico_repair_test.py::RepairTests.test_bad_known_cloud_is_not_success_and_official_candidate_is_derived<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_existing_missing_worker_uses_only_validated_official_candidate<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_normal_complete_publishes_actual_bytes_and_preserves_original_plan<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_bootstrap_accepts_explicit_v2_repair_and_rejects_forged_witness |
 | rainbond.release.cnb-architectures | Discover actual PHP image architectures without weakening Noble architecture requirements | active | regression | hack/cnb-release/release.py | hack/cnb-release/architecture_test.py::ArchitectureTests |
+| rainbond.release.cnb-candidate-lock | Reject stale preparation locks before native jobs | active | regression | hack/cnb-release/release.py:load_candidate_lock | hack/cnb-release/candidate_lock_test.py::CandidateLockTests |
+| rainbond.release.cnb-candidate-receipt | Reference original verified online candidate files and producer artifacts | active | regression | hack/cnb-release/candidate_receipt.py create/emit-ref | hack/cnb-release/candidate_receipt_test.py::CandidateReceiptTests |
+| rainbond.release.cnb-candidate-workflow | Self-verify exact CNB candidates before opening PRs | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/candidate_workflow_test.py::CandidateWorkflowTests |
 | rainbond.release.cnb-hosted | Prepare immutable CNB packages on bounded-disk hosted runners | active | regression | hack/cnb-release/hosted.py | hack/cnb-release/hosted_test.py |
 | rainbond.release.cnb-image-archive | Canonicalize Skopeo digest sources while preserving OCI consumer image names | active | regression | hack/cnb-release/release.archive_images | hack/cnb-release/archive_test.py::ImageArchiveTests |
 | rainbond.release.cnb-inventory | Inspect active buildpack graphs and verify offline dependencies | active | regression | hack/cnb-release/inventory.py | hack/cnb-release/inventory_test.py::InventoryTest |
+| rainbond.release.cnb-manual-intent-workflow | Checkpoint explicit manual CNB release intents with reviewed private source pins | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests |
+| rainbond.release.cnb-online-candidate | Bind fresh online CNB candidates to exact locks and native acceptance | active | regression | hack/cnb-release/hosted.py assemble-online/merge-smoke | hack/cnb-release/online_candidate_test.py::OnlineCandidateTests |
+| rainbond.release.cnb-online-candidate-gate | Validate production online gates against original candidate lock bytes | active | regression | hack/cnb-release/online_gate.py capture | hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests |
 | rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
 | rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
+| rainbond.release.cnb-restore-intent-lock | Reject mismatched or finalized intents before restoring preparation locks | active | regression | hack/cnb-release/release_entry.py:main.restore-lock | hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests |
 | rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
 | rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
 | rainbond.release.console-curl-signed-package-evidence | 对两项 Curl Debian open 记录要求独立签名固定包实物证据 | active | regression | hack/release/console_curl_evidence.py:validate | hack/release/console_curl_evidence_test.py |
@@ -2943,6 +2951,16 @@
 - 业务入口: `builder/build/cnb.applyVersionPolicy`
 - 代码路径: `builder/build/cnb/version_policy.go`
 - 测试路径: `builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage`
+
+### Bind generated Core and Console catalogs to the candidate
+
+- Capability ID: `rainbond.cnb-release.catalog-binding`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release.py:verify_generated_catalogs`
+- 代码路径: `hack/cnb-release/release.py`
+- 测试路径: `hack/cnb-release/catalog_binding_test.py::CatalogBindingTests`
 
 ### Seed and retire database CNB versions against the generated release catalog
 
@@ -5734,6 +5752,36 @@
 - 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/architecture_test.py::ArchitectureTests`
 
+### Reject stale preparation locks before native jobs
+
+- Capability ID: `rainbond.release.cnb-candidate-lock`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release.py:load_candidate_lock`
+- 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/policy.json`
+- 测试路径: `hack/cnb-release/candidate_lock_test.py::CandidateLockTests`
+
+### Reference original verified online candidate files and producer artifacts
+
+- Capability ID: `rainbond.release.cnb-candidate-receipt`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/candidate_receipt.py create/emit-ref`
+- 代码路径: `hack/cnb-release/candidate_receipt.py`
+- 测试路径: `hack/cnb-release/candidate_receipt_test.py::CandidateReceiptTests`
+
+### Self-verify exact CNB candidates before opening PRs
+
+- Capability ID: `rainbond.release.cnb-candidate-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `.github/workflows/prepare-cnb-release.yml`
+- 代码路径: `.github/workflows/prepare-cnb-release.yml`
+- 测试路径: `hack/cnb-release/candidate_workflow_test.py::CandidateWorkflowTests`
+
 ### Prepare immutable CNB packages on bounded-disk hosted runners
 
 - Capability ID: `rainbond.release.cnb-hosted`
@@ -5764,6 +5812,36 @@
 - 代码路径: `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/inventory_test.py::InventoryTest`
 
+### Checkpoint explicit manual CNB release intents with reviewed private source pins
+
+- Capability ID: `rainbond.release.cnb-manual-intent-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `.github/workflows/prepare-cnb-release.yml`
+- 代码路径: `.github/workflows/prepare-cnb-release.yml`, `.github/workflows/cnb-release-continuation.yml`
+- 测试路径: `hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests`
+
+### Bind fresh online CNB candidates to exact locks and native acceptance
+
+- Capability ID: `rainbond.release.cnb-online-candidate`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/hosted.py assemble-online/merge-smoke`
+- 代码路径: `hack/cnb-release/online.py`, `hack/cnb-release/hosted.py`
+- 测试路径: `hack/cnb-release/online_candidate_test.py::OnlineCandidateTests`
+
+### Validate production online gates against original candidate lock bytes
+
+- Capability ID: `rainbond.release.cnb-online-candidate-gate`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/online_gate.py capture`
+- 代码路径: `hack/cnb-release/online_gate.py`
+- 测试路径: `hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests`
+
 ### Prepare and publish verified dual architecture CNB dependencies
 
 - Capability ID: `rainbond.release.cnb-orchestration`
@@ -5783,6 +5861,16 @@
 - 业务入口: `hack/cnb-release/payload.py`
 - 代码路径: `hack/cnb-release/payload.py`
 - 测试路径: `hack/cnb-release/payload_test.py::PayloadTests`
+
+### Reject mismatched or finalized intents before restoring preparation locks
+
+- Capability ID: `rainbond.release.cnb-restore-intent-lock`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/release_entry.py:main.restore-lock`
+- 代码路径: `hack/cnb-release/release_entry.py`
+- 测试路径: `hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests`
 
 ### Require successful candidate language and package manager builds
 

@@ -19,8 +19,12 @@ def canonical(value):return json.dumps(value,sort_keys=True,separators=(',',':')
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 
 
-def accepted_online(manifest):
+def accepted_online(manifest,lock=None,lock_sha256=None):
     import online,inventory,buildkit_proof
+    if manifest.get('online_readiness',{}).get('schema_version')==2:
+        if lock is None or lock_sha256 is None:
+            raise ValueError('release candidate acceptance requires its original dependency lock and checksum')
+        return online.verify_candidate(manifest,inventory,buildkit_proof,lock,lock_sha256)
     return online.verify(manifest,inventory,buildkit_proof)
 
 
@@ -30,7 +34,8 @@ def capture(state,files,api,verify=None):
         and manifest.get('release')==state['version']and manifest.get('lock_sha256')==sha(lock)
         and manifest.get('smoke_architectures')==list(ARCHES)
         and set(manifest.get('buildkit_smoke',{}))==set(ARCHES),'original accepted native manifest/lock differs')
-    c.require((verify or accepted_online)(manifest)is True,'original native/security acceptance rejected')
+    accepted=verify(manifest)if verify is not None else accepted_online(manifest,json.loads(lock),sha(lock))
+    c.require(accepted is True,'original native/security acceptance rejected')
     original=state['candidate']['producer'];repository=state.get('repository','goodrain/rainbond')
     base='repos/'+repository+'/actions/runs/'+original['id']+'/attempts/'+str(original['attempt'])
     run=api('GET',base)
