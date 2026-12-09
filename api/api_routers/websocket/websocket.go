@@ -93,7 +93,7 @@ func packageBuildCORS(next http.Handler) http.Handler {
 // FileOperateRoutes 共享存储的文件操作路由
 func FileOperateRoutes() chi.Router {
 	r := chi.NewRouter()
-	r.Use(middleware.FullToken)
+	r.Use(middleware.PlatformIdentity)
 	r.Use(middleware.FileOperationScope)
 
 	r.Route("/", func(r chi.Router) {

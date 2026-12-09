@@ -41,14 +41,19 @@ func (d fileAccessTenantDAO) GetTenantByUUID(string) (*dbmodel.Tenants, error) {
 
 // capability_id: rainbond.file-operate.component-target-authorization
 func TestValidateFileTarget(t *testing.T) {
-	for _, scenario := range []string{"allowed", "old pod", "foreign tenant", "foreign namespace", "foreign pod", "foreign container", "empty container", "no pods", "worker error", "database error", "tenant error", "missing service", "missing tenant", "custom namespace", "legacy namespace"} {
+	for _, scenario := range []string{
+		"allowed", "old pod", "foreign tenant", "foreign namespace", "foreign pod", "foreign container", "empty container",
+		"no pods", "worker error", "database error", "tenant error", "missing service", "missing tenant", "custom namespace",
+		"legacy namespace", "legacy image namespace", "image namespace forbidden", "legacy image namespace without tenant namespace",
+	} {
 		t.Run(scenario, func(t *testing.T) {
 			service := &dbmodel.TenantServices{ServiceID: "component-a", TenantID: "team-a", Namespace: "team-a"}
 			tenant := &dbmodel.Tenants{UUID: "team-a", Namespace: "namespace-a"}
 			tenantID, namespace, podName, containerName := "team-a", "namespace-a", "pod-a", "app"
 			pods := &pb.ServiceAppPodList{NewPods: []*pb.ServiceAppPod{{PodName: "pod-a", Containers: map[string]*pb.Container{"app": {}}}}}
 			var databaseErr, workerErr, tenantErr error
-			wantAllowed := scenario == "allowed" || scenario == "old pod" || scenario == "custom namespace" || scenario == "legacy namespace"
+			wantAllowed := scenario == "allowed" || scenario == "old pod" || scenario == "custom namespace" ||
+				scenario == "legacy namespace" || scenario == "legacy image namespace" || scenario == "legacy image namespace without tenant namespace"
 			switch scenario {
 			case "foreign tenant":
 				tenantID = "team-b"
@@ -75,8 +80,16 @@ func TestValidateFileTarget(t *testing.T) {
 			case "old pod":
 				pods.OldPods, pods.NewPods = pods.NewPods, nil
 			case "custom namespace":
-				service.Namespace, namespace = "imported-namespace", "imported-namespace"
+				tenant.Namespace, namespace = "imported-namespace", "imported-namespace"
 			case "legacy namespace":
+				tenant.Namespace, namespace = "", "team-a"
+			case "legacy image namespace":
+				service.Namespace = "goodrain"
+				tenant.Namespace, namespace = "ttaa", "ttaa"
+			case "image namespace forbidden":
+				service.Namespace, namespace = "goodrain", "goodrain"
+			case "legacy image namespace without tenant namespace":
+				service.Namespace = "goodrain"
 				tenant.Namespace, namespace = "", "team-a"
 			}
 			action := &ServiceAction{dbmanager: fileAccessDB{services: fileAccessServiceDAO{service: service, err: databaseErr}, tenants: fileAccessTenantDAO{tenant: tenant, err: tenantErr}}, getServicePodsHook: func(id string) (*pb.ServiceAppPodList, error) {

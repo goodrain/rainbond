@@ -1,6 +1,8 @@
 package websocket
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -38,5 +40,44 @@ func TestFileOperateRoutesRequireTrustedScopeAfterAuthentication(t *testing.T) {
 	FileOperateRoutes().ServeHTTP(response, req)
 	if response.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 without component scope, got %d", response.Code)
+	}
+}
+
+// capability_id: rainbond.file-operate.verified-client-identity
+func TestFileOperateRoutesAuthenticateVerifiedClientsBeforeScope(t *testing.T) {
+	cert := &x509.Certificate{Raw: []byte("file-client-fixture")}
+	other := &x509.Certificate{Raw: []byte("other-client-fixture")}
+	verified := &tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}, VerifiedChains: [][]*x509.Certificate{{cert}}}
+	for _, tc := range []struct {
+		name          string
+		configured    bool
+		authenticated bool
+		state         *tls.ConnectionState
+		want          int
+	}{
+		{name: "anonymous", want: http.StatusUnauthorized},
+		{name: "unverified client", state: &tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}}, want: http.StatusUnauthorized},
+		{name: "mismatched chain", state: &tls.ConnectionState{PeerCertificates: []*x509.Certificate{other}, VerifiedChains: verified.VerifiedChains}, want: http.StatusUnauthorized},
+		{name: "verified client", state: verified, want: http.StatusForbidden},
+		{name: "configured token remains required", configured: true, state: verified, want: http.StatusUnauthorized},
+		{name: "configured token", configured: true, authenticated: true, want: http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TOKEN", "")
+			if tc.configured {
+				t.Setenv("TOKEN", t.Name())
+			}
+			req := httptest.NewRequest(http.MethodGet, "/list", nil)
+			req.TLS = tc.state
+			req.Header.Set("X-Forwarded-Client-Cert", "untrusted-claim")
+			if tc.authenticated {
+				req.Header.Set("Authorization", "Token "+t.Name())
+			}
+			response := httptest.NewRecorder()
+			FileOperateRoutes().ServeHTTP(response, req)
+			if response.Code != tc.want {
+				t.Fatalf("status=%d, want %d", response.Code, tc.want)
+			}
+		})
 	}
 }

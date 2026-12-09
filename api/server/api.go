@@ -196,6 +196,8 @@ func (m *Manager) Run() {
 		return nil
 	})
 
+	apiHandler := apiRouter(m.r)
+
 	// api ssl
 	if m.APIConfig.APISSL {
 		_ = gogo.Go(func(ctx context.Context) error {
@@ -208,7 +210,7 @@ func (m *Manager) Run() {
 			pool.AppendCertsFromPEM(caCrt)
 			s := &http.Server{
 				Addr:    m.APIConfig.APIAddrSSL,
-				Handler: m.r,
+				Handler: apiHandler,
 				TLSConfig: &tls.Config{
 					ClientCAs:  pool,
 					ClientAuth: tls.RequireAndVerifyClientCert,
@@ -230,7 +232,7 @@ func (m *Manager) Run() {
 	}()
 	// api
 	logrus.Infof("api listen on (HTTP) %s", m.APIConfig.APIAddr)
-	logrus.Fatal(http.ListenAndServe(m.APIConfig.APIAddr, m.r))
+	logrus.Fatal(http.ListenAndServe(m.APIConfig.APIAddr, apiHandler))
 }
 
 // PrometheusAPI prometheus api 代理

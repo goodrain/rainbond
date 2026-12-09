@@ -5882,6 +5882,29 @@
       "status": "active"
     },
     {
+      "id": "rainbond.file-operate.api-listener",
+      "title": "File operations are available on the authenticated API listener",
+      "title_zh": "File operations are available on the authenticated API listener",
+      "interface_type": "workflow",
+      "interface": "server.apiRouter",
+      "code_paths": [
+        "api/server/api.go",
+        "api/server/file_operate.go"
+      ],
+      "tests": [
+        {
+          "path": "api/server/file_operate_test.go",
+          "selector": "TestAPIRouterServesAuthenticatedFileOperations"
+        },
+        {
+          "path": "api/server/file_operate_test.go",
+          "selector": "TestAPIRouterPreservesOrdinaryRoutes"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.file-operate.authentication",
       "title": "Require authentication before accessing file handlers",
       "title_zh": "Require authentication before accessing file handlers",
@@ -5975,6 +5998,25 @@
         {
           "path": "api/controller/service_monitor_upload_test.go",
           "selector": "TestResolveUploadRelativePathPreservesFolderFromContentDisposition"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.file-operate.verified-client-identity",
+      "title": "File operations authenticate verified mutual TLS clients and configured tokens",
+      "title_zh": "File operations authenticate verified mutual TLS clients and configured tokens",
+      "interface_type": "workflow",
+      "interface": "websocket.FileOperateRoutes",
+      "code_paths": [
+        "api/api_routers/websocket/websocket.go",
+        "api/middleware/platform_identity.go"
+      ],
+      "tests": [
+        {
+          "path": "api/api_routers/websocket/file_operate_test.go",
+          "selector": "TestFileOperateRoutesAuthenticateVerifiedClientsBeforeScope"
         }
       ],
       "test_type": "regression",
