@@ -28,7 +28,7 @@ import runtime_roles
 import console_os_metadata
 
 HERE = Path(__file__).resolve().parent
-PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
+PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release_entry.py', 'release_intent.py', 'continuation.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',

@@ -9758,6 +9758,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-restore-intent-lock",
+      "title": "Reject mismatched or finalized intents before restoring preparation locks",
+      "title_zh": "Reject mismatched or finalized intents before restoring preparation locks",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release_entry.py:main.restore-lock",
+      "code_paths": [
+        "hack/cnb-release/release_entry.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/restore_intent_lock_test.py",
+          "selector": "RestoreIntentLockTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-smoke",
       "title": "Require successful candidate language and package manager builds",
       "title_zh": "Require successful candidate language and package manager builds",

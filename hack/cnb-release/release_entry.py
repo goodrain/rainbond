@@ -563,6 +563,8 @@ def main():
     intent.require(previous is not None, 'original release intent is missing')
     state, files = previous['state'], previous['files']
     if args.command == 'restore-lock':
+        state = intent.resume(state, args.version, repository, args.mode)
+        intent.require(state['candidate'] is None, 'intent already has a finalized candidate; resume its continuation instead')
         if state['lock']:
             Path(args.lock).write_bytes(files['lock.json'])
         return
