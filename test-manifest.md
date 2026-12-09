@@ -440,6 +440,8 @@
 | rainbond.ns-resource.ingress-summary | 汇总 Ingress 资源路由元数据 | active | regression | api/handler.toNsResourceInfo | api/handler/ns_resource_test.go::TestToNsResourceInfoIncludesIngressSummary |
 | rainbond.ns-resource.mark-source | 标记命名空间资源来源 | active | regression | api/handler.injectSourceLabel | api/handler/ns_resource_test.go::TestInjectSourceLabelYaml<br>api/handler/ns_resource_test.go::TestInjectSourceLabelManual |
 | rainbond.ns-resource.resolve-tenant-namespace | 解析团队命名空间 | active | regression | api/handler.(*NsResourceHandler).getTenantNamespace | api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField<br>api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty |
+| rainbond.offline-assets.internal-dependency-fixtures | Locked internal dependency fixtures and cold builds | active | integration | hack/offline-acceptance-assets/fixture_server.py prepare; cold_build.py | hack/offline-acceptance-assets/fixture_test.py::FixtureTests |
+| rainbond.offline.acceptance-assets | Production offline acceptance input closure | active | integration | hack/offline-acceptance-assets/assets.py associate/verify | hack/offline-acceptance-assets/assets_test.py::AssetTests<br>hack/offline-acceptance-assets/assets_integration_test.py::OriginalAssetIntegrationTests |
 | rainbond.overview.deployment-replica-status | Verify Deployment replica health without counting rollout history | active | regression | clusterAction.ListRainbondComponents | api/handler/component_replica_status_test.go::TestRainbondComponentDeploymentReplicaStatus<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusQueriesAreDemandDriven<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRequestCacheAndLegacyOrdering<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRespectsRequestDeadline<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusCachesFailedLookups |
 | rainbond.overview.disk-availability | Distinguish missing node filesystem measurements | active | regression | nodesHandle.ListNodes | api/handler/overview_truthful_data_test.go::TestOverviewDiskStatsAvailability |
 | rainbond.overview.empty-installed-plugins | Empty installed plugin results encode as an array | active | regression | clusterAction.ListPlugins | api/handler/overview_truthful_data_test.go::TestOverviewEmptyInstalledPluginsAreAnArray |
@@ -501,6 +503,7 @@
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
 | rainbond.release.managed-local-go-source-coverage | 受管Go本地模块绑定同producer源码archive与完整编译文件清单 | active | regression | go_info; go_coverage; platform_local_go_sources; platform_runtime_security | hack/release/platform_local_go_sources_test.py |
 | rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
+| rainbond.release.offline-host-path | Offline native install and existing package API execution | active | integration | hack/offline-acceptance-assets/host_path.py install/bootstrap-capability/package/activate | hack/offline-acceptance-assets/host_path_test.py::HostPathTests |
 | rainbond.release.offline-upgrade-parallel-preparation | 离线并行准备保留最终父运行升级及安全发布校验 | active | regression | release offline-handoff; producer preparation-only; offline final publication | hack/release/offline_parallel_test.py |
 | rainbond.release.original-console-native-security-capture | 正常 producer 导出 Console 原始编译产物和最终安全功能收据 | active | regression | hack/release/console_native_export.py:build | hack/release/console_native_export_test.py |
 | rainbond.release.original-rootfs-permission-metadata | 原始rootfs权限属主与链接元数据保留并安全提取host数据 | active | regression | materialize; archive metadata sidecar; optional publication metadata verification | hack/release/platform_archive_metadata_test.py |
@@ -5295,6 +5298,26 @@
 - 代码路径: `api/handler/ns_resource.go`
 - 测试路径: `api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField`, `api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty`
 
+### Locked internal dependency fixtures and cold builds
+
+- Capability ID: `rainbond.offline-assets.internal-dependency-fixtures`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `hack/offline-acceptance-assets/fixture_server.py prepare; cold_build.py`
+- 代码路径: `hack/offline-acceptance-assets/fixture_server.py`, `hack/offline-acceptance-assets/cold_build.py`
+- 测试路径: `hack/offline-acceptance-assets/fixture_test.py::FixtureTests`
+
+### Production offline acceptance input closure
+
+- Capability ID: `rainbond.offline.acceptance-assets`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `hack/offline-acceptance-assets/assets.py associate/verify`
+- 代码路径: `hack/offline-acceptance-assets/assets.py`
+- 测试路径: `hack/offline-acceptance-assets/assets_test.py::AssetTests`, `hack/offline-acceptance-assets/assets_integration_test.py::OriginalAssetIntegrationTests`
+
 ### Verify Deployment replica health without counting rollout history
 
 - Capability ID: `rainbond.overview.deployment-replica-status`
@@ -5904,6 +5927,16 @@
 - 业务入口: `remote_storage.MemoryConfig`
 - 代码路径: `hack/cnb-release/remote_storage.py`
 - 测试路径: `hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver`
+
+### Offline native install and existing package API execution
+
+- Capability ID: `rainbond.release.offline-host-path`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `hack/offline-acceptance-assets/host_path.py install/bootstrap-capability/package/activate`
+- 代码路径: `hack/offline-acceptance-assets/host_path.py`
+- 测试路径: `hack/offline-acceptance-assets/host_path_test.py::HostPathTests`
 
 ### 离线并行准备保留最终父运行升级及安全发布校验
 

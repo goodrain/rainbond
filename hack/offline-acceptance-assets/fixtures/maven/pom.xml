@@ -1,0 +1,10 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>offline.fixture</groupId><artifactId>probe</artifactId><version>1.0.0</version>
+<properties><maven.compiler.source>8</maven.compiler.source><maven.compiler.target>8</maven.compiler.target></properties>
+<dependencies><dependency><groupId>offline.fixture</groupId><artifactId>marker</artifactId><version>1.0.0</version></dependency></dependencies>
+<build><plugins>
+<plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.3.1</version></plugin>
+<plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version></plugin>
+<plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.3</version></plugin>
+<plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version><configuration><archive><manifest><mainClass>Main</mainClass></manifest></archive></configuration></plugin>
+<plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-dependency-plugin</artifactId><version>3.8.1</version><executions><execution><id>marker-resource</id><phase>process-resources</phase><goals><goal>unpack-dependencies</goal></goals><configuration><includeGroupIds>offline.fixture</includeGroupIds><includes>offline-marker.txt</includes><outputDirectory>${project.build.outputDirectory}</outputDirectory></configuration></execution></executions></plugin>
+</plugins></build></project>
