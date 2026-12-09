@@ -21,11 +21,12 @@ package master
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
+
 	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/config/configs/rbdcomponent"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
-	"strings"
-	"time"
 
 	"github.com/goodrain/rainbond/db"
 	"github.com/goodrain/rainbond/db/model"
@@ -167,15 +168,15 @@ func (m *Controller) IsLeader() bool {
 func (m *Controller) Start() error {
 	logrus.Debug("master controller starting")
 	start := func(ctx context.Context) {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
 		m.isLeader = true
 		defer func() {
 			m.isLeader = false
 		}()
 		go m.diskCache.Start()
 		defer m.diskCache.Stop()
-		m.store.RegistPodUpdateListener("podEvent", m.podEvent.GetChan())
-		defer m.store.UnRegistPodUpdateListener("podEvent")
-		go m.podEvent.Handle()
+		go m.podEvent.Handle(ctx, m.store)
 		m.store.RegisterVolumeTypeListener("volumeTypeEvent", m.volumeTypeEvent.GetChan())
 		defer m.store.UnRegisterVolumeTypeListener("volumeTypeEvent")
 
@@ -207,10 +208,7 @@ func (m *Controller) Start() error {
 		}
 		m.mgr = mgr
 		m.controllers = append(m.controllers, thirdComponentController)
-		stopchan := make(chan struct{})
 		go m.mgr.Start(ctx)
-
-		defer func() { stopchan <- struct{}{} }()
 
 		select {
 		case <-ctx.Done():
@@ -241,11 +239,11 @@ func (m *Controller) Start() error {
 			case <-leaderCh:
 				logrus.Info("run as leader")
 				ctx, cancel := context.WithCancel(m.ctx)
-				defer cancel()
 				leader.RunAsLeader(ctx, m.k8sComponent.Clientset, m.workerConfig.LeaderElectionNamespace, m.workerConfig.LeaderElectionIdentity, lockName, start, func() {
 					leaderCh <- struct{}{}
 					logrus.Info("restart leader")
 				})
+				cancel()
 			}
 		}
 	}()

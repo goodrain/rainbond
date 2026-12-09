@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	apimodel "github.com/goodrain/rainbond/api/model"
+	"github.com/goodrain/rainbond/builder"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/mq/client"
 	"github.com/google/uuid"
@@ -45,6 +46,9 @@ func prepareArtifactShare(req apimodel.ArtifactShareRequest) (client.TaskStruct,
 		image := dbmodel.ParseImage(req.SourceImage)
 		if req.ImageInfo.HubURL != "" {
 			image.Host = req.ImageInfo.HubURL
+		} else {
+			// A source registry may be a read-only mirror; publish to the managed registry by default.
+			image.Host, image.Namespace, _ = strings.Cut(strings.TrimRight(builder.REGISTRYDOMAIN, "/"), "/")
 		}
 		if req.ImageInfo.Namespace != "" {
 			image.Namespace = req.ImageInfo.Namespace

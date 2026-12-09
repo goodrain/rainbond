@@ -275,6 +275,7 @@
 | rainbond.config-files.read-npmrc | 读取源码中的 npmrc 内容 | active | regression | builder/parser/code.ConfigFiles.GetNpmrcContent | builder/parser/code/config_files_test.go::TestConfigFiles_GetNpmrcContent |
 | rainbond.config-files.read-yarnrc | 读取源码中的 yarnrc 内容 | active | regression | builder/parser/code.ConfigFiles.GetYarnrcContent | builder/parser/code/config_files_test.go::TestConfigFiles_GetYarnrcContent |
 | rainbond.config-files.resolve-relevant-file | 为包管理器选择相关配置文件 | active | regression | builder/parser/code.ConfigFiles.GetRelevantConfigFile | builder/parser/code/config_files_test.go::TestConfigFiles_GetRelevantConfigFile |
+| rainbond.delivery.default-publish-registry | 交付产物默认发布到平台仓库而非只读镜像源 | active | regression | api/handler/share.prepareArtifactShare | api/handler/share/artifact_share_test.go::TestArtifactShareUsesConfiguredRegistryInsteadOfSourceHost<br>api/handler/share/artifact_share_test.go::TestArtifactShareDefaultRegistryDoesNotChangeSlugDestinations |
 | rainbond.dockerfile-build.proxy-env-inheritance | Dockerfile BuildKit proxy environment inheritance | active | regression | builder/build.buildKitProxyEnvVars | builder/build/dockerfile_build_test.go::TestBuildKitProxyEnvVars |
 | rainbond.dockerfile-build.registry-mirror-toml | Render BuildKit TOML with optional registry mirrors | active | regression | builder/sources.buildKitTomlContent | builder/sources/buildkit_toml_test.go::TestBuildKitTomlContent<br>builder/sources/buildkit_toml_test.go::TestBuildKitTomlContentLegacyEquivalence |
 | rainbond.dockerfile.line-info | 跟踪 Dockerfile AST 的行号信息 | active | regression | util/dockerfile/parser.Parse | util/dockerfile/parser/parser_test.go::TestLineInformation |
@@ -829,6 +830,7 @@
 | rainbond.vm-snapshot.readonly-installation-media | Snapshot read-only installation media without omitting writable disks | active | regression | pkg/vmrestore.SnapshotSafeConfig | pkg/vmrestore/snapshot_installation_media_test.go::TestSnapshotWithReadOnlyInstallationMediaKeepsWritableCoverage |
 | rainbond.vm-snapshot.safe-metadata-projection | 虚拟机快照安全元数据与完整盘覆盖 | active | regression | pkg/vmrestore.ProjectSnapshot | pkg/vmrestore/snapshot_projection_test.go::TestSnapshotProjectionUsesApprovedFieldsAndCompleteCoverage<br>pkg/vmrestore/snapshot_projection_test.go::TestNativeReadyCannotHideMissingWritableDisk<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotProjectionRejectsReplacedResourcesAndUnsealedSource<br>pkg/vmrestore/snapshot_projection_test.go::TestSealedHistoricalSnapshotDoesNotUseCurrentVMUIDAsOrigin<br>pkg/vmrestore/snapshot_projection_test.go::TestUnknownWritableVolumeIsNotSilentlyExcluded<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotProjectionBlocksEveryUnmanagedStorageSource<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotSafeConfigRequiresExactManagedVolumeSource<br>pkg/vmrestore/snapshot_projection_test.go::TestSealedHistoricalSnapshotSurvivesMissingMutableSourceStatus<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotProjectionRejectsWrongNativeSourceAndCSIBinding<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotProjectionNeverMarksTerminatingChildrenReady<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotSafeConfigExcludesGeneratedInitializationMedia<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotSafeConfigRejectsUnsupportedConfiguration<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotSafeConfigKeepsApprovedUnitsBootAndDeviceLayout<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotSafeConfigRequiresRepresentableFirmwareState<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotProjectionRejectsUnrepresentedHistoricalFirmwareState<br>pkg/vmrestore/snapshot_projection_test.go::TestSnapshotProjectionKeepsPendingAndFailureSafe |
 | rainbond.vm-snapshot.selected-class-admission | Snapshot creation honors the selected storage profile class | active | regression | vmrestore.KubeSnapshotBackend.checkStorage | pkg/vmrestore/snapshot_kube_test.go::TestNativeSnapshotAdmissionUsesActualProfileSelection |
+| rainbond.vm-snapshot.stopped-create-startup-identity | Pin startup identity before creating an already-stopped VM snapshot | active | regression | pkg/vmrestore.SnapshotEngine.Create | pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreateSupportsManagedNativeRestore<br>pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreateRejectsMissingStartupBeforeNativeClaim<br>pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreateRejectsChangedPublishedSource<br>pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreateWaitsForUnsettledIdentity<br>pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreatePinsOnceAndReplayStaysReadOnly<br>pkg/vmrestore/snapshot_create_identity_test.go::TestSnapshotCreatePreservesIdentityPinnedByHalt<br>pkg/vmrestore/snapshot_create_identity_test.go::TestSnapshotCreateDoesNotEnrichLegacyPinnedIdentity<br>pkg/vmrestore/snapshot_create_identity_test.go::TestSnapshotCreateDoesNotBackfillLegacyNativeOutcomes<br>pkg/vmrestore/snapshot_create_identity_test.go::TestSnapshotCreateIdentityMutationRechecksConcurrentClaimAndCancel |
 | rainbond.vm-storage.existing-snapshot-capability | 已有虚拟机完整参与盘快照能力只读查询 | active | regression | ServiceAction.GetExistingVMSnapshotCapability | api/handler/service_vm_snapshot_capability_test.go::TestExistingSnapshotCapabilityUsesCurrentAAndReadOnlyData<br>api/handler/service_vm_snapshot_capability_test.go::TestExistingSnapshotCapabilityMixedAndInstaller<br>api/handler/service_vm_snapshot_capability_test.go::TestExistingSnapshotCapabilityUnknownAndScopeBoundaries<br>api/handler/service_vm_snapshot_capability_test.go::TestExistingSnapshotCapabilityRetainedDetachedDiskNotCurrent<br>api/handler/service_vm_snapshot_capability_test.go::TestExistingSnapshotCapabilityInstallationMediaRequiresCurrentIdentity<br>api/handler/service_vm_snapshot_capability_test.go::TestExistingSnapshotCapabilityPreconditions<br>api/handler/vm_snapshot_capability_test.go |
 | rainbond.vm-storage.existing-snapshot-capability-http | 已有虚拟机快照能力 GET 鉴权范围与响应 | active | regression | GET /v2/tenants/{tenant_name}/services/{service_alias}/vm-snapshot-capability | api/controller/vm_snapshot_capability_test.go::TestExistingSnapshotCapabilityHTTPUsesOnlyAuthenticatedScope<br>api/controller/vm_snapshot_capability_test.go::TestExistingSnapshotCapabilityHTTPRejectsMissingAndForeignContext |
 | rainbond.vm-storage.managed-snapshot-admission | Managed snapshot admission uses the selected class policy | active | regression | vmstorage.ManagedSnapshotCapability | pkg/vmstorage/managed_snapshot_test.go::TestManagedSnapshotAdmissionUsesSelectedClassPolicy |
@@ -912,6 +914,8 @@
 | rainbond.worker.manual-pvc-cache-enables-deletion | Track manual PVCs so component updates delete removed storage | active | regression | worker/appm/store.trackPersistentVolumeClaim | worker/appm/store/store_test.go::TestTrackPersistentVolumeClaimMaintainsManualClaims<br>worker/appm/controller/upgrade_manual_claim_test.go::TestUpgradeControllerUpgradeManualClaimsDeletesRemovedClaim |
 | rainbond.worker.patch.daemonset-upgrade | DaemonSet 升级补丁生成 | active | regression | worker.appm.types.v1.AppService.SetUpgradePatch | worker/appm/types/v1/patch_test.go::TestSetUpgradePatchCreatesDaemonSetPatch |
 | rainbond.worker.patch.deployment-upgrade-strategy | Deployment upgrade patches apply strategy transitions safely | active | regression | v1.getDeploymentModifiedConfiguration | worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchAppliesStrategyTransitions<br>worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchKeepsRollingDefaults |
+| rainbond.worker.pod-check-leader-lifecycle | Stop pod probe checks and subscriptions when worker leadership ends | active | regression | worker/master/podevent.PodEvent.Handle | worker/master/podevent/lifecycle_test.go::TestHandleStopsAcrossLeaderTerms<br>worker/master/podevent/lifecycle_test.go::TestHandleCancelsInFlightProbeRequests<br>worker/master/podevent/lifecycle_test.go::TestHandleWaitsForPreviousLeaderTerm<br>worker/master/podevent/review_lifecycle_test.go::TestHandleCancelsUpdateRequestsAndReplacesListener<br>worker/master/podevent/review_lifecycle_test.go::TestHandleCancelsNestedProbeEventsRequest |
+| rainbond.worker.pod-listener-handoff | Synchronize pod listener delivery and leader handoff | active | regression | worker/appm/store.appRuntimeStore.notifyPodUpdateListeners | worker/appm/store/pod_listener_test.go::TestPodListenerHandoff |
 | rainbond.worker.pod-status.describe | 根据条件容器状态与事件归类 Pod 状态 | active | regression | worker/util.DescribePodStatus | worker/util/pod_test.go::TestDescribePodStatus |
 | rainbond.worker.service-gc-target-only | 组件清理仅删除自身资源且保留无关Shell | active | regression | Manager.ExecServiceGCTask | worker/handle/service_gc_test.go::TestServiceGCDeletesTargetResourcesWithoutTouchingForeignShells |
 | rainbond.worker.status.daemonset | DaemonSet 运行状态计算 | active | regression | worker.appm.types.v1.AppService.GetServiceStatus | worker/appm/types/v1/status_test.go::TestGetServiceStatusReturnsRunningForReadyDaemonSet<br>worker/appm/types/v1/status_test.go::TestGetServiceStatusReturnsAbnormalForUnschedulableDaemonSetPod |
@@ -3632,6 +3636,16 @@
 - 业务入口: `builder/parser/code.ConfigFiles.GetRelevantConfigFile`
 - 代码路径: `builder/parser/code/config_files.go`
 - 测试路径: `builder/parser/code/config_files_test.go::TestConfigFiles_GetRelevantConfigFile`
+
+### 交付产物默认发布到平台仓库而非只读镜像源
+
+- Capability ID: `rainbond.delivery.default-publish-registry`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler/share.prepareArtifactShare`
+- 代码路径: `api/handler/share/artifact_share.go`
+- 测试路径: `api/handler/share/artifact_share_test.go::TestArtifactShareUsesConfiguredRegistryInsteadOfSourceHost`, `api/handler/share/artifact_share_test.go::TestArtifactShareDefaultRegistryDoesNotChangeSlugDestinations`
 
 ### Dockerfile BuildKit proxy environment inheritance
 
@@ -9173,6 +9187,16 @@
 - 代码路径: `pkg/vmrestore/snapshot_kube.go`, `pkg/vmstorage/snapshot.go`
 - 测试路径: `pkg/vmrestore/snapshot_kube_test.go::TestNativeSnapshotAdmissionUsesActualProfileSelection`
 
+### Pin startup identity before creating an already-stopped VM snapshot
+
+- Capability ID: `rainbond.vm-snapshot.stopped-create-startup-identity`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/vmrestore.SnapshotEngine.Create`
+- 代码路径: `pkg/vmrestore/snapshot_engine.go`, `pkg/vmrestore/snapshot_firmware.go`
+- 测试路径: `pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreateSupportsManagedNativeRestore`, `pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreateRejectsMissingStartupBeforeNativeClaim`, `pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreateRejectsChangedPublishedSource`, `pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreateWaitsForUnsettledIdentity`, `pkg/vmrestore/snapshot_create_identity_test.go::TestStoppedSnapshotCreatePinsOnceAndReplayStaysReadOnly`, `pkg/vmrestore/snapshot_create_identity_test.go::TestSnapshotCreatePreservesIdentityPinnedByHalt`, `pkg/vmrestore/snapshot_create_identity_test.go::TestSnapshotCreateDoesNotEnrichLegacyPinnedIdentity`, `pkg/vmrestore/snapshot_create_identity_test.go::TestSnapshotCreateDoesNotBackfillLegacyNativeOutcomes`, `pkg/vmrestore/snapshot_create_identity_test.go::TestSnapshotCreateIdentityMutationRechecksConcurrentClaimAndCancel`
+
 ### 已有虚拟机完整参与盘快照能力只读查询
 
 - Capability ID: `rainbond.vm-storage.existing-snapshot-capability`
@@ -10002,6 +10026,26 @@
 - 业务入口: `v1.getDeploymentModifiedConfiguration`
 - 代码路径: `worker/appm/types/v1/patch.go`
 - 测试路径: `worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchAppliesStrategyTransitions`, `worker/appm/types/v1/deployment_strategy_patch_test.go::TestDeploymentUpgradePatchKeepsRollingDefaults`
+
+### Stop pod probe checks and subscriptions when worker leadership ends
+
+- Capability ID: `rainbond.worker.pod-check-leader-lifecycle`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/master/podevent.PodEvent.Handle`
+- 代码路径: `worker/master/master.go`, `worker/master/podevent/podevent.go`, `util/k8s/k8s.go`
+- 测试路径: `worker/master/podevent/lifecycle_test.go::TestHandleStopsAcrossLeaderTerms`, `worker/master/podevent/lifecycle_test.go::TestHandleCancelsInFlightProbeRequests`, `worker/master/podevent/lifecycle_test.go::TestHandleWaitsForPreviousLeaderTerm`, `worker/master/podevent/review_lifecycle_test.go::TestHandleCancelsUpdateRequestsAndReplacesListener`, `worker/master/podevent/review_lifecycle_test.go::TestHandleCancelsNestedProbeEventsRequest`
+
+### Synchronize pod listener delivery and leader handoff
+
+- Capability ID: `rainbond.worker.pod-listener-handoff`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `worker/appm/store.appRuntimeStore.notifyPodUpdateListeners`
+- 代码路径: `worker/appm/store/store.go`
+- 测试路径: `worker/appm/store/pod_listener_test.go::TestPodListenerHandoff`
 
 ### 根据条件容器状态与事件归类 Pod 状态
 

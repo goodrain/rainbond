@@ -96,6 +96,24 @@ func (m *SnapshotFirmwareMaterializer) source(ctx context.Context, scope Scope, 
 	return &vm, nil
 }
 
+// Identity must be sealed before the native Create claim, under the same fence.
+// A legacy/concurrent claim cannot be repaired by adding later source authority.
+func requireSnapshotIdentityMutation(current Current, operationID string) error {
+	if current.Receipt == nil || current.Receipt.Snapshot == nil {
+		return ErrConflict
+	}
+	if err := requireSnapshotOwner(current, operationID, current.Receipt.ManifestHash); err != nil {
+		return err
+	}
+	if snapshotCleanupSelected(current.Receipt) || snapshotKeepStopped(current.Receipt) {
+		return ErrConflict
+	}
+	if snapshotStep(current.Receipt, "snapshot-create-intent") || snapshotStep(current.Receipt, "snapshot-created") {
+		return ErrRestoreUnknown
+	}
+	return nil
+}
+
 // Pin never generates a new guest identity or mutates the running VMI.
 func (m *SnapshotFirmwareMaterializer) Pin(ctx context.Context, scope Scope, op string) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -154,6 +172,9 @@ func (m *SnapshotFirmwareMaterializer) Pin(ctx context.Context, scope Scope, op 
 		}
 		hash, _ := snapshotDigest(proof)
 		c, err = engine.mutate(scope, op, "snapshot-identity-intent", hash, func(c Current) (Mutation, error) {
+			if err := requireSnapshotIdentityMutation(c, op); err != nil {
+				return Mutation{}, err
+			}
 			if c.Receipt.SnapshotIdentity != nil {
 				return Mutation{}, ErrConflict
 			}
@@ -186,6 +207,9 @@ func (m *SnapshotFirmwareMaterializer) Pin(ctx context.Context, scope Scope, op 
 		}
 		hash, _ := snapshotDigest(proof.FirmwareUUID)
 		_, err := engine.mutate(scope, op, "snapshot-identity-pinned", hash, func(c Current) (Mutation, error) {
+			if err := requireSnapshotIdentityMutation(c, op); err != nil {
+				return Mutation{}, err
+			}
 			c.Receipt.SnapshotIdentity.Pinned = true
 			return Mutation{State: c.State, Receipt: c.Receipt}, nil
 		})
@@ -217,7 +241,12 @@ func (m *SnapshotFirmwareMaterializer) Pin(ctx context.Context, scope Scope, op 
 		}
 	}
 	hash, _ := snapshotDigest(proof)
-	issued, err := engine.mutate(scope, op, "snapshot-identity-issued", hash, func(c Current) (Mutation, error) { return Mutation{State: c.State, Receipt: c.Receipt}, nil })
+	issued, err := engine.mutate(scope, op, "snapshot-identity-issued", hash, func(c Current) (Mutation, error) {
+		if err := requireSnapshotIdentityMutation(c, op); err != nil {
+			return Mutation{}, err
+		}
+		return Mutation{State: c.State, Receipt: c.Receipt}, nil
+	})
 	if err != nil {
 		return err
 	}

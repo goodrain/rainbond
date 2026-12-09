@@ -5434,6 +5434,28 @@
       "status": "active"
     },
     {
+      "id": "rainbond.delivery.default-publish-registry",
+      "title": "Publish delivery artifacts to the configured registry instead of read-only sources",
+      "title_zh": "\u4ea4\u4ed8\u4ea7\u7269\u9ed8\u8ba4\u53d1\u5e03\u5230\u5e73\u53f0\u4ed3\u5e93\u800c\u975e\u53ea\u8bfb\u955c\u50cf\u6e90",
+      "interface_type": "workflow",
+      "interface": "api/handler/share.prepareArtifactShare",
+      "code_paths": [
+        "api/handler/share/artifact_share.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/share/artifact_share_test.go",
+          "selector": "TestArtifactShareUsesConfiguredRegistryInsteadOfSourceHost"
+        },
+        {
+          "path": "api/handler/share/artifact_share_test.go",
+          "selector": "TestArtifactShareDefaultRegistryDoesNotChangeSlugDestinations"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.dockerfile-build.proxy-env-inheritance",
       "title": "Dockerfile BuildKit proxy environment inheritance",
       "title_zh": "Dockerfile BuildKit proxy environment inheritance",
@@ -17343,6 +17365,57 @@
       "status": "active"
     },
     {
+      "id": "rainbond.vm-snapshot.stopped-create-startup-identity",
+      "title": "Pin startup identity before creating an already-stopped VM snapshot",
+      "title_zh": "Pin startup identity before creating an already-stopped VM snapshot",
+      "interface_type": "workflow",
+      "interface": "pkg/vmrestore.SnapshotEngine.Create",
+      "code_paths": [
+        "pkg/vmrestore/snapshot_engine.go",
+        "pkg/vmrestore/snapshot_firmware.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreateSupportsManagedNativeRestore"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreateRejectsMissingStartupBeforeNativeClaim"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreateRejectsChangedPublishedSource"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreateWaitsForUnsettledIdentity"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestStoppedSnapshotCreatePinsOnceAndReplayStaysReadOnly"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestSnapshotCreatePreservesIdentityPinnedByHalt"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestSnapshotCreateDoesNotEnrichLegacyPinnedIdentity"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestSnapshotCreateDoesNotBackfillLegacyNativeOutcomes"
+        },
+        {
+          "path": "pkg/vmrestore/snapshot_create_identity_test.go",
+          "selector": "TestSnapshotCreateIdentityMutationRechecksConcurrentClaimAndCancel"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.vm-storage.existing-snapshot-capability",
       "title": "Existing VM complete snapshot participants capability",
       "title_zh": "\u5df2\u6709\u865a\u62df\u673a\u5b8c\u6574\u53c2\u4e0e\u76d8\u5feb\u7167\u80fd\u529b\u53ea\u8bfb\u67e5\u8be2",
@@ -19065,6 +19138,60 @@
         {
           "path": "worker/appm/types/v1/deployment_strategy_patch_test.go",
           "selector": "TestDeploymentUpgradePatchKeepsRollingDefaults"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.worker.pod-check-leader-lifecycle",
+      "title": "Stop pod probe checks and subscriptions when worker leadership ends",
+      "title_zh": "Stop pod probe checks and subscriptions when worker leadership ends",
+      "interface_type": "workflow",
+      "interface": "worker/master/podevent.PodEvent.Handle",
+      "code_paths": [
+        "worker/master/master.go",
+        "worker/master/podevent/podevent.go",
+        "util/k8s/k8s.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/master/podevent/lifecycle_test.go",
+          "selector": "TestHandleStopsAcrossLeaderTerms"
+        },
+        {
+          "path": "worker/master/podevent/lifecycle_test.go",
+          "selector": "TestHandleCancelsInFlightProbeRequests"
+        },
+        {
+          "path": "worker/master/podevent/lifecycle_test.go",
+          "selector": "TestHandleWaitsForPreviousLeaderTerm"
+        },
+        {
+          "path": "worker/master/podevent/review_lifecycle_test.go",
+          "selector": "TestHandleCancelsUpdateRequestsAndReplacesListener"
+        },
+        {
+          "path": "worker/master/podevent/review_lifecycle_test.go",
+          "selector": "TestHandleCancelsNestedProbeEventsRequest"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.worker.pod-listener-handoff",
+      "title": "Synchronize pod listener delivery and leader handoff",
+      "title_zh": "Synchronize pod listener delivery and leader handoff",
+      "interface_type": "workflow",
+      "interface": "worker/appm/store.appRuntimeStore.notifyPodUpdateListeners",
+      "code_paths": [
+        "worker/appm/store/store.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/appm/store/pod_listener_test.go",
+          "selector": "TestPodListenerHandoff"
         }
       ],
       "test_type": "regression",
