@@ -444,6 +444,7 @@
 | rainbond.ns-resource.resolve-tenant-namespace | 解析团队命名空间 | active | regression | api/handler.(*NsResourceHandler).getTenantNamespace | api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField<br>api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty |
 | rainbond.offline-assets.internal-dependency-fixtures | Locked internal dependency fixtures and cold builds | active | integration | hack/offline-acceptance-assets/fixture_server.py prepare; cold_build.py | hack/offline-acceptance-assets/fixture_test.py::FixtureTests |
 | rainbond.offline.acceptance-assets | Production offline acceptance input closure | active | integration | hack/offline-acceptance-assets/assets.py associate/verify | hack/offline-acceptance-assets/assets_test.py::AssetTests<br>hack/offline-acceptance-assets/assets_integration_test.py::OriginalAssetIntegrationTests |
+| rainbond.offline.negative-acceptance-assets | Authentic signed inputs for architecture rejection acceptance | active | regression | hack/offline-acceptance-assets/negative_assets.py verify | hack/offline-acceptance-assets/negative_assets_test.py::NegativeAssetInputTests |
 | rainbond.overview.deployment-replica-status | Verify Deployment replica health without counting rollout history | active | regression | clusterAction.ListRainbondComponents | api/handler/component_replica_status_test.go::TestRainbondComponentDeploymentReplicaStatus<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusQueriesAreDemandDriven<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRequestCacheAndLegacyOrdering<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRespectsRequestDeadline<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusCachesFailedLookups |
 | rainbond.overview.disk-availability | Distinguish missing node filesystem measurements | active | regression | nodesHandle.ListNodes | api/handler/overview_truthful_data_test.go::TestOverviewDiskStatsAvailability |
 | rainbond.overview.empty-installed-plugins | Empty installed plugin results encode as an array | active | regression | clusterAction.ListPlugins | api/handler/overview_truthful_data_test.go::TestOverviewEmptyInstalledPluginsAreAnArray |
@@ -5360,6 +5361,16 @@
 - 业务入口: `hack/offline-acceptance-assets/assets.py associate/verify`
 - 代码路径: `hack/offline-acceptance-assets/assets.py`
 - 测试路径: `hack/offline-acceptance-assets/assets_test.py::AssetTests`, `hack/offline-acceptance-assets/assets_integration_test.py::OriginalAssetIntegrationTests`
+
+### Authentic signed inputs for architecture rejection acceptance
+
+- Capability ID: `rainbond.offline.negative-acceptance-assets`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/offline-acceptance-assets/negative_assets.py verify`
+- 代码路径: `hack/offline-acceptance-assets/negative_assets.py`
+- 测试路径: `hack/offline-acceptance-assets/negative_assets_test.py::NegativeAssetInputTests`
 
 ### Verify Deployment replica health without counting rollout history
 

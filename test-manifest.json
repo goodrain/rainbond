@@ -8701,6 +8701,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline.negative-acceptance-assets",
+      "title": "Authentic signed inputs for architecture rejection acceptance",
+      "title_zh": "Authentic signed inputs for architecture rejection acceptance",
+      "interface_type": "workflow",
+      "interface": "hack/offline-acceptance-assets/negative_assets.py verify",
+      "code_paths": [
+        "hack/offline-acceptance-assets/negative_assets.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/offline-acceptance-assets/negative_assets_test.py",
+          "selector": "NegativeAssetInputTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.overview.deployment-replica-status",
       "title": "Verify Deployment replica health without counting rollout history",
       "title_zh": "Verify Deployment replica health without counting rollout history",
