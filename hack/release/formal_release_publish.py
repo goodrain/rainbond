@@ -173,6 +173,8 @@ def publish_release(tag, proof, binding, paths, run=producer.command, api=None):
         else:args+=['--generate-notes']
         run(args)
     else:
+        if existing.get('draft')is False:
+            require(existing_tag is not None,'existing public Release is missing its accepted source tag')
         require(existing.get('tag_name')==tag and existing.get('prerelease')is False
                 and(existing.get('draft')is False or existing.get('target_commitish')==target),
                 'existing Release target or mode differs from acceptance')

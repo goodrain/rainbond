@@ -115,6 +115,72 @@ class FormalPublicationTests(unittest.TestCase):
                     publish=next(i for i,c in enumerate(calls)if '--draft=false'in c)
                     self.assertLess(upload,publish)
 
+
+    def test_existing_public_release_missing_tag_rejects_before_attachments_or_dispatch(self):
+        tag='v6.13.0-release'
+        proof={'source_origins':{name:{'commit':'a'*40}for name in
+            ('rainbond','rainbond-console','rainbond-ui','rainbond-operator')}}
+        calls=[]
+        def api(method,path,**kwargs):
+            if '/git/ref/tags/'in path:return None
+            if '/releases/tags/'in path:
+                return {'tag_name':tag,'prerelease':False,'draft':False,'target_commitish':'a'*40}
+            raise AssertionError(path)
+        def run(argv):calls.append(argv);return b''
+        with patch.object(gate,'attach')as attach:
+            with self.assertRaises(ValueError):gate.publish_release(tag,proof,{},[],run,api)
+        attach.assert_not_called()
+        self.assertEqual(calls,[])
+
+    def test_existing_public_release_requires_lightweight_or_annotated_tag_at_accepted_source(self):
+        tag='v6.13.0-release'
+        proof={'source_origins':{name:{'commit':'a'*40}for name in
+            ('rainbond','rainbond-console','rainbond-ui','rainbond-operator')}}
+        for annotated in (False,True):
+            for correct in (False,True):
+                with self.subTest(annotated=annotated,correct=correct):
+                    calls=[]
+                    def api(method,path,**kwargs):
+                        actual={'type':'commit','sha':('a'if correct else'b')*40}
+                        if '/git/ref/tags/'in path:
+                            return {'object':{'type':'tag','sha':'c'*40}if annotated else actual}
+                        if '/git/tags/'in path:return {'object':actual}
+                        if '/releases/tags/'in path:
+                            return {'tag_name':tag,'prerelease':False,'draft':False,'target_commitish':'main'}
+                        raise AssertionError(path)
+                    def run(argv):calls.append(argv);return b''
+                    with patch.object(gate,'attach')as attach:
+                        if correct:
+                            gate.publish_release(tag,proof,{},[],run,api)
+                            attach.assert_called_once()
+                            self.assertTrue(any('trigger-downstream-releases.yml'in call for call in calls))
+                            self.assertFalse(any('--draft=false'in call for call in calls))
+                        else:
+                            with self.assertRaises(ValueError):gate.publish_release(tag,proof,{},[],run,api)
+                            attach.assert_not_called();self.assertEqual(calls,[])
+
+    def test_existing_draft_without_tag_attaches_before_publishing_the_accepted_source(self):
+        tag='v6.13.0-release'
+        proof={'source_origins':{name:{'commit':'a'*40}for name in
+            ('rainbond','rainbond-console','rainbond-ui','rainbond-operator')}}
+        with tempfile.TemporaryDirectory()as directory:
+            path=Path(directory)/'receipt.json';path.write_bytes(b'original')
+            calls=[]
+            def api(method,url,**kwargs):
+                if '/git/ref/tags/'in url:return None
+                if '/releases/tags/'in url:
+                    return {'tag_name':tag,'prerelease':False,'draft':True,'target_commitish':'a'*40}
+                raise AssertionError(url)
+            def run(argv):
+                calls.append(argv)
+                return b'{"assets":[]}'if argv[:3]==['gh','release','view']else b''
+            gate.publish_release(tag,proof,{},[path],run,api)
+            upload=next(i for i,call in enumerate(calls)if 'upload'in call)
+            published=next(i for i,call in enumerate(calls)if '--draft=false'in call)
+            downstream=next(i for i,call in enumerate(calls)if 'trigger-downstream-releases.yml'in call)
+            self.assertLess(upload,published);self.assertLess(published,downstream)
+            self.assertFalse(any(call[:3]==['gh','release','create']for call in calls))
+
     def test_verify_persists_original_receipts_and_both_cnb_inputs_before_promotion(self):
         import os
         from dev_build_proof import sha
