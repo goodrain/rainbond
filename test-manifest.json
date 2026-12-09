@@ -11803,6 +11803,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade.configured-namespace-isolation",
+      "title": "Upgrade preflight and image patches share the configured namespace",
+      "title_zh": "Upgrade preflight and image patches share the configured namespace",
+      "interface_type": "view_endpoint",
+      "interface": "POST /v2/cluster/rbd-upgrade",
+      "code_paths": [
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_results_test.go",
+          "selector": "TestUpgradeUsesConfiguredNamespaceForPreflightAndImages"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.upgrade.desired-image-read-failure",
       "title": "Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors",
       "title_zh": "Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors",

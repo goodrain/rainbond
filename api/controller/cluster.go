@@ -39,6 +39,7 @@ import (
 	"github.com/goodrain/rainbond/api/handler"
 	"github.com/goodrain/rainbond/api/model"
 	"github.com/goodrain/rainbond/builder/parser/code"
+	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
@@ -459,6 +460,9 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		cli = k8s.Default().K8sClient
 	}
 	namespace := utils.GetenvDefault("RBD_NAMESPACE", constants.Namespace)
+	if configuration := configs.Default(); configuration != nil && configuration.PublicConfig != nil && configuration.PublicConfig.RbdNamespace != "" {
+		namespace = configuration.PublicConfig.RbdNamespace
+	}
 	names := make([]string, 0, len(targets))
 	for name := range targets {
 		names = append(names, name)

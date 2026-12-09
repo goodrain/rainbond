@@ -107,6 +107,16 @@ func TestUpgradeDeploymentStatusRequiresTargetRollout(t *testing.T) {
 			f.pods[0].Spec.Containers[0].Image = "registry.local/rbd-api:v6.12.0"
 			f.pods[0].Status.ContainerStatuses[0].Image = "registry.local/rbd-api:v6.12.0"
 		}, want: "Upgrading"},
+		{name: "old version crashloop waits for replacement", mutate: func(f *upgradeStatusFixture) {
+			f.pods[0].Spec.Containers[0].Image = "registry.local/rbd-api:v6.12.0"
+			f.pods[0].Status.ContainerStatuses[0].Image = "registry.local/rbd-api:v6.12.0"
+			f.pods[0].Status.ContainerStatuses[0].State = corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}}
+		}, want: "Upgrading"},
+		{name: "old version termination waits for replacement", mutate: func(f *upgradeStatusFixture) {
+			f.pods[0].Spec.Containers[0].Image = "registry.local/rbd-api:v6.12.0"
+			f.pods[0].Status.ContainerStatuses[0].Image = "registry.local/rbd-api:v6.12.0"
+			f.pods[0].Status.ContainerStatuses[0].State = corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 1}}
+		}, want: "Upgrading"},
 		{name: "no pods", mutate: func(f *upgradeStatusFixture) { f.pods = nil }, want: "Upgrading"},
 		{name: "zero desired", mutate: func(f *upgradeStatusFixture) {
 			*f.deployment.Spec.Replicas = 0
@@ -122,8 +132,24 @@ func TestUpgradeDeploymentStatusRequiresTargetRollout(t *testing.T) {
 		{name: "deadline exceeded", mutate: func(f *upgradeStatusFixture) {
 			f.deployment.Status.Conditions = []appsv1.DeploymentCondition{{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionFalse, Reason: "ProgressDeadlineExceeded"}}
 		}, want: "Failed"},
+		{name: "previous generation deadline exceeded", mutate: func(f *upgradeStatusFixture) {
+			f.deployment.Generation = 3
+			f.deployment.Status.Conditions = []appsv1.DeploymentCondition{{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionFalse, Reason: "ProgressDeadlineExceeded", Message: "previous rollout failed"}}
+		}, want: "Upgrading"},
+		{name: "replica failure", mutate: func(f *upgradeStatusFixture) {
+			f.deployment.Status.Conditions = []appsv1.DeploymentCondition{{Type: appsv1.DeploymentReplicaFailure, Status: corev1.ConditionTrue, Reason: "FailedCreate"}}
+		}, want: "Failed"},
+		{name: "previous generation replica failure", mutate: func(f *upgradeStatusFixture) {
+			f.deployment.Generation = 3
+			f.deployment.Status.Conditions = []appsv1.DeploymentCondition{{Type: appsv1.DeploymentReplicaFailure, Status: corev1.ConditionTrue, Reason: "FailedCreate", Message: "previous rollout failed"}}
+		}, want: "Upgrading"},
 		{name: "image pull failure", mutate: func(f *upgradeStatusFixture) {
 			f.pods[0].Status.ContainerStatuses[0].State = corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff", Message: "image unavailable"}}
+		}, want: "Failed"},
+		{name: "target pull failure before runtime image exists", mutate: func(f *upgradeStatusFixture) {
+			f.pods[0].Status.ContainerStatuses[0].Image = ""
+			f.pods[0].Status.ContainerStatuses[0].ImageID = ""
+			f.pods[0].Status.ContainerStatuses[0].State = corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ErrImagePull"}}
 		}, want: "Failed"},
 		{name: "foreign pod", mutate: func(f *upgradeStatusFixture) { f.pods[0].OwnerReferences = nil }, want: "Upgrading"},
 		{name: "old RS same label", mutate: func(f *upgradeStatusFixture) { f.replicaSet.OwnerReferences[0].UID = "unrelated" }, want: "Upgrading"},
@@ -143,6 +169,9 @@ func TestUpgradeDeploymentStatusRequiresTargetRollout(t *testing.T) {
 			got, err := action.checkDeploymentStatus(ComponentRBDAPI)
 			require.NoError(t, err)
 			require.Equal(t, tt.want, got.Status)
+			if f.deployment.Status.ObservedGeneration < f.deployment.Generation && tt.want == "Upgrading" {
+				require.Contains(t, got.Message, "observe the current generation")
+			}
 			if tt.want != "Completed" {
 				require.Less(t, got.Progress, int64(100))
 				require.NotEmpty(t, got.Message)
@@ -171,6 +200,10 @@ func TestUpgradeStatusBindsRequestedTargets(t *testing.T) {
 		{name: "accepted target", target: upgradeTarget, want: "Completed"},
 		{name: "failed CR patch old pods healthy", target: "registry.local/rbd-api:v6.14.0", want: "Failed"},
 		{name: "CR no longer matches target", target: upgradeTarget, mutate: func(f *upgradeStatusFixture) { f.component.Spec.Image = "registry.local/rbd-api:v6.12.0" }, want: "Failed"},
+		{name: "CR mismatch still fails before current generation observed", target: upgradeTarget, mutate: func(f *upgradeStatusFixture) {
+			f.component.Spec.Image = "registry.local/rbd-api:v6.12.0"
+			f.deployment.Generation = 3
+		}, want: "Failed"},
 		{name: "mixed versions", target: upgradeTarget, mutate: func(f *upgradeStatusFixture) {
 			old := f.pods[0].DeepCopy()
 			old.Name = "api-old-pod"

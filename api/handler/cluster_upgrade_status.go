@@ -146,6 +146,12 @@ func (c *clusterAction) checkDeploymentStatus(name string, requested ...string) 
 		status.Message = "Component desired image does not match the requested upgrade target"
 		return status, nil
 	}
+	// Conditions may still describe the previous rollout until the Deployment
+	// controller observes this template generation.
+	if deployment.Status.ObservedGeneration < deployment.Generation {
+		status.Message = "Waiting for deployment controller to observe the current generation"
+		return status, nil
+	}
 	for _, condition := range deployment.Status.Conditions {
 		if (condition.Type == appsv1.DeploymentProgressing && condition.Status == corev1.ConditionFalse && condition.Reason == "ProgressDeadlineExceeded") || (condition.Type == appsv1.DeploymentReplicaFailure && condition.Status == corev1.ConditionTrue) {
 			status.Status = "Failed"
@@ -180,8 +186,6 @@ func (c *clusterAction) checkDeploymentStatus(name string, requested ...string) 
 		status.Status = "Completed"
 		status.Progress = 100
 		status.Message = "Target image rollout completed"
-	} else if deployment.Status.ObservedGeneration < deployment.Generation {
-		status.Message = "Waiting for deployment controller to observe the current generation"
 	}
 	return status, nil
 }
@@ -313,12 +317,20 @@ func upgradePodImage(pod corev1.Pod, container, target string) (bool, string, bo
 			break
 		}
 	}
-	for _, cs := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
+	for _, cs := range pod.Status.ContainerStatuses {
 		if cs.Name == container {
 			evidence.RuntimeImage = cs.Image
 			evidence.ImageID = cs.ImageID
 			evidence.Ready = cs.Ready
+			break
 		}
+	}
+	// An old-image Pod can still be failing while its replacement is rolling
+	// out. Attribute runtime failures only to Pods requesting this target.
+	if !upgradeImagesMatch(evidence.Image, target) {
+		return false, fmt.Sprintf("Pod %s is not running the target image", pod.Name), false, evidence
+	}
+	for _, cs := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
 		if cs.State.Waiting != nil && (strings.Contains(cs.State.Waiting.Reason, "BackOff") || cs.State.Waiting.Reason == "ErrImagePull" || cs.State.Waiting.Reason == "CreateContainerConfigError" || cs.State.Waiting.Reason == "RunContainerError") {
 			return false, fmt.Sprintf("Pod %s container %s: %s", pod.Name, cs.Name, cs.State.Waiting.Reason), true, evidence
 		}
@@ -326,7 +338,7 @@ func upgradePodImage(pod corev1.Pod, container, target string) (bool, string, bo
 			return false, fmt.Sprintf("Pod %s container %s exited with code %d", pod.Name, cs.Name, cs.State.Terminated.ExitCode), true, evidence
 		}
 	}
-	if !upgradeImagesMatch(evidence.Image, target) || !upgradeImagesMatch(evidence.RuntimeImage, target) {
+	if !upgradeImagesMatch(evidence.RuntimeImage, target) {
 		return false, fmt.Sprintf("Pod %s is not running the target image", pod.Name), false, evidence
 	}
 	// ImageID may be a platform manifest or config digest, even when the target

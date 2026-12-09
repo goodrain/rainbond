@@ -12,6 +12,8 @@ import (
 
 	"github.com/goodrain/rainbond/api/handler"
 	"github.com/goodrain/rainbond/api/model"
+	"github.com/goodrain/rainbond/config/configs"
+	"github.com/spf13/pflag"
 
 	operator "github.com/goodrain/rainbond-operator/api/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -209,3 +211,47 @@ func TestUpgradeHTTPPreflightBlocksAllImages(t *testing.T) {
 }
 
 func allowUpgradeTestPreflight(context.Context, client.Client, string) error { return nil }
+
+// capability_id: rainbond.upgrade.configured-namespace-isolation
+func TestUpgradeUsesConfiguredNamespaceForPreflightAndImages(t *testing.T) {
+	for _, envNamespace := range []string{"", "rbd-system"} {
+		t.Run("env="+envNamespace, func(t *testing.T) {
+			t.Setenv("RBD_NAMESPACE", envNamespace)
+			configuration := configs.Default()
+			previous := *configuration.PublicConfig
+			t.Cleanup(func() { *configuration.PublicConfig = previous })
+			flags := pflag.NewFlagSet("upgrade", pflag.ContinueOnError)
+			configs.AddPublicFlags(flags, configuration.PublicConfig)
+			if err := flags.Parse([]string{"--rbd-namespace=custom-system"}); err != nil {
+				t.Fatal(err)
+			}
+			cli := upgradeHTTPClient(t)
+			target := &operator.RbdComponent{ObjectMeta: metav1.ObjectMeta{Name: "rbd-api", Namespace: "custom-system"}, Spec: operator.RbdComponentSpec{Image: "example.com/old:v1"}}
+			if err := cli.Client.Create(context.Background(), target); err != nil {
+				t.Fatal(err)
+			}
+			inspected := ""
+			controller := &ClusterController{upgradeClient: cli, upgradePreflight: func(_ context.Context, received client.Client, namespace string) error {
+				inspected = namespace
+				if cli.gets != 0 || received != cli {
+					t.Fatal("wrong client or component read before preflight")
+				}
+				return nil
+			}}
+			w := httptest.NewRecorder()
+			controller.Upgrade(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"rbd-api":"example.com/new:v2"}`)))
+			if w.Code != http.StatusOK || inspected != "custom-system" {
+				t.Fatalf("upgrade inspected wrong installation: HTTP%d namespace %q", w.Code, inspected)
+			}
+			for namespace, image := range map[string]string{"custom-system": "example.com/new:v2", "rbd-system": "example.com/rbd/old:v1"} {
+				var actual operator.RbdComponent
+				if err := cli.Client.Get(context.Background(), types.NamespacedName{Namespace: namespace, Name: "rbd-api"}, &actual); err != nil {
+					t.Fatal(err)
+				}
+				if actual.Spec.Image != image {
+					t.Fatalf("wrong installation image changed: namespace %s image %s", namespace, actual.Spec.Image)
+				}
+			}
+		})
+	}
+}

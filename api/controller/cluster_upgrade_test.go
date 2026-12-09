@@ -11,6 +11,7 @@ import (
 
 	jsonpatch "github.com/evanphx/json-patch/v5"
 	"github.com/goodrain/rainbond-operator/api/v1alpha1"
+	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	httputil "github.com/goodrain/rainbond/util/http"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -171,6 +172,10 @@ func TestUpgradeReportsComponentErrorsAndContinues(t *testing.T) {
 
 func runUpgradeRequest(t *testing.T, body string, expectedStatus ...int) httputil.ResponseBody {
 	t.Helper()
+	configuration := configs.Default()
+	previousNamespace := configuration.PublicConfig.RbdNamespace
+	t.Cleanup(func() { configuration.PublicConfig.RbdNamespace = previousNamespace })
+	configuration.PublicConfig.RbdNamespace = "" // Fixture exercises the existing env/default fallback.
 	req := httptest.NewRequest(http.MethodPost, "/v2/cluster/rbd-upgrade", strings.NewReader(body))
 	recorder := httptest.NewRecorder()
 	(&ClusterController{upgradePreflight: allowUpgradeTestPreflight}).Upgrade(recorder, req)
