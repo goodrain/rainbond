@@ -174,7 +174,7 @@ binary = args[args.index('--entrypoint') + 1]
 if binary == '/bin/registry':
     assert args[-1] == '--version'
     stream = sys.stderr if os.environ.get('NATIVE_STDERR') == 'true' else sys.stdout
-    print('registry ' + os.environ.get('NATIVE_SOURCE', 'github.com/docker/distribution') + ' v' + os.environ['NATIVE_VERSION'], file=stream)
+    print(os.environ.get('NATIVE_OUTPUT', 'registry ' + os.environ.get('NATIVE_SOURCE', 'github.com/docker/distribution') + ' v' + os.environ['NATIVE_VERSION']), file=stream)
     if os.environ.get('NATIVE_EXIT', '0') != '0':
         print('synthetic-private-content-must-not-leak', file=sys.stderr)
     raise SystemExit(int(os.environ.get('NATIVE_EXIT', '0')))
@@ -200,6 +200,24 @@ raise SystemExit(int(os.environ['HELPER_EXIT']))
             environment = {"PATH": temp + os.pathsep + os.defpath, "RUNNER_TEMP": temp, "LOCAL_IMAGE": "synthetic-local-only", "PLATFORM": "linux/arm64", "NATIVE_VERSION": "2.8.3", "HELPER_EXIT": "1", "NATIVE_STDERR": "true"}
             result = subprocess.run(["bash"], input=smoke + '\nsmoke_image candidate "${LOCAL_IMAGE}"\n', capture_output=True, text=True, env=environment)
             self.assertEqual(result.returncode, 0, "A successful native version on stderr is valid.")
+            for platform, output, succeeds in (
+                ("linux/amd64", "registry github.com/docker/distribution v2.8.3", True),
+                ("linux/amd64", "registry github.com/docker/distribution 2.8.3", True),
+                ("linux/arm64", "/bin/registry github.com/docker/distribution 2.8.3", True),
+                ("linux/arm64", "/bin/registry github.com/docker/distribution v2.8.3", False),
+                ("linux/arm64", "/usr/bin/registry github.com/docker/distribution 2.8.3", False),
+                ("linux/arm64", "/bin/registry-extra github.com/docker/distribution 2.8.3", False),
+                ("linux/arm64", "/bin/registry github.com/docker/distribution 2.8.30", False),
+                ("linux/arm64", "/bin/registry github.com/docker/distribution 2.8.3-extra", False),
+                ("linux/arm64", "/bin/registry example.invalid/registry 2.8.3", False),
+                ("linux/arm64", "/bin/registry github.com/docker/distribution 2.8.3\nextra", False),
+            ):
+                with self.subTest(platform=platform, output=output):
+                    result = subprocess.run(["bash"], input=smoke + '\nsmoke_image candidate "${LOCAL_IMAGE}"\n', capture_output=True, text=True,
+                                            env={**environment, "PLATFORM": platform, "NATIVE_OUTPUT": output})
+                    self.assertEqual(result.returncode == 0, succeeds, result.stderr)
+                    if not succeeds:
+                        self.assertIn("::error::helper-smoke stage=native-version", result.stdout)
             for overrides, expected_stage in (({"NATIVE_EXIT": "125"}, "native-version"), ({"WRONG_REFUSAL": "true"}, "helper-message"), ({"GC_EXIT": "1"}, "native-gc"), ({"GC_SUMMARY": "unexpected GC output"}, "native-gc"), ({"NATIVE_SOURCE": "example.invalid/registry"}, "native-version")):
                 result = subprocess.run(["bash"], input=smoke + '\nsmoke_image candidate "${LOCAL_IMAGE}"\n', capture_output=True, text=True, env={**environment, **overrides})
                 self.assertNotEqual(result.returncode, 0)
