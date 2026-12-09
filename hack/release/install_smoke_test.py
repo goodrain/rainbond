@@ -7,6 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import install_smoke as smoke
 
@@ -20,13 +21,14 @@ class InstallSmokeTests(unittest.TestCase):
         pods = {'items': [self.pod('rbd-api', 'rbd-api'), self.pod('rbd-app-ui', 'rainbond')]}
         env = {'VERSION': 'v6.13.0-release', 'ARCH': 'amd64', 'GITHUB_REPOSITORY': 'goodrain/rainbond',
                'GITHUB_RUN_ID': '10', 'GITHUB_RUN_ATTEMPT': '2', 'GITHUB_SHA': 'a' * 40,
+               'GITHUB_WORKFLOW_SHA': 'a' * 40,
                'CHART_SHA': 'b' * 40, 'CONSOLE_SHA': 'c' * 40}
         return index, pods, env
 
     def installer_evidence(self,environment):
         identity={'schema_version':1,'kind':'rainbond-installer-identity','version':environment['VERSION'],
             'producer':{'repository':environment['GITHUB_REPOSITORY'],'run_id':int(environment['GITHUB_RUN_ID']),
-                'attempt':int(environment['GITHUB_RUN_ATTEMPT']),'source_sha':environment['GITHUB_SHA'],
+                'attempt':int(environment['GITHUB_RUN_ATTEMPT']),'source_sha':environment['GITHUB_WORKFLOW_SHA'],
                 'workflow_path':'.github/workflows/release.yml'},
             'entrypoints_sha256':'a'*64,'install_script_sha256':'b'*64}
         actual=smoke.installer_execution('sha256:'+'c'*64,'sha256:'+'c'*64,identity)
@@ -110,6 +112,9 @@ class InstallSmokeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 smoke.receipt(index, pods, console, response, env, config,identity,execution)
 
+    # Reproduce a hosted runner whose workflow SHA differs from our fixture.
+    @patch.dict(os.environ, {'GITHUB_REPOSITORY':'fixture/host-ci','GITHUB_RUN_ID':'999',
+        'GITHUB_RUN_ATTEMPT':'9','GITHUB_SHA':'e'*40,'GITHUB_WORKFLOW_SHA':'f'*40})
     def test_cli_preserves_original_index_and_produces_validated_receipt(self):
         index, pods, env = self.fixture()
         root_script = str(Path(smoke.__file__).resolve())
@@ -124,15 +129,19 @@ class InstallSmokeTests(unittest.TestCase):
                                 ('installer-identity.json',identity),('installer-execution.json',execution)]:
                 (root / name).write_text(json.dumps(value))
             (root / 'api-ready.txt').write_bytes(b'ok')
+            runtime = {key: value for key, value in os.environ.items() if key in (
+                'PATH', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TMP', 'TEMP',
+                'LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH', 'SYSTEMROOT')}
             def run(command, **kwargs):
                 return subprocess.run([sys.executable, root_script, command, '--directory', directory],
-                                      env={**os.environ, **env}, text=True, capture_output=True, **kwargs)
+                                      env={**runtime, **env}, text=True, capture_output=True, **kwargs)
             self.assertEqual(run('image', check=True).stdout.strip(), smoke.image_identity(index, 'amd64', env['VERSION'])['reference'])
             self.assertNotIn('must-not-save', run('pods', input=json.dumps(pods), check=True).stdout)
             run('receipt', check=True)
             value = json.loads((root / 'install-smoke.json').read_bytes())
             self.assertEqual(value['architecture'], 'amd64')
             self.assertTrue(value['actual_install_executed'])
+            self.assertEqual(value['producer'],{key:value for key,value in identity['producer'].items()if key!='workflow_path'})
             self.assertEqual((root / 'standalone-index.json').read_bytes(), index)
             (root / 'api-ready.txt').write_bytes(b'not ready')
             failed = run('receipt')

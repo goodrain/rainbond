@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -88,12 +89,15 @@ class EsGZProofTests(unittest.TestCase):
             _,_,identity,reference,env,store,encoded=UpgradeGateTests().producer_fixture(Path(directory))
             actual=proof.current_producer(encoded,'v6.13.0-release',env,store.reader)
             self.assertEqual(actual[2],identity)
-            for key,value in [('GITHUB_RUN_ID','6'),('GITHUB_RUN_ATTEMPT','2'),('GITHUB_SHA','b'*40)]:
+            for key,value in [('GITHUB_RUN_ID','6'),('GITHUB_RUN_ATTEMPT','2'),('GITHUB_SHA','b'*40),('GITHUB_WORKFLOW_SHA','b'*40)]:
                 changed=dict(env,**{key:value})
                 with self.subTest(key=key),self.assertRaises(ValueError):proof.current_producer(encoded,'v6.13.0-release',changed,store.reader)
             reference['file_ref']=reference['offline_inputs']['platform'].pop('provenance')
             with self.assertRaises(ValueError):proof.current_producer(encode(reference),'v6.13.0-release',env,store.reader)
 
+    # A conflicting real CI identity must never leak into the fake producer.
+    @patch.dict(os.environ, {'GITHUB_REPOSITORY':'fixture/host-ci','GITHUB_RUN_ID':'999',
+        'GITHUB_RUN_ATTEMPT':'9','GITHUB_SHA':'e'*40,'GITHUB_WORKFLOW_SHA':'f'*40})
     def test_cli_materializes_digest_FROM_and_original_validated_output_receipt(self):
         from upgrade_release_gate_test import UpgradeGateTests
         import os
@@ -111,8 +115,9 @@ class EsGZProofTests(unittest.TestCase):
             reference.update(artifact_id=file['artifact_id'],artifact_name=file['name'],file_name=file['file'],file_sha256=file['sha256'],size=file['size'])
             reference['offline_inputs']['platform']['provenance']=file
             work=root/'work'
-            environment={**env,'PRODUCER_REF_AP':encode(reference),'VERSION':'v6.13.0-release','IMAGE':'rbd-api'}
-            with patch.dict(os.environ,environment),patch.object(proof.offline_inputs,'Resolver',return_value=store.reader):
+            environment={**env,'GITHUB_WORKFLOW_SHA':identity['source_sha'],
+                'PRODUCER_REF_AP':encode(reference),'VERSION':'v6.13.0-release','IMAGE':'rbd-api'}
+            with patch.dict(os.environ,environment,clear=True),patch.object(proof.offline_inputs,'Resolver',return_value=store.reader):
                 with patch.object(sys,'argv',['esgz_proof.py','source','--directory',str(work)]):proof.main()
                 self.assertEqual((work/'Dockerfile.esgz').read_text(),'FROM '+fixture[0]['images']['rbd-api']['image']+'\n')
                 (work/'buildx-metadata.json').write_bytes(canonical(fixture[5]))
