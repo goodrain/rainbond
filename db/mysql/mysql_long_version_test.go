@@ -412,6 +412,20 @@ func TestCNBCatalogRefreshDoesNotIntroduceSecondDefault(t *testing.T) {
 	}
 }
 
+// capability_id: rainbond.mysql.migration-failure-propagates
+func TestCoreMySQLMigrationFailureIsReturned(t *testing.T) {
+	db, mock := newMySQLDialectPatchTestDBWithMock(t)
+	mock.ExpectExec("alter table tenant_services_envs modify column attr_value text;").WillReturnError(fmt.Errorf("migration denied"))
+
+	manager := &Manager{db: db, config: config.Config{DBType: "mysql"}}
+	if err := manager.runCoreMySQLMigrations(); err == nil || !strings.Contains(err.Error(), "migration denied") {
+		t.Fatalf("expected migration failure to be returned, got %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCNBCatalogRetiredDefaultMovesOnlyToAllowedVisibleDeclaredDefault(t *testing.T) {
 	for _, allowed := range []bool{true, false} {
 		t.Run(fmt.Sprint(allowed), func(t *testing.T) {

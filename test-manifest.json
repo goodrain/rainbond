@@ -8336,6 +8336,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.mysql.migration-failure-propagates",
+      "title": "Fail initialization when a core MySQL migration cannot run",
+      "title_zh": "Fail initialization when a core MySQL migration cannot run",
+      "interface_type": "workflow",
+      "interface": "db/mysql.Manager.CheckTable",
+      "code_paths": [
+        "db/mysql/mysql.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/mysql_long_version_test.go",
+          "selector": "TestCoreMySQLMigrationFailureIsReturned"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.node-version.display-info",
       "title": "Summarize node version display and derived metadata",
       "title_zh": "\u6c47\u603b Node \u7248\u672c\u5c55\u793a\u4e0e\u6d3e\u751f\u4fe1\u606f",

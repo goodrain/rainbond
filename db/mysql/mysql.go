@@ -48,6 +48,7 @@ type Manager struct {
 	db      *gorm.DB
 	config  config.Config
 	initOne sync.Once
+	initErr error
 	models  []model.Interface
 }
 
@@ -146,7 +147,10 @@ func CreateManager(config config.Config) (*Manager, error) {
 	logrus.Info("register table model")
 	manager.RegisterTableModel()
 	logrus.Info("check table")
-	manager.CheckTable()
+	if err := manager.CheckTable(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("initialize database schema: %w", err)
+	}
 	logrus.Debug("mysql db driver create")
 	return manager, nil
 }
@@ -244,56 +248,63 @@ func (m *Manager) RegisterTableModel() {
 }
 
 // CheckTable check and create tables
-func (m *Manager) CheckTable() {
+func (m *Manager) CheckTable() error {
 	m.initOne.Do(func() {
-		for _, md := range m.models {
-			if !m.db.HasTable(md) {
-				if m.config.DBType == "mysql" {
-					err := m.db.Set("gorm:table_options", "ENGINE=InnoDB charset=utf8mb4").CreateTable(md).Error
-					if err != nil {
-						logrus.Errorf("auto create table %s to db error."+err.Error(), md.TableName())
-					} else {
-						logrus.Infof("auto create table %s to db success", md.TableName())
-					}
-				}
-				if m.config.DBType == "cockroachdb" { //cockroachdb
-					err := m.db.CreateTable(md).Error
-					if err != nil {
-						logrus.Errorf("auto create cockroachdb table %s to db error."+err.Error(), md.TableName())
-					} else {
-						logrus.Infof("auto create cockroachdb table %s to db success", md.TableName())
-					}
-				}
-				if m.config.DBType == "sqlite" {
-					err := m.db.CreateTable(md).Error
-					if err != nil {
-						logrus.Errorf("auto create sqlite table %s to db error."+err.Error(), md.TableName())
-					} else {
-						logrus.Infof("auto create sqlite table %s to db success", md.TableName())
-					}
-				}
-			} else {
-				if err := m.db.AutoMigrate(md).Error; err != nil {
-					logrus.Errorf("auto Migrate table %s to db error."+err.Error(), md.TableName())
-				}
-			}
-		}
-		m.patchTable()
+		m.initErr = m.checkTable()
 	})
+	return m.initErr
 }
 
-func (m *Manager) patchTable() {
+func (m *Manager) checkTable() error {
+	for _, md := range m.models {
+		if !m.db.HasTable(md) {
+			if m.config.DBType == "mysql" {
+				err := m.db.Set("gorm:table_options", "ENGINE=InnoDB charset=utf8mb4").CreateTable(md).Error
+				if err != nil {
+					return fmt.Errorf("create table %s: %w", md.TableName(), err)
+				} else {
+					logrus.Infof("auto create table %s to db success", md.TableName())
+				}
+			}
+			if m.config.DBType == "cockroachdb" { //cockroachdb
+				err := m.db.CreateTable(md).Error
+				if err != nil {
+					return fmt.Errorf("create cockroachdb table %s: %w", md.TableName(), err)
+				} else {
+					logrus.Infof("auto create cockroachdb table %s to db success", md.TableName())
+				}
+			}
+			if m.config.DBType == "sqlite" {
+				err := m.db.CreateTable(md).Error
+				if err != nil {
+					return fmt.Errorf("create sqlite table %s: %w", md.TableName(), err)
+				} else {
+					logrus.Infof("auto create sqlite table %s to db success", md.TableName())
+				}
+			}
+		} else {
+			if err := m.db.AutoMigrate(md).Error; err != nil {
+				return fmt.Errorf("migrate table %s: %w", md.TableName(), err)
+			}
+		}
+	}
+	return m.patchTable()
+}
+
+func (m *Manager) patchTable() error {
 	count := -1
 	if err := backfillLegacyLongVersionStrategy(m.db); err != nil {
-		logrus.Errorf("backfill legacy language versions error: %s", err.Error())
+		return fmt.Errorf("backfill legacy language versions: %w", err)
 	}
 	if err := deduplicateLanguageVersions(m.db); err != nil {
-		logrus.Errorf("deduplicate enterprise_language_version rows error: %s", err.Error())
+		return fmt.Errorf("deduplicate enterprise language versions: %w", err)
 	}
 	if err := m.patchLanguageVersionUniqueIndex(); err != nil {
-		logrus.Errorf("patch enterprise_language_version unique index error: %s", err.Error())
+		return fmt.Errorf("patch enterprise language version unique index: %w", err)
 	}
-	m.db.Model(&model.EnterpriseLanguageVersion{}).Count(&count)
+	if err := m.db.Model(&model.EnterpriseLanguageVersion{}).Count(&count).Error; err != nil {
+		return fmt.Errorf("count enterprise language versions: %w", err)
+	}
 	if count == 0 {
 		m.initLanguageVersion()
 	} else {
@@ -301,45 +312,33 @@ func (m *Manager) patchTable() {
 		m.updateLanguageVersions()
 	}
 	if m.config.DBType == "sqlite" {
-		return
+		return nil
 	}
-	if err := m.db.Exec("alter table tenant_services_envs modify column attr_value text;").Error; err != nil {
-		logrus.Errorf("alter table tenant_services_envs error %s", err.Error())
-	}
+	return m.runCoreMySQLMigrations()
+}
 
-	if err := m.db.Exec("alter table tenant_services_event modify column request_body varchar(1024);").Error; err != nil {
-		logrus.Errorf("alter table tenant_services_envent error %s", err.Error())
+func (m *Manager) runCoreMySQLMigrations() error {
+	for _, migration := range []struct {
+		statement string
+		args      []interface{}
+	}{
+		{"alter table tenant_services_envs modify column attr_value text;", nil},
+		{"alter table tenant_services_event modify column request_body varchar(1024);", nil},
+		{"update gateway_tcp_rule set ip=? where ip=?", []interface{}{"0.0.0.0", ""}},
+		{"alter table tenant_services_volume modify column volume_type varchar(64);", nil},
+		{"update tenants set namespace=uuid where namespace is NULL;", nil},
+		{"update applications set k8s_app=concat('app-',LEFT(app_id,8)) where k8s_app is NULL;", nil},
+		{"update tenant_services set k8s_component_name=service_alias where k8s_component_name is NULL;", nil},
+		{"alter  table tenant_services_probe modify column cmd longtext;", nil},
+		{"alter  table app_config_group_item modify column item_value longtext;", nil},
+		{"alter table applications modify column governance_mode varchar(255) DEFAULT 'KUBERNETES_NATIVE_SERVICE';", nil},
+		{"alter table tenant_services_volume_type modify column storage_class_detail longtext;", nil},
+	} {
+		if err := m.db.Exec(migration.statement, migration.args...).Error; err != nil {
+			return fmt.Errorf("run %q: %w", migration.statement, err)
+		}
 	}
-
-	if err := m.db.Exec("update gateway_tcp_rule set ip=? where ip=?", "0.0.0.0", "").Error; err != nil {
-		logrus.Errorf("update gateway_tcp_rule data error %s", err.Error())
-	}
-	if err := m.db.Exec("alter table tenant_services_volume modify column volume_type varchar(64);").Error; err != nil {
-		logrus.Errorf("alter table tenant_services_volume error: %s", err.Error())
-	}
-	if err := m.db.Exec("update tenants set namespace=uuid where namespace is NULL;").Error; err != nil {
-		logrus.Errorf("update tenants namespace error: %s", err.Error())
-	}
-	if err := m.db.Exec("update applications set k8s_app=concat('app-',LEFT(app_id,8)) where k8s_app is NULL;").Error; err != nil {
-		logrus.Errorf("update tenants namespace error: %s", err.Error())
-	}
-	if err := m.db.Exec("update tenant_services set k8s_component_name=service_alias where k8s_component_name is NULL;").Error; err != nil {
-		logrus.Errorf("update tenants namespace error: %s", err.Error())
-	}
-	if err := m.db.Exec("alter  table tenant_services_probe modify column cmd longtext;").Error; err != nil {
-		logrus.Errorf("alter table tenant_services_probe error: %s", err.Error())
-	}
-	if err := m.db.Exec("alter  table app_config_group_item modify column item_value longtext;").Error; err != nil {
-		logrus.Errorf("alter table app_config_group_item error: %s", err.Error())
-	}
-
-	if err := m.db.Exec("alter table applications modify column governance_mode varchar(255) DEFAULT 'KUBERNETES_NATIVE_SERVICE';").Error; err != nil {
-		logrus.Errorf("alter table applications error: %s", err.Error())
-	}
-
-	if err := m.db.Exec("alter table tenant_services_volume_type modify column storage_class_detail longtext;").Error; err != nil {
-		logrus.Errorf("alter table applications error: %s", err.Error())
-	}
+	return nil
 }
 
 func (m *Manager) initLanguageVersion() {
