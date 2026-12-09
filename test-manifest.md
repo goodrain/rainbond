@@ -206,8 +206,10 @@
 | rainbond.cnb-release.architecture-guard | Reject unsupported CNB language target architectures | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage |
 | rainbond.cnb-release.catalog-seeds | Seed and retire database CNB versions against the generated release catalog | active | regression | db/mysql.cnbSeedLanguageVersions | db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy<br>db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions |
 | rainbond.cnb-release.language-architecture-api | Expose actual target architectures without changing language record shape | active | regression | GET /v2/cluster/langVersion | api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence<br>api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesPreserveNilAndEmptyLists |
+| rainbond.cnb-release.offline-install-cli | Use the ROI offline installer file flag and retain addon configuration | active | regression | hack/cnb-release/test-install.sh | hack/cnb-release/test_install_test.py::OfflineInstallCLITests |
 | rainbond.cnb-release.platform-generation | Generate platform language and image catalog from verified release | active | regression | hack/cnb-release/platform_sync.py | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest |
 | rainbond.cnb-release.schema2-offline-consumers | Bind schema2 offline candidate validation to original lock bytes | active | regression | offline_inputs.bind_online_validator | hack/cnb-release/offline_schema2_test.py |
+| rainbond.cnb-release.signed-offline-source | Bind completed current CNB delivery to signed bundle publisher | active | integration | offline_bundle.prepare | hack/cnb-release/offline_bundle_test.py<br>pkg/offlinepackager/adapter_integration_test.go<br>pkg/offlineupgrade/artifact_import_test.go |
 | rainbond.cnb-release.strict-version-selection | Reject unsupported explicit CNB versions without changing major | active | regression | builder/parser/code/cnb_versions.go | builder/parser/code/cnb_release_test.go |
 | rainbond.cnb-runtime.catalog-policy-preservation | CNB目录退役及恢复保留管理员策略 | active | regression | syncCNBLanguageVersions; retireMissingSystemCNBVersions | db/mysql/cnb_catalog_retirement_cycle_test.go |
 | rainbond.cnb-runtime.default-consistency | 自动默认版本与实际 chaos 发布身份一致性 | active | regression | /v2/builder/cnb-runtime; /v2/cluster/langVersion; CNB build | util/cnbruntime/capabilities_test.go<br>builder/build/cnb/automatic_default_test.go<br>api/controller/cnb_runtime_test.go<br>builder/api/controller/cnb_runtime_test.go<br>builder/build/cnb/architecture_policy_test.go<br>builder/build/cnb/package_workspace_test.go<br>builder/build/cnb/retired_version_fallback_test.go<br>builder/build/cnb/version_policy_test.go |
@@ -2994,6 +2996,16 @@
 - 代码路径: `api/controller/cluster.go`
 - 测试路径: `api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence`, `api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesPreserveNilAndEmptyLists`
 
+### Use the ROI offline installer file flag and retain addon configuration
+
+- Capability ID: `rainbond.cnb-release.offline-install-cli`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/cnb-release/test-install.sh`
+- 代码路径: `hack/cnb-release/test-install.sh`
+- 测试路径: `hack/cnb-release/test_install_test.py::OfflineInstallCLITests`
+
 ### Generate platform language and image catalog from verified release
 
 - Capability ID: `rainbond.cnb-release.platform-generation`
@@ -3013,6 +3025,16 @@
 - 业务入口: `offline_inputs.bind_online_validator`
 - 代码路径: `hack/cnb-release/offline_workflow.py`, `hack/cnb-release/offline_continuation.py`, `hack/cnb-release/offline_inputs.py`, `hack/cnb-release/offline_pipeline.py`
 - 测试路径: `hack/cnb-release/offline_schema2_test.py`
+
+### Bind completed current CNB delivery to signed bundle publisher
+
+- Capability ID: `rainbond.cnb-release.signed-offline-source`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `offline_bundle.prepare`
+- 代码路径: `hack/cnb-release/offline_bundle.py`, `.github/workflows/cnb-offline-bundle.yml`, `pkg/offlineupgrade/images.go`
+- 测试路径: `hack/cnb-release/offline_bundle_test.py`, `pkg/offlinepackager/adapter_integration_test.go`, `pkg/offlineupgrade/artifact_import_test.go`
 
 ### Reject unsupported explicit CNB versions without changing major
 

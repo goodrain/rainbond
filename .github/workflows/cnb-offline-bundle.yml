@@ -1,0 +1,155 @@
+name: cnb-offline-bundle
+'on':
+  workflow_call:
+    inputs:
+      result_ref:
+        type: string
+        required: true
+      producer_workflow_path:
+        description: Exact current caller run.path checked against the live producer API
+        type: string
+        required: true
+      job_name:
+        description: Exact full current API job name, including caller nesting, ending in signed-offline-bundle
+        type: string
+        required: true
+      release:
+        type: string
+        required: true
+      online_sha256:
+        type: string
+        required: true
+      lock_sha256:
+        type: string
+        required: true
+      key_id:
+        type: string
+        required: true
+      platform_range:
+        type: string
+        required: true
+    secrets:
+      offline_signing_key_base64:
+        required: true
+    outputs:
+      bundle_ref:
+        value: ${{ jobs.bundle.outputs.bundle_ref }}
+      source_receipt_ref:
+        value: ${{ jobs.bundle.outputs.source_receipt_ref }}
+      archive_receipt_ref:
+        value: ${{ jobs.bundle.outputs.archive_receipt_ref }}
+      archive_sha256:
+        value: ${{ jobs.bundle.outputs.archive_sha256 }}
+      archive_size:
+        value: ${{ jobs.bundle.outputs.archive_size }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bundle:
+    name: signed-offline-bundle
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 360
+    outputs:
+      bundle_ref: ${{ steps.reference.outputs.bundle_ref }}
+      source_receipt_ref: ${{ steps.reference.outputs.source_receipt_ref }}
+      archive_receipt_ref: ${{ steps.reference.outputs.archive_receipt_ref }}
+      archive_sha256: ${{ steps.reference.outputs.archive_sha256 }}
+      archive_size: ${{ steps.reference.outputs.archive_size }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Free unused hosted SDKs for complete dual-architecture resources
+      run: bash hack/cnb-release/free-space.sh
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+    - name: Build the package publisher before loading signing material
+      run: go build -mod=readonly -o "$RUNNER_TEMP/offline-package" ./cmd/offline-package
+    - name: Recheck completed native jobs and download every current public CNB package
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RESULT_REF: ${{ inputs.result_ref }}
+        CNB_RELEASE: ${{ inputs.release }}
+        ONLINE_SHA256: ${{ inputs.online_sha256 }}
+        LOCK_SHA256: ${{ inputs.lock_sha256 }}
+        KEY_ID: ${{ inputs.key_id }}
+        PLATFORM_RANGE: ${{ inputs.platform_range }}
+      run: >-
+        python3 hack/cnb-release/offline_bundle.py prepare
+        --result-ref "$RESULT_REF" --release "$CNB_RELEASE"
+        --online-sha256 "$ONLINE_SHA256" --lock-sha256 "$LOCK_SHA256"
+        --key-id "$KEY_ID" --platform-range "$PLATFORM_RANGE"
+        --work-dir "$RUNNER_TEMP/cnb-signed-bundle"
+    - name: Sign and inspect the bundle using provisioned publisher material
+      env:
+        OFFLINE_SIGNING_KEY_BASE64: ${{ secrets.offline_signing_key_base64 }}
+      shell: python
+      run: |
+        import base64, os, pathlib, subprocess, tempfile
+        root = pathlib.Path(os.environ['RUNNER_TEMP'])
+        raw = base64.b64decode(os.environ.pop('OFFLINE_SIGNING_KEY_BASE64'), validate=True)
+        if not 0 < len(raw) <= 8192:
+            raise SystemExit('Invalid provisioned signing material')
+        descriptor, key_path = tempfile.mkstemp(prefix='offline-publisher-', dir=root)
+        try:
+            with os.fdopen(descriptor, 'wb') as key:
+                key.write(raw)
+            del raw
+            with (root / 'publisher-result.json').open('xb') as receipt:
+                subprocess.run([str(root / 'offline-package'),
+                    '-source', str(root / 'cnb-signed-bundle/payload'),
+                    '-manifest', str(root / 'cnb-signed-bundle/bundle-config.json'),
+                    '-key', key_path, '-output', str(root / 'cnb-environment.tar')],
+                    check=True, stdout=receipt)
+        finally:
+            pathlib.Path(key_path).unlink(missing_ok=True)
+    - name: Finalize the signed receipt against the actual current job
+      env:
+        GH_TOKEN: ${{ github.token }}
+        JOB_NAME: ${{ inputs.job_name }}
+        EXPECTED_PRODUCER_WORKFLOW_PATH: ${{ inputs.producer_workflow_path }}
+      shell: python
+      run: |
+        import os, pathlib, subprocess
+        root = pathlib.Path(os.environ['RUNNER_TEMP'])
+        with (root / 'cnb-signed-bundle/source-receipt.json').open('rb') as source:
+            raw = source.read(8 * 1024**2 + 1)
+        if not 0 < len(raw) <= 8 * 1024**2:
+            raise SystemExit('Invalid bounded source receipt')
+        with (root / 'source-receipt.json').open('xb') as output:
+            output.write(raw)
+        subprocess.run(['python3', 'hack/cnb-release/offline_bundle.py', 'finalize-receipt',
+            '--archive', str(root / 'cnb-environment.tar'),
+            '--publisher-result', str(root / 'publisher-result.json'),
+            '--source-receipt', str(root / 'source-receipt.json'),
+            '--job-name', os.environ['JOB_NAME'],
+            '--output', str(root / 'archive-receipt.json')], check=True)
+    - name: Save the exact signed archive and content receipts
+      id: stored
+      uses: actions/upload-artifact@v4
+      with:
+        name: cnb-signed-bundle-${{ github.run_id }}.${{ github.run_attempt }}
+        path: |
+          ${{ runner.temp }}/cnb-environment.tar
+          ${{ runner.temp }}/source-receipt.json
+          ${{ runner.temp }}/archive-receipt.json
+        compression-level: 0
+        retention-days: 7
+        if-no-files-found: error
+    - name: Emit a bounded immutable archive reference
+      id: reference
+      env:
+        ARTIFACT_ID: ${{ steps.stored.outputs.artifact-id }}
+        ARTIFACT_NAME: cnb-signed-bundle-${{ github.run_id }}.${{ github.run_attempt }}
+      run: >-
+        python3 hack/cnb-release/offline_bundle.py artifact-ref
+        --archive "$RUNNER_TEMP/cnb-environment.tar"
+        --source-receipt "$RUNNER_TEMP/source-receipt.json"
+        --archive-receipt "$RUNNER_TEMP/archive-receipt.json"
+        --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME"

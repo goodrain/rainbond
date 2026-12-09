@@ -4002,6 +4002,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.offline-install-cli",
+      "title": "Use the ROI offline installer file flag and retain addon configuration",
+      "title_zh": "Use the ROI offline installer file flag and retain addon configuration",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/test-install.sh",
+      "code_paths": [
+        "hack/cnb-release/test-install.sh"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/test_install_test.py",
+          "selector": "OfflineInstallCLITests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.platform-generation",
       "title": "Generate platform language and image catalog from verified release",
       "title_zh": "Generate platform language and image catalog from verified release",
@@ -4037,6 +4055,31 @@
         }
       ],
       "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-release.signed-offline-source",
+      "title": "Bind completed current CNB delivery to signed bundle publisher",
+      "title_zh": "Bind completed current CNB delivery to signed bundle publisher",
+      "interface_type": "workflow",
+      "interface": "offline_bundle.prepare",
+      "code_paths": [
+        "hack/cnb-release/offline_bundle.py",
+        ".github/workflows/cnb-offline-bundle.yml",
+        "pkg/offlineupgrade/images.go"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/offline_bundle_test.py"
+        },
+        {
+          "path": "pkg/offlinepackager/adapter_integration_test.go"
+        },
+        {
+          "path": "pkg/offlineupgrade/artifact_import_test.go"
+        }
+      ],
+      "test_type": "integration",
       "status": "active"
     },
     {
