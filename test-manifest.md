@@ -565,6 +565,7 @@
 | rainbond.release.formal-workflow-order | Require real acceptance before two approval environments | active | regression | release and release-publish job dependency gates | hack/release/release_workflow_gate_test.py |
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
 | rainbond.release.idempotent-public-repository-updates | Retry approved Chart and feed repository updates safely | active | regression | public_repository_updates.chart/feed | hack/release/public_repository_updates_test.py |
+| rainbond.release.legacy-612-feed-forwarding | Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement | active | characterization | 6.12 UI Console feed forwarding to four upgrade targets | hack/release/legacy_upgrade_feed_test.py::LegacyUpgradeFeedTests |
 | rainbond.release.managed-local-go-source-coverage | 受管Go本地模块绑定同producer源码archive与完整编译文件清单 | active | regression | go_info; go_coverage; platform_local_go_sources; platform_runtime_security | hack/release/platform_local_go_sources_test.py |
 | rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
 | rainbond.release.native-producer-workflow | Preserve native producer and source evidence | active | regression | release-v6 producer_context contract | hack/release/release_producer_workflow_test.py |
@@ -686,6 +687,7 @@
 | rainbond.upgrade-validation.frozen-build-execution | Verify accepted source requests retain their actual environment | active | regression | hack/upgrade-validation/freeze_scenarios.py | hack/upgrade-validation/test_freeze_scenarios.py::FrozenExecutionTests<br>hack/upgrade-validation/harness/environment-freeze.test.mjs |
 | rainbond.upgrade-validation.immutable-acceptance-receipt | Seal original source-bound runtime and architecture artifacts | active | regression | hack/upgrade-validation/acceptance_receipt.py | hack/upgrade-validation/test_acceptance_receipt.py::AcceptanceReceiptTests<br>hack/upgrade-validation/test_acceptance_receipt.py::EntrypointHashTests |
 | rainbond.upgrade-validation.independent-scenario-composition | Require original successful independent scope results before a formal runtime result | active | regression | hack/upgrade-validation/scenario_composition.py | hack/upgrade-validation/test_scenario_composition.py |
+| rainbond.upgrade-validation.online-mq-process-retention | Keep the original MQ process while four online targets roll out | active | regression | isolated upgrade capture/verify MQ retention | hack/upgrade-validation/harness/test_runner.py::MQRetentionRunnerTests |
 | rainbond.upgrade-validation.online-negative-cases | Observe non-mutating online upgrade rejection and counterfactual target status | active | regression | hack/upgrade-validation/online_negative_scenarios.py | hack/upgrade-validation/test_online_negative_scenarios.py::OnlineNegativeTests |
 | rainbond.upgrade-validation.original-mq-process-retention | Preserve original MQ configuration and exact running processes | active | regression | hack/upgrade-validation/mq_retention.py | hack/upgrade-validation/test_mq_retention.py::MQRetentionTests |
 | rainbond.upgrade-validation.recovery-fault-boundaries | Limit recovery faults to the disposable bound platform | active | regression | hack/upgrade-validation/recovery_scenarios.py | hack/upgrade-validation/test_recovery_scenarios.py::RecoveryBoundaryTests |
@@ -6656,6 +6658,16 @@
 - 代码路径: `hack/release/public_repository_updates.py`
 - 测试路径: `hack/release/public_repository_updates_test.py`
 
+### Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement
+
+- Capability ID: `rainbond.release.legacy-612-feed-forwarding`
+- 状态: `active`
+- 测试类型: `characterization`
+- 接口类型: `workflow`
+- 业务入口: `6.12 UI Console feed forwarding to four upgrade targets`
+- 代码路径: `hack/release/release.py`
+- 测试路径: `hack/release/legacy_upgrade_feed_test.py::LegacyUpgradeFeedTests`
+
 ### 受管Go本地模块绑定同producer源码archive与完整编译文件清单
 
 - Capability ID: `rainbond.release.managed-local-go-source-coverage`
@@ -7865,6 +7877,16 @@
 - 业务入口: `hack/upgrade-validation/scenario_composition.py`
 - 代码路径: `hack/upgrade-validation/scenario_composition.py`
 - 测试路径: `hack/upgrade-validation/test_scenario_composition.py`
+
+### Keep the original MQ process while four online targets roll out
+
+- Capability ID: `rainbond.upgrade-validation.online-mq-process-retention`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `isolated upgrade capture/verify MQ retention`
+- 代码路径: `hack/upgrade-validation/harness/runner.py`, `hack/upgrade-validation/harness/policy.mjs`, `hack/upgrade-validation/harness/upgrade.spec.mjs`, `hack/release/upgrade_release_gate.py`
+- 测试路径: `hack/upgrade-validation/harness/test_runner.py::MQRetentionRunnerTests`
 
 ### Observe non-mutating online upgrade rejection and counterfactual target status
 

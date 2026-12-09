@@ -9,7 +9,7 @@ import sys
 
 
 IMAGE = 'registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond'
-ROLES = {'rbd-api': 'rbd-api', 'rbd-app-ui': 'rainbond'}
+ROLES = {'rbd-api': 'rbd-api', 'rbd-app-ui': 'rainbond', 'rbd-mq': 'rbd-mq'}
 DIGEST = r'sha256:[a-f0-9]{64}'
 COMMIT = r'[a-f0-9]{40}'
 
@@ -79,7 +79,7 @@ def installed_pods(pods, version):
                         'installed workload is not the release candidate')
         require(any(row['name'] == role for row in containers), 'installed primary workload container missing')
         result[role].append(pod)
-    require(all(result.values()), 'both actual API and Console pods required')
+    require(all(result.values()), 'actual API, Console and MQ pods required')
     return result
 
 

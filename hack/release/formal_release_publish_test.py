@@ -21,22 +21,33 @@ class FormalPublicationTests(unittest.TestCase):
         index,pods,_=InstallSmokeTests().fixture()
         self.index_digest='sha256:'+gate.sha(index)
         store.add('standalone-index-1',{'manifest.json':index},run=500)
-        for role in ('rbd-api','rainbond'):
-            image={'image':'docker.io/rainbond/'+role+':'+proof['tag']+'@sha256:'+'e'*64,
-                'children':{a:'docker.io/rainbond/'+role+'@sha256:'+'e'*64 for a in ('amd64','arm64')},
-                'configs':{a:'sha256:'+'3'*64 for a in ('amd64','arm64')}}
+        self.registry_digests={'registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:'+proof['tag']+'-k3s':self.index_digest}
+        for role in ('rbd-api','rainbond','rbd-mq'):
+            is_mq=role=='rbd-mq'
+            source_native={arch:'sha256:'+(('6'if arch=='amd64'else'7')if is_mq else'e')*64 for arch in ('amd64','arm64')}
+            configs={arch:'sha256:'+(('8'if arch=='amd64'else'9')if is_mq else'3')*64 for arch in ('amd64','arm64')}
+            image={'image':'docker.io/rainbond/'+role+':'+proof['tag']+'@sha256:'+('d'if is_mq else'e')*64,
+                'children':{arch:'docker.io/rainbond/'+role+'@'+source_native[arch]for arch in ('amd64','arm64')},'configs':configs}
             proof['images'][role]=image
             conversion={'kind':'rainbond-esgz-conversion','version':proof['tag'],'producer':identity,'source_image':image['image'],
-                'source_native':{a:'sha256:'+'e'*64 for a in ('amd64','arm64')},'source_config_digest':image['configs'],
-                'test_only':False,'ready':True,'output':{'index_digest':'sha256:'+'4'*64,'native':{a:{'config_digest':'sha256:'+'3'*64,'manifest_digest':'sha256:'+'5'*64}for a in ('amd64','arm64')}}}
+                'source_native':source_native,'source_config_digest':configs,
+                'test_only':False,'ready':True,'output':{'index_digest':'sha256:'+('c'if is_mq else'4')*64,
+                    'native':{arch:{'config_digest':configs[arch],
+                        'manifest_digest':'sha256:'+(('a'if arch=='amd64'else'b')if is_mq else'5')*64}for arch in ('amd64','arm64')}}}
+            self.registry_digests['registry.cn-hangzhou.aliyuncs.com/goodrain/'+role+':'+proof['tag']+'-esgz']=conversion['output']['index_digest']
             store.add('esgz-'+role+'-1',{'esgz.json':canonical(conversion)},run=500)
         for i,arch in enumerate(('amd64','arm64')):
             jobs.append({'id':10+i,'name':'smoke / install ('+arch+')','run_id':500,'run_attempt':1,'status':'completed','conclusion':'success','head_sha':'a'*40})
             image=image_identity(index,arch,proof['tag'])
+            native_pods=copy.deepcopy(pods)
+            for pod in native_pods['items']:
+                if pod['metadata']['labels']['name']=='rbd-mq':
+                    pod['metadata']['uid']='new-mq-'+arch
+                    pod['status']['containerStatuses'][0]['imageID']='containerd://'+proof['images']['rbd-mq']['configs'][arch]
             body={'kind':'rainbond-standalone-install-smoke','version':proof['tag'],'architecture':arch,
                 'producer':{k:v for k,v in identity.items()if k!='workflow_path'},'actual_install_executed':True,'installer_executed':True,'entrypoints_sha256':gate.sha(b'bound entrypoints'),'platform_deployed':True,
                 'test_only':False,'ready':True,'api_reachable':True,'console_reachable':True,'console_sha':'b'*40,
-                'standalone_chart_sha':'c'*40,'image':image,'pods':installed_pods(pods,proof['tag'])}
+                'standalone_chart_sha':'c'*40,'image':image,'pods':installed_pods(native_pods,proof['tag'])}
             store.add('install-smoke-'+arch+'-1',{'install-smoke.json':canonical(body)},run=500)
             source={'VERSION':proof['tag'],'ARCH':arch,'IMAGE_DIGEST':image['native_digest'],'CONSOLE_SHA':'b'*40,'CHART_SHA':'c'*40,
                 'producer':{'GITHUB_RUN_ID':'500','GITHUB_RUN_ATTEMPT':'1','GITHUB_SHA':'a'*40,'GITHUB_REPOSITORY':'goodrain/rainbond'}}
@@ -44,20 +55,90 @@ class FormalPublicationTests(unittest.TestCase):
         store.run(500,jobs=jobs)
         return proof,store
 
+    def registry_digest(self,image):
+        return self.registry_digests[image]
+
     # capability_id: rainbond.release.formal-publication
     def test_actual_both_arch_installations_and_anonymous_k3s_digest_are_required(self):
         with tempfile.TemporaryDirectory()as d:
             proof,store=self.fixture(d)
-            self.assertEqual(set(gate.verify_installations(proof,store.reader,lambda image: 'sha256:'+'4'*64 if image.endswith('-esgz') else self.index_digest)),{'amd64','arm64'})
+            self.assertEqual(set(gate.verify_installations(proof,store.reader,self.registry_digest)),{'amd64','arm64'})
             with self.assertRaises(ValueError):gate.verify_installations(proof,store.reader,lambda _: 'sha256:'+'f'*64)
             store.job_rows[500,1][0]['conclusion']='skipped'
-            with self.assertRaises(ValueError):gate.verify_installations(proof,store.reader,lambda image: 'sha256:'+'4'*64 if image.endswith('-esgz') else self.index_digest)
+            with self.assertRaises(ValueError):gate.verify_installations(proof,store.reader,self.registry_digest)
 
     def test_installation_cannot_use_other_source_or_placeholder(self):
         with tempfile.TemporaryDirectory()as d:
             proof,store=self.fixture(d)
             proof['source_origins']['rainbond-console']['commit']='f'*40
-            with self.assertRaises(ValueError):gate.verify_installations(proof,store.reader,lambda image: 'sha256:'+'4'*64 if image.endswith('-esgz') else self.index_digest)
+            with self.assertRaises(ValueError):gate.verify_installations(proof,store.reader,self.registry_digest)
+
+    def test_fresh_install_without_mq_or_with_a_retained_old_mq_cannot_authorize_publication(self):
+        from install_smoke_test import InstallSmokeTests
+        from upgrade_release_gate_test import UpgradeGateTests
+        retained=UpgradeGateTests().fixture()[1]['result.json']['retained_components']['rbd-mq']
+        for failure in ('missing-mq','old-mq','retained-snapshot'):
+            with self.subTest(failure=failure),tempfile.TemporaryDirectory()as directory:
+                proof,store=self.fixture(directory);original=gate.artifact
+                def altered(identity,name,filename,reader,**kwargs):
+                    value=original(identity,name,filename,reader,**kwargs)
+                    if name=='install-smoke-amd64-1':
+                        if failure=='missing-mq':value['pods'].pop('rbd-mq',None)
+                        elif failure=='old-mq':
+                            mq=InstallSmokeTests().pod('rbd-mq','rbd-mq')
+                            mq['spec']['containers'][0]['image']='registry.example/rbd-mq:v6.12.0-release'
+                            mq['status']['containerStatuses'][0]['imageID']='containerd://sha256:'+'f'*64
+                            value['pods']['rbd-mq']=[mq]
+                        else:value['pods']['rbd-mq']=copy.deepcopy(retained)
+                    return value
+                with patch.object(gate,'artifact',side_effect=altered),self.assertRaises(ValueError):
+                    gate.verify_installations(proof,store.reader,self.registry_digest)
+
+    def test_fresh_mq_requires_its_own_original_producer_conversion_and_native_image(self):
+        failures=('missing-conversion','producer','source-image','source-native','source-config',
+            'output-config','output-native','output-index','old-image-id','missing-pods','extra-role')
+        for arch in ('amd64','arm64'):
+            for failure in failures:
+                with self.subTest(architecture=arch,failure=failure),tempfile.TemporaryDirectory()as directory:
+                    proof,store=self.fixture(directory);original=gate.artifact
+                    if failure=='missing-conversion':
+                        for id,row in list(store.artifacts.items()):
+                            if row['name']=='esgz-rbd-mq-1':del store.artifacts[id]
+                    def altered(identity,name,filename,reader,**kwargs):
+                        value=original(identity,name,filename,reader,**kwargs)
+                        if name=='esgz-rbd-mq-1':
+                            if failure=='producer':value['producer']['source_sha']='f'*40
+                            if failure=='source-image':value['source_image']='docker.io/rainbond/rbd-mq:v6.12.0-release@sha256:'+'f'*64
+                            if failure=='source-native':value['source_native'][arch]='sha256:'+'f'*64
+                            if failure=='source-config':value['source_config_digest'][arch]='sha256:'+'f'*64
+                            if failure=='output-config':value['output']['native'][arch]['config_digest']='sha256:'+'f'*64
+                            if failure=='output-native':value['output']['native'][arch]['manifest_digest']='not-a-digest'
+                            if failure=='output-index':value['output']['index_digest']='sha256:'+'f'*64
+                        if name=='install-smoke-'+arch+'-1':
+                            if failure=='old-image-id':value['pods']['rbd-mq'][0]['status']['containerStatuses'][0]['imageID']='containerd://sha256:'+'f'*64
+                            if failure=='missing-pods':value['pods']['rbd-mq']=[]
+                            if failure=='extra-role':value['pods']['rbd-worker']=copy.deepcopy(value['pods']['rbd-api'])
+                        return value
+                    with patch.object(gate,'artifact',side_effect=altered),self.assertRaises(ValueError):
+                        gate.verify_installations(proof,store.reader,self.registry_digest)
+
+    def test_fresh_mq_image_id_can_match_only_its_accepted_native_config_or_index(self):
+        for arch in ('amd64','arm64'):
+            for kind in ('native','config','index'):
+                with self.subTest(architecture=arch,image_id=kind),tempfile.TemporaryDirectory()as directory:
+                    proof,store=self.fixture(directory);original=gate.artifact
+                    conversion=original(proof['producer'],'esgz-rbd-mq-1','esgz.json',store.reader)
+                    expected={'native':conversion['output']['native'][arch]['manifest_digest'],
+                        'config':conversion['output']['native'][arch]['config_digest'],'index':conversion['output']['index_digest']}[kind]
+                    def altered(identity,name,filename,reader,**kwargs):
+                        value=original(identity,name,filename,reader,**kwargs)
+                        if name=='install-smoke-'+arch+'-1':
+                            value['pods']['rbd-mq'][0]['status']['containerStatuses'][0]['imageID']='registry.example/rbd-mq@'+expected
+                        return value
+                    with patch.object(gate,'artifact',side_effect=altered):
+                        actual=gate.verify_installations(proof,store.reader,self.registry_digest)
+                    self.assertEqual(set(actual[arch]['pods']),{'rbd-api','rbd-app-ui','rbd-mq'})
+                    self.assertEqual(actual[arch]['pods']['rbd-mq'][0]['status']['containerStatuses'][0]['imageID'],'registry.example/rbd-mq@'+expected)
 
     def test_existing_attachments_are_checked_without_overwriting(self):
         with tempfile.TemporaryDirectory()as d:
@@ -92,7 +173,7 @@ class FormalPublicationTests(unittest.TestCase):
                         value['pods']['rbd-api'][0]['status']['containerStatuses'][0]['imageID']='sha256:'+'f'*64
                     return value
                 with patch.object(gate,'artifact',side_effect=altered):
-                    with self.assertRaises(ValueError):gate.verify_installations(proof,store.reader,lambda image: 'sha256:'+'4'*64 if image.endswith('-esgz') else self.index_digest)
+                    with self.assertRaises(ValueError):gate.verify_installations(proof,store.reader,self.registry_digest)
 
     def test_new_release_evidence_upload_failure_keeps_the_release_a_draft(self):
         with tempfile.TemporaryDirectory()as d:
@@ -202,7 +283,7 @@ class FormalPublicationTests(unittest.TestCase):
                  patch('formal_release_gate.validate_acceptance',return_value=receipt)as accept,\
                  patch('release_entrypoints.fetch_from_verified',return_value={'ready':True}),\
                  patch.object(gate.offline_inputs,'Resolver',return_value=store.reader),\
-                 patch.object(gate.producer,'command',side_effect=lambda cmd: ('sha256:'+'4'*64 if cmd[-1].endswith('-esgz')else self.index_digest).encode()):
+                 patch.object(gate.producer,'command',side_effect=lambda cmd:self.registry_digest(cmd[-1]).encode()):
                 self.assertEqual(gate.verify(env,work),proof)
             accept.assert_called_once()
             self.assertEqual(accept.call_args.kwargs['entrypoints_sha256'],sha(b'bound entrypoints'))

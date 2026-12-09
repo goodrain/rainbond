@@ -44,7 +44,7 @@ def artifact(identity, name, filename, reader, *, with_digest=False):
 def verify_installations(proof, reader, image_digest=None, *, entrypoints_sha256=None):
     identity=proof['producer'];records=reader.records(identity);results={}
     image_digest=image_digest or(lambda image:producer.command(['crane','digest',image]).decode().strip())
-    from install_smoke import installed_pods
+    from install_smoke import installed_pods, ROLES as INSTALL_ROLES
     index_record,index_sha=artifact(identity,f'standalone-index-{identity["attempt"]}','manifest.json',reader,with_digest=True)
     children={r['platform']['architecture']:r['digest']for r in index_record.get('manifests',[])
               if r.get('platform',{}).get('os')=='linux' and r['platform'].get('architecture')in('amd64','arm64')}
@@ -82,9 +82,11 @@ def verify_installations(proof, reader, image_digest=None, *, entrypoints_sha256
                 'native installs must use one index and standalone chart source')
         index=image['index_digest'];chart=row['standalone_chart_sha']
         pods=row.get('pods',{})
-        require(isinstance(pods,dict) and set(pods)=={'rbd-api','rbd-app-ui'},'actual API/Console installation evidence required')
+        require(isinstance(pods,dict) and set(pods)==set(INSTALL_ROLES)
+                and all(isinstance(group,list) and group and all(isinstance(pod,dict) for pod in group) for group in pods.values()),
+                'actual API/Console/MQ installation Pod lists required')
         actual=installed_pods({'items':[p for group in pods.values()for p in group]},proof['tag'])
-        for role,platform_role in [('rbd-api','rbd-api'),('rbd-app-ui','rainbond')]:
+        for role,platform_role in INSTALL_ROLES.items():
             conversion=artifact(identity,f'esgz-{platform_role}-{identity["attempt"]}','esgz.json',reader)
             expected=proof['images'][platform_role]
             require(conversion.get('kind')=='rainbond-esgz-conversion' and conversion.get('version')==proof['tag']

@@ -18,10 +18,6 @@ class FormalReleaseGateTests(unittest.TestCase):
         proof.update(producer=candidate, cnb_manifest_sha256='b' * 64, lock_sha256='c' * 64)
         proof['source_origins']['rainbond-chart'] = {'kind': 'git',
             'repository': 'https://github.com/goodrain/rainbond-chart', 'commit': '5' * 40}
-        for row in list(proof['registry_refs']):
-            if row['role'] != 'rainbond-ui':
-                proof['registry_refs'].append({'role': row['role'], 'reference': row['reference'].replace(
-                    'docker.io/rainbond/', 'registry.cn-hangzhou.aliyuncs.com/goodrain/'), 'alias_of': row['reference']})
         reference = {'repository': candidate['repository'], 'run_id': '500', 'run_attempt': 1,
             'workflow_source': candidate['source_sha'], 'version': proof['tag'], 'file_sha256': 'd' * 64}
         identity = dict(candidate, run_id=700, workflow_path=workflow)

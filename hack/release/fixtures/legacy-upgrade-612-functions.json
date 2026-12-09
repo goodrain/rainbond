@@ -1,0 +1,68 @@
+{
+  "extraction": "Verbatim complete original function ranges, including Python decorators and indentation. No function statements changed.",
+  "functions": [
+    {
+      "commit": "a8a1aa1b9b462ff918eebcdd2cc57933676e7303",
+      "file_sha256": "56ae366515cf47a71132683e8a16da23ecbb8a1c2a9a91984ee19342f86bc7b1",
+      "first_line": 1848,
+      "function_sha256": "c6b092b1d96ca5f43e49e3828197df2ed123368a6c723fb8748d8a24376e42c7",
+      "language": "javascript",
+      "last_line": 1856,
+      "path": "src/services/api.js",
+      "repository": "goodrain/rainbond-ui",
+      "source": "export async function fetchVersionData(body, handleError) {\n  return request(\n    `${apiconfig.baseUrl}/console/update/versions/${body.version}/images`,\n    {\n      method: 'get',\n      handleError\n    }\n  );\n}\n",
+      "symbol": "fetchVersionData"
+    },
+    {
+      "commit": "a8a1aa1b9b462ff918eebcdd2cc57933676e7303",
+      "file_sha256": "56ae366515cf47a71132683e8a16da23ecbb8a1c2a9a91984ee19342f86bc7b1",
+      "first_line": 1859,
+      "function_sha256": "6132bc46a2b99f9bc53369444bc90a15a3ff7b4daf25f8047c576890d452bc28",
+      "language": "javascript",
+      "last_line": 1868,
+      "path": "src/services/api.js",
+      "repository": "goodrain/rainbond-ui",
+      "source": "export async function updateVersion(body, handleError) {\n  return request(\n    `${apiconfig.baseUrl}/console/update`,\n    {\n      method: 'post',\n      data: JSON.stringify(body.value),\n      handleError\n    }\n  );\n}\n",
+      "symbol": "updateVersion"
+    },
+    {
+      "commit": "14adf3455f4678cbd5c46974cca73ebe2f50a468",
+      "file_sha256": "2b876c3416522634fd9809755a3c48f0a007b5058db8e0232668f784693ce6df",
+      "first_line": 76,
+      "function_sha256": "81163f3a61cef0d5ed588ede47080108d207350546a452b69b90e1f5dffbbc41",
+      "language": "python",
+      "last_line": 81,
+      "path": "console/views/upgrade.py",
+      "repository": "goodrain/rainbond-console",
+      "source": "    def get(self, request: Request, version: str, *args: Any, **kwargs: Any) -> JsonResponse:\n        data = fetch_json_data()\n        if data is None:\n            return JsonResponse({}, status=200, safe=False)\n        images_info = next((item[\"images\"] for item in data if item[\"version\"] == version), None)\n        return JsonResponse(images_info or {}, status=200, safe=False)\n",
+      "symbol": "UpgradeVersionImagesView.get"
+    },
+    {
+      "commit": "14adf3455f4678cbd5c46974cca73ebe2f50a468",
+      "file_sha256": "2b876c3416522634fd9809755a3c48f0a007b5058db8e0232668f784693ce6df",
+      "first_line": 27,
+      "function_sha256": "31edbd28d4d087b5dc7c51968a6af429b8b9396d07a8572d9d5fb7c40bb56ba4",
+      "language": "python",
+      "last_line": 35,
+      "path": "console/views/upgrade.py",
+      "repository": "goodrain/rainbond-console",
+      "source": "    @never_cache\n    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:\n        regions = region_repo.get_all_regions()\n        body: dict = {}\n        for region in regions:\n            resp = region_api.upgrade_region(region.region_name, request.data)\n            body[region.region_name] = resp\n        result = general_message(200, \"success\", \"请求成功\", bean=body)\n        return Response(result, status=200)\n",
+      "symbol": "UpgradeView.post"
+    },
+    {
+      "commit": "14adf3455f4678cbd5c46974cca73ebe2f50a468",
+      "file_sha256": "c5c9903388af292afd16a8a6444b46780ef730f6031cc88ff3887e463da14a62",
+      "first_line": 4145,
+      "function_sha256": "16f9c02351ee127186a7f9d4e45f8671ab7f88f6d31bc8ccf98960134c6a94f3",
+      "language": "python",
+      "last_line": 4150,
+      "path": "www/apiclient/regionapi.py",
+      "repository": "goodrain/rainbond-console",
+      "source": "    def upgrade_region(self, region_name: str, data: dict) -> Optional[Dict[str, Any]]:\n        url, token = self.__get_region_access_info(None, region_name)\n        url = url + \"/v2/cluster/rbd-upgrade\"\n        self._set_headers(token)\n        res, body = self._post(url, self.default_headers, region=region_name, body=json.dumps(data))\n        return body\n",
+      "symbol": "RegionInvokeApi.upgrade_region"
+    }
+  ],
+  "kind": "rainbond-legacy-upgrade-source-functions",
+  "schema_version": 1,
+  "source_inventory_sha256": "8ae930f29d8edd8ffc6382a5f96cbc47262ea5957827a1318c415a9ac1ff5a4a"
+}

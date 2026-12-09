@@ -172,6 +172,18 @@ def original_archive(identity,reader):
     return raw
 
 
+def verify_upgrade_targets(raw,proof):
+    """The tested/public feed must update exactly the approved four roles."""
+    try:
+        entries=json.loads(raw)
+        release.validate_upgrade_versions(entries)
+        selected=[row for row in entries if row.get('version')==proof['tag']]
+        require(len(selected)==1 and selected[0].get('images')==release.producer_upgrade_images(proof['tag'],proof),
+                'original public upgrade feed differs from the exact four producer targets')
+    except release.ReleaseError:
+        raise ValueError('original public upgrade feed differs from the approved producer') from None
+
+
 def fetch_from_verified(reference,proof,reader,output):
     """Reuse an already fetched original proof; still recheck its completed parent."""
     identity=bound_producer(reference,proof,proof['tag'])
@@ -182,6 +194,7 @@ def fetch_from_verified(reference,proof,reader,output):
             'entrypoint manifest must be a real candidate object')
     expected=manifest(reference,proof,files,value.get('feed_base_sha256'),value.get('published_at'))
     require(value==expected,'original entrypoint manifest/source/file hashes differ')
+    verify_upgrade_targets(files['upgrade-versions.json'],proof)
     output=Path(output);require(not output.is_symlink(),'unsafe entrypoint fetch directory');output.mkdir(parents=True,exist_ok=True)
     materialized={**files,'entrypoints.json':raw}
     for name,body in materialized.items():

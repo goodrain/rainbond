@@ -18,7 +18,7 @@ class InstallSmokeTests(unittest.TestCase):
         index = json.dumps({'schemaVersion': 2, 'manifests': [
             {'digest': 'sha256:' + digit * 64, 'platform': {'os': 'linux', 'architecture': arch}}
             for digit, arch in [('1', 'amd64'), ('2', 'arm64')]]}).encode()
-        pods = {'items': [self.pod('rbd-api', 'rbd-api'), self.pod('rbd-app-ui', 'rainbond')]}
+        pods = {'items': [self.pod('rbd-api', 'rbd-api'), self.pod('rbd-app-ui', 'rainbond'), self.pod('rbd-mq', 'rbd-mq')]}
         env = {'VERSION': 'v6.13.0-release', 'ARCH': 'amd64', 'GITHUB_REPOSITORY': 'goodrain/rainbond',
                'GITHUB_RUN_ID': '10', 'GITHUB_RUN_ATTEMPT': '2', 'GITHUB_SHA': 'a' * 40,
                'GITHUB_WORKFLOW_SHA': 'a' * 40,
@@ -58,7 +58,7 @@ class InstallSmokeTests(unittest.TestCase):
 
     def test_running_container_alone_or_unready_missing_workload_cannot_pass(self):
         _, pods, _ = self.fixture()
-        self.assertEqual(set(smoke.installed_pods(pods, 'v6.13.0-release')), {'rbd-api', 'rbd-app-ui'})
+        self.assertEqual(set(smoke.installed_pods(pods, 'v6.13.0-release')), {'rbd-api', 'rbd-app-ui', 'rbd-mq'})
         bad = [dict(items=[]), dict(items=pods['items'][:1])]
         for field, value in [('phase', 'Pending'), ('conditions', []), ('containerStatuses', [])]:
             changed = copy.deepcopy(pods)
@@ -73,6 +73,21 @@ class InstallSmokeTests(unittest.TestCase):
         for value in bad:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 smoke.installed_pods(value, 'v6.13.0-release')
+
+    def test_fresh_install_requires_new_ready_mq_instead_of_a_retained_old_instance(self):
+        _,pods,_=self.fixture()
+        without_mq={'items':[pod for pod in pods['items']if pod['metadata']['labels']['name']!='rbd-mq']}
+        with self.subTest(failure='missing-mq'),self.assertRaises(ValueError):
+            smoke.installed_pods(without_mq,'v6.13.0-release')
+        for failure in ('old-version','missing-uid','not-ready','missing-image-id'):
+            candidate=copy.deepcopy(without_mq);mq=self.pod('rbd-mq','rbd-mq')
+            if failure=='old-version':mq['spec']['containers'][0]['image']='rainbond/rbd-mq:v6.12.0-release'
+            if failure=='missing-uid':mq['metadata']['uid']=''
+            if failure=='not-ready':mq['status']['containerStatuses'][0]['ready']=False
+            if failure=='missing-image-id':mq['status']['containerStatuses'][0]['imageID']=''
+            candidate['items'].append(mq)
+            with self.subTest(failure=failure),self.assertRaises(ValueError):
+                smoke.installed_pods(candidate,'v6.13.0-release')
 
     def test_safe_pod_projection_never_retains_environment_or_secret_payload(self):
         _, pods, _ = self.fixture()
@@ -141,6 +156,8 @@ class InstallSmokeTests(unittest.TestCase):
             value = json.loads((root / 'install-smoke.json').read_bytes())
             self.assertEqual(value['architecture'], 'amd64')
             self.assertTrue(value['actual_install_executed'])
+            self.assertEqual(set(value['pods']),{'rbd-api','rbd-app-ui','rbd-mq'})
+            self.assertEqual(value['pods']['rbd-mq'][0]['metadata']['uid'],'rbd-mq-uid')
             self.assertEqual(value['producer'],{key:value for key,value in identity['producer'].items()if key!='workflow_path'})
             self.assertEqual((root / 'standalone-index.json').read_bytes(), index)
             (root / 'api-ready.txt').write_bytes(b'not ready')

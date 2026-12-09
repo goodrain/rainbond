@@ -84,3 +84,7 @@ gh workflow run release-publish.yml --repo goodrain/rainbond --ref main \
 - 构建完成但验收失败时保留候选；不要创建正式 Release、移动 feed 或覆盖旧证明。
 - 公开附件已经存在且字节不同则拒绝覆盖；需要修复时生成新候选/版本并重新验收。
 - 撤回 feed/脚本只影响后续入口；现有集群/数据库恢复按真实演练的备份恢复或前滚方案执行，单独记录。
+
+升级 feed 只更新 API、Console、Chaos、Worker 四角色；每个区域保留原 MQ。完整新装、原生构建和安全清单仍含新 MQ。升级回执必须记录原 MQ 的 CR/spec、Deployment/template、Pod 和容器进程身份前后完全不变，同镜像重启不能算保留。
+
+首次从旧 6.12 控制台发起时，旧回调语义不会被新代码自动改成 Accepted/pending；旧页面显示完成不作为放行物证。应等待实际目标 Pod/镜像完成 rollout，然后重新加载新控制台核对；新页面再按 pending/status/持久 targets 协议跟踪。该限制不引入两阶段升级架构，也不宣称旧队列获得新冻结语义或 MQ 已升级到候选。

@@ -81,7 +81,8 @@ print(json.dumps({'case':case,'public_helper':str(Path(release_entrypoints.relea
                 {'role':role,'reference':'registry.cn-hangzhou.aliyuncs.com/goodrain/'+role+':v6.13.0-release@sha256:'+'b'*64,'alias_of':primary}])
         reference={'schema_version':1,'repository':'goodrain/rainbond','run_id':'500','run_attempt':2,'workflow_source':'a'*40,
                    'version':'v6.13.0-release','file_sha256':sha(canonical(proof))}
-        files={'install.sh':b'installer fixture','upgrade-versions.json':b'[]\n','chart.patch':b'', 'rainbond-6.13.0.tgz':b'chart fixture'}
+        feed=entrypoints.release.upgrade_entry(proof['tag'],'2026-12-10',proof)
+        files={'install.sh':b'installer fixture','upgrade-versions.json':canonical([feed])+b'\n','chart.patch':b'', 'rainbond-6.13.0.tgz':b'chart fixture'}
         manifest=entrypoints.manifest(reference,proof,files,'c'*64,'2026-12-09T12:00:00Z')
         return identity,proof,reference,files,manifest
 
@@ -119,6 +120,25 @@ print(json.dumps({'case':case,'public_helper':str(Path(release_entrypoints.relea
                 with self.subTest(mutation=mutation),self.assertRaises((ValueError,KeyError)):
                     entrypoints.fetch_from_verified(reference,proof,store.reader,root/'dist')
                 self.assertFalse((root/'dist'/'install.sh').exists())
+
+    def test_valid_hash_bundle_cannot_publish_mq_or_wrong_targets_in_the_upgrade_feed(self):
+        _, proof, reference, files, _ = self.fixture()
+        for mutation in ('mq', 'extra-role', 'missing-role', 'changed-digest'):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory); contents = dict(files)
+                entries = json.loads(contents['upgrade-versions.json'])
+                images = entries[0]['images']
+                if mutation == 'mq':
+                    images['rbd-mq'] = 'registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-mq:v6.13.0-release@sha256:' + 'b'*64
+                elif mutation == 'extra-role': images['rbd-hub'] = next(iter(images.values()))
+                elif mutation == 'missing-role': images.pop('rbd-worker')
+                else: images['rbd-api'] = images['rbd-api'].rsplit('@', 1)[0] + '@sha256:' + 'd'*64
+                contents['upgrade-versions.json'] = canonical(entries) + b'\n'
+                value = entrypoints.manifest(reference, proof, contents, 'c'*64, '2026-12-10T00:00:00Z')
+                store, original, source = self.artifact(root/'api', contents, value)
+                with self.assertRaises(ValueError):
+                    entrypoints.fetch_from_verified(source, original, store.reader, root/'dist')
+                self.assertFalse((root/'dist/install.sh').exists())
 
     def test_archive_paths_duplicates_symlinks_and_declared_size_are_bounded(self):
         for filename,mode,duplicate in [('../install.sh',0,False),('install.sh',stat.S_IFLNK,False),('install.sh',0,True)]:
