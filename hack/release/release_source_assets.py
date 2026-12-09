@@ -73,9 +73,29 @@ def download(url,path):
         Path(path).unlink(missing_ok=True);raise
 
 
+def reviewed_environment(state,environment=None):
+    environment=dict(os.environ if environment is None else environment)
+    pins=state.get('reviewed_private_sources',{})
+    require(isinstance(pins,dict),'original reviewed private source pins required')
+    reviewed=digest(pins.get('roi_source_sha'),40)
+    require(environment.get('REVIEWED_ROI_SOURCE_SHA')in(None,'',reviewed),
+        'ROI environment source differs from the original reviewed intent')
+    environment['REVIEWED_ROI_SOURCE_SHA']=reviewed
+    return environment
+
+
+def verify_reviewed_roi(sources,environment):
+    require(isinstance(sources,dict),'original fixed source capture required')
+    roi=sources.get('roi_source',{})
+    require(isinstance(roi,dict)and roi.get('repository')=='goodrain/roi'
+        and roi.get('commit')==environment['REVIEWED_ROI_SOURCE_SHA'],
+        'captured ROI source differs from the original reviewed intent')
+
+
 def capture(state,directory,read=None,api=None,fetch=None):
     read=read or read_source;fetch=fetch or download
     require(state.get('sources')and state.get('e2e')is not None,'nested input capture follows exact E2E/source binding')
+    environment=reviewed_environment(state)
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     source=state['sources']['console'];dockerfile=read('goodrain/rainbond-console','Dockerfile',source)
     installer=read('goodrain/rainbond-console','scripts/install_openapi_client.sh',source);url=installer_url(installer)
@@ -89,10 +109,12 @@ def capture(state,directory,read=None,api=None,fetch=None):
             require(row['origin_commit']in(None,commit),'chart archive declares another origin commit')
             row.update(origin_commit=commit,commit_evidence='exact-GitHub-commit-download')
         materials[name]=dict(row,file=name,source_uri=origin,provider='github'if name=='chart.tar.gz'else'gitee')
+    fixed_sources=capture_fixed_sources(api,environment=environment)
+    verify_reviewed_roi(fixed_sources,environment)
     value={'schema_version':1,'kind':'release-source-assets','intent_id':state['id'],'online_manifest_sha256':state['candidate']['manifest_sha256'],
         'lock_sha256':state['lock']['sha256'],'console_source_commit':source,'console_dockerfile_sha256':sha(dockerfile),
         'console_installer_sha256':sha(installer),'materials':materials,'gitee_is_not_claimed_as_github_commit':True,
-        'offline_sources':capture_fixed_sources(api)}
+        'offline_sources':fixed_sources}
     write(directory/'source-assets.json',value);return value
 
 
@@ -162,12 +184,16 @@ def main():
         restore(context['source_assets'],args.output,release_entry.API(env.get('GH_TOKEN')));return
     store,api=journal(args.version);previous=store.load();require(previous is not None,'original release intent missing');state=previous['state']
     require(env.get('CONTINUATION_ID')==state['id'],'nested source capture must resume the original release intent')
+    env=reviewed_environment(state,env)
     if args.command=='prepare':
         if state.get('release_source_assets'):
-            reference=state['release_source_assets'];restore(reference,args.output,api);reused=True
+            reference=state['release_source_assets'];verify_reviewed_roi(reference.get('offline_sources'),env)
+            descriptor=restore(reference,args.output,api);verify_reviewed_roi(descriptor.get('offline_sources'),env);reused=True
         else:
             pending=state.get('release_source_assets_pending')
-            if pending:replay_capture(pending,args.output)
+            if pending:
+                verify_reviewed_roi(pending.get('descriptor',{}).get('offline_sources'),env)
+                replay_capture(pending,args.output)
             else:
                 import offline_inputs
                 source_api=offline_inputs.Resolver(Path(args.output)/'source-api',env)
@@ -181,6 +207,7 @@ def main():
             if reference:stream.write('source_assets_ref_ap='+encode(reference)+'\n')
     else:
         descriptor=load(Path(args.output)/'source-assets.json')
+        verify_reviewed_roi(descriptor.get('offline_sources'),env)
         require(descriptor['intent_id']==state['id']and descriptor['online_manifest_sha256']==state['candidate']['manifest_sha256']and
             descriptor['lock_sha256']==state['lock']['sha256'],'source asset capture belongs to another original intent')
         reference={'schema_version':1,'repository':env['GITHUB_REPOSITORY'],'run_id':env['GITHUB_RUN_ID'],

@@ -6,6 +6,10 @@ on:
         description: 'branch'
         required: true
         default: 'main'
+      chart_ref:
+        description: 'Reviewed V6-k3s chart SHA (development may use V6-k3s)'
+        required: true
+        default: 'V6-k3s'
       version:
         description: 'version'
         required: true
@@ -18,10 +22,13 @@ on:
         options:
           - linux/amd64
           - linux/amd64,linux/arm64
-  # release-publish calls this after every release, so the standalone image ships with it.
+  # The formal release builds and tests this candidate before publication.
   workflow_call:
     inputs:
       branch:
+        required: true
+        type: string
+      chart_ref:
         required: true
         type: string
       version:
@@ -34,16 +41,38 @@ on:
 env:
   VERSION: ${{ inputs.version }}
 
+permissions:
+  contents: read
+
 # Each architecture builds on its own native runner (no QEMU) and pushes only to
 # Docker Hub. Aliyun receives the image afterwards through hack/release/sync-image.sh,
 # which bounds every registry call and retries it, so a stalled Aliyun upload can
 # no longer hang the job for hours or force a rebuild.
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require reviewed sources and both architectures for formal versions
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+          CONSOLE_REF: ${{ inputs.branch }}
+          CHART_REF: ${{ inputs.chart_ref }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[a-zA-Z0-9_.-]+$ ]]
+          if [[ "$VERSION" == *-release ]]; then
+            [ "$GITHUB_REPOSITORY" = goodrain/rainbond ]
+            [ "$PLATFORMS" = linux/amd64,linux/arm64 ]
+            [[ "$CONSOLE_REF" =~ ^[a-f0-9]{40}$ && "$CHART_REF" =~ ^[a-f0-9]{40}$ ]]
+          fi
+
   build:
+    needs: validate
     runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-latest' || 'ubuntu-24.04-arm' }}
     environment: release-v6
     timeout-minutes: 40
     strategy:
+      fail-fast: false
       matrix:
         arch: [amd64, arm64]
         exclude:
@@ -54,6 +83,30 @@ jobs:
         with:
           repository: goodrain/rainbond-console
           ref: ${{ inputs.branch }}
+
+      - name: Checkout reviewed workflow tools
+        uses: actions/checkout@v4
+        with:
+          path: release-tools
+          persist-credentials: false
+
+      - name: Pin the standalone chart without changing the source Dockerfile
+        id: sources
+        env:
+          CHART_REF: ${{ inputs.chart_ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHART_REF" =~ ^[a-f0-9]{40}$ ]]; then
+            chart_sha="$CHART_REF"
+          else
+            [[ "$CHART_REF" = V6-k3s || "$CHART_REF" = main ]]
+            chart_sha=$(git ls-remote https://github.com/goodrain/rainbond-chart.git "refs/heads/$CHART_REF" | awk '{print $1}')
+          fi
+          [[ "$chart_sha" =~ ^[a-f0-9]{40}$ ]]
+          python3 release-tools/hack/release/install_smoke.py pin-chart \
+            --dockerfile standalone/Dockerfile --chart-sha "$chart_sha" > standalone/Dockerfile.release
+          echo "console_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "chart_sha=$chart_sha" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -72,8 +125,8 @@ jobs:
 
       # Unchanged layers come from the registry cache with their original
       # digests, so Docker Hub and Aliyun already hold them and only changed
-      # layers are uploaded. The base stage clones the latest chart and is
-      # always rebuilt so a cached chart is never shipped.
+      # layers are uploaded. The base stage fetches the reviewed chart commit;
+      # force its rebuild so the pinned source is used even with an old cache.
       - name: Build and push to Docker Hub
         id: build
         uses: docker/build-push-action@v6
@@ -82,7 +135,10 @@ jobs:
           build-args: |
             VERSION=${{ env.VERSION }}
           context: .
-          file: standalone/Dockerfile
+          file: standalone/Dockerfile.release
+          labels: |
+            org.opencontainers.image.revision=${{ steps.sources.outputs.console_sha }}
+            io.rainbond.chart.revision=${{ steps.sources.outputs.chart_sha }}
           push: true
           provenance: false
           no-cache-filters: base
@@ -94,13 +150,28 @@ jobs:
       - name: Save image digest
         env:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
-        run: printf '%s\n' "$IMAGE_DIGEST" > "$RUNNER_TEMP/image-digest"
+          ARCH: ${{ matrix.arch }}
+          CONSOLE_SHA: ${{ steps.sources.outputs.console_sha }}
+          CHART_SHA: ${{ steps.sources.outputs.chart_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf '%s\n' "$IMAGE_DIGEST" > "$RUNNER_TEMP/image-digest"
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          value = {key: os.environ[key] for key in ('VERSION', 'ARCH', 'IMAGE_DIGEST', 'CONSOLE_SHA', 'CHART_SHA')}
+          value['producer'] = {key: os.environ[key] for key in ('GITHUB_REPOSITORY', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_SHA')}
+          Path(os.environ['RUNNER_TEMP'], 'standalone-source.json').write_text(json.dumps(value, sort_keys=True) + '\n')
+          PYTHON
 
       - name: Upload image digest
         uses: actions/upload-artifact@v4
         with:
           name: standalone-digest-${{ matrix.arch }}
-          path: ${{ runner.temp }}/image-digest
+          path: |
+            ${{ runner.temp }}/image-digest
+            ${{ runner.temp }}/standalone-source.json
           if-no-files-found: error
           overwrite: true
 
@@ -197,6 +268,12 @@ jobs:
           username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
           password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
 
+      - name: Download the actual native build digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: standalone-digest-*
+          path: ${{ runner.temp }}/standalone-digests
+
       # Both architecture images are already in Aliyun, so only the index is copied.
       - name: Create the -k3s manifest
         timeout-minutes: 20
@@ -207,7 +284,10 @@ jobs:
           source="docker.io/rainbond/rainbond:${VERSION}-k3s"
           children=()
           for platform in ${PLATFORMS//,/ }; do
-            children+=("${source}-${platform#linux/}")
+            arch="${platform#linux/}"
+            digest=$(cat "$RUNNER_TEMP/standalone-digests/standalone-digest-${arch}/image-digest")
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            children+=("docker.io/rainbond/rainbond@${digest}")
           done
           bash hack/release/retry.sh docker buildx imagetools create -t "$source" "${children[@]}"
           bash hack/release/retry.sh skopeo inspect --raw \
@@ -216,3 +296,12 @@ jobs:
           digest="sha256:$(sha256sum "$RUNNER_TEMP/manifest.json" | cut -d ' ' -f 1)"
           bash hack/release/sync-image.sh --index-only "docker.io/rainbond/rainbond@${digest}" \
             "registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:${VERSION}-k3s"
+
+      - name: Retain the actual standalone index
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-index-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/manifest.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30

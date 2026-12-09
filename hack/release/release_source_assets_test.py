@@ -1,3 +1,5 @@
+import base64
+import copy
 import io
 import json
 from pathlib import Path
@@ -22,8 +24,9 @@ def archive(comment=None):
 
 class SourceAssetTests(unittest.TestCase):
     def setUp(self):
-        dependency=patch.object(assets,'capture_fixed_sources',return_value={'schema_version':1,'kind':'fixture-fixed-sources'})
-        dependency.start();self.addCleanup(dependency.stop)
+        dependency=patch.object(assets,'capture_fixed_sources',return_value={'schema_version':1,'kind':'fixture-fixed-sources',
+            'roi_source':{'repository':'goodrain/roi','commit':'6'*40}})
+        self.fixed_sources=dependency.start();self.addCleanup(dependency.stop)
 
     def test_cli_capture_pin_actual_artifact_bind_and_restore_original_bytes(self):
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'cnb-release'))
@@ -32,6 +35,7 @@ class SourceAssetTests(unittest.TestCase):
         from release_intent_test import fixture,prepared,observation,e2e_result
         state,lock,manifest=fixture('production');state=prepared(state,lock,manifest)
         state=release_entry.continuation.advance(state,observation(state));state['e2e']=e2e_result(state)
+        state['reviewed_private_sources']={'roi_source_sha':'6'*40}
         memory=MemoryAPI();store=release_entry.Journal(memory,state['repository'],state['id']);store.save(state,{'lock.json':lock,'manifest.json':manifest})
         chart_queries=[]
         def api(method,path,body=None,missing=False):
@@ -67,6 +71,11 @@ class SourceAssetTests(unittest.TestCase):
             self.assertEqual(len(chart_queries),1)
             self.assertIn('reused=true',(root/'output').read_text())
             self.assertTrue(all(call[2]['force']is False for call in memory.calls if call[0]=='PATCH'))
+            previous=store.load();changed=previous['state']
+            changed['release_source_assets']['offline_sources']['roi_source']['commit']='f'*40
+            store.save(changed,previous['files'],expected=previous['revision'])
+            with self.assertRaises(ValueError):cli('prepare',root/'invalid-cached-roi')
+            self.assertFalse((root/'invalid-cached-roi').exists())
 
     def download_fixture(self, url, path, body):
         seen=[]
@@ -109,7 +118,8 @@ class SourceAssetTests(unittest.TestCase):
     def test_http_200_html_remains_rejected_before_capture_descriptor_is_written(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);state={'id':'1'*64,'sources':{'console':'2'*40},'e2e':{},
-                'candidate':{'manifest_sha256':'3'*64},'lock':{'sha256':'4'*64}}
+                'candidate':{'manifest_sha256':'3'*64},'lock':{'sha256':'4'*64},
+                'reviewed_private_sources':{'roi_source_sha':'6'*40}}
             def read(repo,path,ref):
                 return b'RUN git clone --depth=1 -b main https://github.com/goodrain/rainbond-chart' if path=='Dockerfile' else ('GITEE_URL='+assets.GITEE+'\n').encode()
             def open_request(request,timeout):
@@ -139,13 +149,56 @@ class SourceAssetTests(unittest.TestCase):
         with self.assertRaises(ValueError):assets.SourceRedirect().redirect_request(None,None,302,'',{},'http://outside.invalid/path')
     def capture_fixture(self,directory):
         state={'id':'1'*64,'sources':{'console':'2'*40},'e2e':{'result':'fixture'},
-            'candidate':{'manifest_sha256':'3'*64},'lock':{'sha256':'4'*64}}
+            'candidate':{'manifest_sha256':'3'*64},'lock':{'sha256':'4'*64},
+            'reviewed_private_sources':{'roi_source_sha':'6'*40}}
         docker=b'RUN git clone --depth=1 -b main https://github.com/goodrain/rainbond-chart /app/ui/rainbond-chart\n'
         installer=('GITEE_URL='+assets.GITEE+'\n').encode();calls=[]
         def read(repo,path,ref):return docker if path=='Dockerfile'else installer
         def fetch(url,path):calls.append(url);Path(path).write_bytes(archive('5'*40 if 'codeload.github.com'in url else None))
         row=assets.capture(state,directory,read,lambda path:{'sha':'5'*40},fetch)
         return state,row,calls,fetch
+
+    # capability_id: rainbond.release.reviewed-private-source-pins
+    def test_capture_uses_the_journal_reviewed_roi_commit_without_reselecting_main(self):
+        from offline_source_rules import capture
+        self.fixed_sources.side_effect=capture
+        roi='6'*40;api_calls=[]
+        version=b'DefaultRKE2Version = "v1.32.7+rke2r1"\n'
+        def api(path):
+            api_calls.append(path)
+            if path=='repos/goodrain/rainbond-chart/commits/main':return {'sha':'5'*40}
+            if path=='repos/goodrain/roi/commits/'+roi:return {'sha':roi}
+            if path=='repos/facebook/zstd/commits/v1.5.7':return {'sha':'7'*40}
+            if path=='repos/goodrain/roi/contents/pkg/version/version.go?ref='+roi:
+                return {'type':'file','encoding':'base64','size':len(version),'content':base64.b64encode(version).decode()}
+            self.fail('unexpected source resolution: '+path)
+        state={'id':'1'*64,'sources':{'console':'2'*40},'e2e':{},
+            'candidate':{'manifest_sha256':'3'*64},'lock':{'sha256':'4'*64},
+            'reviewed_private_sources':{'roi_source_sha':roi}}
+        def read(repo,path,ref):
+            return b'RUN git clone --depth=1 -b main https://github.com/goodrain/rainbond-chart'if path=='Dockerfile'else('GITEE_URL='+assets.GITEE+'\n').encode()
+        def fetch(url,path):Path(path).write_bytes(archive('5'*40 if'codeload'in url else None))
+        env={'ROI_REPO':'goodrain/roi','TOSUTIL_URL':'https://fixture.volces.com/linux/tosutil','TOSUTIL_SHA256':'a'*64}
+        for ambient in ({},{'REVIEWED_ROI_SOURCE_SHA':roi}):
+            with self.subTest(ambient=bool(ambient)),tempfile.TemporaryDirectory()as directory,patch.dict(os.environ,{**env,**ambient},clear=True):
+                original=dict(os.environ);value=assets.capture(state,Path(directory)/'capture',read,api,fetch)
+                self.assertEqual(value['offline_sources']['roi_source']['commit'],roi)
+                self.assertEqual(dict(os.environ),original)
+        self.assertNotIn('repos/goodrain/roi/commits/main',api_calls)
+
+    def test_missing_invalid_or_conflicting_reviewed_roi_fails_before_source_reads(self):
+        state={'id':'1'*64,'sources':{'console':'2'*40},'e2e':{},
+            'candidate':{'manifest_sha256':'3'*64},'lock':{'sha256':'4'*64},
+            'reviewed_private_sources':{'roi_source_sha':'6'*40}}
+        for pin,ambient in ((None,{}),('bad',{}),('6'*40,{'REVIEWED_ROI_SOURCE_SHA':'7'*40})):
+            with self.subTest(pin=pin),tempfile.TemporaryDirectory()as directory,patch.dict(os.environ,ambient,clear=True):
+                changed=copy.deepcopy(state)
+                if pin is None:changed.pop('reviewed_private_sources')
+                else:changed['reviewed_private_sources']['roi_source_sha']=pin
+                with patch.object(assets,'read_source')as read,patch.object(assets,'download')as fetch:
+                    with self.assertRaises(ValueError):assets.capture(changed,Path(directory)/'capture',api=lambda _:self.fail('unreviewed API read'))
+                    read.assert_not_called();fetch.assert_not_called();self.fixed_sources.assert_not_called()
+                self.assertFalse((Path(directory)/'capture').exists())
 
     def test_capture_preserves_actual_gitee_and_chart_once_and_retry_never_reselects(self):
         with tempfile.TemporaryDirectory()as directory:

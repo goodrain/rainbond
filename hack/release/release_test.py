@@ -3,9 +3,13 @@
 Run: python3 -m unittest discover -s hack/release -p '*_test.py'
 """
 
+import copy
+import hashlib
 import io
 import json
 import os
+from pathlib import Path
+import tempfile
 import unittest
 import urllib.error
 
@@ -16,6 +20,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def _entry(tag, date="2026-01-01"):
     return release.upgrade_entry(tag, date)
+
+
+def _producer(tag="v6.13.0-release"):
+    owners={name:{'kind':'git','repository':'https://github.com/goodrain/'+name,'commit':str(i)*40}
+            for i,name in enumerate(('rainbond','rainbond-console','rainbond-ui','rainbond-operator','rainbond-chart'),1)}
+    images={};refs=[]
+    for role in ('rbd-api','rbd-chaos','rbd-worker','rbd-init-probe','rbd-mq','rainbond-operator','rainbond','rainbond-ui'):
+        owner='rainbond-console'if role=='rainbond'else'rainbond-ui'if role=='rainbond-ui'else'rainbond-operator'if role=='rainbond-operator'else'rainbond'
+        primary='docker.io/rainbond/'+role+':'+tag+'@sha256:'+hashlib.sha256(role.encode()).hexdigest()
+        images[role]={'image':primary,'source_commit':owners[owner]['commit']}
+        refs.append({'role':role,'reference':primary,'alias_of':None})
+        if role!='rainbond-ui':
+            refs.append({'role':role,'reference':release.ALLOWED_IMAGE_PREFIX+role+':'+tag+'@sha256:'+hashlib.sha256(('mirror-'+role).encode()).hexdigest(),
+                         'alias_of':primary})
+    return {'schema_version':2,'kind':'rainbond-normal-release-platform-producer','test_only':False,'tag':tag,
+            'source_origins':owners,'images':images,'registry_refs':refs,
+            'producer':{'repository':'goodrain/rainbond','run_id':500,'attempt':1,'source_sha':'a'*40,'workflow_path':'.github/workflows/release.yml'}}
 
 
 class TagTest(unittest.TestCase):
@@ -30,6 +51,64 @@ class TagTest(unittest.TestCase):
 
 
 class UpgradeVersionsTest(unittest.TestCase):
+    # capability_id: rainbond.release.digest-pinned-upgrade-feed
+    def test_formal_feed_uses_the_actual_aliyun_alias_digest_of_each_primary_producer(self):
+        proof=_producer();entry=release.upgrade_entry(proof['tag'],'2026-12-09',proof)
+        for name,role in release.UPGRADE_COMPONENTS.items():
+            alias=next(row for row in proof['registry_refs']if row['role']==role and row['alias_of'])
+            self.assertEqual(entry['images'][name],alias['reference'])
+            self.assertIn('@sha256:',entry['images'][name])
+            self.assertNotEqual(alias['reference'].rsplit('@',1)[1],alias['alias_of'].rsplit('@',1)[1])
+
+    def test_formal_feed_rejects_test_wrong_release_or_foreign_source_producers(self):
+        for change in (lambda p:p.update(schema_version=1),lambda p:p.update(kind='fixture'),
+                       lambda p:p.update(test_only=True),lambda p:p.pop('test_only'),lambda p:p.update(tag='v6.12.0-release'),
+                       lambda p:p['source_origins']['rainbond'].update(repository='https://github.com/other/rainbond'),
+                       lambda p:p['source_origins']['rainbond-console'].update(commit='not-a-sha'),
+                       lambda p:p['source_origins']['rainbond-console'].update(commit=None),
+                       lambda p:p['producer'].update(repository='other/rainbond'),
+                       lambda p:p['producer'].update(source_sha=None),
+                       lambda p:p['images']['rainbond'].update(source_commit='f'*40)):
+            with self.subTest(change=change):
+                proof=_producer();change(proof)
+                with self.assertRaises(release.ReleaseError):release.upgrade_entry('v6.13.0-release','2026-12-09',proof)
+
+    def test_formal_feed_rejects_missing_duplicate_or_unbound_primary_and_mirror_refs(self):
+        changes=(lambda p:p['registry_refs'].pop(0),lambda p:p['registry_refs'].append(copy.deepcopy(p['registry_refs'][0])),
+                 lambda p:p['registry_refs'].append(copy.deepcopy(p['registry_refs'][1])),
+                 lambda p:p['registry_refs'][1].update(reference='registry.invalid/goodrain/rbd-api:v6.13.0-release@sha256:'+'a'*64),
+                 lambda p:p['registry_refs'][1].update(reference=release.ALLOWED_IMAGE_PREFIX+'rbd-api:v6.12.0-release@sha256:'+'a'*64),
+                 lambda p:p['registry_refs'][1].update(reference=release.ALLOWED_IMAGE_PREFIX+'rbd-api:v6.13.0-release@sha256:bad'),
+                 lambda p:p['registry_refs'][1].update(alias_of='docker.io/rainbond/rbd-api:v6.13.0-release@sha256:'+'0'*64),
+                 lambda p:p['registry_refs'][1].update(reference=None),
+                 lambda p:p['registry_refs'][0].update(alias_of=p['registry_refs'][0]['reference']),
+                 lambda p:p['images']['rbd-api'].update(image=None),
+                 lambda p:p['images']['rbd-api'].update(image='docker.io/other/rbd-api:v6.13.0-release@sha256:'+'a'*64))
+        for change in changes:
+            with self.subTest(change=change):
+                proof=_producer();change(proof)
+                with self.assertRaises(release.ReleaseError):release.upgrade_entry(proof['tag'],'2026-12-09',proof)
+
+    def test_pinned_feed_is_idempotent_and_refuses_changed_producer_or_legacy_content(self):
+        proof=_producer();tag=proof['tag'];entry=release.upgrade_entry(tag,'2026-12-09',proof)
+        self.assertEqual(release.add_upgrade_version([entry],tag,'2026-12-09',proof),([entry],False))
+        changed=copy.deepcopy(proof)
+        changed['registry_refs'][1]['reference']=changed['registry_refs'][1]['reference'].rsplit('@',1)[0]+'@sha256:'+'f'*64
+        for entries,candidate in (([entry],changed),([_entry(tag,'2026-12-09')],proof)):
+            with self.assertRaises(release.ReleaseError):release.add_upgrade_version(entries,tag,'2026-12-09',candidate)
+
+    def test_upgrade_cli_reads_the_bounded_original_producer_and_writes_pinned_feed(self):
+        proof=_producer()
+        with tempfile.TemporaryDirectory()as directory:
+            root=Path(directory);source=root/'producer.json';source.write_text(json.dumps(proof))
+            feed=root/'feed.json';feed.write_text('[]\n');output=root/'out.json'
+            args=['upgrade-versions',proof['tag'],'--file',str(feed),'--output',str(output),'--date','2026-12-09','--producer',str(source)]
+            self.assertEqual(release.main(args),0)
+            self.assertEqual(json.loads(output.read_bytes()),[release.upgrade_entry(proof['tag'],'2026-12-09',proof)])
+            output.unlink();source.write_bytes(b'x'*(4*1024*1024+1))
+            self.assertEqual(release.main(args),1)
+            self.assertFalse(output.exists())
+
     def test_entry_matches_published_shape(self):
         e = _entry("v6.9.11-release", "2026-10-12")
         self.assertEqual(e["detail"]["body"],

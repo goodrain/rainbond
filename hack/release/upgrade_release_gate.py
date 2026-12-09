@@ -43,6 +43,21 @@ def candidate_images(proof):
     return result
 
 
+def candidate_native(proof,architecture):
+    """Use the original producer's child/config digests, never a tag lookup."""
+    require(architecture in ARCHES,'unsupported native upgrade architecture')
+    candidate=candidate_images(proof);result={}
+    for target,role in UPGRADE_ROLES.items():
+        image=candidate[target];row=proof['images'][role];base=image.rsplit('@',1)[0]
+        native=row.get('children',{}).get(architecture,'');config=row.get('configs',{}).get(architecture,'')
+        require(isinstance(native,str) and re.fullmatch(re.escape(base)+'@sha256:[a-f0-9]{64}',native)
+                and isinstance(config,str) and re.fullmatch('sha256:[a-f0-9]{64}',config),
+                'original producer native child/config digests required')
+        digest=native.rsplit('@',1)[1]
+        result[target]={'native_digest':digest,'accepted_image_ids':{digest,config,image.rsplit('@',1)[1]}}
+    return result
+
+
 def artifact_files(ref,identity,reader):
     """Read a single actual artifact ZIP; return only bounded JSON members."""
     c.validate_ref(ref);base='/repos/'+ref['repository']+'/actions/artifacts/'+str(ref['artifact_id'])
@@ -64,20 +79,25 @@ def artifact_files(ref,identity,reader):
     read(ref['file']);return read
 
 
-def validate_upgrade(read,candidate):
+def validate_upgrade(read,candidate,architecture,native):
     result=read('result.json');status=read('run-status.json');pods=read('candidate-pods.json')
     require(result.get('actual_upgrade_executed')is True and result.get('complete')is True
-            and result.get('architecture')=='amd64' and result.get('baseline')==BASELINE
-            and result.get('candidate')==candidate and result.get('coverage_gaps')==[],
-            'real complete same-candidate AMD64 upgrade required')
+            and result.get('architecture')==architecture and architecture in ARCHES and result.get('baseline')==BASELINE
+            and result.get('candidate')==candidate
+            and result.get('test_only',False)is False and result.get('execution_test_only',False)is False
+            and result.get('platform_deployed',True)is True
+            and result.get('coverage_gaps')==([{'language':'php','architecture':'arm64','kind':'unsupported'}]if architecture=='arm64'else []),
+            'real complete same-candidate native upgrade required')
     require(status.get('status')=='passed' and status.get('expected_status')=='passed'
             and all(status.get(k)is True for k in ('actual_test_body_executed','upgrade_request_acknowledged','candidate_pods_verified')),
             'upgrade test body and actual image verification did not pass')
-    require(set(pods)==set(candidate),'all five upgraded workload roles required')
+    require(set(pods)==set(candidate)==set(native),'all five upgraded workload roles required')
     for role,image in candidate.items():
-        row=pods[role];require(re.fullmatch('sha256:[a-f0-9]{64}',row.get('native_digest','')) and row.get('pods'),
+        row=pods[role];require(row.get('native_digest')==native[role]['native_digest'] and row.get('pods'),
             'actual upgraded native workload proof missing')
-        require(all(p.get('uid') and p.get('imageID') and p.get('image')==image for p in row['pods']),
+        require(all(p.get('uid') and isinstance(p.get('imageID'),str)
+                    and p['imageID'].rsplit('@',1)[-1].removeprefix('containerd://')in native[role]['accepted_image_ids']
+                    and p.get('image')==image for p in row['pods']),
             'upgraded pods belong to another candidate')
     covered=set();rows=result.get('results');require(isinstance(rows,list),'actual language results missing')
     for row in rows:
@@ -93,7 +113,8 @@ def validate_upgrade(read,candidate):
                     and build.get('images') and all(p.get('ready')is True for p in build['images']),
                     'actual before/after build, Ready pod and HTTP response required')
         covered.add(language)
-    require(covered==LANGUAGES,'all six languages require actual before/after build and run success')
+    require(covered==LANGUAGES-({'php'}if architecture=='arm64'else set()),
+            'all supported languages require actual before/after build and run success')
     return result
 
 
@@ -105,29 +126,47 @@ def current_producer(encoded,environment,reader):
     require(ref.get('repository')==identity['repository']=='goodrain/rainbond' and ref.get('run_id')==str(identity['run_id'])
             and ref.get('run_attempt')==identity['attempt'] and ref.get('workflow_source')==identity['source_sha']
             and ref.get('version')==VERSION,'upgrade must follow this exact normal producer attempt')
-    file=ref.get('file_ref',{});c.validate_ref(file)
+    file=ref.get('offline_inputs',{}).get('platform',{}).get('provenance',{});c.validate_ref(file)
     require(file['repository']==identity['repository'] and file['run_id']==identity['run_id'] and file['attempt']==identity['attempt']
             and file['sha256']==ref.get('file_sha256') and file['artifact_id']==ref.get('artifact_id')
-            and file['name']==ref.get('artifact_name') and file['file']=='release-provenance.json','original producer file binding differs')
+            and file['name']==ref.get('artifact_name') and file['file']==ref.get('file_name')=='release-provenance.json'
+            and file['size']==ref.get('size'),'original producer file binding differs')
     proof=json.loads(reader.read(file));require(proof.get('producer')==identity,'actual producer evidence identity differs')
     candidate=candidate_images(proof);expected=json.loads(environment['EXPECTED_SOURCES']);sources=source_commits(proof,expected)
     platform=ref.get('offline_inputs',{}).get('platform',{});jobs=platform.get('native_jobs',{})
     require(platform.get('producer')==identity and set(jobs)=={role+'/'+arch for role in ROLES.values()for arch in ARCHES},
             'all original16 native job identities required')
-    records=reader.records(identity);aggregate=[j for j in records['jobs']if j.get('name')=='producer-receipt'or j.get('name','').endswith(' / producer-receipt')]
+    records=reader.records(identity)
+    require(records['run'].get('head_branch')=='main' and records['run'].get('event')=='workflow_dispatch',
+            'upgrade producer must be the actual normal main dispatch')
+    aggregate=[j for j in records['jobs']if j.get('name')=='producer-receipt'or j.get('name','').endswith(' / producer-receipt')]
     require(len(aggregate)==1,'one actual aggregate native producer job required')
     c.validate_jobs(records,identity,{**jobs,'aggregate':aggregate[0]['id']})
     return ref,proof,candidate,sources,identity
 
 
-def verify_child(ref,source_sha,candidate,reader):
+def verify_child(ref,source_sha,proof,reader,architecture):
+    require(architecture in ARCHES and ref.get('name')=='isolated-upgrade-'+architecture+'-'+str(ref.get('attempt'))
+            and ref.get('file')=='result.json','original native upgrade result artifact required')
     identity={'repository':'goodrain/rainbond','run_id':ref['run_id'],'attempt':ref['attempt'],
               'source_sha':source_sha,'workflow_path':'.github/workflows/'+WORKFLOW}
-    records=reader.records(identity);jobs=[j for j in records['jobs']if j.get('name')=='upgrade (amd64)']
-    require(len(jobs)==1 and records['run'].get('event')=='workflow_dispatch' and records['run'].get('head_branch')=='main',
-            'actual isolated AMD64 upgrade job required')
-    c.validate_jobs(records,identity,{'upgrade':jobs[0]['id']},final_parent=True)
-    return validate_upgrade(artifact_files(ref,identity,reader),candidate)
+    records=reader.records(identity);jobs={}
+    for arch in ARCHES:
+        matches=[j for j in records['jobs']if j.get('name')=='upgrade ('+arch+')']
+        require(len(matches)==1,'both original native upgrade jobs required')
+        jobs[arch]=matches[0]['id']
+    require(records['run'].get('event')=='workflow_dispatch' and records['run'].get('head_branch')=='main',
+            'actual isolated dual-architecture upgrade run required')
+    c.validate_jobs(records,identity,jobs,final_parent=True)
+    return validate_upgrade(artifact_files(ref,identity,reader),candidate_images(proof),architecture,candidate_native(proof,architecture))
+
+
+def verify_children(refs,source_sha,proof,reader):
+    require(isinstance(refs,dict) and set(refs)==set(ARCHES),'both native upgrade result refs required')
+    for ref in refs.values():c.validate_ref(ref)
+    require(len({(ref['repository'],ref['run_id'],ref['attempt'])for ref in refs.values()})==1,
+            'both native upgrades must use the same exact dispatched run and attempt')
+    return {arch:verify_child(refs[arch],source_sha,proof,reader,arch)for arch in ARCHES}
 
 
 def verify_publication(reference,proof,reader):
@@ -155,28 +194,30 @@ def verify_publication(reference,proof,reader):
          'artifact_id':item['id'],'name':item['name'],'file':'upgrade-gate.json','sha256':sha(body),'size':len(body)}
     original=artifact_files(ref,identity,reader)('upgrade-gate.json')
     candidate=candidate_images(proof);sources=source_commits(proof)
-    require(original.get('schema_version')==1 and original.get('kind')=='real-612-613-upgrade-gate' and original.get('ready')is True
+    require(original.get('schema_version')==2 and original.get('kind')=='real-612-613-upgrade-gate' and original.get('ready')is True
             and original.get('producer_file_sha256')==reference['file_sha256'] and original.get('candidate')==candidate
             and original.get('source_commits')==sources and original.get('producer')==identity,'upgrade gate belongs to another candidate or source')
-    verify_child(original['upgrade_result_ref'],identity['source_sha'],candidate,reader)
+    verify_children(original.get('upgrade_result_refs'),identity['source_sha'],proof,reader)
     return ref
 
 
 def main():
     environment=os.environ;root=Path(environment['RUNNER_TEMP'])/'release-upgrade-gate';root.mkdir(mode=0o700,exist_ok=True)
     reader=offline_inputs.Resolver(root/'resolved',environment)
-    reference,_,candidate,sources,identity=current_producer(environment['PRODUCER_REF_AP'],environment,reader)
+    reference,proof,candidate,sources,identity=current_producer(environment['PRODUCER_REF_AP'],environment,reader)
     def api(method,path,body):
         require(method in ('GET','POST'),'upgrade dispatch API method rejected')
         if method=='GET':return reader.api('/'+path)
         import release_entry
         return release_entry.API(environment.get('GH_TOKEN'))(method,path,body)
-    receipt=workflow_receipts.dispatch(WORKFLOW,{'candidate_images':canonical(candidate).decode(),'include_arm':False},api,identity['source_sha'])
+    receipt=workflow_receipts.dispatch(WORKFLOW,{'candidate_images':canonical(candidate).decode(),'include_arm':True},api,identity['source_sha'])
     (root/'dispatch.json').write_bytes(canonical(receipt))
-    _,ref=workflow_receipts.result(receipt,WORKFLOW,identity['source_sha'],'isolated-upgrade-amd64-{attempt}','result.json',reader,wait_seconds=19800)
-    verify_child(ref,identity['source_sha'],candidate,reader)
-    value={'schema_version':1,'kind':'real-612-613-upgrade-gate','producer':identity,'producer_file_sha256':reference['file_sha256'],
-           'candidate':candidate,'source_commits':sources,'upgrade_dispatch':receipt,'upgrade_result_ref':ref,'ready':True}
+    refs={}
+    for arch in ARCHES:
+        _,refs[arch]=workflow_receipts.result(receipt,WORKFLOW,identity['source_sha'],'isolated-upgrade-'+arch+'-{attempt}','result.json',reader,wait_seconds=19800)
+    verify_children(refs,identity['source_sha'],proof,reader)
+    value={'schema_version':2,'kind':'real-612-613-upgrade-gate','producer':identity,'producer_file_sha256':reference['file_sha256'],
+           'candidate':candidate,'source_commits':sources,'upgrade_dispatch':receipt,'upgrade_result_refs':refs,'ready':True}
     (root/'upgrade-gate.json').write_bytes(canonical(value))
 
 

@@ -10945,6 +10945,23 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.digest-pinned-upgrade-feed",
+      "title": "Pin formal upgrade feed to original producer digest aliases",
+      "title_zh": "Pin formal upgrade feed to original producer digest aliases",
+      "interface_type": "workflow",
+      "interface": "release.upgrade_entry",
+      "code_paths": [
+        "hack/release/release.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/release_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.docker-cli-linux-applicability",
       "title": "Bind the reviewed Windows-only Docker CLI advisory to actual Linux ELF and same-producer compilation evidence",
       "title_zh": "Windows\u9650\u5b9aDocker CLI\u6f0f\u6d1e\u7ed1\u5b9a\u5b9e\u9645Linux ELF\u4e0e\u540cproducer\u7f16\u8bd1\u8bc1\u636e",
@@ -10958,6 +10975,41 @@
       "tests": [
         {
           "path": "hack/release/platform_cli_linux_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.esgz-producer-binding",
+      "title": "Bind eStargz conversion to original native producer",
+      "title_zh": "Bind eStargz conversion to original native producer",
+      "interface_type": "workflow",
+      "interface": "eStargz source output configuration equality",
+      "code_paths": [
+        "hack/release/esgz_proof.py",
+        ".github/workflows/release-v6-esgz.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/esgz_proof_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.fixed-entrypoint-bundle",
+      "title": "Preserve exact candidate public entrypoint bytes",
+      "title_zh": "Preserve exact candidate public entrypoint bytes",
+      "interface_type": "workflow",
+      "interface": "release_entrypoints.stage/fetch_from_verified",
+      "code_paths": [
+        "hack/release/release_entrypoints.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/release_entrypoints_test.py"
         }
       ],
       "test_type": "regression",
@@ -11015,6 +11067,23 @@
         {
           "path": "hack/cnb-release/remote_storage_test.py",
           "selector": "PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.native-producer-workflow",
+      "title": "Preserve native producer and source evidence",
+      "title_zh": "Preserve native producer and source evidence",
+      "interface_type": "workflow",
+      "interface": "release-v6 producer_context contract",
+      "code_paths": [
+        ".github/workflows/release-v6.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/release_producer_workflow_test.py"
         }
       ],
       "test_type": "regression",
@@ -11325,16 +11394,20 @@
       "interface_type": "workflow",
       "interface": "release entry source capture; reviewed E2E merge; official ROI acceptance cleanup",
       "code_paths": [
-        "hack/cnb-release/release_entry.py",
+        ".github/workflows/offline-main-acceptance.yml",
+        ".github/workflows/release.yml",
         "hack/cnb-release/continuation.py",
         "hack/cnb-release/offline_asset_prepare.py",
+        "hack/cnb-release/release_entry.py",
         "hack/release/offline_source_rules.py",
-        ".github/workflows/release.yml",
-        ".github/workflows/offline-main-acceptance.yml"
+        "hack/release/release_source_assets.py"
       ],
       "tests": [
         {
           "path": "hack/release/reviewed_private_pins_test.py"
+        },
+        {
+          "path": "hack/release/release_source_assets_test.py"
         }
       ],
       "test_type": "regression",
@@ -11352,6 +11425,25 @@
       "tests": [
         {
           "path": "hack/cnb-release/offline_asset_prepare_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.standalone-install-evidence",
+      "title": "Require real native standalone installations",
+      "title_zh": "Require real native standalone installations",
+      "interface_type": "workflow",
+      "interface": "standalone source and installation receipts",
+      "code_paths": [
+        "hack/release/install_smoke.py",
+        ".github/workflows/release-v6-smoke.yml",
+        ".github/workflows/release-v6-standalone.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/install_smoke_test.py"
         }
       ],
       "test_type": "regression",

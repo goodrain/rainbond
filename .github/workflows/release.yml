@@ -1,20 +1,6 @@
 name: release
 
-# 发版入口：只填一次版本号，按顺序完成「检查 E2E → 构建镜像 → 草稿 release →
-# 审批 1（能不能发）→ 发布 release」，随后自动触发下游打 tag 和 release-publish
-# （审批 2：对外发布）。规则都在这里强制执行，不依赖人或 AI 记住步骤。
-#
-#   gate    最近一次全量 E2E 是绿的，且测的就是三个仓库当前 main 的 commit
-#   build   按 gate 固定的 commit 调用 release-v6 构建双架构镜像
-#   images  15 个镜像都是 amd64 + arm64
-#   esgz    把镜像转成单机版要用的 eStargz（<版本>-esgz），失败时不会发布
-#   standalone  构建单机版镜像（RELEASE_STANDALONE=true 才运行）
-#   smoke   在干净的机器上全新安装单机版，控制台打不开就不会发布
-#   draft   创建草稿 release（自动生成说明，可在发布前编辑）
-#   go      environment: release-go，审批后再次确认 main 未变化，发布 release
-#
-# fork 演练：设置 RELEASE_REUSE_IMAGES=true（复用已发布镜像，不构建）、
-# RELEASE_E2E_GATE=skip。两者在 goodrain/rainbond 上都会被拒绝。
+# Candidate build only. Public Release and feed promotion require release-publish acceptance.
 
 on:
   workflow_dispatch:
@@ -23,14 +9,23 @@ on:
         description: Release version, for example v6.9.12-release
         required: true
         type: string
+      continuation_id:
+        description: Original reviewed CNB preparation intent; prepare and merge it before this candidate build
+        required: true
+        type: string
       notes:
-        description: Release notes (Markdown). Empty = GitHub generated notes
-        required: false
+        description: Compatibility field; publication uses notes stored in the original reviewed intent
         type: string
         default: ""
+      mode:
+        description: Production candidate (compatible with reviewed CNB intent continuation)
+        type: choice
+        options: [production]
+        default: production
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-${{ inputs.version }}
@@ -48,10 +43,112 @@ env:
   CONSOLE_REPO: ${{ vars.RELEASE_CONSOLE_REPO || 'goodrain/rainbond-console' }}
   UI_REPO: ${{ vars.RELEASE_UI_REPO || 'goodrain/rainbond-ui' }}
   OPERATOR_REPO: ${{ vars.RELEASE_OPERATOR_REPO || 'goodrain/rainbond-operator' }}
+  MODE: production
+  CHART_REPO: goodrain/rainbond-chart
   DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
 jobs:
+  cnb-state:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
+      TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+      TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Require an already prepared exact-source intent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+          CONTINUATION_ID: ${{ inputs.continuation_id }}
+          VERSION: ${{ inputs.version }}
+        run: python3 hack/cnb-release/release_entry.py gate --version "$VERSION" --mode production
+
+      - name: Prepare or reuse original nested source inputs for the accepted intent
+        id: source-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          CONTINUATION_ID: ${{ inputs.continuation_id }}
+        run: python3 hack/release/release_source_assets.py prepare --version "$VERSION" --output "$RUNNER_TEMP/release-source-assets"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.source-assets.outputs.reused == 'false'
+        id: upload-source-assets
+        with:
+          name: release-source-assets-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release-source-assets/source-assets.json
+            ${{ runner.temp }}/release-source-assets/chart.tar.gz
+            ${{ runner.temp }}/release-source-assets/openapi-client.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+      - name: Bind actual original source Artifact once without replacing its producer
+        if: steps.source-assets.outputs.reused == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          CONTINUATION_ID: ${{ inputs.continuation_id }}
+          SOURCE_ARTIFACT_ID: ${{ steps.upload-source-assets.outputs.artifact-id }}
+          SOURCE_ARTIFACT_DIGEST: ${{ steps.upload-source-assets.outputs.artifact-digest }}
+          SOURCE_ARTIFACT_NAME: release-source-assets-${{ github.run_id }}-${{ github.run_attempt }}
+        run: python3 hack/release/release_source_assets.py bind --version "$VERSION" --output "$RUNNER_TEMP/release-source-assets"
+
+      - name: Capture original successful CNB native and security records
+        id: online-gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          CONTINUATION_ID: ${{ inputs.continuation_id }}
+        run: python3 hack/cnb-release/online_gate.py prepare --version "$VERSION" --output "$RUNNER_TEMP/online-gates"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.online-gates.outputs.reused == 'false'
+        id: gate-records
+        with:
+          name: cnb-online-gate-records-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/online-gates/records.json
+            ${{ runner.temp }}/online-gates/native-manifest.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Bind original native API records into the C acceptance gate
+        if: steps.online-gates.outputs.reused == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          CONTINUATION_ID: ${{ inputs.continuation_id }}
+          GATE_ARTIFACT_ID: ${{ steps.gate-records.outputs.artifact-id }}
+          GATE_ARTIFACT_NAME: cnb-online-gate-records-${{ github.run_id }}-${{ github.run_attempt }}
+        run: python3 hack/cnb-release/online_gate.py bind --version "$VERSION" --output "$RUNNER_TEMP/online-gates"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.online-gates.outputs.reused == 'false'
+        id: gate-metadata
+        with:
+          name: cnb-online-gates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/online-gates/online-gates.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve the actual gate reference in the original intent
+        if: steps.online-gates.outputs.reused == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          CONTINUATION_ID: ${{ inputs.continuation_id }}
+          GATE_ARTIFACT_ID: ${{ steps.gate-metadata.outputs.artifact-id }}
+          GATE_ARTIFACT_NAME: cnb-online-gates-${{ github.run_id }}-${{ github.run_attempt }}
+        run: python3 hack/cnb-release/online_gate.py store --version "$VERSION" --output "$RUNNER_TEMP/online-gates"
+
   gate:
+    needs: cnb-state
+    if: needs.cnb-state.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -60,6 +157,8 @@ jobs:
       console_sha: ${{ steps.mains.outputs.console }}
       ui_sha: ${{ steps.mains.outputs.ui }}
       operator_sha: ${{ steps.mains.outputs.operator }}
+      standalone_chart_sha: ${{ steps.chart.outputs.standalone_chart_sha }}
+      producer_context_ap: ${{ steps.mains.outputs.producer_context_ap }}
     steps:
       - name: Checkout default branch
         uses: actions/checkout@v4
@@ -82,62 +181,46 @@ jobs:
             exit 1
           fi
 
-      - name: Resolve main commits
+      - name: Validate the original request and exact completed E2E binding
         id: mains
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+          CONTINUATION_ID: ${{ inputs.continuation_id }}
+          VERSION: ${{ inputs.version }}
+          MODE: production
+        run: python3 hack/cnb-release/release_entry.py gate --version "$VERSION" --mode "$MODE"
+
+      - name: Checkout the exact platform commit resolved by the gate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.mains.outputs.self }}
+
+      - name: Checkout the Console sources covered by the gate
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CONSOLE_REPO }}
+          ref: ${{ steps.mains.outputs.console }}
+          path: .cnb-console
+
+      - name: CNB dependencies and language catalog match this release
+        run: python3 hack/cnb-release/release.py verify --delivery online --release "$TAG" --repo . --console .cnb-console
+
+      - name: Resolve exact chart sources
+        id: chart
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sha() { gh api "repos/$1/commits/main" --jq .sha; }
-          {
-            echo "rainbond=$(sha "$RAINBOND_SOURCE_REPO")"
-            echo "self=$(sha "$GITHUB_REPOSITORY")"
-            echo "console=$(sha "$CONSOLE_REPO")"
-            echo "ui=$(sha "$UI_REPO")"
-            echo "operator=$(sha "$OPERATOR_REPO")"
-          } | tee -a "$GITHUB_OUTPUT"
+          echo "standalone_chart_sha=$(gh api repos/goodrain/rainbond-chart/commits/V6-k3s --jq .sha)" >> "$GITHUB_OUTPUT"
 
-      # 只看最近一次已完成的运行：最近一次失败就拦住，不会回退去找更早的绿色运行。
-      - name: Latest full E2E covers these commits
-        if: env.E2E_GATE == 'required'
-        env:
-          GH_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
-          RAINBOND_SHA: ${{ steps.mains.outputs.rainbond }}
-          CONSOLE_SHA: ${{ steps.mains.outputs.console }}
-          UI_SHA: ${{ steps.mains.outputs.ui }}
-        run: |
-          set -euo pipefail
-          [ -n "$GH_TOKEN" ] || { echo "::error::secret E2E_READ_TOKEN is not configured"; exit 1; }
-          # 只认 main 上的运行：从其他分支触发的 prerelease 可以改过用例或脚本，它的记录不能作为门禁依据。
-          run_id=$(gh run list --repo "$E2E_REPO" --workflow "$E2E_WORKFLOW" --branch main --status completed --limit 1 \
-            --json databaseId --jq '.[0].databaseId // empty')
-          [ -n "$run_id" ] || { echo "::error::no completed ${E2E_WORKFLOW} run on main in ${E2E_REPO}"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/e2e"
-          if ! gh run download "$run_id" --repo "$E2E_REPO" --name e2e-provenance --dir "$RUNNER_TEMP/e2e"; then
-            # 组织存储配额满时 artifact 传不上去；E2E 工作流同时把 provenance 打进了 job 日志
-            # （单行 `E2E-PROVENANCE: {...}`），取最后一行。日志在运行结束后不可修改。
-            echo "::warning::e2e-provenance artifact not found in run ${run_id}; reading it from the job log"
-            : > "$RUNNER_TEMP/e2e/e2e-provenance.json"
-            for job in $(gh api "repos/${E2E_REPO}/actions/runs/${run_id}/jobs" --jq '.jobs[].id'); do
-              # 新版 gh 遇到含终端转义序列的日志会拒绝输出，这里直接用 curl 下载
-              line=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
-                "https://api.github.com/repos/${E2E_REPO}/actions/jobs/${job}/logs" | grep -o 'E2E-PROVENANCE: {.*}$' | tail -n 1 || true)
-              if [ -n "$line" ]; then printf '%s\n' "${line#E2E-PROVENANCE: }" > "$RUNNER_TEMP/e2e/e2e-provenance.json"; fi
-            done
-            [ -s "$RUNNER_TEMP/e2e/e2e-provenance.json" ] || {
-              echo "::error::run ${run_id} has neither an e2e-provenance artifact nor an E2E-PROVENANCE log line"; exit 1; }
-          fi
-          python3 hack/release/release.py check-e2e --file "$RUNNER_TEMP/e2e/e2e-provenance.json" \
-            --source "goodrain/rainbond=${RAINBOND_SHA}" \
-            --source "${CONSOLE_REPO}=${CONSOLE_SHA}" \
-            --source "${UI_REPO}=${UI_SHA}"
-          echo "E2E: https://github.com/${E2E_REPO}/actions/runs/${run_id}" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: E2E gate skipped (rehearsal)
-        if: env.E2E_GATE != 'required'
-        run: echo "::warning::E2E gate skipped by RELEASE_E2E_GATE=${E2E_GATE} (allowed outside goodrain/rainbond only)"
+      # The journal gate validates the exact correlated E2E run, workflow source,
+      # final manifest, generated files and successful restoration.
 
   build:
+    permissions:
+      contents: read
+      actions: read
     needs: gate
     if: vars.RELEASE_REUSE_IMAGES != 'true'
     uses: ./.github/workflows/release-v6.yml
@@ -149,203 +232,200 @@ jobs:
       console_ref: ${{ needs.gate.outputs.console_sha }}
       ui_ref: ${{ needs.gate.outputs.ui_sha }}
       operator_ref: ${{ needs.gate.outputs.operator_sha }}
+      producer_context: ${{ needs.gate.outputs.producer_context_ap }}
     secrets: inherit
 
   images:
     needs: [gate, build]
     if: always() && needs.gate.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Checkout default branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the pinned platform validation dependency
+        run: python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+      - name: Install the pinned static OCI reader
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
       - name: Verify release images are multi-arch
+        if: needs.build.outputs.producer_ref_ap != ''
         run: python3 hack/release/release.py verify-images "$TAG"
+      - name: Require the complete current producer for the automatic offline gate
+        if: inputs.continuation_id != '' && needs.build.outputs.producer_ref_ap == ''
+        run: |
+          echo '::error::automatic publication requires the complete native16 producer; rerun all producer jobs'
+          exit 1
+
+      - name: Scan the actual16 platform runtime subjects and physical Go coverage
+        if: github.repository == 'goodrain/rainbond'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REF_AP: ${{ needs.build.outputs.producer_ref_ap }}
+          EXPECTED_SOURCES: >-
+            {"rainbond":"${{ needs.gate.outputs.rainbond_sha }}","rainbond-console":"${{ needs.gate.outputs.console_sha }}","rainbond-ui":"${{ needs.gate.outputs.ui_sha }}","rainbond-operator":"${{ needs.gate.outputs.operator_sha }}"}
+        run: python3 hack/release/platform_runtime_security.py
+      - name: Preserve exact platform raw scans and coverage sidecar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-runtime-security-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/platform-runtime-security-proof
+          if-no-files-found: warn
+          retention-days: 30
+
+  upgrade-acceptance:
+    needs: [gate, build, images]
+    if: always() && inputs.version == 'v6.13.0-release' && needs.gate.result == 'success' && needs.build.result == 'success' && needs.images.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the exact producer and require the real isolated 6.12 upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REF_AP: ${{ needs.build.outputs.producer_ref_ap }}
+          EXPECTED_SOURCES: >-
+            {"rainbond":"${{ needs.gate.outputs.rainbond_sha }}","rainbond-console":"${{ needs.gate.outputs.console_sha }}","rainbond-ui":"${{ needs.gate.outputs.ui_sha }}","rainbond-operator":"${{ needs.gate.outputs.operator_sha }}"}
+        run: python3 hack/release/upgrade_release_gate.py
+      - name: Preserve the exact upgrade dispatch and verified binding
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-upgrade-gate-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-upgrade-gate/*.json
+          if-no-files-found: warn
+          retention-days: 30
 
   esgz:
-    needs: [gate, images]
+    permissions:
+      contents: read
+      actions: read
+    needs: [gate, build, images]
     # 复用已发布镜像的 fork 演练不转换，避免推送到生产镜像仓库。
     if: always() && needs.images.result == 'success' && vars.RELEASE_REUSE_IMAGES != 'true'
     uses: ./.github/workflows/release-v6-esgz.yml
     with:
+      producer_ref_ap: ${{ needs.build.outputs.producer_ref_ap }}
       version: ${{ inputs.version }}
     secrets: inherit
 
   standalone:
     needs: [gate, esgz]
-    if: needs.esgz.result == 'success' && vars.RELEASE_STANDALONE == 'true'
+    if: needs.esgz.result == 'success'
     uses: ./.github/workflows/release-v6-standalone.yml
     with:
       branch: ${{ needs.gate.outputs.console_sha }}
+      chart_ref: ${{ needs.gate.outputs.standalone_chart_sha }}
       version: ${{ inputs.version }}
       platforms: linux/amd64,linux/arm64
     secrets: inherit
 
   smoke:
-    needs: standalone
+    permissions:
+      contents: read
+      actions: read
+    needs: [gate, standalone, build, entrypoints]
     uses: ./.github/workflows/release-v6-smoke.yml
     with:
+      producer_ref_ap: ${{ needs.build.outputs.producer_ref_ap }}
       version: ${{ inputs.version }}
+      chart_ref: ${{ needs.gate.outputs.standalone_chart_sha }}
+      console_ref: ${{ needs.gate.outputs.console_sha }}
 
-  draft:
-    needs: [gate, images, esgz, standalone, smoke]
+  entrypoints:
+    needs: [gate, build, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.rainbond_sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Build the exact public entry points before acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REF_AP: ${{ needs.build.outputs.producer_ref_ap }}
+          DOCKER_CONFIG: ${{ runner.temp }}/anonymous-registry
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
+          python3 hack/release/release_entrypoints.py stage --producer-ref-ap "$PRODUCER_REF_AP" \
+            --version "$TAG" --output "$RUNNER_TEMP/release-entrypoints"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-entrypoints-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-entrypoints/
+          if-no-files-found: error
+          retention-days: 30
+
+  candidate:
+    needs: [gate, build, images, upgrade-acceptance, esgz, standalone, smoke, entrypoints]
     if: >-
-      always() && needs.images.result == 'success'
-      && (needs.esgz.result == 'success' || needs.esgz.result == 'skipped')
-      && (needs.standalone.result == 'success' || needs.standalone.result == 'skipped')
-      && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped')
-    runs-on: ubuntu-latest
+      always() && needs.gate.result == 'success' && needs.build.result == 'success'
+      && needs.images.result == 'success' && needs.esgz.result == 'success'
+      && needs.standalone.result == 'success' && needs.smoke.result == 'success' && needs.entrypoints.result == 'success'
+      && (inputs.version != 'v6.13.0-release' || needs.upgrade-acceptance.result == 'success')
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: write
     steps:
-      - name: Checkout default branch
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
-
-      - name: Create draft release
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Save the immutable producer handoff for acceptance
         env:
-          GH_TOKEN: ${{ github.token }}
-          SELF_SHA: ${{ needs.gate.outputs.self_sha }}
-          NOTES: ${{ inputs.notes }}
+          PRODUCER_REF_AP: ${{ needs.build.outputs.producer_ref_ap }}
+          STANDALONE_CHART_SHA: ${{ needs.gate.outputs.standalone_chart_sha }}
+        shell: python3 {0}
         run: |
-          set -euo pipefail
-          # 说明通过输入传进来，发版助理只需要触发工作流的权限，不需要仓库写权限。
-          if [ -n "$NOTES" ]; then
-            printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
-            notes_args=(--notes-file "$RUNNER_TEMP/notes.md")
-          else
-            notes_args=(--generate-notes)
-          fi
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # 草稿可能来自之前失败的运行：目标必须改成本次 gate 固定的 commit，
-            # 否则发布时 tag 会打在一个没有经过本次 gate 的 commit 上。
-            edit_args=(--target "$SELF_SHA")
-            [ -z "$NOTES" ] || edit_args+=(--notes-file "$RUNNER_TEMP/notes.md")
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" "${edit_args[@]}"
-            echo "draft ${TAG} already existed: target set to ${SELF_SHA}${NOTES:+, notes replaced}"
-          else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
-              --target "$SELF_SHA" --title "$TAG" "${notes_args[@]}"
-          fi
-          url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
-          {
-            echo "## ${TAG} 待发布"
-            echo
-            echo "- 草稿 release：${url}（发布前可以编辑说明）"
-            echo "- 下一步：在本次运行的 **go** 处审批，即发布 release 并开始对外发布流程"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Notify approval 1
-        env:
-          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
-          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          python3 hack/release/release.py notify --title "【待审批 1】${TAG} 能不能发" \
-            --line "E2E 门禁、镜像校验已通过，草稿 release 已创建。" \
-            --line "批准后会正式发布 release 并通知下游仓库打 tag，不可撤回。" \
-            --link "$RUN_URL" --link-text "去审批"
-
-  go:
-    needs: [gate, draft]
-    if: always() && needs.draft.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: release-go
-    permissions:
-      contents: write
-      actions: write
-    steps:
-      - name: Checkout default branch
-        uses: actions/checkout@v4
+          import json, os
+          from pathlib import Path
+          ref = os.environ['PRODUCER_REF_AP']
+          if not ref:
+              raise SystemExit('complete native producer reference is required')
+          Path('candidate.json').write_text(json.dumps({
+              'producer_ref_ap': ref,
+              'standalone_chart_sha': os.environ['STANDALONE_CHART_SHA'],
+              'formal_release_published': False}, sort_keys=True) + '\n')
+      - uses: actions/upload-artifact@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
-
-      # 审批可能等了很久：发布前再确认 main 没有变，否则发出去的就不是 E2E 测过的代码。
-      - name: Mains unchanged since the gate
-        if: env.E2E_GATE == 'required'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RAINBOND_SHA: ${{ needs.gate.outputs.rainbond_sha }}
-          CONSOLE_SHA: ${{ needs.gate.outputs.console_sha }}
-          UI_SHA: ${{ needs.gate.outputs.ui_sha }}
-          OPERATOR_SHA: ${{ needs.gate.outputs.operator_sha }}
-          SELF_SHA: ${{ needs.gate.outputs.self_sha }}
-        run: |
-          set -euo pipefail
-          moved=0
-          check() {
-            local now; now=$(gh api "repos/$1/commits/main" --jq .sha)
-            if [ "$now" != "$2" ]; then echo "::error::$1 main moved ${2:0:12} -> ${now:0:12}"; moved=1; fi
-          }
-          check "$RAINBOND_SOURCE_REPO" "$RAINBOND_SHA"
-          [ "$RAINBOND_SOURCE_REPO" = "$GITHUB_REPOSITORY" ] || check "$GITHUB_REPOSITORY" "$SELF_SHA"
-          check "$CONSOLE_REPO" "$CONSOLE_SHA"
-          check "$UI_REPO" "$UI_SHA"
-          check "$OPERATOR_REPO" "$OPERATOR_SHA"
-          [ "$moved" = 0 ] || { echo "::error::rerun E2E and the release workflow"; exit 1; }
-
-      # 用 GITHUB_TOKEN 发布不会触发 release 事件，所以这里显式触发后续两个工作流，
-      # 也就不会重复运行。手工在网页上发布 release 时，它们照常由 release 事件触发。
-      - name: Publish release and start downstream
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SELF_SHA: ${{ needs.gate.outputs.self_sha }}
-          CONSOLE_SHA: ${{ needs.gate.outputs.console_sha }}
-          UI_SHA: ${{ needs.gate.outputs.ui_sha }}
-          OPERATOR_SHA: ${{ needs.gate.outputs.operator_sha }}
-        run: |
-          set -euo pipefail
-          target=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)
-          if [ "$target" != "$SELF_SHA" ]; then
-            echo "::error::draft ${TAG} targets ${target:0:12}, not the gated commit ${SELF_SHA:0:12}"
-            exit 1
-          fi
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
-          url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
-          gh workflow run trigger-downstream-releases.yml --repo "$GITHUB_REPOSITORY" \
-            --ref "$DEFAULT_BRANCH" -f tag="$TAG" -f rainbond_release_url="$url" \
-            -f console_target="$CONSOLE_SHA" -f ui_target="$UI_SHA" -f operator_target="$OPERATOR_SHA"
-          gh workflow run release-publish.yml --repo "$GITHUB_REPOSITORY" \
-            --ref "$DEFAULT_BRANCH" -f tag="$TAG" -f dry_run=false
-          {
-            echo "## ${TAG} 已发布"
-            echo
-            echo "- release：${url}"
-            echo "- 已触发 trigger-downstream-releases 和 release-publish；release-publish 会在对外发布前等待审批 2"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "RELEASE_URL=$url" >> "$GITHUB_ENV"
-
-      - name: Notify published
-        env:
-          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
-          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
-        run: |
-          python3 hack/release/release.py notify --title "【已发布】${TAG} release 已发布" \
-            --line "下游仓库正在打 tag；release-publish 准备好后会再通知审批 2（对外发布）。" \
-            --link "$RELEASE_URL" --link-text "查看 release"
-
-  notify-failure:
-    needs: [gate, build, images, esgz, standalone, smoke, draft, go]
-    if: failure()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout default branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-
-      - name: Notify failure
-        env:
-          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
-          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          python3 hack/release/release.py notify --title "【失败】${TAG} 发版入口失败" \
-            --line "release 工作流有步骤失败，没有发布任何内容。请查看运行日志。" \
-            --link "$RUN_URL" --link-text "查看运行"
+          name: release-candidate-${{ github.run_id }}.${{ github.run_attempt }}
+          path: candidate.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Explain remaining acceptance
+        run: echo 'Candidate built and tested. Run disconnected acceptance for this exact producer, then supply its immutable receipt to release-publish. No public Release or feed has been changed.' >> "$GITHUB_STEP_SUMMARY"

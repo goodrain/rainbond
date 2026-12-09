@@ -83,9 +83,30 @@ class PlatformSecurityTests(unittest.TestCase):
     def test_current_in_progress_parent_requires_all_native_jobs_and_exact_proof_source(self):
         from upgrade_release_gate_test import UpgradeGateTests
         with tempfile.TemporaryDirectory()as directory:
-            _,_,identity,_,env,store,encoded=UpgradeGateTests().producer_fixture(directory);env['TAG']='v6.13.0-release'
+            proof,_,identity,reference,env,store,encoded=UpgradeGateTests().producer_fixture(directory);env['TAG']='v6.13.0-release'
+            self.assertNotIn('file_ref',reference)
+            self.assertEqual(json.loads(store.reader.read(reference['offline_inputs']['platform']['provenance'])),proof)
             self.assertEqual(gate.current_producer(encoded,env,store.reader)[2],identity);store.job_rows[500,1][0]['conclusion']='failure'
             with self.assertRaises(ValueError):gate.current_producer(encoded,env,store.reader)
+
+    # capability_id: rainbond.release.platform-runtime-security
+    def test_synthetic_top_level_file_ref_cannot_replace_actual_producer_provenance(self):
+        from release_build_proof import encode
+        from upgrade_release_gate_test import UpgradeGateTests
+        with tempfile.TemporaryDirectory()as directory:
+            _,_,_,reference,env,store,_=UpgradeGateTests().producer_fixture(directory);env['TAG']='v6.13.0-release'
+            reference['file_ref']=reference['offline_inputs']['platform'].pop('provenance')
+            with self.assertRaises(ValueError):gate.current_producer(encode(reference),env,store.reader)
+
+    def test_nested_provenance_cannot_rebind_the_original_producer_file(self):
+        from release_build_proof import encode
+        from upgrade_release_gate_test import UpgradeGateTests
+        for key,value in [('artifact_id',999),('name','another-artifact'),('sha256','f'*64),
+                          ('file','other.json'),('run_id',501),('attempt',2)]:
+            with self.subTest(key=key),tempfile.TemporaryDirectory()as directory:
+                _,_,_,reference,env,store,_=UpgradeGateTests().producer_fixture(directory);env['TAG']='v6.13.0-release'
+                reference['offline_inputs']['platform']['provenance'][key]=value
+                with self.assertRaises(ValueError):gate.current_producer(encode(reference),env,store.reader)
 
     def test_actual_scan_job_and_artifact_are_rechecked_before_publication(self):
         from offline_per_run_test import Store

@@ -1,74 +1,160 @@
 name: "release-v6-smoke"
 
-# 全新安装测试：在干净的机器上启动单机版镜像，等控制台能访问。
-# 发版前运行，E2E 用的是已有环境，测不到从零安装的问题。
+# Native fresh installs of the advertised standalone image. A running container
+# alone is insufficient: both Console and API must answer and have Ready pods.
 on:
   workflow_call:
     inputs:
+      producer_ref_ap:
+        type: string
+        required: true
       version:
+        type: string
+        required: true
+      chart_ref:
+        type: string
+        required: true
+      console_ref:
         type: string
         required: true
   workflow_dispatch:
     inputs:
+      producer_ref_ap:
+        description: 'Original same-run formal producer reference'
+        required: true
       version:
-        description: 'standalone image version, without the -k3s suffix, for example v6.10.3-release'
+        description: 'Exact formal version, without the -k3s suffix'
+        required: true
+      chart_ref:
+        description: 'Reviewed standalone V6-k3s chart commit (40 hex characters)'
+        required: true
+      console_ref:
+        description: 'Reviewed Console commit (40 hex characters)'
         required: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   install:
+    name: install (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu-latest became Ubuntu 26.04, where k3s v1.30.4 in the standalone
-        # image exits with "iptables is not available on this host". Pin the host
-        # that the current release supports.
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          # Pin a host supported by the embedded k3s version.
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     env:
       VERSION: ${{ inputs.version }}
+      ARCH: ${{ matrix.arch }}
+      CHART_SHA: ${{ inputs.chart_ref }}
+      CONSOLE_SHA: ${{ inputs.console_ref }}
+      EVIDENCE: install-smoke-evidence
+      BUNDLE: installer-bundle
+      PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
     steps:
-      - name: Start the standalone image
-        run: |
-          docker run --privileged -d \
-            -p 7070:7070 -p 80:80 -p 443:443 \
-            --name=rainbond \
-            -v /opt/rainbond:/opt/rainbond \
-            -e EIP="$(hostname -I | awk '{print $1}')" \
-            -e REGION_WS_PROXY_TARGET=ws://127.0.0.1:6060 \
-            -e UUID="smoke-${GITHUB_RUN_ID}" \
-            "registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:${VERSION}-k3s"
+      - name: Checkout workflow tools
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Wait for the console
+      - name: Download the original candidate public entrypoints
+        uses: actions/download-artifact@v4
+        with:
+          name: release-entrypoints-${{ github.run_id }}.${{ github.run_attempt }}
+          path: installer-bundle
+
+      - name: Verify the actual producer and complete public installer bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          python3 hack/release/install_smoke.py installer --directory "$EVIDENCE" --bundle "$BUNDLE"
+
+      - name: Resolve both native platforms and pull exact standalone digest
+        id: image
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          [[ "$CHART_SHA" =~ ^[a-f0-9]{40}$ && "$CONSOLE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          image="registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:${VERSION}-k3s"
+          docker buildx imagetools inspect --raw "$image" > "$EVIDENCE/standalone-index.json"
+          reference=$(python3 hack/release/install_smoke.py image --directory "$EVIDENCE")
+          docker pull --platform "linux/$ARCH" "$reference"
+          docker image inspect "$reference" --format '{{.Id}}' > "$EVIDENCE/native-image-id.txt"
+          docker image inspect "$reference" --format '{{json .}}' | python3 -c '
+          import json, sys
+          value = json.load(sys.stdin)
+          print(json.dumps({"Architecture":value["Architecture"], "Os":value["Os"],
+              "Config":{"Labels":{name:(value.get("Config",{}).get("Labels") or {}).get(name)
+                  for name in ("org.opencontainers.image.revision", "io.rainbond.chart.revision")}}}, sort_keys=True))
+          ' > "$EVIDENCE/image-config.json"
+          echo "reference=$reference" >> "$GITHUB_OUTPUT"
+
+      - name: Install using the candidate public script default
+        timeout-minutes: 22
+        run: |
+          set -euo pipefail
+          [ ! -e /opt/rainbond ] || { echo '::error::fresh installation requires an empty data directory'; exit 1; }
+          # A clean environment exercises the stamped default version and keeps
+          # workflow credentials out of the public installer process.
+          timeout --signal=TERM --kill-after=30s 20m sudo env -i \
+            PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            EIP="$(hostname -I | awk '{print $1}')" EIP_PROBE=false \
+            ENABLE_GPU=false RAINBOND_INSTALL_LANG=en \
+            bash "$GITHUB_WORKSPACE/$BUNDLE/install.sh" > "$EVIDENCE/installer.log" 2>&1
+
+      - name: Verify the installer started the exact pre-pulled native image
+        run: |
+          set -euo pipefail
+          docker inspect rainbond --format '{{.Image}}' > "$EVIDENCE/container-image-id.txt"
+          python3 hack/release/install_smoke.py installed-image --directory "$EVIDENCE"
+
+      - name: Wait for the actual Console and API
+        run: |
+          set -euo pipefail
           start=$(date +%s)
-          until [ "$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://127.0.0.1:7070/)" = "200" ]; do
+          api=/api/v1/namespaces/rbd-system/services/http:rbd-api-healthz:8889/proxy/readyz
+          until curl -fsS -m 10 http://127.0.0.1:7070/ -o /dev/null \
+            && curl -fsS -m 10 http://127.0.0.1:7070/console/config/info -o "$EVIDENCE/console-info.json" \
+            && docker exec rainbond /bin/k3s kubectl --request-timeout=10s get --raw "$api" > "$EVIDENCE/api-ready.txt"; do
             if [ $(( $(date +%s) - start )) -gt 1200 ]; then
-              echo "::error::console not reachable on 7070 after 20 minutes"
+              echo '::error::Console/API installation did not become available after 20 minutes'
               exit 1
             fi
             sleep 10
           done
-          echo "console reachable after $(( $(date +%s) - start ))s" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker exec rainbond /bin/k3s kubectl --request-timeout=20s get pods -n rbd-system -o json \
+            | python3 hack/release/install_smoke.py pods > "$EVIDENCE/pods.json"
+          python3 hack/release/install_smoke.py receipt --directory "$EVIDENCE"
+          echo "Fresh $ARCH install: Console/API reachable and candidate pods Ready" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Check the running version
+      - name: Retain installation diagnostics
+        if: always()
         run: |
-          curl -fsS -m 20 http://127.0.0.1:7070/console/config/info | python3 -c '
-          import json, os, sys
-          running = json.load(sys.stdin)["data"]["bean"]["version"]["value"]
-          expected = os.environ["VERSION"]
-          print("running", running)
-          sys.exit(0 if running.startswith(expected) else "expected " + expected)
-          '
+          mkdir -p "$EVIDENCE"
+          docker logs --timestamps rainbond > "$EVIDENCE/standalone.log" 2>&1 || true
+          docker exec rainbond /bin/k3s kubectl --request-timeout=20s get pods -n rbd-system -o wide \
+            > "$EVIDENCE/pod-status.txt" 2>&1 || true
+          docker exec rainbond /bin/k3s kubectl --request-timeout=20s get events -n rbd-system --sort-by=.lastTimestamp \
+            > "$EVIDENCE/events.txt" 2>&1 || true
+          docker exec rainbond /bin/k3s kubectl --request-timeout=20s get pods -n rbd-system -o json \
+            | python3 hack/release/install_smoke.py pods > "$EVIDENCE/final-pods.json" || true
+          # Do not archive Secrets, environment, raw Pod definitions or database dumps.
 
-      - name: Show what went wrong
-        if: failure()
-        run: |
-          kc() { docker exec rainbond /bin/k3s kubectl "$@"; }
-          kc get pods -n rbd-system -o wide || true
-          kc get events -n rbd-system --field-selector type=Warning || true
-          kc logs -n rbd-system -l name=rbd-gateway --all-containers --tail=60 || true
-          docker logs rainbond --tail 40 || true
+      - name: Upload native installation evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-smoke-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: install-smoke-evidence/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
