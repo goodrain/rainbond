@@ -233,7 +233,7 @@ jobs:
             fi
             version="$(cat "${RUNNER_TEMP}/native-version.txt")"
             case "$version" in
-              'registry github.com/docker/distribution v2.8.3'|'registry github.com/docker/distribution 2.8.3') ;;
+              'registry github.com/docker/distribution v2.8.3'|'registry github.com/docker/distribution 2.8.3'|'/bin/registry github.com/docker/distribution 2.8.3') ;;
               *) printf '::error::helper-smoke stage=native-version expected_source=docker/distribution expected_semver=2.8.3\n'; exit 1 ;;
             esac
             # Only synthetic empty data/config in container tmpfs; no host data or network.
