@@ -1,0 +1,171 @@
+name: release-613-acceptance
+'on':
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        required: true
+        default: v6.13.0-release
+      producer_ref_ap:
+        type: string
+        required: true
+      offline_set_ref_ap:
+        type: string
+        required: true
+      acceptance_inputs_ref_ap:
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: release-613-acceptance
+  cancel-in-progress: false
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+jobs:
+  acceptance:
+    name: acceptance (${{ matrix.arch }})
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare native verifier dependencies before isolation
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+          command -v zstd >/dev/null || sudo apt-get -q -y --no-install-recommends install zstd
+      - name: Execute the exact candidate on the native isolated host
+        env:
+          VERSION: ${{ inputs.version }}
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+          OFFLINE_SET_REF_AP: ${{ inputs.offline_set_ref_ap }}
+          ACCEPTANCE_INPUTS_REF_AP: ${{ inputs.acceptance_inputs_ref_ap }}
+          NATIVE_ARCH: ${{ matrix.arch }}
+          OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256: ${{ vars.OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256 }}
+        run: |
+          python3 hack/upgrade-validation/release_acceptance.py run \
+            --version "$VERSION" --producer-ref-ap "$PRODUCER_REF_AP" \
+            --offline-set-ref-ap "$OFFLINE_SET_REF_AP" \
+            --acceptance-inputs-ref-ap "$ACCEPTANCE_INPUTS_REF_AP" \
+            --architecture "$NATIVE_ARCH" --output "$RUNNER_TEMP/release-acceptance"
+      - uses: actions/upload-artifact@v4
+        id: evidence
+        with:
+          name: release-acceptance-evidence-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release-acceptance/child-draft.json
+            ${{ runner.temp }}/release-acceptance/package-set.json
+            ${{ runner.temp }}/release-acceptance/evidence/**/*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Seal the child against original immutable evidence bytes
+        env:
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+          ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
+          ARTIFACT_NAME: release-acceptance-evidence-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          python3 hack/upgrade-validation/acceptance_receipt.py seal \
+            --producer-ref-ap "$PRODUCER_REF_AP" --directory "$RUNNER_TEMP/release-acceptance" \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output "$RUNNER_TEMP/release-acceptance-sealed/child.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-acceptance-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-acceptance-sealed/child.json
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: release-acceptance-failure-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release-acceptance/failure.json
+            ${{ runner.temp }}/release-acceptance/runtime-result.json
+            ${{ runner.temp }}/release-acceptance/evidence/**/*.json
+          if-no-files-found: ignore
+          retention-days: 7
+  release-acceptance:
+    name: release-acceptance
+    needs: acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      acceptance_ref_ap: ${{ steps.aggregate-ref.outputs.acceptance_ref_ap }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-acceptance-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/acceptance-parts/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-acceptance-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/acceptance-parts/arm64
+      - name: Bind original successful architecture artifacts
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/upgrade-validation')
+          import acceptance_receipt as r
+          root = Path(os.environ['RUNNER_TEMP']) / 'acceptance-parts'
+          reader = r.offline_inputs.Resolver(root / 'metadata', os.environ)
+          identity = r.identity(os.environ)
+          artifacts = []
+          for page in range(1, 11):
+              rows = reader.api('/repos/goodrain/rainbond/actions/runs/' + str(identity['run_id']) + '/artifacts?per_page=100&page=' + str(page))['artifacts']
+              artifacts.extend(rows)
+              if len(rows) < 100: break
+          parts = {}
+          for arch in ('amd64', 'arm64'):
+              name = 'release-acceptance-' + arch + '-' + str(identity['run_id']) + '.' + str(identity['attempt'])
+              matches = [row for row in artifacts if row.get('name') == name and row.get('expired') is False]
+              r.c.require(len(matches) == 1, 'one exact original child artifact required')
+              parts[arch] = r.bind(root / arch, matches[0]['id'], name, 'child.json', os.environ, reader)
+          (root / 'parts.json').write_text(json.dumps(parts, sort_keys=True) + '\n')
+          PY
+      - name: Aggregate both original native receipts
+        env:
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+        run: |
+          python3 hack/upgrade-validation/acceptance_receipt.py assemble \
+            --producer-ref-ap "$PRODUCER_REF_AP" --parts "$RUNNER_TEMP/acceptance-parts/parts.json" \
+            --output "$RUNNER_TEMP/acceptance-aggregate/aggregate.json"
+      - uses: actions/upload-artifact@v4
+        id: aggregate
+        with:
+          name: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/acceptance-aggregate/aggregate.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Emit original aggregate typed ref
+        id: aggregate-ref
+        env:
+          ARTIFACT_ID: ${{ steps.aggregate.outputs.artifact-id }}
+          ARTIFACT_NAME: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          ref=$(python3 hack/upgrade-validation/acceptance_receipt.py bind \
+            --directory "$RUNNER_TEMP/acceptance-aggregate" --artifact-id "$ARTIFACT_ID" \
+            --artifact-name "$ARTIFACT_NAME" --file aggregate.json \
+            --output-ref "$RUNNER_TEMP/acceptance-aggregate-ref.json")
+          echo "acceptance_ref_ap=$ref" >> "$GITHUB_OUTPUT"

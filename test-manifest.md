@@ -560,7 +560,11 @@
 | rainbond.release.docker-cli-linux-applicability | Windows限定Docker CLI漏洞绑定实际Linux ELF与同producer编译证据 | active | regression | platform_go_applicability CLI platform condition; physical_binary; platform runtime scan and publication | hack/release/platform_cli_linux_test.py |
 | rainbond.release.esgz-producer-binding | Bind eStargz conversion to original native producer | active | regression | eStargz source output configuration equality | hack/release/esgz_proof_test.py |
 | rainbond.release.fixed-entrypoint-bundle | Preserve exact candidate public entrypoint bytes | active | regression | release_entrypoints.stage/fetch_from_verified | hack/release/release_entrypoints_test.py |
+| rainbond.release.formal-disconnected-acceptance | Require real same-candidate disconnected acceptance | active | regression | formal release immutable acceptance | hack/release/formal_release_gate_test.py |
+| rainbond.release.formal-publication | Publish complete accepted evidence before public release | active | regression | release-publish promotion gate | hack/release/formal_release_publish_test.py |
+| rainbond.release.formal-workflow-order | Require real acceptance before two approval environments | active | regression | release and release-publish job dependency gates | hack/release/release_workflow_gate_test.py |
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
+| rainbond.release.idempotent-public-repository-updates | Retry approved Chart and feed repository updates safely | active | regression | public_repository_updates.chart/feed | hack/release/public_repository_updates_test.py |
 | rainbond.release.managed-local-go-source-coverage | 受管Go本地模块绑定同producer源码archive与完整编译文件清单 | active | regression | go_info; go_coverage; platform_local_go_sources; platform_runtime_security | hack/release/platform_local_go_sources_test.py |
 | rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
 | rainbond.release.native-producer-workflow | Preserve native producer and source evidence | active | regression | release-v6 producer_context contract | hack/release/release_producer_workflow_test.py |
@@ -6602,6 +6606,36 @@
 - 代码路径: `hack/release/release_entrypoints.py`
 - 测试路径: `hack/release/release_entrypoints_test.py`
 
+### Require real same-candidate disconnected acceptance
+
+- Capability ID: `rainbond.release.formal-disconnected-acceptance`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `formal release immutable acceptance`
+- 代码路径: `hack/release/formal_release_gate.py`
+- 测试路径: `hack/release/formal_release_gate_test.py`
+
+### Publish complete accepted evidence before public release
+
+- Capability ID: `rainbond.release.formal-publication`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release-publish promotion gate`
+- 代码路径: `hack/release/formal_release_publish.py`, `.github/workflows/release.yml`, `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/formal_release_publish_test.py`
+
+### Require real acceptance before two approval environments
+
+- Capability ID: `rainbond.release.formal-workflow-order`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release and release-publish job dependency gates`
+- 代码路径: `.github/workflows/release.yml`, `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/release_workflow_gate_test.py`
+
 ### 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单
 
 - Capability ID: `rainbond.release.go-package-applicability`
@@ -6611,6 +6645,16 @@
 - 业务入口: `platform_runtime_security scan and publication; platform_go_applicability`
 - 代码路径: `hack/release/platform_go_applicability.py`, `hack/release/platform_scan_evidence.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_go_applicability_test.py`
+
+### Retry approved Chart and feed repository updates safely
+
+- Capability ID: `rainbond.release.idempotent-public-repository-updates`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `public_repository_updates.chart/feed`
+- 代码路径: `hack/release/public_repository_updates.py`
+- 测试路径: `hack/release/public_repository_updates_test.py`
 
 ### 受管Go本地模块绑定同producer源码archive与完整编译文件清单
 

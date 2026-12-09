@@ -11016,6 +11016,60 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.formal-disconnected-acceptance",
+      "title": "Require real same-candidate disconnected acceptance",
+      "title_zh": "Require real same-candidate disconnected acceptance",
+      "interface_type": "workflow",
+      "interface": "formal release immutable acceptance",
+      "code_paths": [
+        "hack/release/formal_release_gate.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/formal_release_gate_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.formal-publication",
+      "title": "Publish complete accepted evidence before public release",
+      "title_zh": "Publish complete accepted evidence before public release",
+      "interface_type": "workflow",
+      "interface": "release-publish promotion gate",
+      "code_paths": [
+        "hack/release/formal_release_publish.py",
+        ".github/workflows/release.yml",
+        ".github/workflows/release-publish.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/formal_release_publish_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.formal-workflow-order",
+      "title": "Require real acceptance before two approval environments",
+      "title_zh": "Require real acceptance before two approval environments",
+      "interface_type": "workflow",
+      "interface": "release and release-publish job dependency gates",
+      "code_paths": [
+        ".github/workflows/release.yml",
+        ".github/workflows/release-publish.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/release_workflow_gate_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.go-package-applicability",
       "title": "Bind three reviewed Go package absence assessments to actual producer binaries and complete compile inventories",
       "title_zh": "\u4e09\u9879\u5df2\u5ba1Go\u5305\u7f3a\u5931\u5224\u5b9a\u7ed1\u5b9a\u5b9e\u9645producer\u4e8c\u8fdb\u5236\u4e0e\u5b8c\u6574\u7f16\u8bd1\u6e05\u5355",
@@ -11029,6 +11083,23 @@
       "tests": [
         {
           "path": "hack/release/platform_go_applicability_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.idempotent-public-repository-updates",
+      "title": "Retry approved Chart and feed repository updates safely",
+      "title_zh": "Retry approved Chart and feed repository updates safely",
+      "interface_type": "workflow",
+      "interface": "public_repository_updates.chart/feed",
+      "code_paths": [
+        "hack/release/public_repository_updates.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/public_repository_updates_test.py"
         }
       ],
       "test_type": "regression",
