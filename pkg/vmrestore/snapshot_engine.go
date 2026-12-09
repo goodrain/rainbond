@@ -386,6 +386,52 @@ func unchangedSource(expected SnapshotIntent, current SnapshotContext) error {
 	return nil
 }
 
+// pinSnapshotIdentity returns a pending observation while an identity side effect
+// is unsettled. Both stopped and running sources use the same trusted producer.
+func (e *SnapshotEngine) pinSnapshotIdentity(ctx context.Context, scope Scope, request SnapshotActionRequest) (SnapshotOperationDTO, bool, error) {
+	if e.Identity != nil {
+		if e.Identity.ProveStartup != nil {
+			current, err := e.receipt(scope, request.OperationID)
+			if err != nil {
+				return SnapshotOperationDTO{}, false, err
+			}
+			if proof := current.Receipt.SnapshotIdentity; proof != nil && proof.Startup == nil {
+				return SnapshotOperationDTO{}, false, ErrSnapshotConfig
+			}
+		}
+		if err := e.Identity.Pin(ctx, scope, request.OperationID); err != nil {
+			if errors.Is(err, ErrRestorePending) || errors.Is(err, ErrRestoreUnknown) {
+				dto, readErr := e.Get(ctx, scope, request.OperationID)
+				if readErr != nil {
+					return dto, false, readErr
+				}
+				dto.ErrorCode = "vm_snapshot_identity_pending"
+				if errors.Is(err, ErrRestoreUnknown) {
+					dto.ErrorCode = "vm_snapshot_identity_outcome_unknown"
+				}
+				dto.ReadyToUse = false
+				dto.Coverage.Complete = false
+				return dto, true, nil
+			}
+			if errors.Is(err, ErrRestoreCapability) {
+				return SnapshotOperationDTO{}, false, ErrSnapshotConfig
+			}
+			return SnapshotOperationDTO{}, false, err
+		}
+		if e.Identity.ProveStartup != nil {
+			current, err := e.receipt(scope, request.OperationID)
+			if err != nil {
+				return SnapshotOperationDTO{}, false, err
+			}
+			identity := current.Receipt.SnapshotIdentity
+			if identity == nil || !identity.Pinned || identity.Startup == nil {
+				return SnapshotOperationDTO{}, false, ErrSnapshotConfig
+			}
+		}
+	}
+	return SnapshotOperationDTO{}, false, nil
+}
+
 // Halt claims one graceful Stop and never retries an unknown side effect.
 func (e *SnapshotEngine) Halt(ctx context.Context, scope Scope, request SnapshotActionRequest) (SnapshotOperationDTO, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -397,26 +443,8 @@ func (e *SnapshotEngine) Halt(ctx context.Context, scope Scope, request Snapshot
 	if snapshotCleanupSelected(current.Receipt) || snapshotKeepStopped(current.Receipt) {
 		return SnapshotOperationDTO{}, ErrConflict
 	}
-	if e.Identity != nil {
-		if err := e.Identity.Pin(ctx, scope, request.OperationID); err != nil {
-			if errors.Is(err, ErrRestorePending) || errors.Is(err, ErrRestoreUnknown) {
-				dto, readErr := e.Get(ctx, scope, request.OperationID)
-				if readErr != nil {
-					return dto, readErr
-				}
-				dto.ErrorCode = "vm_snapshot_identity_pending"
-				if errors.Is(err, ErrRestoreUnknown) {
-					dto.ErrorCode = "vm_snapshot_identity_outcome_unknown"
-				}
-				dto.ReadyToUse = false
-				dto.Coverage.Complete = false
-				return dto, nil
-			}
-			if errors.Is(err, ErrRestoreCapability) {
-				return SnapshotOperationDTO{}, ErrSnapshotConfig
-			}
-			return SnapshotOperationDTO{}, err
-		}
+	if dto, pending, err := e.pinSnapshotIdentity(ctx, scope, request); pending || err != nil {
+		return dto, err
 	}
 	metadata, err := e.backend.Context(ctx, scope)
 	if err != nil {
@@ -503,6 +531,17 @@ func (e *SnapshotEngine) Create(ctx context.Context, scope Scope, request Snapsh
 	}
 	if !observed.SourceStopped || !observed.SourceLockClear && observed.Snapshot == nil {
 		return SnapshotOperationDTO{}, ErrSnapshotPending
+	}
+	// A prior native claim may already have reached KubeVirt. Reconcile that
+	// original outcome without manufacturing identity after the possible RPC.
+	if step, done := current.Receipt.Steps["snapshot-create-intent"]; done {
+		if step.RequestHash != hash {
+			return SnapshotOperationDTO{}, ErrConflict
+		}
+		return e.pendingEffect(ctx, scope, request.OperationID, ErrSnapshotPending)
+	}
+	if dto, pending, err := e.pinSnapshotIdentity(ctx, scope, request); pending || err != nil {
+		return dto, err
 	}
 	metadata, err := e.backend.Context(ctx, scope)
 	if err != nil {
