@@ -9084,6 +9084,33 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline.coartifact-metadata-ranges",
+      "title": "Bounded receipt reads from original large co-artifacts",
+      "title_zh": "Bounded receipt reads from original large co-artifacts",
+      "interface_type": "workflow",
+      "interface": "hack/offline-acceptance-assets/artifact_metadata.py read/storage_open",
+      "code_paths": [
+        "hack/offline-acceptance-assets/artifact_metadata.py",
+        "hack/offline-acceptance-assets/assets.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/offline-acceptance-assets/artifact_metadata_test.py",
+          "selector": "CoartifactRegressionTests"
+        },
+        {
+          "path": "hack/offline-acceptance-assets/artifact_metadata_test.py",
+          "selector": "ArtifactMetadataTests"
+        },
+        {
+          "path": "hack/offline-acceptance-assets/artifact_metadata_test.py",
+          "selector": "StorageOpenerTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.offline.consumer-drain",
       "title": "consumer drain",
       "title_zh": "consumer drain",

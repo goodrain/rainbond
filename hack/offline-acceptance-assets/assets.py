@@ -23,6 +23,7 @@ import continuation_contract as c
 import inventory
 import offline_inputs
 import offline_wire
+import artifact_metadata
 
 MAX_BINARY = 40 * 1024**3
 
@@ -84,12 +85,16 @@ def decode(raw):
     return value
 
 
-def read_json(reader, reference):
+def metadata_bytes(reader, reference):
     c.validate_ref(reference)
-    raw = reader.read(reference)
+    raw = artifact_metadata.read(reader, reference)
     require(len(raw) == reference['size'] and hashlib.sha256(raw).hexdigest() == reference['sha256'],
             'original metadata hash differs')
-    return decode(raw)
+    return raw
+
+
+def read_json(reader, reference):
+    return decode(metadata_bytes(reader, reference))
 
 
 def binary_ref(reference):
@@ -136,7 +141,7 @@ def download_binary(reference, destination, reader):
     with tempfile.TemporaryDirectory(dir=destination.parent) as temporary:
         archive = Path(temporary) / 'artifact.zip'
         # Storage requests never receive GitHub authorization headers.
-        with inventory._safe_open(Request(url, headers={'Accept-Encoding': 'identity'}), timeout=120) as source:
+        with artifact_metadata.storage_open(Request(url, headers={'Accept-Encoding': 'identity'}), timeout=120) as source:
             stream_file(source, archive, size, checksum[7:])
         with zipfile.ZipFile(archive) as bundle:
             rows = bundle.infolist(); names = set(); total = 0
@@ -468,10 +473,11 @@ def verify(args, *, reader=None):
         require(c.digest(os.environ.get('OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256'))
                 and inputs['public_trust_ref']['sha256'] == os.environ['OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256'],
                 'public trust must match protected runner configuration')
-        trust = read_json(reader, inputs['public_trust_ref'])
+        trust_raw = metadata_bytes(reader, inputs['public_trust_ref'])
+        trust = decode(trust_raw)
         require(trust and all(isinstance(k, str) and len(base64.b64decode(v, validate=True)) == 32
                               for k, v in trust.items()), 'pre-provisioned public verification keys required')
-        trust_path = work / 'public-trust.json'; trust_path.write_text(json.dumps(trust, sort_keys=True) + '\n')
+        trust_path = work / 'public-trust.json'; trust_path.write_bytes(trust_raw)
         stage = 'reviewed-bootstrap-values'
         values_ref = inputs['bootstrap_values_ref']; c.validate_ref(values_ref)
         require(values_ref['kind'] == 'github_artifact' and values_ref['repository'] == 'goodrain/rainbond')
@@ -482,7 +488,7 @@ def verify(args, *, reader=None):
                 and values_run.get('run_attempt') == values_ref['attempt']
                 and values_run.get('head_branch') == 'main' and values_run.get('conclusion') == 'success',
                 'bootstrap values must come from the reviewed successful candidate source')
-        values_raw = reader.read(values_ref)
+        values_raw = metadata_bytes(reader, values_ref)
         require(hashlib.sha256(values_raw).hexdigest() == values_ref['sha256'] and len(values_raw) == values_ref['size'])
         validate_bootstrap_values(decode(values_raw), expected['version'], proof['images']['rbd-api']['image'])
         values_path = work / 'bootstrap-values.json'; values_path.write_bytes(values_raw)

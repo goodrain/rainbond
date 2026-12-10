@@ -149,6 +149,10 @@ class OriginalAssetIntegrationTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.reader = OriginalArtifacts()
+        storage = mock.patch('assets.artifact_metadata.storage_open',
+                             side_effect=lambda *args, **kwargs: self.reader.transport(*args, **kwargs))
+        storage.start()
+        self.addCleanup(storage.stop)
         approval = mock.patch.dict(os.environ, {'OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS': self.reader.producer['workflow_path']})
         approval.start()
         self.addCleanup(approval.stop)
@@ -417,6 +421,8 @@ class OriginalAssetIntegrationTests(unittest.TestCase):
         self.assertFalse(result['platform_deployed'])
         self.assertFalse((Path(args.output) / 'failure.json').exists())
         self.assertEqual(json.loads((Path(args.output) / 'assets.json').read_bytes()), result)
+        self.assertEqual(Path(result['materialized']['public_trust']).read_bytes(),
+                         self.reader.read(materials['public_trust_ref']))
         # Same immutable inputs, wrong protected trust anchor: no success record.
         args.output = str(self.root / 'untrusted')
         with mock.patch.dict('sys.modules', services), \
