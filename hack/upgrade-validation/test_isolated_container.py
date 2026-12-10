@@ -458,6 +458,56 @@ class ChildPayloadTests(unittest.TestCase):
 
 
 class NarrowInputStageTests(unittest.TestCase):
+    def negative_fixture(self, directory):
+        context, payload = self.fixture(directory)
+        parent = Path(context['runner_temp'])/'negative-assets'; parent.mkdir()
+        archive = parent/'downloaded-other-architecture.tar'; archive.write_bytes(b'original signed negative package')
+        (parent/'outer-auth-canary.env').write_text('not an approved mounted input')
+        reference = {'kind': 'github_artifact', 'repository': 'goodrain/rainbond', 'run_id': 7, 'attempt': 1,
+                     'artifact_id': 8, 'name': 'signed-original', 'file': 'original/platform-other.tar',
+                     'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(), 'size': archive.stat().st_size}
+        payload['assets']['negative_inputs'] = {'wrong_architecture': {'status': 'materialized', 'complete': True,
+            'materialized': {'archive': str(archive), 'archive_ref': reference}}}
+        return context, payload
+
+    def test_negative_package_mounts_only_the_original_verified_file_read_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            context, payload = self.negative_fixture(directory); original = copy.deepcopy(payload)
+            material = payload['assets']['negative_inputs']['wrong_architecture']['materialized']
+            driver.stage_payload(context, payload)
+            rows = {row['source']: row for row in context['binds']}
+            self.assertTrue(rows[material['archive']]['readonly'])
+            self.assertEqual(rows[material['archive']]['target'], material['archive'])
+            self.assertNotIn(str(Path(material['archive']).parent), rows)
+            self.assertNotIn(str(Path(material['archive']).parent/'outer-auth-canary.env'), rows)
+            self.assertNotIn(context['runner_temp'], rows)
+            self.assertEqual(payload, original)
+
+    def test_negative_package_requires_original_hash_size_and_independent_scoped_file(self):
+        for change in ('hash', 'size', 'missing-size', 'directory', 'linked', 'outside', 'too-large'):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
+                context, payload = self.negative_fixture(directory)
+                material = payload['assets']['negative_inputs']['wrong_architecture']['materialized']
+                archive = Path(material['archive'])
+                if change == 'hash': archive.write_bytes(b'x'*archive.stat().st_size)
+                elif change == 'size': material['archive_ref']['size'] += 1
+                elif change == 'missing-size': material['archive_ref'].pop('size')
+                elif change == 'directory': material['archive'] = str(archive.parent)
+                elif change == 'linked':
+                    link = archive.with_name('linked.tar'); link.symlink_to(archive); material['archive'] = str(link)
+                elif change == 'outside':
+                    outside = Path(directory).resolve()/'outside.tar'; outside.write_bytes(archive.read_bytes()); material['archive'] = str(outside)
+                else: material['archive_ref']['size'] = 40*1024**3+1
+                with self.assertRaises(ValueError): driver.stage_payload(context, payload)
+
+    def test_pending_negative_input_does_not_mount_an_unverified_download(self):
+        with tempfile.TemporaryDirectory() as directory:
+            context, payload = self.negative_fixture(directory)
+            archive = payload['assets']['negative_inputs']['wrong_architecture']['materialized']['archive']
+            payload['assets']['negative_inputs']['wrong_architecture'] = {'status': 'pending', 'complete': False}
+            driver.stage_payload(context, payload)
+            self.assertNotIn(archive, {row['source'] for row in context['binds']})
+
     def fixture(self, directory):
         root=Path(directory).resolve();outer=root/'outer-temp';outer.mkdir();source=root/'checkout';source.mkdir()
         context=ContainerLifecycleTests().context(outer);context['source']=str(source);Path(context['work']).mkdir()

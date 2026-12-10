@@ -365,6 +365,35 @@ def _prepared_code_mounts(context, business):
     return [_readonly(modules, 'dependencies'), _readonly(api, 'helpers'), _readonly(package, 'helpers')]
 
 
+def _negative_archive_mounts(context, payload):
+    """Keep the verified negative archive readable without exposing its download directory."""
+    negative = payload['assets'].get('negative_inputs')
+    if negative is None: return []
+    require(isinstance(negative, dict), 'original negative-input association required')
+    row = negative.get('wrong_architecture')
+    if row is None: return []
+    require(isinstance(row, dict), 'original wrong-architecture input row required')
+    if row.get('status') != 'materialized':
+        require(row.get('status') in ('pending', 'unsupported') and row.get('complete') is False,
+                'incomplete negative input must remain explicitly pending')
+        return []
+    material = row.get('materialized')
+    require(row.get('complete') is True and isinstance(material, dict), 'verified negative archive materialization required')
+    reference = material.get('archive_ref'); maximum = 40*1024**3
+    require(isinstance(reference, dict) and reference.get('kind') == 'github_artifact'
+            and reference.get('repository') == 'goodrain/rainbond'
+            and all(type(reference.get(key)) is int and reference[key] > 0 for key in ('run_id', 'attempt', 'artifact_id'))
+            and isinstance(reference.get('sha256'), str) and SHA.fullmatch(reference['sha256'])
+            and type(reference.get('size')) is int and 0 < reference['size'] <= maximum,
+            'original negative archive typed identity, hash and bounded size required')
+    value = material.get('archive')
+    require(isinstance(value, str) and Path(value).is_absolute() and '..' not in Path(value).parts
+            and Path(context['runner_temp']) in Path(value).parents, 'negative archive must stay in its outer preparation scope')
+    path = regular(value, limit=maximum)
+    require(path.stat().st_size == reference['size'], 'original negative archive size differs')
+    return [_readonly(_bound_file(path, reference['sha256']), 'assets')]
+
+
 def stage_payload(context, original):
     """Build a narrow mount plan and new private working tree; never mount outer temp."""
     validate_payload(context, original)
@@ -389,6 +418,7 @@ def stage_payload(context, original):
     for key in ('environment_a', 'environment_b'):
         row = materials[key]; files.append((row['archive'], row['archive_ref']['sha256']))
     for path, checksum in files: bindings.append(_readonly(_bound_file(path, checksum), 'assets'))
+    bindings.extend(_negative_archive_mounts(context, payload))
     business = payload['business_context']
     require(Path(business['fixture_root']).absolute() == Path(materials['fixture_root']).absolute(), 'prepared business fixture differs from verified assets')
     fixture = _bound_directory(materials['fixture_root'], 'fixture-lock.json', business['fixture_lock_sha256'])
