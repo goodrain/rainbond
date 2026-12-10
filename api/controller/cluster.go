@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -584,8 +585,21 @@ func validateUpgradeTargets(targets map[string]string) error {
 // ListUpgradeStatus preserves the legacy route and accepts the original image map
 // so failed patches or a newer, unrelated rollout cannot satisfy this request.
 func (c *ClusterController) ListUpgradeStatus(w http.ResponseWriter, r *http.Request) {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		httputil.ReturnError(r, w, http.StatusBadRequest, "invalid upgrade status query")
+		return
+	}
+	planningRequested := false
+	if values, ok := query["planning"]; ok {
+		if len(values) != 1 || (values[0] != "true" && values[0] != "false") {
+			httputil.ReturnError(r, w, http.StatusBadRequest, "invalid upgrade planning flag")
+			return
+		}
+		planningRequested = values[0] == "true"
+	}
 	var targets map[string]string
-	if values, ok := r.URL.Query()["targets"]; ok {
+	if values, ok := query["targets"]; ok {
 		if len(values) != 1 || len(values[0]) > 64*1024 || json.Unmarshal([]byte(values[0]), &targets) != nil || validateUpgradeTargets(targets) != nil {
 			httputil.ReturnError(r, w, http.StatusBadRequest, "invalid upgrade targets")
 			return
@@ -595,9 +609,26 @@ func (c *ClusterController) ListUpgradeStatus(w http.ResponseWriter, r *http.Req
 	if cluster == nil {
 		cluster = handler.GetClusterHandler()
 	}
+	var planning *model.UpgradeTargetPlanning
+	if planningRequested {
+		var err error
+		planning, err = cluster.GetUpgradeTargetPlanning(r.Context(), targets)
+		if err != nil || planning == nil {
+			httputil.ReturnError(r, w, http.StatusBadGateway, "unable to observe upgrade target planning")
+			return
+		}
+	}
 	status, err := cluster.ListUpgradeStatus(targets)
 	if err != nil {
-		httputil.ReturnBcodeError(r, w, err)
+		if planningRequested {
+			httputil.ReturnError(r, w, http.StatusBadGateway, "unable to observe upgrade status")
+		} else {
+			httputil.ReturnBcodeError(r, w, err)
+		}
+		return
+	}
+	if planningRequested {
+		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{List: status, Bean: model.UpgradeStatusPlanningBean{TargetPlanning: planning}})
 		return
 	}
 	httputil.ReturnSuccess(r, w, status)

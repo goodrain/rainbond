@@ -12906,6 +12906,42 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade.current-target-planning",
+      "title": "Observe current component presence and verified readiness in the configured namespace before online upgrade planning",
+      "title_zh": "Observe current component presence and verified readiness in the configured namespace before online upgrade planning",
+      "interface_type": "handler_method",
+      "interface": "clusterAction.GetUpgradeTargetPlanning",
+      "code_paths": [
+        "api/handler/cluster.go",
+        "api/handler/cluster_upgrade_planning.go",
+        "api/model/upgrade_planning.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cluster_upgrade_planning_test.go",
+          "selector": "TestUpgradeTargetPlanningUsesConfiguredNamespaceAndCurrentImages"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_planning_test.go",
+          "selector": "TestUpgradeTargetPlanningReportsPresenceAndReadinessSeparately"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_planning_test.go",
+          "selector": "TestUpgradeTargetPlanningFailsOnUnknownObservation"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_planning_test.go",
+          "selector": "TestUpgradeTargetPlanningAdditionalTargets"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_planning_test.go",
+          "selector": "TestUpgradePlanningNotFoundRequiresNamedResourceEvidence"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.upgrade.desired-image-read-failure",
       "title": "Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors",
       "title_zh": "Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors",
@@ -12991,6 +13027,33 @@
         {
           "path": "api/controller/cluster_upgrade_results_test.go",
           "selector": "TestUpgradeHTTPStatusTargets"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade.http-target-planning",
+      "title": "Return additive versioned target planning with strict opt-in and safe observation errors while preserving legacy status responses",
+      "title_zh": "Return additive versioned target planning with strict opt-in and safe observation errors while preserving legacy status responses",
+      "interface_type": "view_endpoint",
+      "interface": "GET /v2/cluster/rbd-upgrade/status?planning=true",
+      "code_paths": [
+        "api/controller/cluster.go",
+        "api/model/upgrade_planning.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cluster_upgrade_planning_test.go",
+          "selector": "TestUpgradePlanningFlagIsStrictAndLegacyStatusUnchanged"
+        },
+        {
+          "path": "api/controller/cluster_upgrade_planning_test.go",
+          "selector": "TestUpgradePlanningHTTPIncludesVersionedMetadataAndOriginalList"
+        },
+        {
+          "path": "api/controller/cluster_upgrade_planning_test.go",
+          "selector": "TestUpgradePlanningHTTPFailsSafelyOnUnknownObservation"
         }
       ],
       "test_type": "regression",
