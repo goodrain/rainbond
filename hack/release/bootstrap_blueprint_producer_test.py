@@ -1,7 +1,5 @@
 """Static blueprint source tests; no signer, container or network is used."""
 import copy
-import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -23,13 +21,17 @@ OWNER_ENV='BOOTSTRAP_BLUEPRINT_OWNER_SOURCE_DIR'
 
 
 def actual_owner(source):
-    assets=source/'hack/offline-acceptance-assets/assets.py'
-    spec=importlib.util.spec_from_file_location('_blueprint_test_assets',assets)
-    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    spec=importlib.util.spec_from_file_location('_blueprint_test_canonical',assets.with_name('bootstrap_blueprint.py'))
-    canonical_module=importlib.util.module_from_spec(spec)
-    with patch.dict(sys.modules,{'assets':module}):spec.loader.exec_module(canonical_module)
-    return canonical_module
+    directory=source/'hack/offline-acceptance-assets'
+    # Use the production private loader with this fixture's actual sibling
+    # closure. Cached modules from other test classes must not supply imports.
+    with patch.dict(sys.modules),patch.object(sys,'path',sys.path.copy()):
+        for name in('assets','artifact_metadata'):sys.modules.pop(name,None)
+        module=producer.canonical_owner(source)
+        for name in('assets','artifact_metadata'):
+            imported=Path(sys.modules[name].__file__).resolve()
+            if imported!=(directory/(name+'.py')).resolve():
+                raise AssertionError('canonical owner imported another candidate sibling')
+    return module
 
 
 # capability_id: rainbond.release.reviewed-bootstrap-blueprint-producer
@@ -37,7 +39,7 @@ class BootstrapBlueprintProducerTests(unittest.TestCase):
     def fixture(self,directory,*,policy=None):
         root=Path(directory);source=root/'candidate';source.mkdir()
         owner=Path(os.environ.get(OWNER_ENV,ROOT/'hack/offline-acceptance-assets'))
-        for name in ('assets.py','bootstrap_blueprint.py'):
+        for name in ('assets.py','bootstrap_blueprint.py','artifact_metadata.py'):
             target=source/'hack/offline-acceptance-assets'/name;target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(owner/name,target)
         target=source/'hack/release/release.py';target.parent.mkdir(parents=True);shutil.copyfile(ROOT/'hack/release/release.py',target)
@@ -208,12 +210,20 @@ class BootstrapBlueprintProducerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory()as directory:
             f=self.fixture(directory);policy=copy.deepcopy(f['policy'])
             policy['pvc'].update(storage_class='reviewed-existing',storage_class_policy='explicit-existing')
-            second=Path(directory)/'explicit';second.mkdir();g=self.fixture(second,policy=policy)
-            # Link the actual owner source through the production loader; do not
-            # leave a temporary fixture module in the process-wide module cache.
-            with patch.dict(sys.modules):
-                sys.modules.pop('assets',None)
-                body=self.prepare(g,owner=None)
+            second=Path(directory)/'explicit';second.mkdir()
+            # Deliberately poison the outer cache; fixture loading must neither
+            # borrow these modules nor leave its own temporary imports behind.
+            cached_assets=object();cached_reader=object()
+            with patch.dict(sys.modules,{'assets':cached_assets,'artifact_metadata':cached_reader}):
+                g=self.fixture(second,policy=policy)
+                self.assertIs(sys.modules['assets'],cached_assets)
+                self.assertIs(sys.modules['artifact_metadata'],cached_reader)
+                with patch.dict(sys.modules),patch.object(sys,'path',sys.path.copy()):
+                    for name in('assets','artifact_metadata'):sys.modules.pop(name,None)
+                    body=self.prepare(g,owner=None)
+                    for name in('assets','artifact_metadata'):
+                        self.assertEqual(Path(sys.modules[name].__file__).resolve(),
+                            (g['source']/'hack/offline-acceptance-assets'/(name+'.py')).resolve())
             self.assertEqual(body['pvc']['storage_class'],'reviewed-existing')
             self.assertEqual(body['values']['offlineUpgrade']['storageClass'],'reviewed-existing')
             with self.assertRaisesRegex(ValueError,'candidate loader source is missing'):
