@@ -661,11 +661,13 @@
 | rainbond.upgrade-configmap-preserves-resource-version | Use observed ConfigMap versions and retain data on failed updates | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUsesCurrentVersionAndRetriesConflicts<br>worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUpdateFailurePreservesExistingData |
 | rainbond.upgrade-service-aggregates-create-update-errors | Aggregate Service create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeService | worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation |
 | rainbond.upgrade.configured-namespace-isolation | Upgrade preflight and image patches share the configured namespace | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages |
+| rainbond.upgrade.current-target-planning | Observe current component presence and verified readiness in the configured namespace before online upgrade planning | active | regression | clusterAction.GetUpgradeTargetPlanning | api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningUsesConfiguredNamespaceAndCurrentImages<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningReportsPresenceAndReadinessSeparately<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningFailsOnUnknownObservation<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningAdditionalTargets<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradePlanningNotFoundRequiresNamedResourceEvidence |
 | rainbond.upgrade.desired-image-read-failure | Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage |
 | rainbond.upgrade.http-component-results | Return structured per-component upgrade failures with a non-success HTTP status | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPComponentResults |
 | rainbond.upgrade.http-invalid-targets | Reject invalid image targets before any upgrade mutation | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPRejectsInvalidTargetsBeforeMutation |
 | rainbond.upgrade.http-preflight-blocks-images | Upgrade preflight failure blocks every requested image change | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPPreflightBlocksAllImages |
 | rainbond.upgrade.http-status-targets | Forward explicitly requested images to rollout verification | active | regression | GET /v2/cluster/rbd-upgrade/status | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets |
+| rainbond.upgrade.http-target-planning | Return additive versioned target planning with strict opt-in and safe observation errors while preserving legacy status responses | active | regression | GET /v2/cluster/rbd-upgrade/status?planning=true | api/controller/cluster_upgrade_planning_test.go::TestUpgradePlanningFlagIsStrictAndLegacyStatusUnchanged<br>api/controller/cluster_upgrade_planning_test.go::TestUpgradePlanningHTTPIncludesVersionedMetadataAndOriginalList<br>api/controller/cluster_upgrade_planning_test.go::TestUpgradePlanningHTTPFailsSafelyOnUnknownObservation |
 | rainbond.upgrade.mq-replacement-requires-maintenance | Online upgrade blocks volatile MQ replacement before any component patch | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeBlocksActualMQReplacementBeforeAnyImagePatch |
 | rainbond.upgrade.mysql-evidence-boundaries | Require pinned cached images and clean immutable MySQL sources | active | regression | hack/upgrade-validation/migrations/mysql_runner.py | hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_requires_full_digest_empty_output_and_clean_full_commit |
 | rainbond.upgrade.mysql-evidence-cleanup | Clean only resources owned by the current MySQL run | active | regression | hack/upgrade-validation/migrations/mysql_runner.py | hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_cleanup_refuses_resources_without_this_runs_label |
@@ -7576,6 +7578,16 @@
 - 代码路径: `api/controller/cluster.go`
 - 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages`
 
+### Observe current component presence and verified readiness in the configured namespace before online upgrade planning
+
+- Capability ID: `rainbond.upgrade.current-target-planning`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `clusterAction.GetUpgradeTargetPlanning`
+- 代码路径: `api/handler/cluster.go`, `api/handler/cluster_upgrade_planning.go`, `api/model/upgrade_planning.go`
+- 测试路径: `api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningUsesConfiguredNamespaceAndCurrentImages`, `api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningReportsPresenceAndReadinessSeparately`, `api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningFailsOnUnknownObservation`, `api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningAdditionalTargets`, `api/handler/cluster_upgrade_planning_test.go::TestUpgradePlanningNotFoundRequiresNamedResourceEvidence`
+
 ### Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors
 
 - Capability ID: `rainbond.upgrade.desired-image-read-failure`
@@ -7625,6 +7637,16 @@
 - 业务入口: `GET /v2/cluster/rbd-upgrade/status`
 - 代码路径: `api/controller/cluster.go`
 - 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPStatusTargets`
+
+### Return additive versioned target planning with strict opt-in and safe observation errors while preserving legacy status responses
+
+- Capability ID: `rainbond.upgrade.http-target-planning`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `view_endpoint`
+- 业务入口: `GET /v2/cluster/rbd-upgrade/status?planning=true`
+- 代码路径: `api/controller/cluster.go`, `api/model/upgrade_planning.go`
+- 测试路径: `api/controller/cluster_upgrade_planning_test.go::TestUpgradePlanningFlagIsStrictAndLegacyStatusUnchanged`, `api/controller/cluster_upgrade_planning_test.go::TestUpgradePlanningHTTPIncludesVersionedMetadataAndOriginalList`, `api/controller/cluster_upgrade_planning_test.go::TestUpgradePlanningHTTPFailsSafelyOnUnknownObservation`
 
 ### Online upgrade blocks volatile MQ replacement before any component patch
 

@@ -106,6 +106,7 @@ type ClusterHandler interface {
 	GenerateAbilityID(ability *unstructured.Unstructured) string
 	ListRainbondComponents(ctx context.Context) (res []*model.RainbondComponent, err error)
 	ListUpgradeStatus(targets ...map[string]string) ([]model.ComponentStatus, error)
+	GetUpgradeTargetPlanning(ctx context.Context, targets map[string]string) (*model.UpgradeTargetPlanning, error)
 	GetClusterRegionStatus() (map[string]interface{}, error)
 	CheckReadiness(ctx context.Context) (*model.RegionReadiness, error)
 	BootstrapAgentKubeconfig(ctx context.Context, req *AgentKubeconfigBootstrapRequest) (*AgentKubeconfigBootstrapResponse, error)
