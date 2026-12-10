@@ -179,10 +179,10 @@ class ProductionRelayWorkflowTests(unittest.TestCase):
         self.assertEqual(len(bundles),1);bundle_index,bundle=bundles[0];self.assertLess(bundle_index,index)
         self.assertEqual(bundle['ref'],'ea165f8d65b6e75b540449e92b4886f43607fa02')
         self.assertEqual(bundle['path'],'.cnb-upload-artifact');self.assertIs(bundle['persist-credentials'],False)
-        self.assertRegex(action['env']['KIND'],r"^\$\{\{\s*inputs\.delivery\s*==\s*(['\"])online\1\s*&&\s*(['\"])resources\2\s*\|\|\s*inputs\.kind\s*\}\}$")
+        self.assertEqual(action['env']['KIND'],'${{ inputs.kind }}')
         self.assertEqual(action['env']['ARCHITECTURE'],'${{ inputs.architecture }}')
         for delivery,kind,architecture in(('online','dependencies','amd64'),('online','dependencies','arm64'),('offline','dependencies','amd64'),('offline','dependencies','arm64'),('offline','images','all')):
-            env={**action['env'],'KIND':'resources'if delivery=='online'else kind,'ARCHITECTURE':architecture,
+            env={**action['env'],'KIND':kind,'ARCHITECTURE':architecture,
                  'RUNNER_TEMP':'/contract/tmp','GITHUB_WORKSPACE':'/contract/workspace','PATH':'/contract/bin'}
             calls=_js_calls(action['with']['script'],env);self.assertEqual(len(calls),1)
             executable,argv=calls[0];self.assertEqual(executable,'python3');self.assertEqual(argv[:2],['hack/cnb-release/relay.py','package'])
@@ -255,7 +255,7 @@ class ProductionRelayWorkflowTests(unittest.TestCase):
             changed_action=next(step for step in changed_steps if 'relay.py'in step.get('with',{}).get('script',''))
             if mutation=='action':changed_action['uses']='actions/github-script@main'
             elif mutation=='bundle':next(step for step in changed_steps if step.get('with',{}).get('repository')=='actions/upload-artifact')['with']['ref']='v4'
-            elif mutation=='kind':changed_action['env']['KIND']="${{ inputs.delivery == 'online' && 'dependencies' || inputs.kind }}"
+            elif mutation=='kind':changed_action['env']['KIND']="${{ inputs.delivery == 'online' && 'resources' || inputs.kind }}"
             elif mutation=='argv':changed_action['with']['script']=changed_action['with']['script'].replace('process.env.KIND',"'dependencies'")
             elif mutation=='artifact':changed_action['with']['script']=changed_action['with']['script'].replace("'--artifact-upload-action'","'--unused-artifact-action'")
             elif mutation=='dead-code':changed_action['with']['script']='if (false) { '+changed_action['with']['script']+' }'

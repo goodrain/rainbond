@@ -25,10 +25,8 @@ class CatalogBindingTests(unittest.TestCase):
         self.manifest = fixture()
         self.source = self.console / 'console/utils/cnb_build.py'
         self.source.parent.mkdir(parents=True)
-        self.source.write_text('DEFAULT_CNB_BUILDER_IMAGE = "old"\nDEFAULT_PHP_CNB_BUILDER_IMAGE = "old-php"\n')
-        for relative, content in release.console_files(self.manifest, self.console).items():
-            (self.console / relative).write_text(content)
-        self.manifest['console_generated_files'] = {'console/utils/cnb_build.py': release.sha256(self.source)}
+        self.source.write_text('# Console PR #2262 removed DEFAULT_*CNB_BUILDER_IMAGE constants\n')
+        self.manifest['console_generated_files'] = {}
         self.generate_platform()
 
     def generate_platform(self):
@@ -37,20 +35,27 @@ class CatalogBindingTests(unittest.TestCase):
             relative: hashlib.sha256(content.encode()).hexdigest()
             for relative, content in platform_sync.generate_files(self.manifest).items()}
 
-    def test_accepts_exact_core_and_console_catalogs_without_mutating_inputs(self):
+    def test_accepts_exact_core_and_empty_console_catalog_without_writing_removed_constants(self):
         before = copy.deepcopy(self.manifest)
+        self.assertEqual(release.console_files(self.manifest, self.console), {})
         release.verify_generated_catalogs(self.manifest, self.repo, self.console)
         self.assertEqual(before, self.manifest)
 
-    def test_rejects_omitted_or_unrelated_console_receipt(self):
-        for receipt in ({}, {'unrelated.py': hashlib.sha256(b'fixture').hexdigest()}):
+    def test_rejects_missing_or_unrelated_console_receipt(self):
+        for receipt in (None, {'unrelated.py': hashlib.sha256(b'fixture').hexdigest()}):
             with self.subTest(receipt=receipt):
                 self.manifest['console_generated_files'] = receipt
                 self.generate_platform()
                 with self.assertRaisesRegex(ValueError, 'console.*catalog|console.*defaults'):
                     release.verify_generated_catalogs(self.manifest, self.repo, self.console)
 
-    def test_rejects_stale_console_images_even_if_receipt_was_rehashed(self):
+    def test_historical_console_manifest_remains_verified_and_rejects_stale_constants(self):
+        self.source.write_text('DEFAULT_CNB_BUILDER_IMAGE = "old"\nDEFAULT_PHP_CNB_BUILDER_IMAGE = "old-php"\n')
+        for relative, content in release._legacy_console_files(self.manifest, self.console).items():
+            (self.console / relative).write_text(content)
+        self.manifest['console_generated_files'] = {'console/utils/cnb_build.py': release.sha256(self.source)}
+        self.generate_platform()
+        release.verify_generated_catalogs(self.manifest, self.repo, self.console)
         self.source.write_text('DEFAULT_CNB_BUILDER_IMAGE = "old"\nDEFAULT_PHP_CNB_BUILDER_IMAGE = "old-php"\n')
         self.manifest['console_generated_files']['console/utils/cnb_build.py'] = release.sha256(self.source)
         self.generate_platform()
@@ -103,9 +108,17 @@ class CatalogBindingTests(unittest.TestCase):
         network.assert_not_called()
 
     def test_rejects_symlink_in_console_catalog_path(self):
-        outside = self.root / 'outside.py'
-        self.source.rename(outside)
-        self.source.symlink_to(outside)
+        relative = console_os_metadata.FILES[0]
+        for item in console_os_metadata.FILES:
+            path = self.console / item
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('fixture signed metadata ' + item)
+            self.manifest['console_generated_files'][item] = release.sha256(path)
+        self.generate_platform()
+        target = self.console / relative
+        outside = self.root / 'outside.json'
+        target.rename(outside)
+        target.symlink_to(outside)
         with self.assertRaisesRegex(ValueError, 'linked|symlink'):
             release.verify_generated_catalogs(self.manifest, self.repo, self.console)
 

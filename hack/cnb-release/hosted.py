@@ -152,20 +152,21 @@ def _json_files(directory):
     return paths
 
 
-def assemble(args):
-    manifest, base_hash = _base(args.manifest)
-    paths = _json_files(args.parts_dir)
-    if len(paths) != 3:
-        raise ValueError('exactly three package parts are required')
+def _assemble_parts(manifest,base_hash,paths,*,selectors=SELECTORS,require_raw_receipts=False):
+    if len(paths)!=len(selectors):
+        raise ValueError('exactly three package parts are required'if selectors==SELECTORS else'both native SDK package parts are required')
     base_artifacts = {item['path']: item for item in manifest['artifacts']}
     seen, verified, packages, raw_receipts = set(), {}, [], []
     for path in paths:
         part = _load(path)
-        if part.get('base_manifest_sha256') != base_hash:
+        if not isinstance(part,dict)or part.get('base_manifest_sha256') != base_hash:
             raise ValueError('package part has a different base manifest snapshot')
         record = part.get('package', {})
+        if(not isinstance(record,dict)or record.get('kind')not in('dependencies','images')
+           or record.get('architecture')not in('amd64','arm64','all')):
+            raise ValueError('invalid native package record')
         selector = (record.get('kind'), record.get('architecture'))
-        if selector not in SELECTORS or selector in seen:
+        if selector not in selectors or selector in seen:
             raise ValueError('invalid or duplicate kind/architecture selector')
         seen.add(selector)
         kind, arch = selector
@@ -201,20 +202,28 @@ def assemble(args):
             verified[artifact['path']] = artifact
         if part.get('raw_resource_receipt') is not None:
             catalog=part['raw_resource_receipt']
-            if kind!='dependencies' or set(catalog)!={'sha256','size','url','architecture'} or catalog['architecture']!=arch or not re.fullmatch('[0-9a-f]{64}',str(catalog['sha256'])) or type(catalog['size']) is not int or catalog['size']<=0 or catalog['url']!=manifest['dependency_mirror'].removesuffix('/dependencies')+'/resources/'+catalog['sha256']+'/raw-resources.json':
+            if kind!='dependencies' or not isinstance(catalog,dict)or set(catalog)!={'sha256','size','url','architecture'} or catalog['architecture']!=arch or not isinstance(catalog['sha256'],str)or not re.fullmatch('[0-9a-f]{64}',catalog['sha256']) or type(catalog['size']) is not int or catalog['size']<=0 or catalog['url']!=manifest['dependency_mirror'].removesuffix('/dependencies')+'/resources/'+catalog['sha256']+'/raw-resources.json':
                 raise ValueError('raw resource receipt does not match its current native part')
             raw_receipts.append(copy.deepcopy(catalog))
         packages.append(record)
-    if seen != SELECTORS or set(verified) != set(base_artifacts):
+    if seen != selectors or set(verified) != set(base_artifacts):
         raise ValueError('package parts do not cover all base manifest resources')
     result = copy.deepcopy(manifest)
     result['artifacts'] = [verified[path] for path in sorted(verified)]
+    if require_raw_receipts and len(raw_receipts)!=2:
+        raise ValueError('both native SDK parts require original raw resource receipts')
     if raw_receipts:
         if {row['architecture']for row in raw_receipts}!={'amd64','arm64'}:raise ValueError('both raw resource receipts are required')
         result['raw_resource_receipts']=sorted(raw_receipts,key=lambda row:row['architecture'])
     result['packages'] = sorted(packages, key=lambda package: (package['kind'] != 'dependencies', package['architecture']))
     inventory.validate_manifest(result, require_complete=True)
-    release.write_json(args.output, result)
+    return result
+
+
+def assemble(args):
+    manifest,base_hash=_base(args.manifest)
+    result=_assemble_parts(manifest,base_hash,_json_files(args.parts_dir))
+    release.write_json(args.output,result)
     return result
 
 
@@ -266,36 +275,8 @@ def assemble_online(args):
     manifest, base_hash = _base(args.manifest)
     lock, lock_hash = _online_lock(args)
     online.candidate_inputs(manifest, lock, lock_hash)
-    original = {item['path']: item for item in manifest['artifacts']}
-    verified, arches = {}, set()
-    paths = _json_files(args.parts_dir)
-    if len(paths) != 2: raise ValueError('both native raw resource parts required')
-    for path in paths:
-        part = _load(path); arch = part.get('architecture')
-        if (part.get('schema_version') != 1 or part.get('kind') != 'resources' or part.get('base_manifest_sha256') != base_hash
-            or arch not in ('amd64', 'arm64') or arch in arches): raise ValueError('online resource part identity differs')
-        arches.add(arch)
-        expected = {p for p, a in original.items() if arch in a['architectures']}
-        artifacts, checks = part.get('artifacts', []), part.get('resource_checks', [])
-        if len(artifacts) != len(expected) or {a.get('path') for a in artifacts} != expected:
-            raise ValueError('online part must cover every native dependency')
-        if len(checks) != len(expected) or {a.get('path') for a in checks} != expected:
-            raise ValueError('whole raw dependency availability evidence required')
-        rows = {row['path']: row for row in checks}
-        validation = copy.deepcopy(manifest); validation['artifacts'] = artifacts
-        inventory.validate_manifest(validation, require_complete=True)
-        for artifact in artifacts:
-            name = artifact['path']; old = original[name]; row = rows[name]
-            if {k:v for k,v in old.items() if k != 'sha256'} != {k:v for k,v in artifact.items() if k != 'sha256'}:
-                raise ValueError('online resource metadata changed')
-            if old['sha256'] and old['sha256'] != artifact['sha256']: raise ValueError('online checksum changed')
-            if name in verified and verified[name] != artifact: raise ValueError('conflicting native dependency checksums')
-            if (row.get('sha256') != artifact['sha256'] or type(row.get('bytes')) is not int or row['bytes'] <= 0
-                or row.get('url') != manifest['dependency_mirror'].rstrip('/') + '/' + name): raise ValueError('online readback differs')
-            verified[name] = artifact
-    if arches != {'amd64', 'arm64'} or set(verified) != set(original): raise ValueError('full online dependency set required')
-    result = copy.deepcopy(manifest); result['artifacts'] = [verified[p] for p in sorted(verified)]
-    result['packages'] = []
+    result=_assemble_parts(manifest,base_hash,_json_files(args.parts_dir),
+                           selectors={('dependencies','amd64'),('dependencies','arm64')},require_raw_receipts=True)
     result['offline_evidence'] = {'status': 'pending', 'current_images_archived': False, 'original_packages': []}
     def query(*values):
         return subprocess.run(['crane', *values], check=True, capture_output=True, timeout=120).stdout

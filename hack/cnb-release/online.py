@@ -12,8 +12,35 @@ def capture(manifest,base_sha,inventory,query):
     """Legacy recovery evidence remains explicitly test-only."""
     return _capture(manifest,base_sha,inventory,query,{'schema_version':1,'test_only':True})
 
+def sdk_package_catalog_sha256(manifest):
+    """Bind normal online SDK packages, retaining old raw-only read compatibility."""
+    packages=manifest.get('packages')
+    if packages==[]:return None
+    if not isinstance(packages,list)or len(packages)!=2:raise ValueError('both online SDK packages are required')
+    prefix=manifest['dependency_mirror'].removesuffix('/dependencies');arches=set()
+    for row in packages:
+        if not isinstance(row,dict):raise ValueError('invalid online SDK package')
+        arch=row.get('architecture');checksum=row.get('sha256','');name='cnb-packages-'+str(arch)+'.tar.gz'
+        if (arch not in ('amd64','arm64')or arch in arches or row.get('kind')!='dependencies'
+            or row.get('name')!=name or not isinstance(checksum,str)or not HEX.fullmatch(checksum)
+            or type(row.get('size'))is not int or row['size']<=0
+            or row.get('url')!=prefix+'/packages/'+checksum+'/'+name):raise ValueError('online SDK package differs from its architecture or snapshot CAS identity')
+        arches.add(arch)
+    receipts=manifest.get('raw_resource_receipts');seen=set()
+    if not isinstance(receipts,list)or len(receipts)!=2:raise ValueError('both online raw resource receipts are required')
+    for row in receipts:
+        if (not isinstance(row,dict)or set(row)!={'sha256','size','url','architecture'}
+            or row.get('architecture')not in arches or row['architecture']in seen
+            or not isinstance(row.get('sha256'),str)or not HEX.fullmatch(row['sha256'])
+            or type(row.get('size'))is not int or row['size']<=0
+            or row.get('url')!=prefix+'/resources/'+row['sha256']+'/raw-resources.json'):
+            raise ValueError('online raw resource receipt differs from its native SDK package')
+        seen.add(row['architecture'])
+    return sha(json.dumps(packages,sort_keys=True,separators=(',',':')).encode())
+
 def _capture(manifest,base_sha,inventory,query,identity):
     result=copy.deepcopy(manifest)
+    sdk_catalog=sdk_package_catalog_sha256(result)
     metadata={}
     for role,ref in result['images'].items():
         raw=query('manifest',ref)
@@ -73,14 +100,17 @@ def _capture(manifest,base_sha,inventory,query,identity):
       'source_base_manifest_sha256':base_sha,'carrier_manifest_sha256':base_sha,
       'images':metadata,'dependencies':dependencies,'dependency_catalog_sha256':sha(json.dumps(result['artifacts'],sort_keys=True,separators=(',',':')).encode()),
       'offline_archive_required':False,'verification_concurrency':8,'verification_elapsed_ms':round((time.monotonic()-started)*1000)}
+    if sdk_catalog is not None:result['online_readiness']['sdk_package_catalog_sha256']=sdk_catalog
     return result
 
 def _verify_public_evidence(manifest,inventory):
     inventory.validate_manifest(manifest,require_complete=True)
     ready=manifest.get('online_readiness',{})
     if (not re.fullmatch('[a-f0-9]{16}',str(manifest.get('snapshot','')))
-        or ready.get('snapshot')!=manifest['snapshot'] or ready.get('offline_archive_required')is not False or manifest.get('packages')!=[]
+        or ready.get('snapshot')!=manifest['snapshot'] or ready.get('offline_archive_required')is not False
         or manifest.get('offline_evidence',{}).get('current_images_archived')is not False):raise ValueError('explicit online contract required')
+    sdk_catalog=sdk_package_catalog_sha256(manifest)
+    if sdk_catalog is not None and ready.get('sdk_package_catalog_sha256')!=sdk_catalog:raise ValueError('online SDK package catalog changed')
     if ready.get('dependency_catalog_sha256')!=sha(json.dumps(manifest['artifacts'],sort_keys=True,separators=(',',':')).encode()):raise ValueError('online dependency catalog changed')
     expected={a['path']:a for a in manifest['artifacts']};rows=ready.get('dependencies',[])
     if len(rows)!=len(expected) or {r['path']for r in rows}!=set(expected):raise ValueError('full online dependency availability required')

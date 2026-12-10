@@ -237,14 +237,14 @@ class PrepareTests(unittest.TestCase):
         receipt_path.write_text(json.dumps(receipt))
         source = self.root / 'console/utils/cnb_build.py'
         source.parent.mkdir(parents=True)
-        source.write_text('DEFAULT_CNB_BUILDER_IMAGE = "old"\nDEFAULT_PHP_CNB_BUILDER_IMAGE = "old"\n')
+        source.write_text('# Console PR #2262 removed DEFAULT_*CNB_BUILDER_IMAGE constants\n')
         manifest = self.folder / 'manifest.json'
         manifest.write_text(json.dumps({'images': {'builder': 'fixed-builder', 'php_builder': 'fixed-php'}}))
         args = SimpleNamespace(manifest=manifest, repo=self.folder, console=self.root, console_os_metadata=receipt_path)
         with patch('platform_sync.apply_manifest'), patch('platform_sync.generate_files', return_value={}):
             release.finalize(args)
         generated = json.loads(manifest.read_text())['console_generated_files']
-        self.assertEqual(set(generated), set(metadata.FILES) | {'console/utils/cnb_build.py'})
+        self.assertEqual(set(generated), set(metadata.FILES))
         self.assertTrue(all(generated[name] == value for name, value in receipt['metadata_files'].items()))
         old_manifest = manifest.read_bytes()
         old_source = source.read_bytes()
@@ -278,7 +278,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('--console-os-metadata "$RUNNER_TEMP/console-os-metadata-receipt.json"', generate)
         self.assertIn('--debian-keyring hack/cnb-release/os-metadata-trust/debian-archive-keyring.gpg', generate)
         pr = next(step for step in steps if step.get('id') == 'console-pr')
-        self.assertEqual(set(pr['with']['add-paths'].splitlines()), set(metadata.FILES) | {'console/utils/cnb_build.py'})
+        self.assertEqual(set(pr['with']['add-paths'].splitlines()), set(metadata.FILES))
         self.assertIn('console_os_metadata.py', release.PREPARER_FILES)
 
 

@@ -12,11 +12,12 @@ class EntryWorkflowTest(unittest.TestCase):
   for arch in ('amd64','arm64'):
    self.assertEqual(jobs['dependencies-'+arch]['with']['delivery'],'${{ inputs.delivery }}')
    self.assertIn('assemble',jobs['smoke-'+arch]['needs'])
- def test_online_resource_job_uses_the_same_leased_relay_with_raw_only_kind(self):
+ # capability_id: rainbond.release.cnb-online-sdk-packages
+ def test_online_sdk_job_uses_the_same_leased_dependency_archive_transaction(self):
   steps=self.load('cnb-package.yml')['jobs']['package']['steps']
   self.assertFalse(any('hosted.py resources' in step.get('run','')for step in steps))
   relay=next(step for step in steps if "'hack/cnb-release/relay.py', 'package'" in step.get('with',{}).get('script',''))
-  self.assertEqual(relay['env']['KIND'],"${{ inputs.delivery == 'online' && 'resources' || inputs.kind }}")
+  self.assertEqual(relay['env']['KIND'],"${{ inputs.kind }}")
   self.assertNotIn('if',relay)
   self.assertIn('--artifact-upload-action',relay['with']['script'])
   self.assertEqual(relay['uses'],'actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9')

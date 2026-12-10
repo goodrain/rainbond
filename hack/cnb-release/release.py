@@ -37,7 +37,7 @@ PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-t
                   'cpython_runtime.py', 'cpython-runtime/cpython-1.19.1-hook.patch', 'cpython-runtime/cpython-1.19.2-hook.patch', 'cpython-runtime/runtime_cache_test.go.txt', 'cpython-runtime/runtime_pip.go.txt', 'cpython-runtime/runtime_pip_test.go.txt', 'cpython-runtime/runtime_sbom.go.txt', 'cpython-runtime/runtime_sbom_test.go.txt', 'python_smoke_scan.py', 'controlled_profile.py', 'controlled_applicability.py', 'setuptools_applicability.py', 'python_runtime_evidence.py', 'runtime_acceptance.py', 'check_python_runtime.py', 'python-runtime/acceptance-contract.json', 'python-runtime/assessment.json', 'python-runtime/controlled-profile-amd64.json.gz', 'python-runtime/controlled-profile-arm64.json.gz', 'python-runtime/normal-contract.json',
                   'ssh_auth.py', 'ssh_receiver.py', 'ssh_chunks.py', 'ssh_transfer.py', 'namespace.py',
                   'raw_plan.py', 'raw_fetch.py', 'server_resources.py', 'server_driver.py',
-                  'remote_storage.py', 'server_archive.py', 'client_config.py', 'relay_server.py', 'relay_transport.py', 'relay.py', 'phase_log.py', 'previous_ready.py', 'server_oci.py', 'registry_metadata.py', 'server_images.py', 'server_metadata.py', 'workflow_timing.py', 'noble_selection.py', 'upstream_acceptance.py', 'check_upstream_python.py', 'upstream-runtime-policy.json', *runtime_vendor.SOURCE_FILES, 'runtime_generation.py', 'runtime_roles.py', 'runtime-vendor/source-templates.json.gz', 'runtime_matrix.py', 'runtime_matrix_check.js', 'offline_port.py', 'offline_pipeline.py', 'offline_asset_prepare.py', 'calico_repair.py', 'sdk_sources.py', 'offline_sdk.py', 'offline_set.py', 'server_offline_continuation.py', 'offline_transport.py', 'continuation_contract.py', 'offline_continuation.py', 'verify_offline_set.py', 'offline_storage.py', 'platform_oci_cache.py', 'platform_test_bundle.py')
+                  'remote_storage.py', 'server_archive.py', 'client_config.py', 'relay_server.py', 'relay_transport.py', 'relay.py', 'phase_log.py', 'previous_ready.py', 'server_oci.py', 'registry_metadata.py', 'server_images.py', 'server_metadata.py', 'workflow_timing.py', 'noble_selection.py', 'upstream_acceptance.py', 'check_upstream_python.py', 'upstream-runtime-policy.json', *runtime_vendor.SOURCE_FILES, 'runtime_generation.py', 'runtime_roles.py', 'runtime-vendor/source-templates.json.gz', 'runtime_matrix.py', 'runtime_matrix_check.js', 'offline_port.py', 'offline_pipeline.py', 'offline_asset_prepare.py', 'calico_repair.py', 'sdk_sources.py', 'offline_sdk.py', 'offline_set.py', 'server_offline_continuation.py', 'offline_transport.py', 'continuation_contract.py', 'offline_continuation.py', 'verify_offline_set.py', 'offline_storage.py', 'platform_oci_cache.py', 'platform_test_bundle.py', 'upstream_builder.py', 'sdk_binding.py', 'formal_publish.py')
 RELEASE = re.compile(r'v\d+\.\d+\.\d+-release')
 DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
 SHA = re.compile(r'[a-f0-9]{40}')
@@ -420,18 +420,22 @@ def label_builder_images(manifest, roots, work, *, lock):
         children = {}
         for arch in manifest['image_architectures'][role]:
             key = arch + '-php' if role == 'php_builder' else arch
-            value = capabilities.generate(key, roots[key], manifest, defaults,
-                                          provenance=capabilities.image_provenance(lock, role),
-                                          paired_run=manifest['images']['php_run' if role == 'php_builder' else 'run'])
             child = platform_image(source, arch)
             if role == 'php_builder' and manifest.get('php_repair') is not None:
                 # The repaired PHP image was labeled before its strict scan.
                 # Changing it here would invalidate that earlier native proof.
                 actual = capabilities.read_config(json.loads(run(['crane', 'config', child])), identity=manifest, architecture=arch)
+                if actual['schema_version'] == 2:
+                    value = capabilities.generate(key, roots[key], manifest, defaults, schema_version=2,
+                                                  provenance=capabilities.image_provenance(lock, role),
+                                                  paired_run=manifest['images']['php_run'])
+                else:
+                    value = capabilities.generate(key, roots[key], manifest, defaults)
                 if actual != value or manifest['php_repair'].get('image') != source:
                     raise ValueError('scanned PHP capability label differs from the completed inventory')
                 children[arch] = child
             else:
+                value = capabilities.generate(key, roots[key], manifest, defaults)
                 child_target = target if len(manifest['image_architectures'][role]) == 1 else target + '-' + arch
                 children[arch] = write_builder_capabilities(child, child_target, value, Path(work) / (role + '-' + arch))
         if role == 'php_builder' and manifest.get('php_repair') is not None:
@@ -1332,7 +1336,8 @@ def build(args):
     write_json(args.output, manifest)
 
 
-def console_files(manifest, root):
+def _legacy_console_files(manifest, root):
+    """Historical Console constant check for pre-PR-#2262 manifests only."""
     path = Path(root) / 'console/utils/cnb_build.py'
     source = path.read_text()
     for constant, key in [('DEFAULT_CNB_BUILDER_IMAGE', 'builder'), ('DEFAULT_PHP_CNB_BUILDER_IMAGE', 'php_builder')]:
@@ -1340,6 +1345,11 @@ def console_files(manifest, root):
         if count != 1:
             raise ValueError('console source layout changed: ' + constant)
     return {str(path.relative_to(root)): source}
+
+
+def console_files(manifest, root):
+    """Console PR #2262 removed DEFAULT_*CNB_BUILDER_IMAGE; never reintroduce them."""
+    return {}
 
 
 def _verify_catalog_files(root, hashes, label):
@@ -1363,15 +1373,17 @@ def verify_generated_catalogs(manifest, repo, console=None):
     if console is None:
         return
     recorded = manifest.get('console_generated_files')
-    required = {'console/utils/cnb_build.py'}
+    legacy_required = {'console/utils/cnb_build.py'}
     metadata_paths = set(console_os_metadata.FILES)
-    if (not isinstance(recorded, dict) or set(recorded) not in (required, required | metadata_paths)
+    allowed_sets = (set(), metadata_paths, legacy_required, legacy_required | metadata_paths)
+    if (not isinstance(recorded, dict) or set(recorded) not in allowed_sets
             or any(not isinstance(value, str) or not re.fullmatch(r'[a-f0-9]{64}', value) for value in recorded.values())):
-        raise ValueError('console catalog receipt must bind image defaults and the complete optional OS metadata')
+        raise ValueError('console catalog receipt must bind optional Console OS metadata or historical defaults')
     _verify_catalog_files(console, recorded, 'console')
-    for relative, content in console_files(manifest, Path(console)).items():
-        if recorded[relative] != hashlib.sha256(content.encode()).hexdigest():
-            raise ValueError('console image defaults differ from the generated candidate catalog')
+    if 'console/utils/cnb_build.py' in recorded:
+        for relative, content in _legacy_console_files(manifest, Path(console)).items():
+            if recorded[relative] != hashlib.sha256(content.encode()).hexdigest():
+                raise ValueError('console image defaults differ from the generated candidate catalog')
 
 
 def finalize(args):
@@ -1541,6 +1553,14 @@ def verify_prepared(manifest, repo, release, console=None, delivery="offline"):
             or lock['sources'] != manifest.get('sources')):
         raise ValueError('manifest does not match the checked-in dependency lock')
     lock['snapshot'] = expected_snapshot
+    mirror = manifest.get('dependency_mirror', '')
+    expected_suffix = '/releases/' + expected_snapshot + '/dependencies'
+    if not isinstance(mirror, str) or not mirror.rstrip('/').endswith(expected_suffix):
+        raise ValueError('dependency_mirror does not match the locked snapshot')
+    if 'public_base' in lock:
+        expected_mirror = str(lock['public_base']).rstrip('/') + expected_suffix
+        if mirror != expected_mirror:
+            raise ValueError('dependency_mirror differs from the locked public_base and snapshot')
     locked_buildkit = lock.get('buildkit')
     if lock.get('worker_sha256') != manifest.get('worker_sha256'):
         raise ValueError('BuildKit image, Kind node or worker source differs from the checked-in dependency lock')
