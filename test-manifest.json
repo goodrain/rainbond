@@ -11532,6 +11532,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.reviewed-bootstrap-blueprint-producer",
+      "title": "Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints",
+      "title_zh": "Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints",
+      "interface_type": "workflow",
+      "interface": "bootstrap_blueprint_producer prepare/bind",
+      "code_paths": [
+        "hack/release/bootstrap_blueprint_producer.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/bootstrap_blueprint_producer_test.py",
+          "selector": "BootstrapBlueprintProducerTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.reviewed-nonsecret-json-policy",
       "title": "Read reviewed non-secret policy from exact candidate Git bytes",
       "title_zh": "Read reviewed non-secret policy from exact candidate Git bytes",

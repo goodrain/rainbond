@@ -587,6 +587,7 @@
 | rainbond.release.registry-sync-ssh-transport | Relay release images through pinned SSH without exposing credentials | active | regression | release-v6.sync-aliyun | hack/release/sync_image_ssh_test.py::SyncImageSSHTest |
 | rainbond.release.registry-upload-timeout | Allow slow registry uploads to outlive the download timeout | active | regression | hack/release/sync-image.sh | hack/release/sync_image_test.py::SyncImageTest.test_slow_upload_can_outlive_the_download_timeout |
 | rainbond.release.remaining-noble-helper-source | Bind remaining Noble helper parents and preserve dependency vectors | active | regression | remaining_helpers.materialize | hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests |
+| rainbond.release.reviewed-bootstrap-blueprint-producer | Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints | active | regression | bootstrap_blueprint_producer prepare/bind | hack/release/bootstrap_blueprint_producer_test.py::BootstrapBlueprintProducerTests |
 | rainbond.release.reviewed-nonsecret-json-policy | Read reviewed non-secret policy from exact candidate Git bytes | active | regression | Candidate tracked JSON path/raw SHA256/git blob | hack/release/baseline_sourcebuild_producer_test.py::ReviewedPolicyTests |
 | rainbond.release.reviewed-parent-source | 将已审构建父镜像变更绑定原生摘要和文件内容 | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py |
 | rainbond.release.reviewed-private-source-pins | 正常入口锁定已审ROI与E2E源码身份并清理临时源码 | active | regression | release entry source capture; reviewed E2E merge; official ROI acceptance cleanup | hack/release/reviewed_private_pins_test.py<br>hack/release/release_source_assets_test.py |
@@ -6882,6 +6883,16 @@
 - 业务入口: `remaining_helpers.materialize`
 - 代码路径: `hack/cnb-release/remaining_helpers.py`, `hack/cnb-release/reviewed-remaining-helpers.json.gz`, `hack/cnb-release/noble_selection.py`, `hack/cnb-release/noble_repair.py`
 - 测试路径: `hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests`
+
+### Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints
+
+- Capability ID: `rainbond.release.reviewed-bootstrap-blueprint-producer`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `bootstrap_blueprint_producer prepare/bind`
+- 代码路径: `hack/release/bootstrap_blueprint_producer.py`
+- 测试路径: `hack/release/bootstrap_blueprint_producer_test.py::BootstrapBlueprintProducerTests`
 
 ### Read reviewed non-secret policy from exact candidate Git bytes
 
