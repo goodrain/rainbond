@@ -117,7 +117,7 @@ class OrchestrationTests(unittest.TestCase):
             repo = root / 'repo'
             here = source_fixture(repo)
             policy = {'sources': {'nodejs': 'goodrain/nodejs'},
-                      'builder_buildpacks': ['java'], 'node_buildpacks': ['nginx'],
+                      'builder_buildpacks': ['java','php'], 'node_buildpacks': ['nginx'], 'php_builder_mode': 'shared-noble',
                       'defaults': {'java': '17', 'nodejs': '22'}, 'platform_api': '0.13', 'pnpm_major': 10,
                       'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0',
                                    'kind_image': KIND_IMAGE},
@@ -174,6 +174,8 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(lock['tools']['crane']['module'], 'github.com/google/go-containerregistry/cmd/crane')
             self.assertEqual(lock['sources']['nodejs']['commit'], '1' * 40)
             self.assertEqual(lock['buildpacks']['java']['version'], '2.0.1')
+            self.assertEqual(lock['buildpacks']['php']['version'], '2.0.1')
+            self.assertEqual(lock['php'], {'mode':'shared-noble'})
             self.assertIn(':0.0.73@sha256:', lock['base']['build'])
             self.assertIn(':0.0.73@sha256:', lock['base']['run'])
             self.assertEqual(lock['policy']['defaults']['nodejs'], '22')

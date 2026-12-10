@@ -235,10 +235,7 @@ def validate(value, identity=None, architecture=None):
     _require(isinstance(languages, dict) and set(languages) <= set(inventory.LANGUAGES),
              'invalid capability languages')
     _require(languages, 'empty Builder capability languages')
-    _require('php' not in languages or len(languages) == 1, 'PHP requires its separate Builder capability')
-    if role == 'builder':
-        _require('php' not in languages, 'ordinary Builder cannot declare PHP capabilities')
-    elif role == 'php_builder':
+    if role == 'php_builder':
         _require(set(languages) == {'php'}, 'PHP Builder must declare only actual PHP capabilities')
     for language, entries in languages.items():
         _require(isinstance(entries, list) and entries and len(entries) <= 2048,

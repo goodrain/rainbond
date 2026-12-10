@@ -1,6 +1,8 @@
 package cnb
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/goodrain/rainbond/builder/build"
@@ -81,11 +83,68 @@ func TestPHPLanguageConfigDisablesHTTPSRedirectByDefault(t *testing.T) {
 	}
 }
 
-func TestPHPBuilderRouting(t *testing.T) {
-	if got := GetCNBBuilderImageForLanguage(code.PHP); got == DefaultCNBBuilder {
-		t.Fatalf("expected php builder image to differ from noble default, got %q", got)
+// capability_id: rainbond.cnb.php-composer-and-startup
+func TestPHPBuildpackServerModes(t *testing.T) {
+	for _, tc := range []struct{ server, want string }{
+		{"", "nginx"}, {"nginx", "nginx"}, {"apache", "httpd"}, {"httpd", "httpd"}, {"php-server", "php-server"},
+	} {
+		t.Run("server="+tc.server, func(t *testing.T) {
+			re := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", SourceDir: t.TempDir(), BuildEnvs: map[string]string{"BUILD_RUNTIMES_SERVER": tc.server}}
+			if err := validateSupportedBuildParams(re); err != nil {
+				t.Fatal(err)
+			}
+			annotations := (&Builder{}).buildPlatformAnnotations(re)
+			if got := annotations["cnb-bp-php-server"]; got != tc.want {
+				t.Fatalf("PHP server annotation = %q, want %q", got, tc.want)
+			}
+			if key := annotationKeyToBPEnv("cnb-bp-php-server"); key != "BP_PHP_SERVER" {
+				t.Fatalf("PHP server platform variable = %q", key)
+			}
+			if order := getLanguageConfig(re).CustomOrder(re); len(order) != 0 {
+				t.Fatal("PHP mode must use the shared builder order")
+			}
+		})
 	}
-	if got := GetCNBRunImageForLanguage(code.PHP); got == DefaultCNBRunImage {
-		t.Fatalf("expected php run image to differ from noble default, got %q", got)
+}
+
+// capability_id: rainbond.cnb.php-composer-and-startup
+func TestPHPProcfileRouting(t *testing.T) {
+	for _, tc := range []struct {
+		name, override, automatic, sourceFile, want, source string
+	}{
+		{name: "buildpack default"},
+		{name: "source Procfile", sourceFile: "web: php artisan serve --host=0.0.0.0", want: "web: php artisan serve --host=0.0.0.0", source: "procfile"},
+		{name: "detected command", automatic: "web: php cli.php", want: "web: php cli.php", source: "auto-detected"},
+		{name: "explicit command precedes detection and source", override: "web: php app.php", automatic: "web: php cli.php", sourceFile: "web: php old.php", want: "web: php app.php", source: "procfile"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			procfile := filepath.Join(dir, "Procfile")
+			if tc.sourceFile != "" {
+				if err := os.WriteFile(procfile, []byte(tc.sourceFile), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			re := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", SourceDir: dir, BuildEnvs: map[string]string{"BUILD_PROCFILE": tc.override, "BUILD_AUTO_PROCFILE": tc.automatic}}
+			if err := getLanguageConfig(re).InjectMirrorConfig(re); err != nil {
+				t.Fatal(err)
+			}
+			command, source := resolveProcfileBindingContent(re)
+			if command != tc.want || source != tc.source {
+				t.Fatalf("PHP start command = %q (%s), want %q (%s)", command, source, tc.want, tc.source)
+			}
+			annotations := (&Builder{}).buildPlatformAnnotations(re)
+			if annotations["rainbond.io/cnb-start-command-source"] != tc.source || annotations["rainbond.io/cnb-start-command-hint"] != tc.want {
+				t.Fatalf("PHP start annotations = %v", annotations)
+			}
+			body, err := os.ReadFile(procfile)
+			if tc.sourceFile == "" {
+				if !os.IsNotExist(err) {
+					t.Fatalf("PHP configuration created a source Procfile: %v", err)
+				}
+			} else if err != nil || string(body) != tc.sourceFile {
+				t.Fatalf("PHP configuration changed source Procfile: %q, %v", body, err)
+			}
+		})
 	}
 }

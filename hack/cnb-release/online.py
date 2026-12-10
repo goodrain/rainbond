@@ -149,8 +149,12 @@ def candidate_inputs(manifest,lock,lock_sha256):
         raise ValueError('online dependency mirror differs from the candidate lock')
     images=manifest.get('images',{});architectures=manifest.get('image_architectures',{})
     if set(images)!=set(CANDIDATE_REPOSITORIES) or set(architectures)!=set(images):raise ValueError('all five candidate role images required')
+    release.verify_shared_php_images(lock,manifest)
+    repositories=dict(CANDIDATE_REPOSITORIES)
+    if release.shared_noble_php(lock):
+        repositories.update(php_builder=repositories['builder'],php_run=repositories['run'])
     build_ids=set()
-    for role,repository in CANDIDATE_REPOSITORIES.items():
+    for role,repository in repositories.items():
         prefix=registry+'/'+repository+':'+version.removeprefix('v').removesuffix('-release')+'-cnb.'+snapshot+'.'
         image=images[role]
         if not isinstance(image,str) or not release.IMAGE.fullmatch(image) or not image.startswith(prefix):

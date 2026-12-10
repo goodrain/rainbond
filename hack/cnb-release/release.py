@@ -407,7 +407,9 @@ def label_builder_images(manifest, roots, work, *, lock):
     """Bind every subsequent candidate, scan and archive to the labeled images."""
     defaults = {name: next((row['version'] for row in entries if row['default']), '')
                 for name, entries in manifest['languages'].items()}
-    for role in ('builder', 'php_builder'):
+    shared_php = shared_noble_php(lock)
+    verify_shared_php_images(lock, manifest)
+    for role in (('builder',) if shared_php else ('builder', 'php_builder')):
         if role not in manifest['images']:
             continue
         source = manifest['images'][role]
@@ -437,6 +439,8 @@ def label_builder_images(manifest, roots, work, *, lock):
         if role == 'php_builder' and manifest.get('php_repair') is not None:
             continue
         manifest['images'][role] = next(iter(children.values())) if len(children) == 1 else builder_index(children, target)
+    if shared_php:
+        manifest['images']['php_builder'] = manifest['images']['builder']
 
 
 def create_buildkit_image(lock, results_dir, target, build_id):
@@ -736,21 +740,9 @@ def resolve(args):
     run_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-run']).splitlines())
     base = latest_stable(build_tags & run_tags)
     lock['base'] = {kind: pin_image(f'docker.io/paketobuildpacks/ubuntu-noble-{kind}:{base}') for kind in ('build', 'run')}
-    php = latest_image('docker.io/paketobuildpacks/builder-jammy-full', required_architectures=('amd64',))
-    metadata = json.loads(json.loads(run(['crane', 'config', '--platform', 'linux/amd64', php['image']]))['config']['Labels']['io.buildpacks.builder.metadata'])
-    php_run = metadata['stack']['runImage']['image'] if 'stack' in metadata else metadata['runImages'][0]['image']
-    php_run_image = pin_image(php_run, required_architectures=php['architectures'])
-    lock['php'] = {'builder': php['image'], 'run': php_run_image, 'architectures': php['architectures']}
-    php_repair_inputs = resolve_php_repair(php['image'])
-    if php_repair_inputs is not None:
-        lock['php']['repair'] = php_repair_inputs
-    for arch in php['architectures']:
-        if arch == 'amd64':
-            continue
-        other = json.loads(json.loads(run(['crane', 'config', '--platform', 'linux/' + arch, php['image']]))['config']['Labels']['io.buildpacks.builder.metadata'])
-        other_run = other['stack']['runImage']['image'] if 'stack' in other else other['runImages'][0]['image']
-        if pin_image(other_run, required_architectures=php['architectures']) != php_run_image:
-            raise ValueError('PHP Builder architectures do not share one verified Run image')
+    if policy.get('php_builder_mode') != 'shared-noble' or 'php' not in lock['buildpacks']:
+        raise ValueError('new preparations require PHP in the shared Noble recipe')
+    lock['php'] = {'mode': 'shared-noble'}
     lock['lifecycle'] = {'version': stable_release('buildpacks/lifecycle').removeprefix('v')}
     # Pin the lifecycle image digest too; builder create receives this fixed image through its cache.
     lock['lifecycle']['image'] = pin_image('docker.io/buildpacksio/lifecycle:' + lock['lifecycle']['version'])
@@ -789,6 +781,48 @@ def resolve(args):
     write_json(args.output, lock)
 
 
+def with_noble_php(recipe, pins):
+    """Integrate the locked PHP composite into older Goodrain Noble recipes.
+
+    pack packages the composite's exact leaf closure. Keep each existing order
+    group intact, so PHP detection cannot become a requirement of other stacks.
+    """
+    pin = pins.get('php')
+    if not isinstance(pin, dict) or not pin.get('image') or not pin.get('version'):
+        raise ValueError('Noble PHP requires its locked composite image and version')
+    result = copy.deepcopy(recipe)
+    identity = 'paketo-buildpacks/php'
+    packs = [row for row in result['buildpacks'] if row.get('id') == identity or row.get('uri', '').split('/')[-1].split(':')[0] == 'php']
+    groups = [group for group in result['order'] if any(row.get('id') == identity for row in group['group'])]
+    if len(packs) > 1 or len(groups) > 1 or (groups and any(row.get('id') != identity and not row.get('optional') for row in groups[0]['group'])):
+        raise ValueError('Noble PHP requires one independent primary order')
+    if not packs:
+        result['buildpacks'].append({'id': identity, 'version': pin['version'], 'uri': 'docker://' + pin['image']})
+    fallback = next((index for index, group in enumerate(result['order'])
+                     if any(row.get('id') == 'paketo-buildpacks/procfile' for row in group['group'])
+                     and all(row.get('optional') or row.get('id') == 'paketo-buildpacks/procfile' for row in group['group'])), len(result['order']))
+    if not groups:
+        apt = next((copy.deepcopy(row) for group in result['order'] for row in group['group']
+                    if row.get('id') == 'paketo-buildpacks/apt' and row.get('optional')), None)
+        result['order'].insert(fallback, {'group': ([apt] if apt else []) + [{'id': identity, 'version': pin['version']}]})
+    elif result['order'].index(groups[0]) > fallback:
+        result['order'].remove(groups[0])
+        result['order'].insert(fallback, groups[0])
+    return result
+
+
+def shared_noble_php(lock):
+    return lock.get('php') == {'mode': 'shared-noble'}
+
+
+def verify_shared_php_images(lock, manifest):
+    if shared_noble_php(lock):
+        for alias, role in (('php_builder', 'builder'), ('php_run', 'run')):
+            if (manifest['images'].get(alias) != manifest['images'].get(role)
+                    or manifest['image_architectures'].get(alias) != manifest['image_architectures'].get(role)):
+                raise ValueError('shared Noble PHP roles must alias the exact Builder/Run pair')
+
+
 def declared_builder_defaults(roots, manifest):
     """Read only defaults from runtime providers reachable in the actual Builder order."""
     import inventory
@@ -807,7 +841,7 @@ def declared_builder_defaults(roots, manifest):
             packs[identity] = document
         order = next((path for path in (root / 'cnb/order.toml', root / 'order.toml') if path.is_file()), None)
         reachable = inventory._descendants(inventory._groups(inventory._load_toml(order, root)), packs) if order else set(packs)
-        for language in (['php'] if php else [name for name in result if name != 'php']):
+        for language in (['php'] if php else [name for name in result if name != 'php' or not any(str(key).endswith('-php') for key in roots)]):
             if arch not in manifest['language_architectures'].get(language, []): continue
             candidates = [identity for identity in reachable if identity[0] == composites[language]]
             if len(candidates) > 1: raise ValueError(language + ': ambiguous declared default provider')
@@ -1172,7 +1206,7 @@ def load_candidate_lock(path, release=None, repo=None):
     buildkit_proof.verify_sources(lock.get('worker_sha256'), root)
     if lock.get('noble_repair') != resolve_noble_repair(lock['buildpacks'], lock.get('runtime_inputs')):
         raise ValueError('Noble repair recipe changed; explicitly refresh the dependency lock')
-    if lock.get('php', {}).get('repair') != resolve_php_repair(lock['php']['builder']):
+    if not shared_noble_php(lock) and lock.get('php', {}).get('repair') != resolve_php_repair(lock['php']['builder']):
         raise ValueError('PHP repair recipe changed; explicitly refresh the dependency lock')
     return lock
 
@@ -1195,7 +1229,8 @@ def build(args):
     if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,40}', build_id):
         raise ValueError('build-id must be a unique safe identifier')
     registry, tag = lock['registry'], lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + expected + '.' + build_id
-    php_image, php_record = select_php_builder(lock, getattr(args, 'php_builder_result', None), registry + '/builder-jammy-full:' + tag)
+    shared_php = shared_noble_php(lock)
+    php_image, php_record = (None, None) if shared_php else select_php_builder(lock, getattr(args, 'php_builder_result', None), registry + '/builder-jammy-full:' + tag)
     buildkit_image, buildkit_metadata = create_buildkit_image(lock, getattr(args, 'buildkit_results_dir', None),
                                                            registry + '/buildkit:' + tag, build_id)
     pins, noble_record = create_noble_buildpacks(lock, getattr(args, 'noble_results_dir', None), tag, build_id)
@@ -1235,12 +1270,15 @@ def build(args):
     (node / 'package.toml').write_text(toml_text(package))
     node_image = package_buildpack(node, registry + '/nodejs:' + tag, version, expected_id='paketo-buildpacks/nodejs',
                                    allowed_dependencies=[item['uri'] for item in package['dependencies']])
-    images = {'run': copy_image(lock['base']['run'], registry + '/ubuntu-noble-run:' + tag),
-              'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag, required_architectures=lock['php']['architectures']),
-              'php_builder': php_image if php_image is not None else copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag + '-unlabeled', required_architectures=lock['php']['architectures'])}
+    images = {'run': copy_image(lock['base']['run'], registry + '/ubuntu-noble-run:' + tag)}
+    if not shared_php:
+        images.update({'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag, required_architectures=lock['php']['architectures']),
+                       'php_builder': php_image if php_image is not None else copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag + '-unlabeled', required_architectures=lock['php']['architectures'])})
     images['buildkit'] = buildkit_image
     builder = work / 'builder' / 'builders/builder/builder.toml'
     config = tomllib.loads(builder.read_text())
+    if shared_php:
+        config = with_noble_php(config, pins)
     config['build']['image'] = lock['base']['build']
     config['run']['images'] = [{'image': images['run']}]
     config.pop('stack', None)
@@ -1254,10 +1292,12 @@ def build(args):
             entry['version'] = version if name == 'nodejs' else pins[name]['version']
     target = registry + '/ubuntu-noble-builder:' + tag + '-unlabeled'
     images['builder'] = create_builder_images(config, builder, target, lock['lifecycle']['image'])
+    if shared_php:
+        images.update({'php_builder': images['builder'], 'php_run': images['run']})
     actual_image_architectures = {name: image_architectures(image) for name, image in images.items()}
     roots = {}
     for arch in ('amd64', 'arm64'):
-        for kind in ('builder', 'php_builder'):
+        for kind in (('builder',) if shared_php else ('builder', 'php_builder')):
             if arch not in actual_image_architectures[kind]:
                 continue
             key = arch if kind == 'builder' else arch + '-php'
@@ -1546,6 +1586,7 @@ def verify_prepared(manifest, repo, release, console=None, delivery="offline"):
         raise ValueError('BuildKit image, Kind node or worker source differs from the checked-in dependency lock')
     buildkit_proof.verify_lock(locked_buildkit, manifest)
     verify_noble_repair(lock, manifest)
+    verify_shared_php_images(lock, manifest)
     php = lock.get('php', {})
     if php.get('repair') or php.get('builder', '').rsplit('@', 1)[-1] == php_repair.BASE_IMAGE.rsplit('@', 1)[-1]:
         image = manifest.get('images', {}).get('php_builder', '')

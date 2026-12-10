@@ -254,6 +254,8 @@
 | rainbond.cnb.persistent-bootstrap-baseline | persistent bootstrap baseline | active | regression | util/cnbruntime/bootstrap_store.go | util/cnbruntime/bootstrap_store_test.go |
 | rainbond.cnb.persistent-bootstrap-build | persistent bootstrap build | active | regression | builder/build/cnb/bootstrap.go | builder/build/cnb/bootstrap_baseline_test.go |
 | rainbond.cnb.phase-timing | Report observed CNB lifecycle phase durations without changing build output | active | regression | builder/build/cnb.Builder.runCNBBuildJob | builder/build/cnb/phase_logger_test.go::TestCNBPhaseTiming<br>builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingHandlesFragmentedLogs<br>builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingPreservesWriterErrors<br>builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingSerializesConcurrentWrites<br>builder/build/cnb/phase_logger_test.go::TestCNBJobEmitsFinalPhaseTiming |
+| rainbond.cnb.php-composer-and-startup | PHP Composer defaults and supported startup modes | active | regression | cnb.validateSupportedBuildParams | builder/build/cnb/build_params_test.go::TestValidateSupportedBuildParamsDefaultsPHPServerWithoutComposerPin<br>builder/build/cnb/build_params_test.go::TestValidateSupportedBuildParamsPreservesExplicitComposerVersion<br>builder/build/cnb/lang_php_test.go::TestPHPBuildpackServerModes<br>builder/build/cnb/lang_php_test.go::TestPHPProcfileRouting |
+| rainbond.cnb.php-noble-defaults | PHP defaults share Noble images without inheriting stale Jammy evidence | active | regression | cnb.GetCNBBuilderImageForLanguage | builder/build/cnb/php_noble_defaults_test.go::TestPHPBuilderRouting<br>builder/build/cnb/php_noble_defaults_test.go::TestPHPBuilderRoutingKeepsImportedRolesAndExplicitOverrides<br>builder/build/cnb/automatic_default_test.go::TestGeneratedRuntimeCapabilitiesDriveActualAutomaticSelection |
 | rainbond.cnb.platform-annotations | 根据构建环境生成 CNB 平台注解 | active | regression | builder/build/cnb.Builder.buildPlatformAnnotations | builder/build/cnb/cnb_test.go::TestBuildPlatformAnnotations |
 | rainbond.cnb.platform-volume | 根据注解创建 CNB 平台卷 | active | regression | builder/build/cnb.Builder.createPlatformVolume | builder/build/cnb/cnb_test.go::TestCreatePlatformVolume<br>builder/build/cnb/cnb_test.go::TestCreatePlatformVolumeEmpty<br>builder/build/cnb/cnb_test.go::TestCreatePlatformVolumeNonCNBKeys |
 | rainbond.cnb.prebuild-job-cleanup | 清理历史 CNB 预构建任务 | active | regression | builder/build/cnb.Builder.stopPreBuildJob | builder/build/cnb/cnb_test.go::TestStopPreBuildJob |
@@ -547,6 +549,9 @@
 | rainbond.release.cnb-online-import-isolation | Keep CNB candidate verification independent of the cached publication module | active | regression | hack/cnb-release/online.py:candidate_inputs | hack/cnb-release/online_import_order_test.py::OnlineImportOrderTests |
 | rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
 | rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
+| rainbond.release.cnb-php-noble-archive | Shared Noble PHP role aliases preserve OCI archive verification | active | regression | oci_archive.read_manifest | hack/cnb-release/php_noble_archive_test.py::SharedNobleArchiveTests |
+| rainbond.release.cnb-php-noble-inventory | PHP inventory from actual Noble primary order and target metadata | active | regression | inventory.inspect_roots | hack/cnb-release/php_noble_inventory_test.py::NoblePHPInventoryTests |
+| rainbond.release.cnb-php-noble-reuse | Historical PHP archive evidence stays bound to its original helper and legacy graph | active | regression | server_image_reuse.associate | hack/cnb-release/server_image_reuse_test.py::ReuseTests |
 | rainbond.release.cnb-restore-intent-lock | Reject mismatched or finalized intents before restoring preparation locks | active | regression | hack/cnb-release/release_entry.py:main.restore-lock | hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests |
 | rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
 | rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
@@ -578,6 +583,9 @@
 | rainbond.release.offline-upgrade-parallel-preparation | 离线并行准备保留最终父运行升级及安全发布校验 | active | regression | release offline-handoff; producer preparation-only; offline final publication | hack/release/offline_parallel_test.py |
 | rainbond.release.original-console-native-security-capture | 正常 producer 导出 Console 原始编译产物和最终安全功能收据 | active | regression | hack/release/console_native_export.py:build | hack/release/console_native_export_test.py |
 | rainbond.release.original-rootfs-permission-metadata | 原始rootfs权限属主与链接元数据保留并安全提取host数据 | active | regression | materialize; archive metadata sidecar; optional publication metadata verification | hack/release/platform_archive_metadata_test.py |
+| rainbond.release.php-noble-producer | Prepare and label one actual Noble PHP and language image pair | active | regression | release.build | hack/cnb-release/php_noble_release_test.py::NoblePHPProducerTests |
+| rainbond.release.php-noble-startup-matrix | Shared Noble PHP native matrix requires all supported server and Procfile modes | active | regression | selectable_smoke.matrix | hack/cnb-release/php_noble_modes_test.py::PHPStartupModesTests |
+| rainbond.release.php-noble-strict-scanning | Noble PHP native scans keep strict OS and raw finding validation | active | regression | php_smoke_scan.scan_noble_image | hack/cnb-release/php_noble_scan_test.py::NobleScanTests |
 | rainbond.release.platform-candidate-materials-workflow | Keep blueprint and two-stage baseline captures in the approved platform job | active | regression | offline-platform-package tracked materials workflow | hack/release/platform_materials_workflow_test.py::PlatformMaterialsWorkflowTests |
 | rainbond.release.platform-package-producer | 四角色平台升级包绑定原producer与独立公钥验签 | active | regression | platform_package_producer prepare/pack/finalize/artifact-ref | hack/release/platform_package_producer_test.py::PlatformPackageProducerTests |
 | rainbond.release.platform-package-workflow | 平台签名工作流约束受信main与同产物原始回执 | active | regression | .github/workflows/offline-platform-package.yml | hack/release/platform_package_workflow_test.py::PlatformPackageWorkflowTests |
@@ -3559,6 +3567,26 @@
 - 代码路径: `builder/build/cnb/phase_logger.go`, `builder/build/cnb/job.go`
 - 测试路径: `builder/build/cnb/phase_logger_test.go::TestCNBPhaseTiming`, `builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingHandlesFragmentedLogs`, `builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingPreservesWriterErrors`, `builder/build/cnb/phase_logger_test.go::TestCNBPhaseTimingSerializesConcurrentWrites`, `builder/build/cnb/phase_logger_test.go::TestCNBJobEmitsFinalPhaseTiming`
 
+### PHP Composer defaults and supported startup modes
+
+- Capability ID: `rainbond.cnb.php-composer-and-startup`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `cnb.validateSupportedBuildParams`
+- 代码路径: `builder/build/cnb/build_params.go`, `builder/build/cnb/lang_php.go`
+- 测试路径: `builder/build/cnb/build_params_test.go::TestValidateSupportedBuildParamsDefaultsPHPServerWithoutComposerPin`, `builder/build/cnb/build_params_test.go::TestValidateSupportedBuildParamsPreservesExplicitComposerVersion`, `builder/build/cnb/lang_php_test.go::TestPHPBuildpackServerModes`, `builder/build/cnb/lang_php_test.go::TestPHPProcfileRouting`
+
+### PHP defaults share Noble images without inheriting stale Jammy evidence
+
+- Capability ID: `rainbond.cnb.php-noble-defaults`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `cnb.GetCNBBuilderImageForLanguage`
+- 代码路径: `builder/build/cnb/config.go`
+- 测试路径: `builder/build/cnb/php_noble_defaults_test.go::TestPHPBuilderRouting`, `builder/build/cnb/php_noble_defaults_test.go::TestPHPBuilderRoutingKeepsImportedRolesAndExplicitOverrides`, `builder/build/cnb/automatic_default_test.go::TestGeneratedRuntimeCapabilitiesDriveActualAutomaticSelection`
+
 ### 根据构建环境生成 CNB 平台注解
 
 - Capability ID: `rainbond.cnb.platform-annotations`
@@ -6489,6 +6517,36 @@
 - 代码路径: `hack/cnb-release/payload.py`
 - 测试路径: `hack/cnb-release/payload_test.py::PayloadTests`
 
+### Shared Noble PHP role aliases preserve OCI archive verification
+
+- Capability ID: `rainbond.release.cnb-php-noble-archive`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `oci_archive.read_manifest`
+- 代码路径: `hack/cnb-release/oci_archive.py`, `hack/cnb-release/server_fixed_archive.py`, `hack/cnb-release/server_oci.py`, `hack/cnb-release/offline_bundle.py`, `hack/cnb-release/platform_test_bundle.py`
+- 测试路径: `hack/cnb-release/php_noble_archive_test.py::SharedNobleArchiveTests`
+
+### PHP inventory from actual Noble primary order and target metadata
+
+- Capability ID: `rainbond.release.cnb-php-noble-inventory`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `inventory.inspect_roots`
+- 代码路径: `hack/cnb-release/inventory.py`
+- 测试路径: `hack/cnb-release/php_noble_inventory_test.py::NoblePHPInventoryTests`
+
+### Historical PHP archive evidence stays bound to its original helper and legacy graph
+
+- Capability ID: `rainbond.release.cnb-php-noble-reuse`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `server_image_reuse.associate`
+- 代码路径: `hack/cnb-release/server_image_reuse.py`
+- 测试路径: `hack/cnb-release/server_image_reuse_test.py::ReuseTests`
+
 ### Reject mismatched or finalized intents before restoring preparation locks
 
 - Capability ID: `rainbond.release.cnb-restore-intent-lock`
@@ -6798,6 +6856,36 @@
 - 业务入口: `materialize; archive metadata sidecar; optional publication metadata verification`
 - 代码路径: `hack/release/platform_scan_evidence.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_archive_metadata_test.py`
+
+### Prepare and label one actual Noble PHP and language image pair
+
+- Capability ID: `rainbond.release.php-noble-producer`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release.build`
+- 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/capabilities.py`, `hack/cnb-release/latest.py`, `hack/cnb-release/online.py`, `hack/cnb-release/policy.json`
+- 测试路径: `hack/cnb-release/php_noble_release_test.py::NoblePHPProducerTests`
+
+### Shared Noble PHP native matrix requires all supported server and Procfile modes
+
+- Capability ID: `rainbond.release.php-noble-startup-matrix`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `selectable_smoke.matrix`
+- 代码路径: `hack/cnb-release/selectable_smoke.py`
+- 测试路径: `hack/cnb-release/php_noble_modes_test.py::PHPStartupModesTests`
+
+### Noble PHP native scans keep strict OS and raw finding validation
+
+- Capability ID: `rainbond.release.php-noble-strict-scanning`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `php_smoke_scan.scan_noble_image`
+- 代码路径: `hack/cnb-release/php_smoke_scan.py`, `hack/cnb-release/smoke.py`, `hack/cnb-release/selectable_smoke.py`, `.github/workflows/cnb-smoke.yml`
+- 测试路径: `hack/cnb-release/php_noble_scan_test.py::NobleScanTests`
 
 ### Keep blueprint and two-stage baseline captures in the approved platform job
 

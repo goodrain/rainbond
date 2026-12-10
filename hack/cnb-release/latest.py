@@ -133,7 +133,12 @@ def plan(manifest_raw,lock_raw,*,expected_sha256,build_id,query=None):
     query=query or command
     manifest,lock,binding=_ready(manifest_raw,lock_raw,expected_sha256,build_id)
     builders={};runs={}
+    shared=lock.get('php')=={'mode':'shared-noble'}
     for role in ROLES:
+        if shared and role=='php_builder':
+            builders[role]=copy.deepcopy(builders['builder'])
+            runs['php_run']=copy.deepcopy(runs['run'])
+            continue
         source=manifest['images'][role];run_role='run'if role=='builder'else'php_run';pair=manifest['images'][run_role]
         original=lock['base']['run']if role=='builder'else lock['php']['run']
         require(pair.rsplit('@',1)[1]==original.rsplit('@',1)[1],'paired Run must retain its pristine upstream digest')
@@ -184,12 +189,14 @@ def publish(manifest_raw,lock_raw,*,expected_sha256,build_id,query=None,authenti
     authenticate()
     # Private destination reads may need authentication. Every immutable conflict
     # is checked before the first write; mutable latest tags may change digest.
-    all_rows=[*value['runs'].values(),*value['builders'].values()]
+    runs=list({row['published']:row for row in value['runs'].values()}.values())
+    builders=list({row['published']:row for row in value['builders'].values()}.values())
+    all_rows=[*runs,*builders]
     for row in all_rows:
         observed=_existing(row['published'],query)
         require(observed in(None,row['published'].split('@')[1]),'daily immutable candidate already contains different bytes')
-    for group,allow_extra in ((value['runs'],True),(value['builders'],False)):
-        for row in group.values():
+    for group,allow_extra in ((runs,True),(builders,False)):
+        for row in group:
             observed=_existing(row['published'],query)
             require(observed in(None,row['published'].split('@')[1]),'daily immutable candidate changed before copy')
             if observed is None:query(['crane','copy',row['source'],row['published'].split('@')[0]])
@@ -197,16 +204,16 @@ def publish(manifest_raw,lock_raw,*,expected_sha256,build_id,query=None,authenti
         # Both pristine Run candidates are now retained by immutable tags. A
         # Builder keeps its own Run pin; two mutable aliases never define a pair.
         if allow_extra:
-            for row in group.values():
+            for row in group:
                 query(['crane','copy',row['published'],row['latest'].split('@')[0]])
                 _check(row,row['latest'],query,allow_extra=True)
-    for row in value['builders'].values():
+    for row in builders:
         repository=row['published'].split('@')[0].rsplit(':',1)[0]
         for arch,target in row['architectures'].items():
             child=row['children'][arch]
             query(['crane','copy',repository+'@'+child['digest'],target.split('@')[0]])
             _check({'children':{arch:child}},target,query)
-    for row in value['builders'].values():
+    for row in builders:
         query(['crane','copy',row['published'],row['latest'].split('@')[0]])
         _check(row,row['latest'],query)
     return {**value,'ready':True}

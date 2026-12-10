@@ -23,7 +23,7 @@ def sha(raw):return hashlib.sha256(raw).hexdigest()
 def digest(raw):return 'sha256:'+sha(raw)
 
 
-def fixture(edit=None,online=False,run_extra=False):
+def fixture(edit=None,online=False,run_extra=False,shared=False):
     lock={'schema_version':1,'release':'v6.13.0-release','registry':'docker.io/rainbond','public_base':'https://cdn.example.com/cnb',
         'sources':{'builder':{'repository':'goodrain/ubuntu-noble-builder','commit':'b'*40}},
         'preparer_sha256':release.preparer_hashes(),'worker_sha256':buildkit_proof.source_hashes(Path(__file__).resolve().parents[2]),
@@ -51,11 +51,13 @@ def fixture(edit=None,online=False,run_extra=False):
         repo='docker.io/rainbond/'+name;checksum=image(repo,['amd64','arm64'],extra=run_extra)
         if role=='run':lock['base']['run']='docker.io/upstream/run:1.0@'+checksum
         else:lock['php']['run']='docker.io/upstream/php-run:1.0@'+checksum
+    if shared:lock['php']={'mode':'shared-noble'}
     lock['snapshot']=sha(canonical(lock))[:16];raw_lock=canonical(lock)
     manifest=selectable_fixtures.SelectableSmokeTests().manifest();manifest.update(schema_version=1,release=lock['release'],snapshot=lock['snapshot'],
         lock_sha256=sha(raw_lock),sources=copy.deepcopy(lock['sources']),worker_sha256=copy.deepcopy(lock['worker_sha256']),
         buildpacks=[],nginx_buildpack_version='1.4.0',packages=[],dependency_mirror=lock['public_base']+'/releases/'+lock['snapshot']+'/dependencies')
     for role,name in latest.REPOSITORIES.items():
+        if shared and role in ('php_builder','php_run'):continue
         repo=lock['registry']+'/'+name;tag=repo+':6.13.0-cnb.'+lock['snapshot']+'.500.1'
         if role in ('run','php_run'):
             upstream=lock['base']['run']if role=='run'else lock['php']['run'];checksum=upstream.split('@')[1]
@@ -64,15 +66,21 @@ def fixture(edit=None,online=False,run_extra=False):
         tags[tag]=checksum;manifest['images'][role]=tag+'@'+checksum
     manifest['image_architectures']['buildkit']=['amd64','arm64']
     for role,name in [('builder','ubuntu-noble-builder'),('php_builder','builder-jammy-full')]:
+        if shared and role=='php_builder':continue
         pair=manifest['images']['run'if role=='builder'else'php_run'];repo=lock['registry']+'/'+name
         def label(arch):
             value={'schema_version':2,'release':lock['release'],'snapshot':lock['snapshot'],'architecture':arch,'image_role':role,
                 'upstream':capabilities.image_provenance(lock,role),'paired_run':capabilities.paired_run_identity(role,pair),
                 'languages':{'php'if role=='php_builder'else'java':[{'version':'8.3'if role=='php_builder'else'17','default':True}]}}
+            if shared:value['languages']['php']=[{'version':'8.3','default':True}]
             if edit:edit(role,value)
             return value
         checksum=image(repo,manifest['image_architectures'][role],label)
         tag=repo+':6.13.0-cnb.'+lock['snapshot']+'.500.1';tags[tag]=checksum;manifest['images'][role]=tag+'@'+checksum
+    if shared:
+        for alias,role in (('php_builder','builder'),('php_run','run')):
+            manifest['images'][alias]=manifest['images'][role]
+            manifest['image_architectures'][alias]=manifest['image_architectures'][role]
     manifest['buildkit']={'image':manifest['images']['buildkit'],'kind_image':'docker.io/kindest/node:v1.30.4@sha256:'+'d'*64}
     def query(args):
         commands.append(args);action,reference=args[1],args[-1]
@@ -308,8 +316,11 @@ class LatestTests(unittest.TestCase):
         self.assertEqual(job['timeout-minutes'],180)
         for name in ('DOMESTIC_DOCKER_USERNAME','DOMESTIC_DOCKER_PASSWORD'):self.assertEqual(step['env'][name],'${{ secrets.'+name+' }}')
         self.assertTrue({'DOCKER_USERNAME','DOCKER_PASSWORD','CNB_REGISTRY_USERNAME','CNB_REGISTRY_PASSWORD'}.isdisjoint(step['env']))
-        php=next(s for s in jobs['images']['steps']if 'php_candidate.py prepare'in s.get('run',''))
-        self.assertEqual(php['env']['BUILD_ID'],'${{ github.run_id }}.${{ github.run_attempt }}');self.assertIn('--build-id',php['run'])
+        steps=jobs['images']['steps']
+        self.assertFalse(any('php_candidate.py' in s.get('run','') for s in steps))
+        build=next(s for s in steps if 'release.py build' in s.get('run',''))
+        self.assertEqual(build['env']['BUILD_ID'],'${{ github.run_id }}.${{ github.run_attempt }}')
+        self.assertNotIn('--php-builder-result',build['run'])
 
 
 if __name__=='__main__':unittest.main()

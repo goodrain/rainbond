@@ -18,7 +18,7 @@ import storage_primitives as primitive
 import platform_test_bundle as legacy
 
 PRIMITIVES_SHA256 = 'c49984e2f22180beb93197daa9e4508101917692ccef9838e78bad40d620b41f'
-LEGACY_SHA256 = '487e2f3efd7de2d705e189b4c8bf52298a6a044bb61d0e7b1060a0372ea60d77'
+LEGACY_SHA256 = 'a7826e74e709a56c5317889733a823917c803e716f0bc496f1c991a74c20839c'
 SNAPSHOT = '6d76cd1fd77dcac7'
 PREFIX = 'tos://buildpack/cnb/releases/' + SNAPSHOT + '/packages'
 PUBLIC = 'https://buildpack.rainbond.com/cnb/releases/' + SNAPSHOT + '/packages'

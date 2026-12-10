@@ -341,11 +341,6 @@ jobs:
         run: |
           CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/amd64.json"
           CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/arm64.json"
-      # php_candidate labels the final OCI config before producing its strict scan.
-      - name: Rebuild and strictly scan the audited PHP source candidate without registry credentials
-        env:
-          BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
-        run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
       - name: Restore the two exact native Noble source repair results
         env:
           AMD64: ${{ needs.noble-amd64.outputs.payload }}
@@ -366,15 +361,7 @@ jobs:
           BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          php_target=$(python3 - <<'PY'
-          import json, os
-          lock = json.load(open('hack/cnb-release/lock.json'))
-          tag = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.' + os.environ['BUILD_ID']
-          print(lock['registry'] + '/builder-jammy-full:' + tag)
-          PY
-          )
-          python3 hack/cnb-release/php_candidate.py publish --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --target "$php_target" --output "$RUNNER_TEMP/php-builder-result.json"
-          python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --buildkit-results-dir "$RUNNER_TEMP/buildkit-results" --noble-results-dir "$RUNNER_TEMP/noble-results" --php-builder-result "$RUNNER_TEMP/php-builder-result.json" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
+          python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --buildkit-results-dir "$RUNNER_TEMP/buildkit-results" --noble-results-dir "$RUNNER_TEMP/noble-results" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
       - name: Pass the small image inventory
         id: payload
         run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/base-manifest.json"
