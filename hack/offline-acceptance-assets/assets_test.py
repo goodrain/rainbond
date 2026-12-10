@@ -5,7 +5,10 @@ import json
 from pathlib import Path
 import tarfile
 import tempfile
+import sys
+import types
 import unittest
+from unittest import mock
 
 import assets
 
@@ -18,6 +21,35 @@ def ref(raw=b'{}'):
 
 class AssetTests(unittest.TestCase):
     # capability_id: rainbond.offline.acceptance-assets
+    def test_canonical_upgrade_policy_uses_fixed_source_not_bare_release_import(self):
+        policy = {'rbd-api': 'rbd-api', 'rbd-worker': 'rbd-worker',
+                  'rbd-chaos': 'rbd-chaos', 'rbd-app-ui': 'rainbond'}
+        poisoned = types.SimpleNamespace(UPGRADE_COMPONENTS={'rbd-mq': 'rbd-mq'})
+        with tempfile.TemporaryDirectory(dir=Path(tempfile.gettempdir()).resolve()) as directory:
+            hack = Path(directory) / 'hack'; root = hack / 'offline-acceptance-assets'; root.mkdir(parents=True)
+            release = hack / 'release'; release.mkdir()
+            (release / 'release.py').write_text('UPGRADE_COMPONENTS = ' + repr(policy) + '\n')
+            with mock.patch.object(assets, 'ROOT', root), mock.patch.dict(sys.modules, {'release': poisoned}):
+                actual = assets.platform_upgrade_components()
+            self.assertEqual(actual, policy)
+            self.assertEqual(poisoned.UPGRADE_COMPONENTS, {'rbd-mq': 'rbd-mq'})
+
+    def test_old_five_component_policy_is_rejected_without_filtering_or_mutation(self):
+        original = {'rbd-api': 'rbd-api', 'rbd-worker': 'rbd-worker',
+                    'rbd-chaos': 'rbd-chaos', 'rbd-app-ui': 'rainbond', 'rbd-mq': 'rbd-mq'}
+        with tempfile.TemporaryDirectory(dir=Path(tempfile.gettempdir()).resolve()) as directory:
+            hack = Path(directory) / 'hack'; root = hack / 'offline-acceptance-assets'; root.mkdir(parents=True)
+            release = hack / 'release'; release.mkdir()
+            (release / 'release.py').write_text('from canonical_upgrade_policy_fixture import UPGRADE_COMPONENTS\n')
+            for mapping in (original, {key: value for key, value in original.items() if key != 'rbd-worker'}):
+                shared = copy.deepcopy(mapping)
+                module = types.SimpleNamespace(UPGRADE_COMPONENTS=shared)
+                with self.subTest(policy=mapping), mock.patch.object(assets, 'ROOT', root), \
+                        mock.patch.dict(sys.modules, {'canonical_upgrade_policy_fixture': module}):
+                    with self.assertRaises(ValueError):
+                        assets.platform_upgrade_components()
+                self.assertEqual(shared, mapping)
+
     def test_production_folder_keeps_existing_kind_but_requires_cold_assets(self):
         with tempfile.TemporaryDirectory(dir=Path(tempfile.gettempdir()).resolve()) as directory:
             root = Path(directory)

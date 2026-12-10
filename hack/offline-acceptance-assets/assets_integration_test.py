@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import os
+import sys
 from pathlib import Path
 import tarfile
 import tempfile
@@ -353,12 +354,17 @@ class OriginalAssetIntegrationTests(unittest.TestCase):
             baseline['architectures']['amd64']['files'].append({'name': name, 'url': url, 'size': len(body), 'sha256': sha(body)})
         reviewed = self.root / 'reviewed-source'; reviewed.mkdir()
         (reviewed / 'baseline-6.12.json').write_bytes(raw(baseline))
+        # Preserve the exact checked-out canonical policy while ROOT is redirected
+        # only for the local reviewed historical metadata fixture. Old five remains
+        # a failure; real combined four-policy source is required for a passing run.
+        policy_dir = reviewed.parent / 'release'; policy_dir.mkdir()
+        (policy_dir / 'release.py').write_bytes((assets.ROOT.parent / 'release/release.py').read_bytes())
         baseline_ref = self.reader.put(baseline, 'baseline.json', 22)
         trust_ref = self.reader.put({'publisher': base64.b64encode(b'unit-public-reference'.ljust(32, b'.')).decode()}, 'trust.json', 22)
-        mappings = {'rbd-api': 'rbd-api', 'rbd-worker': 'rbd-worker', 'rbd-chaos': 'rbd-chaos', 'rbd-mq': 'rbd-mq', 'rbd-app-ui': 'rainbond'}
-        images = {role: {'image': 'registry.internal/' + role + '@sha256:' + sha(role.encode())} for role in mappings.values()}
+        mappings = {'rbd-api': 'rbd-api', 'rbd-worker': 'rbd-worker', 'rbd-chaos': 'rbd-chaos', 'rbd-app-ui': 'rainbond'}
+        images = {role: {'image': 'registry.internal/' + role + '@sha256:' + sha(role.encode())} for role in ('rbd-api', 'rbd-worker', 'rbd-chaos', 'rbd-mq', 'rbd-init-probe', 'rainbond-operator', 'rainbond-ui', 'rainbond')}
         manifest = {'schema_version': 1, 'protocol': 1, 'kind': 'platform', 'key_id': 'publisher', 'version': 'v6.13.0-release',
-                    'architectures': ['amd64'], 'files': {},
+                    'architectures': ['amd64'], 'files': {}, 'required_components': list(mappings),
                     'components': {component: {'reference': images[role]['image']} for component, role in mappings.items()}}
         platform = self.reader.row(tar_bytes({'bundle.json': raw(manifest), 'bundle.sig': b'NOT-A-SIGNATURE'}), 23)
         platform['source_receipt_ref'] = self.reader.put(self.reader.read(a['source_receipt_ref']), 'source.json', 23)
@@ -390,6 +396,9 @@ class OriginalAssetIntegrationTests(unittest.TestCase):
         with mock.patch.dict('sys.modules', services):
             associated = assets.associate('producer', 'offline', materials_path, inputs, self.reader)
         self.assertEqual(associated['environment_a'], materials['environment_a'])
+        proof = services['acceptance_receipt'].load_candidate()[1]
+        self.assertEqual(len(proof['images']), 8)
+        self.assertIn('rbd-mq', proof['images'])
         args = types.SimpleNamespace(output=str(self.root / 'verified'), producer_ref_ap='producer',
                                      offline_set_ref_ap='offline', inputs=str(inputs), architecture='amd64', current_folder=str(folder))
         real_decode = base64.b64decode
@@ -427,6 +436,58 @@ class OriginalAssetIntegrationTests(unittest.TestCase):
             descriptor = services['release_acceptance'].resolve_descriptor()[2]
             with self.assertRaisesRegex(ValueError, 'original production bootstrap'):
                 assets.bind_current_folder(folder, descriptor, 'amd64', work, self.reader)
+
+    def test_normal_upgrade_rejects_mq_missing_required_components_and_foreign_images(self):
+        cases = ('current-mq', 'old-mq', 'missing-api', 'foreign-api',
+                 'missing-required-list', 'required-mq', 'duplicate-required')
+        original_root = self.root
+        for case in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory(dir=original_root) as directory:
+                self.root = Path(directory); self.reader = OriginalArtifacts()
+                folder, materials, services, reviewed = self._scenario()
+                platform = materials['platform']
+                with tarfile.open(fileobj=io.BytesIO(self.reader.read(platform['archive_ref']))) as bundle:
+                    manifest = json.loads(bundle.extractfile('bundle.json').read())
+                proof = services['acceptance_receipt'].load_candidate()[1]
+                self.assertIn('rbd-mq', proof['images'])
+                if case in ('current-mq', 'old-mq'):
+                    reference = proof['images']['rbd-mq']['image'] if case == 'current-mq' else 'registry.internal/rbd-mq@sha256:' + '0' * 64
+                    manifest['components']['rbd-mq'] = {'reference': reference, 'architectures': ['amd64']}
+                elif case == 'missing-api':
+                    manifest['components'].pop('rbd-api')
+                elif case == 'foreign-api':
+                    manifest['components']['rbd-api']['reference'] = 'registry.internal/rbd-api@sha256:' + '0' * 64
+                elif case == 'missing-required-list':
+                    manifest.pop('required_components')
+                elif case == 'required-mq':
+                    manifest['required_components'].append('rbd-mq')
+                else:
+                    manifest['required_components'].append('rbd-api')
+                archive = tar_bytes({'bundle.json': raw(manifest), 'bundle.sig': b'NOT-A-SIGNATURE'})
+                platform['archive_ref'] = self.reader.put(archive, 'package.tar', 23)
+                self.reader.refresh_receipt(platform)
+                assets.signed_job(platform, self.reader)
+                inputs = self.root / 'inputs.json'
+                materials_path = self.root / 'materials.json'; materials_path.write_bytes(raw(materials))
+                with mock.patch.dict(sys.modules, services):
+                    assets.associate('producer', 'offline', materials_path, inputs, self.reader)
+                args = types.SimpleNamespace(output=str(self.root / 'rejected'), producer_ref_ap='producer',
+                    offline_set_ref_ap='offline', inputs=str(inputs), architecture='amd64', current_folder=str(folder))
+                real_decode = base64.b64decode
+                def structural_decode(value, **kwargs):
+                    return [None] * 64 if value == b'NOT-A-SIGNATURE' else real_decode(value, **kwargs)
+                with mock.patch.dict(sys.modules, services), \
+                        mock.patch.dict(os.environ, {'OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256': materials['public_trust_ref']['sha256']}), \
+                        mock.patch.object(assets, 'ROOT', reviewed), \
+                        mock.patch('assets.inventory._safe_open', side_effect=self.reader.transport), \
+                        mock.patch('remote_storage_ranges.open_public', side_effect=self.reader.transport), \
+                        mock.patch('assets.base64.b64decode', side_effect=structural_decode):
+                    with self.assertRaises(ValueError):
+                        assets.verify(args, reader=self.reader)
+                failure = json.loads((Path(args.output) / 'failure.json').read_bytes())
+                self.assertEqual(failure['stage'], 'signed-platform')
+                self.assertFalse((Path(args.output) / 'assets.json').exists())
+        self.root = original_root
 
     def test_fixture_archive_hashes_and_failure_orchestration(self):
         source = self.root / 'source'

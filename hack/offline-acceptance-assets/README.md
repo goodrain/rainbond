@@ -7,8 +7,9 @@ authority. Its historical `test-bundle.json` filename/kind is preserved;
 `input_contract_mode=production` and `test_only=false` distinguish production.
 
 The [ROI contract](roi-contract.md) lists the complete cold installation tree,
-including RKE2, Operator and system images. A five-component signed platform
-update cannot bootstrap a new cluster. The separate advertised k3s installation
+including RKE2, Operator, system images and the complete candidate MQ image.
+An ordinary four-component signed platform update retains the existing MQ and
+cannot bootstrap a new cluster. The separate advertised k3s installation
 path needs separate installation evidence.
 
 ## Producer and consumer interface
@@ -28,7 +29,7 @@ No field below may be empty or refer to a different candidate:
 | `baseline_lock_ref` | Exact bytes of reviewed `baseline-6.12.json` in this source |
 | `public_trust_ref` | Public key ID to base64 public key JSON from existing protected configuration |
 | `bootstrap_values_ref` | Reviewed minimal JSON Helm overlay, with an explicitly provisioned existing PVC and exact candidate API runner image |
-| `platform` | Signed five-component platform archive producer row |
+| `platform` | Signed ordinary four-component platform upgrade archive producer row; MQ is omitted |
 | `environment_a` | Signed current CNB environment producer row |
 | `environment_b` | Signed distinct CNB environment producer row |
 | `fixtures` | Internal dependency archive producer row and `inventory_ref` |
@@ -100,6 +101,21 @@ This is input closure only. The existing Go receiving API **must** verify packag
 signatures and compatibility before import/execute. The helper checks whole
 archive inventory without maintaining another cryptographic verifier. Every
 incomplete path writes bounded `failure.json`; no deployment success is emitted.
+
+Ordinary platform upgrade components come from the single release policy at
+`hack/release/release.py::UPGRADE_COMPONENTS`, loaded from its fixed source path
+under a private module name. The policy must explicitly contain exactly
+`rbd-api`, `rbd-worker`, `rbd-chaos` and `rbd-app-ui`; an older five-role policy
+fails closed. Before signing, the controlled platform producer must construct
+both `components` and `required_components` with those four entries and exact
+`proof.images[role].image` primary references. It then packages the original OCI
+digest closure and generates fresh files, archive, signature and receipts.
+This verifier never deletes MQ from an already signed manifest or substitutes
+feed mirror aliases. There is no automatic platform publisher implied here.
+Complete ROI/Chart/normal producer inventories, native jobs, and CNB image roles
+keep their original full scope, including the candidate MQ in new installations.
+The native upgrade runtime separately proves the original broker process and
+workload identities remain unchanged; an unchanged image alone cannot prove it.
 
 The bootstrap overlay is a partial values document. It contains exactly
 `Cluster.installVersion` and `offlineUpgrade.{enabled,existingClaim,runnerImage}`.

@@ -4,6 +4,7 @@ import argparse
 import base64
 import gzip
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -44,6 +45,30 @@ def regular(path):
     require(not any(p.is_symlink() for p in (path, *path.parents)), 'linked asset path rejected')
     require(path.is_file() and path.stat().st_nlink == 1, 'regular unlinked asset required')
     return path
+
+
+def platform_upgrade_components():
+    """Read the release owner's policy without importing the CNB release module."""
+    path = regular(ROOT.parent / 'release/release.py')
+    spec = importlib.util.spec_from_file_location('_rainbond_offline_platform_upgrade_policy', path)
+    require(spec is not None and spec.loader is not None, 'canonical upgrade policy unavailable')
+    module = importlib.util.module_from_spec(spec)
+    exec(compile(path.read_bytes(), str(path), 'exec'), module.__dict__)
+    mapping = getattr(module, 'UPGRADE_COMPONENTS', None)
+    require(isinstance(mapping, dict)
+            and set(mapping) == {'rbd-api', 'rbd-worker', 'rbd-chaos', 'rbd-app-ui'}
+            and all(isinstance(role, str) and role for role in mapping.values()),
+            'ordinary upgrade policy must explicitly contain four components and retain MQ')
+    return dict(mapping)
+
+
+def validate_platform_upgrade_scope(manifest):
+    mapping = platform_upgrade_components()
+    required = manifest.get('required_components')
+    require(set(manifest.get('components', {})) == set(mapping)
+            and isinstance(required, list) and len(required) == len(mapping) and set(required) == set(mapping),
+            'ordinary signed upgrade must declare exactly four components and required components, retaining MQ')
+    return mapping
 
 
 def decode(raw):
@@ -483,12 +508,10 @@ def verify(args, *, reader=None):
                                       manifest_sha256=platform_receipt['archive']['bundle_manifest_sha256'])
         require(manifest['version'] == platform_receipt.get('version')
                 and manifest['key_id'] == platform_receipt.get('key_id'))
-        mappings = {'rbd-api': 'rbd-api', 'rbd-worker': 'rbd-worker', 'rbd-chaos': 'rbd-chaos',
-                    'rbd-mq': 'rbd-mq', 'rbd-app-ui': 'rainbond'}
-        require(set(manifest.get('components', {})) == set(mappings)
-                and all(manifest['components'][component]['reference'] == proof['images'][role]['image']
+        mappings = validate_platform_upgrade_scope(manifest)
+        require(all(manifest['components'][component]['reference'] == proof['images'][role]['image']
                         for component, role in mappings.items()) and manifest['key_id'] in trust,
-                'signed platform must contain the five current candidate roles')
+                'signed upgrade must use the exact current candidate primary images')
         stage = 'internal-dependency-inventory'
         fixtures = inputs['fixtures']; original_job(fixtures, reader)
         require(fixtures['producer']['source_sha'] == expected['source_commits']['rainbond'])

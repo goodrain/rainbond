@@ -35,9 +35,20 @@ class UpgradeVersionsTest(unittest.TestCase):
         self.assertEqual(e["detail"]["body"],
                          "For update details, reference: "
                          "https://github.com/goodrain/rainbond/releases/tag/v6.9.11-release.")
-        self.assertEqual(list(e["images"]), ["rbd-api", "rbd-app-ui", "rbd-chaos", "rbd-mq", "rbd-worker"])
+        self.assertEqual(list(e["images"]), ["rbd-api", "rbd-app-ui", "rbd-chaos", "rbd-worker"])
         self.assertEqual(e["images"]["rbd-app-ui"],
                          "registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:v6.9.11-release")
+
+    def test_normal_upgrade_feed_preserves_mq_while_full_install_inventory_keeps_it(self):
+        entry = _entry("v6.13.0-release", "2026-12-10")
+        self.assertEqual(set(entry["images"]),
+                         {"rbd-api", "rbd-app-ui", "rbd-chaos", "rbd-worker"})
+        self.assertNotIn("rbd-mq", entry["images"])
+        self.assertEqual(release.UPGRADE_COMPONENTS,
+                         {"rbd-api": "rbd-api", "rbd-app-ui": "rainbond",
+                          "rbd-chaos": "rbd-chaos", "rbd-worker": "rbd-worker"})
+        self.assertIn("docker.io/rainbond/rbd-mq", release.RELEASE_IMAGES)
+        self.assertIn("registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-mq", release.RELEASE_IMAGES)
 
     def test_add_prepends_newest(self):
         entries = [_entry("v6.9.11-release"), _entry("v6.9.10-release")]

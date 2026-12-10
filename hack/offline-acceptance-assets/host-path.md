@@ -25,7 +25,9 @@ python3 hack/offline-acceptance-assets/host_path.py install \
 This executes `./roi up -f "$PRIVATE_CLUSTER_CONFIG" --mode offline` with the
 verified folder as the working directory. The matching ROI producer and SDK
 selection determine the complete RKE2/Calico/Operator/system image and optional
-storage/MySQL inventory. It is RKE2, not a `-k3s` five-component platform package.
+storage/MySQL inventory, including the full candidate MQ. An ordinary signed
+platform upgrade updates only the four declared non-MQ components; it cannot
+replace the complete RKE2 installation resources.
 Root is required by ROI. Host packages, kernel prerequisites and disk capacity
 remain checked by ROI's normal prepare stage; nothing is installed via a public
 package-manager fallback here. Sensitive cluster configuration stays outside

@@ -11,6 +11,14 @@ a receipt, generate a test signing identity, or relabel native bytes as a releas
 asset. The signer must use the existing protected identity and original successful
 job; this helper neither signs nor dispatches a workflow.
 
+The ordinary platform variant follows the same fixed-source
+`hack/release/release.py::UPGRADE_COMPONENTS` policy as the normal upgrade: four
+components (API, worker, chaos and app UI), with exactly those four entries in
+`required_components`. MQ is omitted before signing so that the original broker
+can be retained. The complete normal producer still includes the new MQ for
+installation. A five-role signed upgrade is rejected even if its MQ digest is
+an authentic candidate digest; signed bytes are never edited during acceptance.
+
 The supplemental association is schema1, containing the same complete candidate
 bindings returned by `acceptance_receipt.load_candidate`, `public_trust_ref`, and
 `wrong_architecture`. The latter maps the target native architecture (`amd64` or
