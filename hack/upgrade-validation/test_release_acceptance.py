@@ -16,30 +16,102 @@ spec.loader.exec_module(acceptance)
 
 # capability_id: rainbond.upgrade-validation.release-runtime-gate
 class ReleaseAcceptanceTests(unittest.TestCase):
+    def test_outer_first_metadata_reads_use_the_bounded_coartifact_adapter(self):
+        import business_scenarios
+        reference = {'kind': 'github_artifact', 'artifact_id': 7}
+        base = SimpleNamespace(read=lambda _: (_ for _ in ()).throw(AssertionError('old whole ZIP read forbidden')),
+                               api=lambda _: {'size_in_bytes': 128*1024**2})
+        called = []
+        adapter = SimpleNamespace(read=lambda reader, ref: called.append((reader, ref)) or b'{"source":"original"}')
+        with patch.object(business_scenarios, 'trusted_module', return_value=adapter) as trusted:
+            reader = acceptance.MetadataReader(base)
+            self.assertEqual(reader.read(reference), b'{"source":"original"}')
+            self.assertEqual(reader.api('/metadata')['size_in_bytes'], 128*1024**2)
+            self.assertEqual(called, [(base, reference)])
+            trusted.assert_called_once_with('artifact_metadata.py', 'rainbond_acceptance_artifact_metadata')
+
+    def test_baseline_source_materials_use_an_independent_verified_input_before_install(self):
+        import baseline_sourcebuild
+        with patch.object(acceptance, 'ensure_baseline_source') as source, \
+             patch.object(baseline_sourcebuild, 'materialize', return_value={'closure_only': True}) as materialize:
+            self.assertIsNone(acceptance.load_baseline_sourcebuild('', object(), {}, 'arm64', Path('/run'), {}))
+            source.assert_not_called()
+            reader, expected, environment = object(), {'source_commits': {'rainbond': 'a'*40}}, {'GITHUB_SHA': 'a'*40}
+            result = acceptance.load_baseline_sourcebuild('real-ref', reader, expected, 'arm64', Path('/run'), environment)
+            self.assertEqual(result, {'closure_only': True})
+            source.assert_called_once_with(expected, environment)
+            materialize.assert_called_once_with('real-ref', expected, 'arm64', Path('/run/baseline-sourcebuild'),
+                                               environment=environment, reader=reader)
+
     def test_live_runtime_is_only_called_through_container_and_private_helpers_are_cleaned(self):
         import business_scenarios as business
         import isolated_container as container
         import disconnected_runtime
+        import scenario_composition as composition
         args = SimpleNamespace(architecture='arm64')
         prepared = {'prepared': 'public tool paths'}
-        expected = {'source_commits': {'rainbond': 'a' * 40}}
+        expected = {key: 'bound' for key in composition.BINDINGS}
+        expected['source_commits'] = {'rainbond': 'a' * 40}
         assets = {'materialized': {'fixture_root': '/inputs/fixtures'}}
+        environment = {'GITHUB_REPOSITORY': 'goodrain/rainbond', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                       'GITHUB_SHA': 'a'*40, 'GITHUB_RUN_ID': '8', 'GITHUB_RUN_ATTEMPT': '1'}
+        results = []
+        for name, checks in [('current-candidate', composition.CURRENT_CHECKS), ('controlled-official612', composition.LEGACY_CHECKS)]:
+            results.append({**expected, 'scenario': name, 'scenario_ready': True, 'child_exit_code': 0,
+                            'schema_version': 1, 'kind': ('rainbond-disconnected-runtime-evidence' if name == 'current-candidate'
+                                                         else 'rainbond-controlled612-first-migration'),
+                            'platform_deployed': True, 'architecture': 'arm64', 'container_id': name,
+                            'cluster_uid': name, 'rbd_system_uid': name,
+                            'producer': __import__('acceptance_receipt').identity(environment),
+                            **{check: True for check in checks}})
+            if name == 'current-candidate':
+                results[-1].update(online_negative_cases_passed=True, online_negative_required_cases={
+                    'counterfactual_target_not_completed': True, 'rejected_upgrade_preserves_state': True})
         with patch.object(business, 'prepare_business', return_value=prepared), \
              patch.object(business, 'cleanup_business') as cleanup, \
              patch.object(container, 'prepare_container', return_value={'container': 'own'}), \
-             patch.object(container, 'run_in_container', return_value={'ready': False}) as run, \
+             patch.object(container, 'run_in_container', side_effect=results) as run, \
+             patch.object(composition, 'write_combined', return_value={'ready': True}) as combined, \
              patch.object(disconnected_runtime, 'run', side_effect=AssertionError('outer runtime forbidden')) as outer:
-            result = acceptance.run_prepared_runtime(args, expected, assets, {}, Path('/inputs/folder'), Path('/run/output'), {})
-            self.assertFalse(result['ready'])
-            self.assertIs(run.call_args.args[1]['business_context'], prepared)
+            with tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary)
+                result = acceptance.run_prepared_runtime(args, expected, assets, {}, Path('/inputs/folder'), output, environment)
+            self.assertTrue(result['ready'])
+            self.assertEqual([call.args[1]['expected']['execution_scenario'] for call in run.call_args_list],
+                             ['current-candidate', 'controlled-official612'])
+            self.assertNotEqual(run.call_args_list[0].args[1]['output'], run.call_args_list[1].args[1]['output'])
+            self.assertNotEqual(run.call_args_list[0].args[1]['business_context']['output'], run.call_args_list[1].args[1]['business_context']['output'])
+            self.assertEqual(prepared, {'prepared': 'public tool paths'})
+            self.assertEqual(combined.call_args.args[:2], tuple(results))
             outer.assert_not_called()
-            cleanup.assert_called_once_with(prepared, environment={})
+            cleanup.assert_called_once_with(prepared, environment=environment)
         with patch.object(business, 'prepare_business', return_value=prepared), \
              patch.object(business, 'cleanup_business') as cleanup, \
              patch.object(container, 'prepare_container', side_effect=ValueError('no tools')):
-            with self.assertRaises(ValueError):
-                acceptance.run_prepared_runtime(args, expected, assets, {}, Path('/inputs/folder'), Path('/run/output'), {})
+            with tempfile.TemporaryDirectory() as temporary, self.assertRaises(ValueError):
+                acceptance.run_prepared_runtime(args, expected, assets, {}, Path('/inputs/folder'), Path(temporary), environment)
             cleanup.assert_called_once()
+
+    def test_failed_current_instance_cannot_start_legacy_or_emit_combined_evidence(self):
+        import business_scenarios as business
+        import isolated_container as container
+        import scenario_composition as composition
+        expected = {key: 'bound' for key in composition.BINDINGS}
+        expected['source_commits'] = {'rainbond': 'a' * 40}
+        environment = {'GITHUB_REPOSITORY': 'goodrain/rainbond', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                       'GITHUB_SHA': 'a'*40, 'GITHUB_RUN_ID': '8', 'GITHUB_RUN_ATTEMPT': '1'}
+        with patch.object(business, 'prepare_business', return_value={}), \
+             patch.object(business, 'cleanup_business') as cleanup, \
+             patch.object(container, 'prepare_container', return_value={}) as prepare, \
+             patch.object(container, 'run_in_container', return_value={'scenario_ready': False}) as run, \
+             patch.object(composition, 'write_combined') as combined:
+            with tempfile.TemporaryDirectory() as temporary, self.assertRaises(ValueError):
+                acceptance.run_prepared_runtime(SimpleNamespace(architecture='arm64'), expected,
+                    {'materialized': {}}, {}, Path('/inputs/folder'), Path(temporary), environment)
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(prepare.call_count, 1)
+            cleanup.assert_called_once()
+            combined.assert_not_called()
 
     def test_rejects_developer_hosts_and_emulated_architecture(self):
         environment = {'GITHUB_REPOSITORY': 'goodrain/rainbond', 'RUNNER_ENVIRONMENT': 'github-hosted',
@@ -91,6 +163,27 @@ class ReleaseAcceptanceTests(unittest.TestCase):
         assets = {'kind': 'rainbond-offline-acceptance-assets', 'complete': True, 'platform_deployed': False}
         with self.assertRaises(ValueError):
             acceptance.validate_measurements(assets)
+
+    def test_verified_asset_input_refs_are_preserved_for_the_controlled_baseline(self):
+        import offline_wire
+        inputs = {'baseline_lock_ref': {'kind': 'github_artifact', 'sha256': 'a'*64}}
+        raw = json.dumps(inputs).encode()
+        reference = {'kind': 'https', 'url': 'https://buildpack.rainbond.com/cnb/'+hashlib.sha256(raw).hexdigest()+'/inputs.json',
+                     'size': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+        expected = {'candidate_producer': {'run_id': 9}, 'cnb_manifest_sha256': 'b'*64, 'lock_sha256': 'c'*64}
+        args = SimpleNamespace(producer_ref_ap='producer', offline_set_ref_ap='offline', architecture='arm64')
+        def verified(*args, **kwargs):
+            output = Path(args[0][args[0].index('--output')+1]); output.mkdir()
+            (output/'assets.json').write_text(json.dumps({**expected, 'complete': True, 'platform_deployed': False, 'materialized': {}}))
+            return SimpleNamespace(returncode=0)
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch.object(acceptance.subprocess, 'run', side_effect=verified), \
+             patch.object(acceptance.Path, 'is_file', return_value=True):
+            value = acceptance.load_assets(offline_wire.encode_ref(reference), None,
+                SimpleNamespace(read=lambda _: raw), args, Path('/materials'), Path(temporary).resolve(), expected, {})
+            self.assertEqual(value['original_inputs'], inputs)
+            self.assertEqual(value['acceptance_inputs_ref'], reference)
+            self.assertEqual(value['acceptance_inputs_sha256'], hashlib.sha256(raw).hexdigest())
 
     def test_actual_offline_result_accepts_both_original_ref_transports_and_rejects_drift(self):
         import offline_wire

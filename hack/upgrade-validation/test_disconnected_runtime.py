@@ -79,8 +79,8 @@ class RuntimeBoundaryTests(unittest.TestCase):
             folder=root/'current'
             folder.mkdir()
             expected={'version':'v6.13.0-release','source_commits':{'rainbond':'a'*40}}
-            materialized={name:'present' for name in ('baseline_folder','environment_a','environment_b','fixture_root','mirror_sources','platform','public_trust','candidate_values')}
-            materialized['candidate_values_sha256']='d'*64
+            materialized={name:'present' for name in ('baseline_folder','environment_a','environment_b','fixture_root','mirror_sources','platform','public_trust','bootstrap_blueprint')}
+            materialized['bootstrap_blueprint_sha256']='d'*64
             materialized.update(current_folder=str(folder),current_sums_sha256='b'*64,baseline_sums_sha256='c'*64)
             envelope={**expected,'complete':True,'closure_only':True,'platform_deployed':False,'materialized':materialized}
             self.assertEqual(runtime.validated_assets(envelope,folder,expected),materialized)
@@ -97,6 +97,34 @@ class RuntimeBoundaryTests(unittest.TestCase):
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_online_negative_gate_requires_both_real_cases_and_never_borrows_offline_success(self):
+        import online_negative_scenarios
+        value = {'ready': True, 'online_negative_cases_passed': True,
+                 'required_cases': {key: True for key in online_negative_scenarios.REQUIRED_CASES}}
+        self.assertEqual(runtime.validated_online_cases(value), value['required_cases'])
+        for changed in ({'ready': False}, {'online_negative_cases_passed': False},
+                        {'required_cases': {}}, {'required_cases': {key: True for key in online_negative_scenarios.REQUIRED_CASES[:-1]}}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                runtime.validated_online_cases({**value, **changed})
+
+    def test_current_scope_can_complete_without_borrowing_official612_or_restore_work(self):
+        import scenario_composition
+        value = runtime.empty_result('arm64')
+        value.update(platform_deployed=True, network_rules_restored=True,
+                     **{name: True for name in scenario_composition.CURRENT_CHECKS})
+        runtime.finish_current_scope(value)
+        self.assertTrue(value['scenario_ready'])
+        self.assertFalse(value['ready'])
+        self.assertEqual(value['missing_checks'], ['upgrade_passed', 'rollback_passed'])
+        self.assertEqual(value['scenario_missing_checks'], [])
+        for name in (*scenario_composition.CURRENT_CHECKS, 'network_rules_restored'):
+            altered = dict(value); altered[name] = False
+            runtime.finish_current_scope(altered)
+            self.assertFalse(altered['scenario_ready'], name)
+        value['blocked_reason'] = 'actual-stage-failed'
+        runtime.finish_current_scope(value)
+        self.assertFalse(value['scenario_ready'])
+
     def test_cni_accept_before_fence_is_rejected_even_when_own_jump_still_exists(self):
         fence = runtime.NetworkFence('rbacc123a1', '192.0.2.10')
         fence.created = ['iptables', 'ip6tables']
@@ -236,6 +264,64 @@ class MeasurementTests(unittest.TestCase):
                 runtime.NetworkFence('rbacc123a1','192.0.2.10').__enter__()
         self.assertTrue(any('iptables' in row and '-D' in row and 'OUTPUT' in row for row in calls))
         self.assertFalse(any('ip6tables' in row and '-D' in row for row in calls))
+
+
+class CurrentRetainedConfigurationTests(unittest.TestCase):
+    def test_current_configuration_calls_two_phases_with_actual_binding_and_keeps_private_values_private(self):
+        import retained_live
+        import mq_retention
+        import acceptance_receipt
+        from unittest.mock import Mock
+        env = {'GITHUB_REPOSITORY': 'goodrain/rainbond', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+               'GITHUB_RUN_ID': '12', 'GITHUB_RUN_ATTEMPT': '3', 'GITHUB_SHA': 'a'*40}
+        expected = {'version': 'v6.13.0-release', 'source_commits': {'rainbond': 'a'*40}}
+        blueprint = {'schema_version': 1, 'kind': 'rainbond-bootstrap-blueprint',
+                     'values': {'Cluster': {'installVersion': expected['version']}}}
+        assets = {'materialized': {'bootstrap_blueprint_sha256': 'b'*64},
+                  'original_inputs': {'public_trust_ref': {'sha256': 'c'*64}}}
+        fields = ('owner', 'run_id', 'run_attempt', 'container_id', 'network_id', 'internal_network',
+                  'published_ports', 'actor_container_ids', 'inner_namespaces', 'outer_namespaces')
+        ownership = dict.fromkeys(fields, 'actual'); ownership['owner'] = 'rbacc12a3-123456789abc'
+        live = {'cluster_uid': 'actual-cluster', 'rbd_system_uid': 'actual-rbd', 'operator_pods': []}
+        bound = {'version': expected['version'], 'chart': '/original/chart.tgz', 'chart_sha256': 'd'*64,
+                 'sha256': 'e'*64, 'targets': {}}
+        def derive(value, original, captured, phase, **kwargs):
+            self.assertIs(value, blueprint)
+            self.assertIs(captured, live)
+            return {**original, 'derived_phase': phase}
+        def configured(*args, **kwargs):
+            self.assertIs(kwargs['blueprint'], blueprint)
+            self.assertEqual(kwargs['scope'], 'current-candidate')
+            self.assertIsNone(kwargs['journey'])
+            self.assertEqual(kwargs['current']['ownership'], ownership)
+            self.assertEqual(kwargs['current']['binding']['acceptance_producer'], acceptance_receipt.identity(env))
+            self.assertEqual(kwargs['expected']['cluster_uid'], live['cluster_uid'])
+            for phase in (1, 2):
+                path = Path(kwargs['phase'+str(phase)+'_values'])
+                self.assertEqual(runtime.file_sha(path), kwargs['phase'+str(phase)+'_values_sha256'])
+                self.assertEqual(json.loads(path.read_bytes())['derived_phase'], phase)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            return {'configured': True, 'scope': 'current-candidate', 'upgrade_passed': False, 'rollback_passed': False}
+        host = SimpleNamespace(derive_retained_mq_values=derive, configure_retained_capability=Mock(side_effect=configured))
+        original = {'Cluster': {'installVersion': expected['version']}, 'custom': 'original-fixture-setting'}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve(); private = root/'private'; private.mkdir(); output = root/'evidence'; output.mkdir()
+            with patch.object(runtime, 'command', return_value=json.dumps(original)) as command, \
+                 patch.object(runtime, 'prepare_capability_inputs', return_value={'blueprint': blueprint, 'preparation': {'ready_for_package_api': False}}), \
+                 patch.object(runtime, 'verify_capability_inputs', return_value={'ready_for_package_api': True}), \
+                 patch.object(retained_live, 'capture_retained_live', return_value=live), \
+                 patch.object(retained_live, 'make_retained_observer', return_value=lambda *args, **kwargs: None, create=True), \
+                 patch.object(mq_retention, 'capture', return_value={'scope': {'operation': 'current'}}), \
+                 patch.object(mq_retention, 'verify', return_value={'retained': True}):
+                result = runtime.configure_current_capability(bound, assets, private, lambda *args: '',
+                    host=host, expected=expected, architecture='arm64', ownership=ownership, environment=env,
+                    output=output, original_mq={'scope': {'operation': 'current'}})
+            self.assertTrue(result['configured'])
+            self.assertFalse(result['upgrade_passed'])
+            self.assertFalse(result['rollback_passed'])
+            self.assertNotIn('original-fixture-setting', json.dumps(result))
+            host.configure_retained_capability.assert_called_once()
+            self.assertEqual(command.call_count, 1)  # Only get-values; host owns all approved mutations.
 
 
 if __name__ == '__main__':

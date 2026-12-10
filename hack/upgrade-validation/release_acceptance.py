@@ -3,6 +3,7 @@
 import sys
 sys.dont_write_bytecode = True
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -25,6 +26,20 @@ CHECKS = ('network_isolated', 'cold_cache', 'install_passed', 'upgrade_passed',
 def require(condition, reason):
     if not condition:
         raise ValueError(reason)
+
+
+class MetadataReader:
+    """Use the reviewed bounded member reader at the first original metadata read."""
+    def __init__(self, reader):
+        import business_scenarios
+        self.reader = reader
+        self.adapter = business_scenarios.trusted_module('artifact_metadata.py', 'rainbond_acceptance_artifact_metadata')
+
+    def read(self, reference):
+        return self.adapter.read(self.reader, reference)
+
+    def __getattr__(self, name):
+        return getattr(self.reader, name)
 
 
 def validate_host(environment, architecture, system, machine):
@@ -163,6 +178,10 @@ def load_assets(encoded, fallback, reader, args, folder, output, expected, envir
             and value.get('cnb_manifest_sha256') == expected['cnb_manifest_sha256']
             and value.get('lock_sha256') == expected['lock_sha256'], 'asset closure candidate binding differs')
     require(isinstance(value.get('materialized'), dict), 'materialized verified assets required')
+    # Keep the exact verified association. Baseline and capability provenance may
+    # not be reconstructed later from candidate defaults or materialized paths.
+    value.update(original_inputs=json.loads(raw), acceptance_inputs_ref=association_ref,
+                 acceptance_inputs_sha256=hashlib.sha256(raw).hexdigest())
     return value
 
 
@@ -194,6 +213,34 @@ def load_negative_inputs(encoded, reader, args, output, expected, environment):
     return value
 
 
+def ensure_baseline_source(expected, environment):
+    """Fetch only the immutable public legacy object; never move this candidate HEAD."""
+    import business_scenarios as business
+    import baseline_sourcebuild
+    repo = ROOT.parents[1]
+    env = business.build_environment(environment)
+    def git(*args):
+        return business.command(['git', '-C', repo, *args], environment=env)
+    require(git('rev-parse', 'HEAD') == expected['source_commits']['rainbond'], 'candidate source changed before legacy preparation')
+    require(git('config', '--get', 'remote.origin.url') in ('https://github.com/goodrain/rainbond',
+                'https://github.com/goodrain/rainbond.git'), 'only the official credential-free public source is allowed')
+    try:
+        git('cat-file', '-e', baseline_sourcebuild.BASELINE+'^{commit}')
+    except ValueError:
+        git('fetch', '--no-tags', '--depth=1', 'origin', baseline_sourcebuild.BASELINE)
+    git('cat-file', '-e', baseline_sourcebuild.BASELINE+'^{commit}')
+    require(git('rev-parse', 'HEAD') == expected['source_commits']['rainbond'], 'legacy source preparation moved the candidate')
+
+
+def load_baseline_sourcebuild(encoded, reader, expected, architecture, output, environment):
+    if not encoded:
+        return None
+    import baseline_sourcebuild
+    ensure_baseline_source(expected, environment)
+    return baseline_sourcebuild.materialize(encoded, expected, architecture, output/'baseline-sourcebuild',
+                                           environment=environment, reader=reader)
+
+
 def validate_observation_files(paths, directory):
     require(isinstance(paths, list) and 0 < len(paths) <= 63, 'bounded actual runtime observations required')
     base = directory.absolute()
@@ -214,14 +261,29 @@ def run_prepared_runtime(args, expected, assets, entrypoints, folder, output, en
     """Keep all authenticated preparation outside the platform network namespace."""
     import business_scenarios as business
     import isolated_container as container
+    import acceptance_receipt
+    import scenario_composition as composition
+    binding = {key: expected[key] for key in composition.BINDINGS}
+    producer = acceptance_receipt.identity(environment)
     prepared = business.prepare_business(args.architecture, expected, assets['materialized'],
-                                          output / 'evidence' / 'business', environment=environment)
+                                          output / 'scenarios' / 'current-candidate' / 'business', environment=environment)
     try:
-        context = container.prepare_container(args.architecture, expected, output / 'container-tools', environment=environment)
-        payload = {'folder': str(folder), 'architecture': args.architecture, 'expected': expected,
-                   'output': str(output / 'evidence'), 'assets': assets, 'entrypoints': entrypoints,
-                   'business_context': prepared}
-        return container.run_in_container(context, payload)
+        tools = output/'container-tools'; tools.mkdir(mode=0o700)
+        results = []
+        for scenario, checks in (('current-candidate', composition.CURRENT_CHECKS),
+                                 ('controlled-official612', composition.LEGACY_CHECKS)):
+            scoped = {**expected, 'execution_scenario': scenario}
+            public = output/'scenarios'/scenario
+            private_tools = copy.deepcopy(prepared)
+            private_tools.update(expected=scoped, output=str(public/'business'))
+            context = container.prepare_container(args.architecture, scoped, tools/scenario, environment=environment)
+            payload = {'folder': str(folder), 'architecture': args.architecture, 'expected': scoped,
+                       'output': str(public), 'assets': assets, 'entrypoints': entrypoints,
+                       'business_context': private_tools}
+            observed = container.run_in_container(context, payload)
+            composition.validate_scope(observed, scenario, checks, binding, args.architecture, producer)
+            results.append(observed)
+        return composition.write_combined(*results, binding, args.architecture, producer, output/'evidence')
     finally:
         business.cleanup_business(prepared, environment=environment)
 
@@ -240,7 +302,7 @@ def execute(args, *, environment=None):
         import acceptance_receipt
         import offline_consumer
         import offline_inputs
-        reader = offline_inputs.Resolver(output / 'metadata', environment)
+        reader = MetadataReader(offline_inputs.Resolver(output / 'metadata', environment))
         reference, proof, expected = acceptance_receipt.load_candidate(args.producer_ref_ap, reader)
         identity = acceptance_receipt.identity(environment)
         require(expected['version'] == args.version
@@ -264,11 +326,16 @@ def execute(args, *, environment=None):
         require(folder.is_dir() and not folder.is_symlink(), 'verified complete package folder absent')
         stage = 'acceptance-asset-closure'
         assets = load_assets(args.acceptance_inputs_ref_ap, assets_ref, reader, args, folder, output, expected, environment)
+        stage = 'official612-sourcebuild-inputs'
+        sourcebuild = load_baseline_sourcebuild(args.baseline_sourcebuild_ref_ap, reader, expected,
+                                               args.architecture, output, environment)
+        require(sourcebuild is not None, 'original official612 Dockerfile source materials are required before deployment')
+        assets['materialized']['baseline_sourcebuild'] = sourcebuild
         negative = load_negative_inputs(args.negative_inputs_ref_ap, reader, args, output, expected, environment)
         if negative is not None:
             assets['negative_inputs'] = negative
         stage = 'actual-disconnected-runtime'
-        measurements = run_prepared_runtime(args, {**expected, 'platform_images': proof['images']},
+        measurements = run_prepared_runtime(args, {**expected, 'platform_images': proof['images'], 'platform_proof': proof},
                                             assets, entrypoints, folder, output, environment)
         write_json(output / 'runtime-result.json', measurements)
         validate_measurements(measurements)
@@ -310,6 +377,8 @@ def main(argv=None):
     parser.add_argument('--acceptance-inputs-ref-ap', default='',
                         help='Original immutable asset association; otherwise use result.acceptance_inputs_ref')
     parser.add_argument('--negative-inputs-ref-ap', default='', help='Optional original signed negative-case input association')
+    parser.add_argument('--baseline-sourcebuild-ref-ap', default='',
+                        help='Original completed producer receipt for official612 Dockerfile BuildKit and application base')
     parser.add_argument('--architecture', choices=['amd64', 'arm64'], required=True)
     parser.add_argument('--output', required=True)
     args = parser.parse_args(argv)

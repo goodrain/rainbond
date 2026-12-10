@@ -105,7 +105,8 @@ def validated_assets(assets, folder, expected):
             require(assets.get(key) == expected[key], 'materialized input candidate binding differs')
     materials = assets.get('materialized')
     names = ('current_folder', 'baseline_folder', 'current_sums_sha256', 'baseline_sums_sha256',
-             'environment_a', 'environment_b', 'fixture_root', 'mirror_sources', 'platform', 'public_trust', 'candidate_values', 'candidate_values_sha256')
+             'environment_a', 'environment_b', 'fixture_root', 'mirror_sources', 'platform', 'public_trust',
+             'bootstrap_blueprint', 'bootstrap_blueprint_sha256')
     require(isinstance(materials, dict) and all(materials.get(name) for name in names), 'complete nested materialized assets required')
     require(Path(materials['current_folder']).absolute() == Path(folder).absolute(), 'materialized current folder differs')
     require(all(isinstance(materials[key], str) and re.fullmatch('[a-f0-9]{64}', materials[key])
@@ -475,6 +476,24 @@ def empty_result(architecture):
             **dict.fromkeys(CHECKS, False), 'missing_checks': list(CHECKS), 'evidence_paths': [], 'packages': []}
 
 
+def finish_current_scope(result):
+    from scenario_composition import CURRENT_CHECKS
+    result['missing_checks'] = [name for name in CHECKS if result[name] is not True]
+    result['scenario_missing_checks'] = [name for name in CURRENT_CHECKS if result[name] is not True]
+    result['scenario_ready'] = (not result['scenario_missing_checks'] and result['platform_deployed'] is True
+                                and result.get('network_rules_restored') is True and not result.get('blocked_reason'))
+    result['ready'] = not result['missing_checks'] and result['scenario_ready']
+
+
+def validated_online_cases(value):
+    from online_negative_scenarios import REQUIRED_CASES
+    require(isinstance(value, dict) and value.get('ready') is True and value.get('online_negative_cases_passed') is True
+            and isinstance(value.get('required_cases'), dict) and set(value['required_cases']) == set(REQUIRED_CASES)
+            and all(value['required_cases'][name] is True for name in REQUIRED_CASES),
+            'both bounded native online negative observations are mandatory')
+    return dict(value['required_cases'])
+
+
 def write_evidence(output, name, value, result):
     path = output/name
     path.write_text(json.dumps(value, sort_keys=True, indent=2)+'\n')
@@ -586,47 +605,143 @@ def verify_preprovisioned_configuration(kc, materials):
             'package_pvc_bound': True, 'topology_verified': True, 'public_trust_matches_protected_input': True}
 
 
-def configure_current_capability(bound, materials, private_directory, kc):
-    """Same-version new-install configuration, never the official 6.12 migration."""
-    observed = verify_preprovisioned_configuration(kc, materials)
+def prepare_capability_inputs(kc, assets, expected, architecture, bound, private_directory):
+    """Create only the reviewed PVC/public trust; leave live MQ values to the host deriver."""
+    import acceptance_receipt
+    import business_scenarios as business
+    import capability_provisioning
+    materials = assets['materialized']
+    source_ref = assets['original_inputs']['bootstrap_blueprint_ref']
+    source = independent_file(materials['bootstrap_blueprint'], source_ref['sha256'])
+    require(materials['bootstrap_blueprint_sha256'] == source_ref['sha256']
+            and source.stat().st_size == source_ref['size'], 'original static blueprint bytes differ')
+    blueprint = acceptance_receipt._json(source.read_bytes())
+    trust_ref = assets['original_inputs']['public_trust_ref']
+    independent_file(materials['public_trust'], trust_ref['sha256'])
+    validator = business.trusted_module('bootstrap_blueprint.py', 'rainbond_runtime_bootstrap_blueprint')
+    validator.validate(blueprint, expected, expected['platform_proof'], public_trust_sha256=trust_ref['sha256'])
+    require(blueprint['entrypoints_ref']['sha256'] == bound['sha256']
+            and blueprint['entrypoints_ref']['file'] == 'entrypoints.json'
+            and blueprint['chart_ref']['sha256'] == bound['chart_sha256']
+            and blueprint['chart_ref']['file'] == Path(bound['chart']).name,
+            'blueprint must consume the original tested public entrypoint and Chart bytes')
+    private = Path(private_directory).absolute()
+    require(private.is_dir() and not any(value.is_symlink() for value in (private, *private.parents)),
+            'independent inner private manifest directory required')
+    def apply(resource):
+        require(resource.get('metadata', {}).get('namespace') == blueprint['namespace']
+                and ((resource.get('kind'), resource['metadata'].get('name')) in
+                     (('PersistentVolumeClaim', blueprint['pvc']['name']), ('ConfigMap', blueprint['trust']['config_map']))),
+                'only the reviewed package PVC and public trust resource may be created')
+        with tempfile.NamedTemporaryFile(mode='w', prefix='capability-input-', suffix='.json', dir=private) as manifest:
+            json.dump(resource, manifest); manifest.flush()
+            command(['sudo', '-n', KUBECTL, '--kubeconfig', KUBECONFIG, 'create', '--filename', manifest.name,
+                     '--output', 'json'], timeout=180)
+    prepared = capability_provisioning.provision(blueprint, materials['public_trust'], expected, architecture,
+        kc=kc, apply=apply, image_inventory=business.local_image_inventory)
+    prepared['bootstrap_blueprint_sha256'] = source_ref['sha256']
+    return {'blueprint': blueprint, 'preparation': prepared}
+
+
+def verify_capability_inputs(kc, inputs, expected):
+    import capability_provisioning
+    return capability_provisioning.verify_ready(inputs['blueprint'], inputs['preparation'], expected, kc=kc)
+
+
+def configure_current_capability(bound, assets, private_directory, kc, *, host, expected, architecture,
+                                 ownership, environment, output, original_mq):
+    """Configure this fresh candidate through the same reviewed retained-MQ two phases."""
+    import acceptance_receipt
+    import mq_retention
+    import retained_live
+    require(callable(getattr(host, 'derive_retained_mq_values', None))
+            and callable(getattr(host, 'configure_retained_capability', None)), 'reviewed two-phase host implementation required')
+    private = Path(private_directory).absolute(); public = Path(output).absolute()
+    require(private.is_dir() and public.is_dir() and private != public and public not in private.parents
+            and private not in public.parents and not any(path.is_symlink() for value in (private, public) for path in (value, *value.parents)),
+            'independent private phase inputs and public evidence root required')
     original = command(['sudo', '-n', 'helm', 'get', 'values', 'rainbond', '--namespace', 'rbd-system',
-                        '--kubeconfig', KUBECONFIG, '--output', 'json'])
+                        '--kubeconfig', KUBECONFIG, '--all', '--output', 'json'])
     require(isinstance(json.loads(original), dict), 'actual installed Helm values required')
     original_values = json.loads(original)
-    path = Path(private_directory)/'current-original-values.json'
-    path.write_text(original)
-    path.chmod(0o600)
-    target = independent_file(materials['candidate_values'], materials['candidate_values_sha256'])
-    overlay = json.loads(target.read_bytes())
-    require(overlay.get('Cluster', {}).get('installVersion') == bound['version'], 'capability configuration does not consume the original target release')
-    prefix = original_values.get('Cluster', {}).get('rainbondImageRepository')
-    require(prefix and all(image.split('@')[0].rsplit('/', 1)[0] == prefix for image in bound['targets'].values()),
-            'existing registry does not match original feed target repository; no registry rewrite is performed')
-    command(['sudo', '-n', 'helm', 'upgrade', 'rainbond', bound['chart'], '--namespace', 'rbd-system',
-             '--kubeconfig', KUBECONFIG, '--values', path, '--values', target, '--wait', '--timeout', '30m'], timeout=1900)
-    return {**observed, 'transport': 'same-version-capability-configuration', 'first_upgrade_passed': False,
-            'signed_upgrade_passed': False, 'entrypoints_sha256': bound['sha256'], 'chart_sha256': bound['chart_sha256'],
-            'target_feed_consumed': bound['targets'], 'original_values_sha256': file_sha(path),
-            'candidate_values_sha256': materials['candidate_values_sha256']}
+    require(original_values.get('Cluster', {}).get('installVersion') == expected['version'] == bound['version'],
+            'current capability configuration must retain the actually installed candidate version')
+    def save(name, raw):
+        path = private/name
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, 'wb') as stream: stream.write(raw)
+        return path
+    original_path = save('current-original-values.json', original.encode())
+    inputs = prepare_capability_inputs(kc, assets, expected, architecture, bound, private)
+    blueprint = inputs['blueprint']; materials = assets['materialized']
+    live = retained_live.capture_retained_live(kc, expected, architecture)
+    actual_mq = mq_retention.capture(kc, original_mq['scope']['operation'])
+    mq_retention.verify(original_mq, actual_mq)
+    fields = ('owner', 'run_id', 'run_attempt', 'container_id', 'network_id', 'internal_network',
+              'published_ports', 'actor_container_ids', 'inner_namespaces', 'outer_namespaces')
+    binding = {'acceptance_producer': acceptance_receipt.identity(environment), 'actor': ownership['owner'],
+               'architecture': architecture, 'cluster_uid': live['cluster_uid'], 'rbd_system_uid': live['rbd_system_uid']}
+    current = {'binding': binding, 'ownership': {key: ownership[key] for key in fields}, 'mq_before': actual_mq}
+    host_expected = {**expected, **binding, 'public_trust_sha256': assets['original_inputs']['public_trust_ref']['sha256'],
+                     'bootstrap_blueprint_sha256': materials['bootstrap_blueprint_sha256'], 'observation_root': str(public)}
+    paths = []
+    for phase in (1, 2):
+        values = host.derive_retained_mq_values(blueprint, original_values, live, phase, scope='current-candidate')
+        paths.append(save('current-phase'+str(phase)+'.json', (json.dumps(values, sort_keys=True, allow_nan=False)+'\n').encode()))
+    observe = retained_live.make_retained_observer(kc, expected, architecture, 'current-candidate', live, actual_mq)
+    def reader(reference):
+        path = independent_file(reference['path'], reference['sha256'])
+        require(public in path.parents and path.stat().st_size == reference['size'] and path.stat().st_size <= 4*1024**2,
+                'original observation must remain under this public evidence root')
+        return path.read_bytes()
+    def runner(argv, **kwargs):
+        require(argv and argv[0] in ('helm', 'kubectl'), 'only reviewed host Helm and Kubernetes commands are allowed')
+        if argv[0] == 'helm':
+            require(len(argv) > 1 and argv[1] in ('template', 'upgrade') and '--install' not in argv,
+                    'capability configuration must use actual native upgrade semantics')
+            if argv[1] == 'template': require('--is-upgrade' in argv, 'upgrade rendering is mandatory')
+        require('env' not in kwargs, 'host command cannot inherit or replace outer authentication')
+        env = {key: os.environ[key] for key in ('PATH', 'LANG', 'LC_ALL', 'TMPDIR') if key in os.environ}
+        return subprocess.run(['sudo', '-n', KUBECTL if argv[0] == 'kubectl' else 'helm', *map(str, argv[1:])], env=env, **kwargs)
+    configured = host.configure_retained_capability(bound['chart'], bound['chart_sha256'], original_path, file_sha(original_path),
+        blueprint=blueprint, blueprint_sha256=materials['bootstrap_blueprint_sha256'],
+        phase1_values=paths[0], phase1_values_sha256=file_sha(paths[0]),
+        phase2_values=paths[1], phase2_values_sha256=file_sha(paths[1]), kubeconfig=KUBECONFIG,
+        expected=host_expected, observation_reader=reader, observe=observe, runner=runner,
+        scope='current-candidate', journey=None, current=current)
+    require(isinstance(configured, dict) and configured.get('configured') is True and configured.get('scope') == 'current-candidate'
+            and configured.get('upgrade_passed') is False and configured.get('rollback_passed') is False,
+            'reviewed two-phase configuration did not complete for this current instance')
+    mq_retention.verify(original_mq, mq_retention.capture(kc, original_mq['scope']['operation']))
+    ready = verify_capability_inputs(kc, inputs, expected)
+    require(ready.get('ready_for_package_api') is True, 'actual bound package volume and candidate API consumer required')
+    return {**configured, 'input_preparation': inputs['preparation'], 'input_readiness': ready,
+            'transport': 'same-version-two-phase-capability-configuration', 'first_upgrade_passed': False,
+            'signed_upgrade_passed': False, 'upgrade_passed': False, 'rollback_passed': False,
+            'entrypoints_sha256': bound['sha256'], 'chart_sha256': bound['chart_sha256'],
+            'target_feed_consumed': bound['targets'], 'original_values_sha256': file_sha(original_path)}
 
 
-def run(folder, architecture, expected, output, *, environment=None, assets=None, entrypoints=None, business_context=None):
+def run(folder, architecture, expected, output, *, environment=None, assets=None, entrypoints=None, business_context=None, ownership=None):
     env = os.environ if environment is None else environment
     identity = host_identity(env, architecture)
     folder, output = safe_locations(folder, output, env.get('RUNNER_TEMP', ''))
     output.mkdir(mode=0o700)
     result = empty_result(architecture)
-    result['unsupported_scenarios'] = ['official_612_without_proven_safe_external_bootstrap',
-        'genuine_different_image_self_upgrade_without_reviewed_bridge', 'rollback_without_measured_backup_restore']
-    result['legacy_upgrade_status'] = 'unsupported_without_reliable_official_612_queue_observation'
-    result['source_implementation_gaps'] = ['official_612_reviewed_four_role_first_migration',
-                                           'reviewed_bridge_and_measured_database_backup_restore']
+    result.update(scenario='current-candidate', scenario_ready=False,
+                  formal_checks_supplied_by_separate_scenario=['upgrade_passed', 'rollback_passed'])
     result['network_rules_restored'] = False
     result.update({key: expected[key] for key in ('version', 'candidate_producer', 'producer_file_sha256', 'source_commits',
                                                 'cnb_manifest_sha256', 'lock_sha256', 'registry_refs', 'entrypoints_sha256') if key in expected})
     stage = 'acceptance_assets'
     try:
         materials = validated_assets(assets, folder, expected)
+        stage = 'owned-scenario-preflight'
+        require(expected.get('execution_scenario') == 'current-candidate', 'explicit current-candidate execution required')
+        import acceptance_receipt
+        import isolated_container
+        isolated_container.validate_ownership(ownership, env, isolated_container.namespaces(), socket.gethostname())
+        result.update(producer=acceptance_receipt.identity(env), container_id=ownership['container_id'])
         require(isinstance(business_context, dict) and business_context.get('architecture') == architecture
                 and business_context.get('preparation', {}).get('candidate_sha') == expected['source_commits']['rainbond']
                 and Path(business_context.get('output', '')).absolute() == output/'business',
@@ -692,6 +807,11 @@ def run(folder, architecture, expected, output, *, environment=None, assets=None
                 write_evidence(output, 'installed-platform.json', {'architecture': architecture, 'platform_deployed': True,
                     'version': expected['version'], 'pods': pods, 'console_http_status': 200, 'api_http_status': 200}, result)
                 result['platform_deployed'] = result['roi_install_passed'] = result['install_passed'] = True
+                cluster_uid = json.loads(kc('get', 'namespace', 'kube-system', '-o', 'json'))['metadata']['uid']
+                rbd_uid = json.loads(kc('get', 'namespace', 'rbd-system', '-o', 'json'))['metadata']['uid']
+                require(isinstance(cluster_uid, str) and cluster_uid and isinstance(rbd_uid, str) and rbd_uid
+                        and cluster_uid != rbd_uid, 'actual cluster and Rainbond namespace identities required')
+                result.update(cluster_uid=cluster_uid, rbd_system_uid=rbd_uid)
                 # This CHECK covers this child's actual disconnected ROI install.
                 # The producer independently proves the public install.sh/-k3s
                 # entry. Neither execution substitutes for the other.
@@ -707,9 +827,22 @@ def run(folder, architecture, expected, output, *, environment=None, assets=None
                         'after': after, 'proof': proof, 'scope': 'fresh-install ordinary four-component operations'}, result)
                     return proof
                 stage = 'preprovisioned_capability_configuration'
-                configured = configure_current_capability(bound, materials, secret_directory, kc)
+                configured = configure_current_capability(bound, assets, secret_directory, kc, host=host,
+                    expected=expected, architecture=architecture, ownership=ownership, environment=env,
+                    output=output, original_mq=original_mq)
                 write_evidence(output, 'capability-configuration.json', configured, result)
                 preserve_mq('capability-configured')
+                stage = 'actual_online_negative_cases'
+                import online_negative_scenarios
+                with offline_client(host, kc) as client:
+                    online = online_negative_scenarios.run({'client': client, 'kc': kc, 'expected': expected,
+                        'architecture': architecture, 'assets': assets, 'ownership': ownership, 'environment': env,
+                        'cluster_uid': result['cluster_uid'], 'rbd_system_uid': result['rbd_system_uid'],
+                        'output': output/'online-negative'})
+                collect_stage_originals('online-negative', output/'online-negative', output, result)
+                result['online_negative_required_cases'] = validated_online_cases(online)
+                result['online_negative_cases_passed'] = True
+                preserve_mq('online-negative-complete')
                 import business_scenarios as business
                 import freeze_scenarios
                 import recovery_scenarios
@@ -763,7 +896,8 @@ def run(folder, architecture, expected, output, *, environment=None, assets=None
                 (output/'recovery').mkdir(mode=0o700)
                 recovered = recovery_scenarios.run({**context, 'output': output/'recovery'})
                 collect_stage_originals('recovery', output/'recovery', output, result)
-                result['negative_cases_passed'] = recovered.get('negative_cases_passed') is True
+                result['negative_cases_passed'] = (recovered.get('negative_cases_passed') is True
+                                                   and result.get('online_negative_cases_passed') is True)
                 result['rollback_passed'] = recovered.get('rollback_passed') is True
                 result['retained_components'] = {'rbd-mq': preserve_mq('recovery-complete')}
                 result['updated_components'] = bound['targets']
@@ -774,9 +908,10 @@ def run(folder, architecture, expected, output, *, environment=None, assets=None
                 fence.verify_priority()
                 write_evidence(output, 'network-after.json', fence.verify(), result)
             result['network_rules_restored'] = True
-        # Full signed A/B environment and official baseline scenarios must be measured
-        # by additional concrete operations before the release gate can accept this run.
-        pending = [name for name in CHECKS if result[name] is not True]
+        # The official612 migration and original-state restore run on a second
+        # pristine instance; only the outer composer may join measured scopes.
+        from scenario_composition import CURRENT_CHECKS
+        pending = [name for name in CURRENT_CHECKS if result[name] is not True]
         if pending:
             result['blocked_reason'] = 'required_checks_not_measured_or_supported: '+','.join(pending)
     except Exception:
@@ -784,8 +919,6 @@ def run(folder, architecture, expected, output, *, environment=None, assets=None
         # This changes only failed evidence; no exception path can become ready.
         result['blocked_reason'] = stage+'_failed'
     finally:
-        result['missing_checks'] = [name for name in CHECKS if result[name] is not True]
-        result['ready'] = (not result['missing_checks'] and result['platform_deployed'] is True
-                           and result.get('network_rules_restored') is True and not result.get('blocked_reason'))
+        finish_current_scope(result)
         write_evidence(output, 'runtime-result.json', {key: value for key, value in result.items() if key != 'evidence_paths'}, result)
     return result

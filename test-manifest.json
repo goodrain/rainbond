@@ -12989,6 +12989,23 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade-validation.capability-input-provisioning",
+      "title": "Prepare reviewed PVC and public trust and require a real ready API consumer",
+      "title_zh": "Prepare reviewed PVC and public trust and require a real ready API consumer",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/capability_provisioning.py",
+      "code_paths": [
+        "hack/upgrade-validation/capability_provisioning.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_capability_provisioning.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.upgrade-validation.container-isolation-boundaries",
       "title": "Constrain isolated execution to the official native source and tools",
       "title_zh": "Constrain isolated execution to the official native source and tools",
@@ -13046,6 +13063,63 @@
         {
           "path": "hack/upgrade-validation/test_isolated_container.py",
           "selector": "ContainerLifecycleTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.controlled-four-database-rollback",
+      "title": "controlled four database rollback",
+      "title_zh": "controlled four database rollback",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/restore_journey.py",
+      "code_paths": [
+        "hack/upgrade-validation/restore_journey.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_restore_journey.py",
+          "selector": "ControlledJourneyTests.test_real_sqlite_restore_with_control_boundary_preserves_app_and_mq"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.controlled-restore-boundaries",
+      "title": "controlled restore boundaries",
+      "title_zh": "controlled restore boundaries",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/restore_journey.py",
+      "code_paths": [
+        "hack/upgrade-validation/restore_journey.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_restore_journey.py",
+          "selector": "RestoreBoundaryTests.test_missing_source_or_scope_cannot_start_control_mutations"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.controlled612-retained-mq-journey",
+      "title": "Measure finite official612 source work, retained MQ migration and restoration",
+      "title_zh": "Measure finite official612 source work, retained MQ migration and restoration",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/legacy_journey.py / hack/upgrade-validation/harness/controlled-612.mjs",
+      "code_paths": [
+        "hack/upgrade-validation/legacy_journey.py",
+        "hack/upgrade-validation/harness/controlled-612.mjs"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_legacy_journey.py"
+        },
+        {
+          "path": "hack/upgrade-validation/harness/controlled-612.test.mjs"
         }
       ],
       "test_type": "regression",
@@ -13129,6 +13203,41 @@
         {
           "path": "hack/upgrade-validation/test_acceptance_receipt.py",
           "selector": "EntrypointHashTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.independent-scenario-composition",
+      "title": "Require original successful independent scope results before a formal runtime result",
+      "title_zh": "Require original successful independent scope results before a formal runtime result",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/scenario_composition.py",
+      "code_paths": [
+        "hack/upgrade-validation/scenario_composition.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_scenario_composition.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.online-negative-cases",
+      "title": "Observe non-mutating online upgrade rejection and counterfactual target status",
+      "title_zh": "Observe non-mutating online upgrade rejection and counterfactual target status",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/online_negative_scenarios.py",
+      "code_paths": [
+        "hack/upgrade-validation/online_negative_scenarios.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_online_negative_scenarios.py",
+          "selector": "OnlineNegativeTests"
         }
       ],
       "test_type": "regression",
@@ -13259,6 +13368,59 @@
         {
           "path": "hack/upgrade-validation/test_release_acceptance.py",
           "selector": "ReleaseAcceptanceTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.restore-database-bindings",
+      "title": "restore database bindings",
+      "title_zh": "restore database bindings",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/restore_journey.py",
+      "code_paths": [
+        "hack/upgrade-validation/restore_journey.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_restore_journey.py",
+          "selector": "PersistentDatabaseBindingTests.test_actual_pvc_pv_subpath_binding_rejects_foreign_claim_or_link"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.retained-live-observation",
+      "title": "Observe native workloads and retained-MQ two-phase transitions from actual Kubernetes state",
+      "title_zh": "Observe native workloads and retained-MQ two-phase transitions from actual Kubernetes state",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/retained_live.py",
+      "code_paths": [
+        "hack/upgrade-validation/retained_live.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_retained_live.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgrade-validation.sqlite-restore-point",
+      "title": "sqlite restore point",
+      "title_zh": "sqlite restore point",
+      "interface_type": "workflow",
+      "interface": "hack/upgrade-validation/restore_journey.py",
+      "code_paths": [
+        "hack/upgrade-validation/restore_journey.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_restore_journey.py",
+          "selector": "SQLiteRestoreTests.test_real_wal_backup_restores_original_schema_rows_and_permissions"
         }
       ],
       "test_type": "regression",
