@@ -33,6 +33,7 @@ import offline_inputs
 import offline_wire as wire
 import oci_archive as oci
 
+SOURCE_ROOT=Path(__file__).resolve().parents[2]
 REPO='goodrain/rainbond'
 ARCHES=('amd64','arm64')
 MAX_META=8*1024**2
@@ -64,6 +65,35 @@ def bundle_module():
     except ModuleNotFoundError as error:
         raise ValueError('required committed hack/cnb-release/offline_bundle.py and its complete dependencies are missing')from error
     return offline_bundle
+
+
+def metadata_module(source_root):
+    """Load the one canonical metadata reader from this candidate checkout."""
+    path=Path(source_root).absolute()/'hack/offline-acceptance-assets/artifact_metadata.py'
+    require(path.is_file(),'required committed canonical artifact metadata reader is missing')
+    path=regular(path,MAX_META)
+    spec=importlib.util.spec_from_file_location('_rainbond_platform_artifact_metadata',path)
+    require(spec is not None and spec.loader is not None,'canonical artifact metadata source unavailable')
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    require(callable(getattr(module,'read',None)),'canonical artifact metadata read API missing')
+    return module
+
+
+class MetadataReader:
+    """Route metadata reads through the owner; retain the original API/cache.
+
+    The current callers use read(ref). Transport-limit overrides deliberately
+    raise TypeError instead of being silently dropped by this bounded adapter.
+    The canonical reader receives the underlying reader, never this proxy.
+    """
+    def __init__(self,reader,source_root):
+        self._reader=reader;self._metadata=metadata_module(source_root)
+
+    def read(self,reference):
+        return self._metadata.read(self._reader,reference)
+
+    def __getattr__(self,name):
+        return getattr(self._reader,name)
 
 
 def metadata(reader,reference):
@@ -217,7 +247,7 @@ def inventory(directory):
     require(result,'empty platform payload rejected');return result
 
 
-def prepare(encoded,result_ap,trust_ap,key_id,platform_range,work,caller,*,architectures='amd64,arm64',environment=None,reader=None,fetch_producer=None):
+def prepare(encoded,result_ap,trust_ap,key_id,platform_range,work,caller,*,architectures='amd64,arm64',environment=None,reader=None,fetch_producer=None,source_root=SOURCE_ROOT):
     env=dict(os.environ)if environment is None else environment
     bundle_arches=selected_architectures(architectures)
     trust_ref=wire.decode_ref(trust_ap);work=Path(work).absolute()
@@ -229,7 +259,7 @@ def prepare(encoded,result_ap,trust_ap,key_id,platform_range,work,caller,*,archi
             'independent public trust and signing workflow configuration required')
     work.mkdir(mode=0o700,parents=True)
     try:
-        reader=reader or offline_inputs.Resolver(work/'metadata',env)
+        reader=MetadataReader(reader or offline_inputs.Resolver(work/'metadata',env),source_root)
         _,trust_raw=metadata(reader,trust_ref);authority(env,caller,key_id,trust_raw,trust_ref)
         reference=producer.decode(encoded);proof=(fetch_producer or producer.fetch_reference)(encoded,reference.get('version'),work/'original-producer',producer_only=True,resolver=reader)
         require(sha((work/'original-producer/release-provenance.json').read_bytes())==reference.get('file_sha256'),'original producer raw file differs')

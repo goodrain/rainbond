@@ -69,7 +69,7 @@ gh workflow run offline-platform-package.yml --repo goodrain/rainbond --ref main
 
 该入口的 `signed-offline-bundle` job 从原 producer 的 primary digest 选取 API、Console、Chaos、Worker 四角色，保留其原始 OCI 图，不采用 mirror 引用或新标签解析。源码必须与候选 Core SHA 相同；源码变化则重建候选。`architectures=both` 用于普通双架构包；受控错误架构反例可以选择 `amd64` 或 `arm64`，声明范围在签名前固定，禁止修改已签字节。
 
-完成后保留同一 `offline-platform-package-<run>.<attempt>` artifact 中的 `archive.tar`、`source-receipt.json`、`archive-receipt.json`。独立 `offline-platform-input-<run>.<attempt>/platform-input.json` 提供真实上传后取得的 `archive_ref/producer/job_id/source_receipt_ref/archive_receipt_ref`，供资产关联输入消费。receipt 记录当前实际 job，`producer_final_success_verified=false` 表示不能在上传中的 job 自等待；下游必须核对整个父运行和该 job 最终成功。不能把打包/验签通过记成平台部署通过；`platform_deployed` 始终为 false。大归档的小 receipt 需要已审的 bounded metadata reader，完整归档仍核原 ZIP 与文件 SHA，不能绕过同 artifact 绑定或提高内存上限。
+完成后保留同一 `offline-platform-package-<run>.<attempt>` artifact 中的 `archive.tar`、`source-receipt.json`、`archive-receipt.json`。独立 `offline-platform-input-<run>.<attempt>/platform-input.json` 提供真实上传后取得的 `archive_ref/producer/job_id/source_receipt_ref/archive_receipt_ref`，供资产关联输入消费。receipt 记录当前实际 job，`producer_final_success_verified=false` 表示不能在上传中的 job 自等待；下游必须核对整个父运行和该 job 最终成功。不能把打包/验签通过记成平台部署通过；`platform_deployed` 始终为 false。大归档的小 receipt 以及最外层 trust/result/descriptor 都使用已审的 `artifact_metadata.read`；传入离线 continuation 校验的 reader 使用同一适配，不能在第一跳回到旧 ZIP 内存限制。完整归档仍核原 ZIP 与文件 SHA，不能绕过同 artifact 绑定或提高内存上限。
 
 准备验收输入的原始 typed ref `acceptance_inputs_ref_ap`：关联当前完整包、官方 6.12 冷基线、已签名 A/B 构建环境及内网语言依赖源。缺少这些完整输入时，实际 runtime 验收必须失败，不得将消耗工具帮助、Helm render 或数据库检查改标为业务通过。
 

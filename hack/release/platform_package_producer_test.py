@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 from types import SimpleNamespace
@@ -19,6 +20,33 @@ import platform_package_producer as package
 # Public key from the published RFC 8032 test vectors, copied without any
 # private seed. Zero encodings are not a reliable forged-signature fixture.
 PUBLIC_FIXTURE_KEY=bytes.fromhex('d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a')
+
+# External fixtures are an explicit local pre-integration test seam. The
+# default checkout must contain its real owner module and virtual ZIP fixtures;
+# missing source never falls back to another Git object or skips these tests.
+METADATA_SOURCE_COMMIT='e135dcdf8ed3dd16a08c13a5390a037bd45c0bed'
+METADATA_SOURCE_FILES={
+    'artifact_metadata.py':'99b3181ddf521d5f51829ff0147053bd371c675897a8271816e683889392024a',
+    'artifact_metadata_test.py':'f7176f885957666fa9506bba9e18a91e147bf0b220d91ccfa2296abd3048b6bd',
+}
+
+
+def canonical_metadata_source(root):
+    root=Path(root)/'metadata-source';directory=root/'hack/offline-acceptance-assets'
+    directory.mkdir(parents=True)
+    external=os.environ.get('PLATFORM_METADATA_TEST_SOURCE_DIR')
+    source=Path(external)if external else Path(__file__).resolve().parents[1]/'offline-acceptance-assets'
+    for filename,checksum in METADATA_SOURCE_FILES.items():
+        raw=package.regular(source/filename).read_bytes()
+        if external and package.sha(raw)!=checksum:raise ValueError('explicit frozen metadata fixture source bytes differ')
+        (directory/filename).write_bytes(raw)
+    return root
+
+
+def fixed_module(source,filename):
+    path=source/'hack/offline-acceptance-assets'/filename
+    spec=importlib.util.spec_from_file_location('_platform_test_'+path.stem,path)
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
 
 class PlatformPackageProducerTests(unittest.TestCase):
@@ -143,15 +171,94 @@ class PlatformPackageProducerTests(unittest.TestCase):
         bundle=SimpleNamespace(accepted=lambda *args: (b'original-cnb',{}),download_package=download,
                                verified_package=lambda path,row: self.assertEqual(package.file_sha(path),row['sha256']))
         return SimpleNamespace(proof=proof,reference=reference,result_ref=result_ref,trust_ref=trust_ref,environment=environment,
-            reader=Reader(),live=live,identity=live_identity,caller=caller,raw_archive=raw_archive,fetch=fetch,bundle=bundle,values=values)
+            reader=Reader(),live=live,identity=live_identity,caller=caller,raw_archive=raw_archive,fetch=fetch,bundle=bundle,values=values,
+            source_root=canonical_metadata_source(root))
 
     def prepare(self,root,fixture,**kwargs):
         @contextlib.contextmanager
         def decompressed(path):yield io.BytesIO(fixture.raw_archive)
+        kwargs.setdefault('source_root',fixture.source_root)
         with patch.object(package,'bundle_module',return_value=fixture.bundle),patch.object(package,'decompressed',decompressed):
             return package.prepare(package.producer.encode(fixture.reference),package.wire.encode_ref(fixture.result_ref),
                 package.wire.encode_ref(fixture.trust_ref),'release-fixture','>=6.12.0 <6.14.0',root,fixture.caller,
                 environment=fixture.environment,reader=fixture.reader,fetch_producer=fixture.fetch,**kwargs)
+
+    def test_prepare_routes_top_level_and_accepted_reads_through_actual_canonical_reader(self):
+        with tempfile.TemporaryDirectory()as directory:
+            root=Path(directory).resolve();f=self.fixture(root/'fixtures')
+            source=canonical_metadata_source(root);module=fixed_module(source,'artifact_metadata.py')
+            descriptor=json.loads(f.values[f.result_ref['sha256']])['offline_descriptor']
+            def accepted(*args):
+                resolver=args[4]
+                self.assertIsNot(resolver,f.reader)
+                self.assertIs(resolver.records(f.identity),f.live)
+                self.assertEqual(resolver.api('/original-api'),f.reader.api('/original-api'))
+                self.assertEqual(resolver.read(f.result_ref),f.values[f.result_ref['sha256']])
+                self.assertEqual(resolver.read(descriptor),f.values[descriptor['sha256']])
+                return b'original-cnb',{}
+            f.bundle.accepted=accepted
+            with patch.object(package,'metadata_module',return_value=module,create=True),patch.object(module,'read',wraps=module.read)as read:
+                self.prepare(root/'prepared',f)
+            self.assertTrue(all(call.args[0]is f.reader for call in read.call_args_list))
+            refs=[call.args[1]for call in read.call_args_list]
+            self.assertEqual(refs.count(f.trust_ref),1)
+            self.assertEqual(refs.count(f.result_ref),2)
+            self.assertEqual(refs.count(descriptor),2)
+
+    def test_proxy_reads_virtual_large_coartifact_with_bounded_canonical_ranges(self):
+        with tempfile.TemporaryDirectory()as directory:
+            root=Path(directory).resolve();source=canonical_metadata_source(root)
+            # Reuse the owner's fixed virtual ZIP fixtures without copying its
+            # reader, bounds, or transport logic into the platform producer.
+            path=Path(__file__).resolve().parents[1]/'offline-acceptance-assets/assets.py'
+            spec=importlib.util.spec_from_file_location('_platform_range_fixture_assets',path)
+            assets=importlib.util.module_from_spec(spec);spec.loader.exec_module(assets)
+            with patch.dict(sys.modules,{'assets':assets}):fixtures=fixed_module(source,'artifact_metadata_test.py')
+            for size in(70*1024**2,(1<<32)+4096):
+                with self.subTest(virtual_zip_bytes=size):
+                    archive=fixtures.VirtualZip(huge=size);api=fixtures.Api(archive);transport=fixtures.Transport(archive)
+                    resolver=package.offline_inputs.Resolver(root/str(size),{},api=api,
+                        public=lambda *args:self.fail('large ZIP used legacy whole-archive read'))
+                    proxy=package.MetadataReader(resolver,source)
+                    self.assertIs(proxy.root,resolver.root);self.assertIs(proxy.environment,resolver.environment)
+                    with patch.object(proxy._metadata,'storage_open',transport):
+                        self.assertEqual(proxy.read(fixtures.reference()),fixtures.RAW)
+                        ref={**fixtures.reference(),'sha256':'0'*64}
+                        with self.assertRaises(ValueError):proxy.read(ref)
+                        with self.assertRaises(TypeError):proxy.read(fixtures.reference(),file_limit=1)
+                    self.assertEqual(list(resolver.root.iterdir()),[])
+                    self.assertLess(sum(end-start+1 for start,end in archive.requests),2*1024**2)
+                    self.assertTrue(transport.requests)
+                    self.assertTrue(all(request.get_header('Authorization')is None for request in transport.requests))
+
+    def test_bad_metadata_or_missing_candidate_reader_cannot_emit_success(self):
+        for stage in('trust','result','descriptor','accepted','missing-source','changed-external-fixture'):
+            with self.subTest(stage=stage),tempfile.TemporaryDirectory()as directory:
+                root=Path(directory).resolve();f=self.fixture(root/'fixtures');kwargs={}
+                if stage=='changed-external-fixture':
+                    external=root/'changed-fixture';external.mkdir()
+                    (external/'artifact_metadata.py').write_bytes(b'changed')
+                    with patch.dict(os.environ,{'PLATFORM_METADATA_TEST_SOURCE_DIR':str(external)}):
+                        with self.assertRaisesRegex(ValueError,'source bytes differ'):
+                            canonical_metadata_source(root/'rejected-fixture')
+                    continue
+                if stage=='missing-source':kwargs['source_root']=root/'missing-candidate-source'
+                elif stage=='accepted':
+                    raw=b'{"native_consumer":"original receipt"}'
+                    ref={'kind':'https','url':'https://buildpack.rainbond.com/fixed/native-receipt.json',
+                         'sha256':package.sha(raw),'size':len(raw)}
+                    f.values[ref['sha256']]=b'changed'
+                    f.bundle.accepted=lambda *args:args[4].read(ref)
+                else:
+                    ref=f.trust_ref if stage=='trust'else f.result_ref
+                    if stage=='descriptor':ref=json.loads(f.values[f.result_ref['sha256']])['offline_descriptor']
+                    f.values[ref['sha256']]=b'changed'
+                with patch.object(f.bundle,'download_package',wraps=f.bundle.download_package)as download:
+                    with self.assertRaises(ValueError):self.prepare(root/'prepared',f,**kwargs)
+                    download.assert_not_called()
+                self.assertFalse((root/'prepared').exists())
+                for filename in('source-receipt.json','publisher-result.json','archive-receipt.json'):
+                    self.assertFalse((root/'prepared'/filename).exists())
 
     def test_prepare_materializes_only_canonical_four_roots_and_original_source_binding(self):
         with tempfile.TemporaryDirectory()as directory:
@@ -384,7 +491,7 @@ class PlatformPackageProducerTests(unittest.TestCase):
             env={**f.environment,'GITHUB_OUTPUT':str(root/'github-output')}
             @contextlib.contextmanager
             def decompressed(path):yield io.BytesIO(f.raw_archive)
-            real_pack=package.pack
+            real_pack=package.pack;real_prepare=package.prepare
             def pack(work,publisher,key_file,verifier):
                 return real_pack(work,publisher,key_file,verifier,runner=self.mock_tools(Path(work)))
             publisher=root/'publisher';publisher.touch(mode=0o700);key=root/'existing-key-file';key.touch(mode=0o600)
@@ -392,6 +499,7 @@ class PlatformPackageProducerTests(unittest.TestCase):
             with patch.dict(os.environ,env,clear=True),patch.object(package,'bundle_module',return_value=f.bundle),\
                  patch.object(package,'decompressed',decompressed),patch.object(package.producer,'fetch_reference',side_effect=f.fetch),\
                  patch.object(package.offline_inputs,'Resolver',return_value=f.reader),patch.object(package,'pack',side_effect=pack),\
+                 patch.object(package,'prepare',side_effect=lambda *args,**kwargs:real_prepare(*args,source_root=f.source_root,**kwargs)),\
                  contextlib.redirect_stdout(io.StringIO()):
                 package.main(['prepare','--producer-ref-ap',package.producer.encode(f.reference),
                     '--offline-set-ref-ap',package.wire.encode_ref(f.result_ref),'--public-trust-ref-ap',package.wire.encode_ref(f.trust_ref),

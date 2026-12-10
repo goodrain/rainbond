@@ -177,6 +177,7 @@ jobs:
               'hack/release/bootstrap_blueprint_producer.py',
               'hack/release/baseline_sourcebuild_producer.py',
               'hack/offline-acceptance-assets/bootstrap_blueprint.py',
+              'hack/offline-acceptance-assets/artifact_metadata.py',
               'hack/upgrade-validation/acceptance_receipt.py',
               'hack/upgrade-validation/fixtures/controlled-612.Dockerfile.in')
           missing = [name for name in required if not Path(name).is_file() or Path(name).is_symlink()]
