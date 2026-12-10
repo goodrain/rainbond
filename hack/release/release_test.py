@@ -60,6 +60,18 @@ class UpgradeVersionsTest(unittest.TestCase):
             self.assertIn('@sha256:',entry['images'][name])
             self.assertNotEqual(alias['reference'].rsplit('@',1)[1],alias['alias_of'].rsplit('@',1)[1])
 
+    def test_upgrade_targets_preserve_original_mq_but_complete_install_inventory_keeps_new_mq(self):
+        expected = {'rbd-api', 'rbd-app-ui', 'rbd-chaos', 'rbd-worker'}
+        proof = _producer()
+        for producer in (None, proof):
+            entry = release.upgrade_entry(proof['tag'], '2026-12-10', producer)
+            self.assertEqual(set(entry['images']), expected)
+            self.assertNotIn('rbd-mq', entry['images'])
+        self.assertIn('docker.io/rainbond/rbd-mq', release.RELEASE_IMAGES)
+        self.assertIn(release.ALLOWED_IMAGE_PREFIX + 'rbd-mq', release.RELEASE_IMAGES)
+        self.assertIn('rbd-mq', proof['images'])
+        self.assertEqual(len(proof['registry_refs']), 15)
+
     def test_formal_feed_rejects_test_wrong_release_or_foreign_source_producers(self):
         for change in (lambda p:p.update(schema_version=1),lambda p:p.update(kind='fixture'),
                        lambda p:p.update(test_only=True),lambda p:p.pop('test_only'),lambda p:p.update(tag='v6.12.0-release'),
