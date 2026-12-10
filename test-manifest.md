@@ -462,6 +462,7 @@
 | rainbond.offline-package.publish | Publish content-bound signed offline archives | active | regression | pkg/offlinepackager.Build | pkg/offlinepackager/pack_test.go |
 | rainbond.offline.acceptance-assets | Production offline acceptance input closure | active | integration | hack/offline-acceptance-assets/assets.py associate/verify | hack/offline-acceptance-assets/assets_test.py::AssetTests<br>hack/offline-acceptance-assets/assets_integration_test.py::OriginalAssetIntegrationTests |
 | rainbond.offline.api-storage-placement | api storage placement | active | regression | pkg/offlineupgrade/placement.go | pkg/offlineupgrade/placement_test.go |
+| rainbond.offline.bootstrap-blueprint | Source-bound static bootstrap blueprint | active | regression | hack/offline-acceptance-assets/bootstrap_blueprint.py make/validate/load | hack/offline-acceptance-assets/bootstrap_blueprint_test.py::BootstrapBlueprintTests |
 | rainbond.offline.build-maintenance-admission | Pause new build admission during platform maintenance | active | regression | api/handler.checkOfflineBuildAdmission | api/handler/offline_build_admission_test.go |
 | rainbond.offline.bundle-verification | Verify signed offline archives and OCI content | active | regression | pkg/offlinebundle.Inspect | pkg/offlinebundle/bundle_test.go<br>pkg/offlinebundle/integrity_test.go |
 | rainbond.offline.consumer-drain | consumer drain | active | regression | builder/discover/offline_maintenance.go | builder/discover/offline_maintenance_test.go<br>pkg/offlineupgrade/activity_test.go<br>builder/exector/offline_activity_test.go |
@@ -5585,6 +5586,16 @@
 - 业务入口: `pkg/offlineupgrade/placement.go`
 - 代码路径: `pkg/offlineupgrade/placement.go`
 - 测试路径: `pkg/offlineupgrade/placement_test.go`
+
+### Source-bound static bootstrap blueprint
+
+- Capability ID: `rainbond.offline.bootstrap-blueprint`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/offline-acceptance-assets/bootstrap_blueprint.py make/validate/load`
+- 代码路径: `hack/offline-acceptance-assets/bootstrap_blueprint.py`
+- 测试路径: `hack/offline-acceptance-assets/bootstrap_blueprint_test.py::BootstrapBlueprintTests`
 
 ### Pause new build admission during platform maintenance
 

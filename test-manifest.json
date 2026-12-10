@@ -9026,6 +9026,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline.bootstrap-blueprint",
+      "title": "Source-bound static bootstrap blueprint",
+      "title_zh": "Source-bound static bootstrap blueprint",
+      "interface_type": "workflow",
+      "interface": "hack/offline-acceptance-assets/bootstrap_blueprint.py make/validate/load",
+      "code_paths": [
+        "hack/offline-acceptance-assets/bootstrap_blueprint.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/offline-acceptance-assets/bootstrap_blueprint_test.py",
+          "selector": "BootstrapBlueprintTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.offline.build-maintenance-admission",
       "title": "Pause new build admission during platform maintenance",
       "title_zh": "Pause new build admission during platform maintenance",
