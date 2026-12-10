@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -44,6 +45,7 @@ type Environment struct {
 	RunImage      string
 	BuilderSource string
 	RunSource     string
+	Snapshot      string
 	Architectures map[string]map[string][]Version
 }
 
@@ -151,11 +153,17 @@ func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
 		for arch := range builderImages {
 			required = append(required, arch)
 		}
+		sort.Strings(required)
 	}
 	if len(required) == 0 {
 		return nil, errors.New("CNB Builder has no supported Linux architectures")
 	}
 	result := &Environment{BuilderImage: builder.String(), RunImage: run.String(), BuilderSource: bsrc, RunSource: rsrc, Architectures: map[string]map[string][]Version{}}
+	var (
+		hasSchema3      bool
+		hasLegacySchema bool
+		schema3Snapshot string
+	)
 	for _, arch := range required {
 		image, ok := builderImages[arch]
 		if !ok {
@@ -164,12 +172,28 @@ func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
 		if _, ok := runImages[arch]; !ok {
 			return nil, fmt.Errorf("CNB Run lacks required %s architecture", arch)
 		}
-		languages, err := ReadCapabilities(image.Config.Labels[CapabilityLabel], arch)
+		doc, err := readCapabilities(image.Config.Labels[CapabilityLabel], arch)
 		if err != nil {
 			return nil, fmt.Errorf("unsupported CNB Builder for %s: %w", arch, err)
 		}
-		result.Architectures[arch] = languages
+		if doc.SchemaVersion == 3 {
+			if hasLegacySchema {
+				return nil, errors.New("CNB Builder has inconsistent capability schema across architectures")
+			}
+			if hasSchema3 && doc.Snapshot != schema3Snapshot {
+				return nil, errors.New("CNB Builder has mismatched capability snapshot across architectures")
+			}
+			hasSchema3 = true
+			schema3Snapshot = doc.Snapshot
+		} else {
+			if hasSchema3 {
+				return nil, errors.New("CNB Builder has inconsistent capability schema across architectures")
+			}
+			hasLegacySchema = true
+		}
+		result.Architectures[arch] = doc.Languages
 	}
+	result.Snapshot = schema3Snapshot
 	return result, nil
 }
 

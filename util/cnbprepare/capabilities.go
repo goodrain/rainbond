@@ -18,13 +18,30 @@ type Version struct {
 	Default bool   `json:"default"`
 }
 
+var snapshotPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
 var numericPrefix = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)*`)
 var numericVersion = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)*(?:[+_\-][0-9A-Za-z.+_\-]+)?$`)
 
-// ReadCapabilities reads the language portion of the tested producer schemas.
-// Provenance and Run pairing remain producer concerns; runtime never selects a
-// Run image from this label. PHP may share the Noble Builder with other runtimes.
+type capabilityDocument struct {
+	SchemaVersion int
+	Snapshot      string
+	Architecture  string
+	Languages     map[string][]Version
+}
+
+// ReadCapabilities reads the language portion of the tested producer schemas
+// (schema_version 1, 2, or 3). Provenance and Run pairing remain producer
+// concerns; runtime never selects a Run image from this label. PHP may share
+// the Noble Builder with other runtimes.
 func ReadCapabilities(raw, architecture string) (map[string][]Version, error) {
+	doc, err := readCapabilities(raw, architecture)
+	if err != nil {
+		return nil, err
+	}
+	return doc.Languages, nil
+}
+
+func readCapabilities(raw, architecture string) (*capabilityDocument, error) {
 	if len(raw) == 0 {
 		return nil, errors.New("missing io.rainbond.cnb.capabilities label")
 	}
@@ -40,6 +57,7 @@ func ReadCapabilities(raw, architecture string) (map[string][]Version, error) {
 	}
 	var label struct {
 		SchemaVersion int    `json:"schema_version"`
+		Snapshot      string `json:"snapshot"`
 		Architecture  string `json:"architecture"`
 		Languages     map[string][]struct {
 			Version string `json:"version"`
@@ -49,8 +67,11 @@ func ReadCapabilities(raw, architecture string) (map[string][]Version, error) {
 	if err := json.Unmarshal([]byte(raw), &label); err != nil {
 		return nil, errors.New("invalid CNB capabilities fields")
 	}
-	if label.SchemaVersion != 1 && label.SchemaVersion != 2 {
+	if label.SchemaVersion != 1 && label.SchemaVersion != 2 && label.SchemaVersion != 3 {
 		return nil, errors.New("unsupported CNB capabilities schema")
+	}
+	if label.SchemaVersion == 3 && !snapshotPattern.MatchString(label.Snapshot) {
+		return nil, errors.New("invalid CNB capability snapshot")
 	}
 	if (architecture != "amd64" && architecture != "arm64") || label.Architecture != architecture {
 		return nil, errors.New("CNB capability architecture differs from image config")
@@ -93,7 +114,12 @@ func ReadCapabilities(raw, architecture string) (map[string][]Version, error) {
 			return nil, fmt.Errorf("%s capability requires exactly one default", lang)
 		}
 	}
-	return result, nil
+	return &capabilityDocument{
+		SchemaVersion: label.SchemaVersion,
+		Snapshot:      label.Snapshot,
+		Architecture:  label.Architecture,
+		Languages:     result,
+	}, nil
 }
 
 // uniqueJSON rejects duplicate object keys at every level before typed decoding.

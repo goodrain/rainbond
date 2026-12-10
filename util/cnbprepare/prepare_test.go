@@ -462,3 +462,277 @@ func TestRegistryFailureCategoriesAreSafe(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func testSchemaImage(t *testing.T, arch string, label map[string]interface{}) v1.Image {
+	t.Helper()
+	cfg, _ := empty.Image.ConfigFile()
+	cfg.OS, cfg.Architecture = "linux", arch
+	if label != nil {
+		raw, err := json.Marshal(label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.Config.Labels = map[string]string{CapabilityLabel: string(raw)}
+	}
+	image, err := mutate.ConfigFile(empty.Image, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return image
+}
+
+func TestReadCapabilitiesSchema3ValidAndBackwardCompat(t *testing.T) {
+	schema3AllSix := `{"architecture":"amd64","languages":{"dotnet":[{"default":true,"version":"8.0"}],"golang":[{"default":true,"version":"1.24"}],"java":[{"default":true,"version":"21"}],"nodejs":[{"default":true,"version":"24.13.0"}],"php":[{"default":true,"version":"8.3"}],"python":[{"default":true,"version":"3.12"}]},"schema_version":3,"snapshot":"0123456789abcdef"}`
+	langs, err := ReadCapabilities(schema3AllSix, "amd64")
+	if err != nil {
+		t.Fatalf("valid schema 3 with 6 languages rejected: %v", err)
+	}
+	if len(langs) != 6 || langs["php"][0].Version != "8.3" || !langs["php"][0].Default || langs["nodejs"][0].Version != "24.13.0" || langs["java"][0].Version != "21" {
+		t.Fatalf("unexpected schema 3 inventory: %#v", langs)
+	}
+
+	schema3Arm64NoPHP := `{"architecture":"arm64","languages":{"dotnet":[{"default":true,"version":"8.0"}],"golang":[{"default":true,"version":"1.24"}],"java":[{"default":true,"version":"21"}],"nodejs":[{"default":true,"version":"24.13.0"}],"python":[{"default":true,"version":"3.12"}]},"schema_version":3,"snapshot":"0123456789abcdef"}`
+	armLangs, err := ReadCapabilities(schema3Arm64NoPHP, "arm64")
+	if err != nil {
+		t.Fatalf("valid schema 3 arm64 without php rejected: %v", err)
+	}
+	if len(armLangs) != 5 || len(armLangs["php"]) != 0 {
+		t.Fatalf("unexpected arm64 schema 3 inventory: %#v", armLangs)
+	}
+
+	schema3SinglePHP := `{"architecture":"amd64","languages":{"php":[{"default":true,"version":"8.3"},{"default":false,"version":"8.2"}]},"schema_version":3,"snapshot":"fedcba9876543210"}`
+	phpOnly, err := ReadCapabilities(schema3SinglePHP, "amd64")
+	if err != nil {
+		t.Fatalf("valid schema 3 single php language rejected: %v", err)
+	}
+	if len(phpOnly["php"]) != 2 {
+		t.Fatalf("unexpected php-only schema 3 inventory: %#v", phpOnly)
+	}
+
+	// Schema 1 & 2 backward compatibility remains intact.
+	schema1 := `{"schema_version":1,"release":"0.1.2","snapshot":"0123456789abcdef","architecture":"amd64","languages":{"python":[{"version":"3.12","default":true}]}}`
+	if _, err := ReadCapabilities(schema1, "amd64"); err != nil {
+		t.Fatalf("schema 1 compatibility regressed: %v", err)
+	}
+	schema2 := `{"schema_version":2,"release":"0.1.2","snapshot":"0123456789abcdef","architecture":"arm64","image_role":"builder","upstream":{"builder":"example/b:1"},"paired_run":{"reference":"example/r:1"},"languages":{"golang":[{"version":"1.24","default":true}]}}`
+	if _, err := ReadCapabilities(schema2, "arm64"); err != nil {
+		t.Fatalf("schema 2 compatibility regressed: %v", err)
+	}
+}
+
+func TestReadCapabilitiesSchema3RejectsInvalidPayloads(t *testing.T) {
+	base := `{"architecture":"amd64","languages":{"php":[{"default":true,"version":"8.3"}],"python":[{"default":true,"version":"3.12"}]},"schema_version":3,"snapshot":"0123456789abcdef"}`
+	cases := []struct {
+		name string
+		raw  string
+		arch string
+	}{
+		{"missing snapshot", `{"architecture":"amd64","languages":{"python":[{"default":true,"version":"3.12"}]},"schema_version":3}`, "amd64"},
+		{"empty snapshot", strings.Replace(base, `"0123456789abcdef"`, `""`, 1), "amd64"},
+		{"null snapshot", strings.Replace(base, `"0123456789abcdef"`, `null`, 1), "amd64"},
+		{"numeric snapshot", strings.Replace(base, `"0123456789abcdef"`, `1234567890123456`, 1), "amd64"},
+		{"uppercase hex snapshot", strings.Replace(base, `"0123456789abcdef"`, `"0123456789ABCDEF"`, 1), "amd64"},
+		{"short snapshot", strings.Replace(base, `"0123456789abcdef"`, `"0123456789abcde"`, 1), "amd64"},
+		{"long snapshot", strings.Replace(base, `"0123456789abcdef"`, `"0123456789abcdef0"`, 1), "amd64"},
+		{"non-hex snapshot", strings.Replace(base, `"0123456789abcdef"`, `"0123456789abcdeg"`, 1), "amd64"},
+		{"duplicate snapshot key", strings.Replace(base, `"snapshot":"0123456789abcdef"`, `"snapshot":"0123456789abcdef","snapshot":"0123456789abcdef"`, 1), "amd64"},
+		{"duplicate nested language key", strings.Replace(base, `"php":[{"default":true,"version":"8.3"}]`, `"php":[{"default":true,"version":"8.3"}],"php":[{"default":true,"version":"8.3"}]`, 1), "amd64"},
+		{"missing default field", `{"architecture":"amd64","languages":{"python":[{"version":"3.12"}]},"schema_version":3,"snapshot":"0123456789abcdef"}`, "amd64"},
+		{"zero defaults", `{"architecture":"amd64","languages":{"python":[{"default":false,"version":"3.12"}]},"schema_version":3,"snapshot":"0123456789abcdef"}`, "amd64"},
+		{"multiple defaults", `{"architecture":"amd64","languages":{"python":[{"default":true,"version":"3.12"},{"default":true,"version":"3.11"}]},"schema_version":3,"snapshot":"0123456789abcdef"}`, "amd64"},
+		{"unsupported schema 4", strings.Replace(base, `"schema_version":3`, `"schema_version":4`, 1), "amd64"},
+		{"architecture mismatch", base, "arm64"},
+		{"unsupported architecture", strings.Replace(base, `"amd64"`, `"s390x"`, 1), "s390x"},
+		{"empty languages", `{"architecture":"amd64","languages":{},"schema_version":3,"snapshot":"0123456789abcdef"}`, "amd64"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := ReadCapabilities(tc.raw, tc.arch); err == nil {
+				t.Fatalf("invalid schema 3 payload accepted: %s", tc.raw)
+			}
+		})
+	}
+}
+
+func TestPrepareSchema3SingleAndMultiArchSharedNoble(t *testing.T) {
+	allSix := map[string][]Version{
+		"dotnet": {{Version: "8.0", Default: true}},
+		"golang": {{Version: "1.24", Default: true}},
+		"java":   {{Version: "21", Default: true}},
+		"nodejs": {{Version: "24.13.0", Default: true}},
+		"php":    {{Version: "8.3", Default: true}},
+		"python": {{Version: "3.12", Default: true}},
+	}
+	noPHP := map[string][]Version{
+		"dotnet": {{Version: "8.0", Default: true}},
+		"golang": {{Version: "1.24", Default: true}},
+		"java":   {{Version: "21", Default: true}},
+		"nodejs": {{Version: "24.13.0", Default: true}},
+		"python": {{Version: "3.12", Default: true}},
+	}
+	const snap = "0123456789abcdef"
+
+	t.Run("single-arch schema 3 preserves upstream version tag on custom hub", func(t *testing.T) {
+		source, target := testServer(t, nil), testServer(t, nil)
+		builderImg := testSchemaImage(t, "amd64", map[string]interface{}{
+			"schema_version": 3,
+			"snapshot":       snap,
+			"architecture":   "amd64",
+			"languages":      allSix,
+		})
+		runImg := testSchemaImage(t, "amd64", nil)
+		builderSource := putImage(t, host(source), "goodrain/ubuntu-noble-builder:0.0.238", builderImg)
+		runSource := putImage(t, host(source), "goodrain/ubuntu-noble-run:0.0.156", runImg)
+
+		result, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: host(target) + "/customer/cnb",
+			Architectures:  []string{"amd64"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantBuilderPrefix := host(target) + "/customer/cnb/ubuntu-noble-builder:0.0.238@sha256:"
+		wantRunPrefix := host(target) + "/customer/cnb/ubuntu-noble-run:0.0.156@sha256:"
+		if !strings.HasPrefix(result.BuilderImage, wantBuilderPrefix) {
+			t.Fatalf("builder target did not preserve upstream version tag: got %s, want prefix %s", result.BuilderImage, wantBuilderPrefix)
+		}
+		if !strings.HasPrefix(result.RunImage, wantRunPrefix) {
+			t.Fatalf("run target did not preserve upstream version tag: got %s, want prefix %s", result.RunImage, wantRunPrefix)
+		}
+		if result.Snapshot != snap {
+			t.Fatalf("unexpected snapshot: got %q, want %q", result.Snapshot, snap)
+		}
+		if len(result.Architectures["amd64"]) != 6 || result.Architectures["amd64"]["php"][0].Version != "8.3" {
+			t.Fatalf("unexpected single-arch schema 3 languages: %#v", result.Architectures)
+		}
+		// Verify the tagged reference itself was written to the customer target registry.
+		tagRef, err := name.NewTag(host(target) + "/customer/cnb/ubuntu-noble-builder:0.0.238")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := remote.Get(tagRef); err != nil {
+			t.Fatalf("expected version tag 0.0.238 in customer target registry: %v", err)
+		}
+	})
+
+	for _, tc := range []struct {
+		name      string
+		arm64Lang map[string][]Version
+		wantArmPH int
+	}{
+		{"multi-arch shared noble with php on both arches", allSix, 1},
+		{"multi-arch shared noble with php only on amd64", noPHP, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, target := testServer(t, nil), testServer(t, nil)
+			amdImg := testSchemaImage(t, "amd64", map[string]interface{}{
+				"schema_version": 3,
+				"snapshot":       snap,
+				"architecture":   "amd64",
+				"languages":      allSix,
+			})
+			armImg := testSchemaImage(t, "arm64", map[string]interface{}{
+				"schema_version": 3,
+				"snapshot":       snap,
+				"architecture":   "arm64",
+				"languages":      tc.arm64Lang,
+			})
+			builderIndex := mutate.AppendManifests(
+				empty.Index,
+				mutate.IndexAddendum{Add: amdImg, Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "amd64"}}},
+				mutate.IndexAddendum{Add: armImg, Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "arm64"}}},
+			)
+			runIndex := testIndex(t, false)
+			builderSource := putIndex(t, host(source), "goodrain/ubuntu-noble-builder:0.0.238", builderIndex)
+			runSource := putIndex(t, host(source), "goodrain/ubuntu-noble-run:0.0.156", runIndex)
+
+			result, err := Prepare(context.Background(), Config{
+				BuilderSource:  builderSource,
+				RunSource:      runSource,
+				RegistryPrefix: host(target) + "/customer-ns",
+				Architectures:  []string{"amd64", "arm64"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Snapshot != snap {
+				t.Fatalf("unexpected snapshot: got %q, want %q", result.Snapshot, snap)
+			}
+			if !strings.HasPrefix(result.BuilderImage, host(target)+"/customer-ns/ubuntu-noble-builder:0.0.238@sha256:") {
+				t.Fatalf("unexpected builder image ref: %s", result.BuilderImage)
+			}
+			if len(result.Architectures["amd64"]["php"]) != 1 || len(result.Architectures["arm64"]["php"]) != tc.wantArmPH {
+				t.Fatalf("unexpected php support across architectures: %#v", result.Architectures)
+			}
+		})
+	}
+}
+
+func TestPrepareSchema3RejectsSnapshotAndSchemaMismatches(t *testing.T) {
+	langs := map[string][]Version{"nodejs": {{Version: "24.13.0", Default: true}}, "php": {{Version: "8.3", Default: true}}}
+	cases := []struct {
+		name     string
+		amdLabel map[string]interface{}
+		armLabel map[string]interface{}
+	}{
+		{
+			name:     "cross-arch schema 3 snapshot mismatch",
+			amdLabel: map[string]interface{}{"schema_version": 3, "snapshot": "0123456789abcdef", "architecture": "amd64", "languages": langs},
+			armLabel: map[string]interface{}{"schema_version": 3, "snapshot": "fedcba9876543210", "architecture": "arm64", "languages": langs},
+		},
+		{
+			name:     "mixed schema 3 amd64 and schema 1 arm64",
+			amdLabel: map[string]interface{}{"schema_version": 3, "snapshot": "0123456789abcdef", "architecture": "amd64", "languages": langs},
+			armLabel: map[string]interface{}{"schema_version": 1, "release": "0.0.1", "snapshot": "0123456789abcdef", "architecture": "arm64", "languages": langs},
+		},
+		{
+			name:     "mixed schema 2 amd64 and schema 3 arm64",
+			amdLabel: map[string]interface{}{"schema_version": 2, "release": "0.0.1", "snapshot": "0123456789abcdef", "architecture": "amd64", "languages": langs},
+			armLabel: map[string]interface{}{"schema_version": 3, "snapshot": "0123456789abcdef", "architecture": "arm64", "languages": langs},
+		},
+		{
+			name:     "schema 3 missing snapshot on arm64",
+			amdLabel: map[string]interface{}{"schema_version": 3, "snapshot": "0123456789abcdef", "architecture": "amd64", "languages": langs},
+			armLabel: map[string]interface{}{"schema_version": 3, "architecture": "arm64", "languages": langs},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			source, target := testServer(t, nil), testServer(t, nil)
+			builderIndex := mutate.AppendManifests(
+				empty.Index,
+				mutate.IndexAddendum{Add: testSchemaImage(t, "amd64", tc.amdLabel), Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "amd64"}}},
+				mutate.IndexAddendum{Add: testSchemaImage(t, "arm64", tc.armLabel), Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "arm64"}}},
+			)
+			builderSource := putIndex(t, host(source), "goodrain/ubuntu-noble-builder:0.0.238", builderIndex)
+			runSource := putIndex(t, host(source), "goodrain/ubuntu-noble-run:0.0.156", testIndex(t, false))
+			if _, err := Prepare(context.Background(), Config{
+				BuilderSource:  builderSource,
+				RunSource:      runSource,
+				RegistryPrefix: host(target) + "/customer/ns",
+				Architectures:  []string{"amd64", "arm64"},
+			}); err == nil {
+				t.Fatalf("expected error for %s, got nil", tc.name)
+			}
+		})
+	}
+}
+
+func TestDestinationTagPreservesUpstreamVersionWithoutHardcodedRegistry(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("b", 64)
+	tag, err := DestinationTag("registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-builder:0.0.238@"+digest, "harbor.customer.example:8443/team/ns", "ubuntu-noble-builder", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tag.Name() != "harbor.customer.example:8443/team/ns/ubuntu-noble-builder:0.0.238" {
+		t.Fatalf("unexpected destination tag: %s", tag.Name())
+	}
+	pinned := targetDigest(tag, digest)
+	want := "harbor.customer.example:8443/team/ns/ubuntu-noble-builder:0.0.238@" + digest
+	if pinned.String() != want {
+		t.Fatalf("unexpected pinned target reference: got %s, want %s", pinned.String(), want)
+	}
+}
