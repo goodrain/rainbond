@@ -119,11 +119,12 @@ def versions(env, refs, role, root, read=None):
             'checked-out or fetched actual version bytes differ')
     manifest = json.loads(manifest_bytes)
     require(manifest.get('lock_sha256') == sha(lock_bytes), 'manifest lock binding differs')
-    for key, which in [('generated_files', 'rainbond'), ('console_generated_files', 'console')]:
+    for key, which, allow_empty in [('generated_files', 'rainbond', False), ('console_generated_files', 'console', True)]:
         if not refs[which]:
             continue
         items = manifest.get(key)
-        require(isinstance(items, dict) and 0 < len(items) <= 64, 'missing finalized generated sources')
+        min_count = 0 if allow_empty else 1
+        require(isinstance(items, dict) and min_count <= len(items) <= 64, 'missing finalized generated sources')
         for path, expected in items.items():
             digest(expected)
             require(sha(actual(which, path)) == expected, 'actual generated source mismatch')

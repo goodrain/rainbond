@@ -537,6 +537,7 @@
 | rainbond.release.cnb-candidate-workflow | Self-verify exact CNB candidates before opening PRs | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/candidate_workflow_test.py::CandidateWorkflowTests |
 | rainbond.release.cnb-capability-labels | Builder config capabilities and final image identity binding | active | regression | hack/cnb-release/release.py:build | hack/cnb-release/capabilities_test.py<br>hack/cnb-release/capability_packaging_test.py<br>hack/cnb-release/php_candidate_test.py<br>hack/cnb-release/orchestration_test.py |
 | rainbond.release.cnb-daily-latest | Publish verified latest Builders with an immutable Run pair | active | regression | hack/cnb-release/latest.py:publish | hack/cnb-release/latest_test.py |
+| rainbond.release.cnb-formal-selector | Select formal upstream CNB Builder and paired Run via publication receipt and verify pre-compile source freeze | active | regression | cnb_formal_selector.select; cnb_formal_selector.verify_frozen; cnb_formal_selector.extract_roi_inputs | hack/release/cnb_formal_selector_test.py::test_selects_highest_qualified_builder_and_verifies_publication_run_and_sdk_without_run_ls |
 | rainbond.release.cnb-hosted | Prepare immutable CNB packages on bounded-disk hosted runners | active | regression | hack/cnb-release/hosted.py | hack/cnb-release/hosted_test.py |
 | rainbond.release.cnb-image-archive | Canonicalize Skopeo digest sources while preserving OCI consumer image names | active | regression | hack/cnb-release/release.archive_images | hack/cnb-release/archive_test.py::ImageArchiveTests |
 | rainbond.release.cnb-image-provenance | Builder provenance and unchanged paired Run identity | active | regression | hack/cnb-release/release.py:build | hack/cnb-release/capabilities_test.py<br>hack/cnb-release/capability_packaging_test.py<br>hack/cnb-release/php_candidate_test.py<br>hack/cnb-release/orchestration_test.py |
@@ -564,6 +565,7 @@
 | rainbond.release.dev-producer-workflow | Produce exact development build provenance for strict E2E requests | active | regression | dev-build.yml | hack/release/dev_build_workflow_test.py::DevBuildWorkflowTests |
 | rainbond.release.digest-pinned-upgrade-feed | Pin formal upgrade feed to original producer digest aliases | active | regression | release.upgrade_entry | hack/release/release_test.py |
 | rainbond.release.docker-cli-linux-applicability | Windows限定Docker CLI漏洞绑定实际Linux ELF与同producer编译证据 | active | regression | platform_go_applicability CLI platform condition; physical_binary; platform runtime scan and publication | hack/release/platform_cli_linux_test.py |
+| rainbond.release.empty-console-generated-files | Allow empty console_generated_files in release and dev build proofs while keeping strict verification | active | regression | release_build_proof.verified_versions; dev_build_proof.versions | hack/release/release_build_proof_test.py::test_verified_versions_allows_empty_console_generated_files_while_keeping_strict_checks<br>hack/release/dev_build_proof_test.py |
 | rainbond.release.esgz-producer-binding | Bind eStargz conversion to original native producer | active | regression | eStargz source output configuration equality | hack/release/esgz_proof_test.py |
 | rainbond.release.fixed-entrypoint-bundle | Preserve exact candidate public entrypoint bytes | active | regression | release_entrypoints.stage/fetch_from_verified | hack/release/release_entrypoints_test.py |
 | rainbond.release.formal-disconnected-acceptance | Require real same-candidate disconnected acceptance | active | regression | formal release immutable acceptance | hack/release/formal_release_gate_test.py |
@@ -598,6 +600,7 @@
 | rainbond.release.reviewed-nonsecret-json-policy | Read reviewed non-secret policy from exact candidate Git bytes | active | regression | Candidate tracked JSON path/raw SHA256/git blob | hack/release/baseline_sourcebuild_producer_test.py::ReviewedPolicyTests |
 | rainbond.release.reviewed-parent-source | 将已审构建父镜像变更绑定原生摘要和文件内容 | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py |
 | rainbond.release.reviewed-private-source-pins | 正常入口锁定已审ROI与E2E源码身份并清理临时源码 | active | regression | release entry source capture; reviewed E2E merge; official ROI acceptance cleanup | hack/release/reviewed_private_pins_test.py<br>hack/release/release_source_assets_test.py |
+| rainbond.release.roi-exact-dispatch-and-buildinfo | Dispatch ROI from exact reviewed commit with three frozen CNB bindings and verify go version -m buildinfo | active | regression | cnb_formal_selector.dispatch_roi_release; cnb_formal_selector.verify_roi_binary_buildinfo; offline_asset_prepare.verify_roi_buildinfo | hack/release/cnb_formal_selector_test.py::test_dispatch_roi_uses_exact_commit_three_cnb_inputs_and_go_version_m_verification<br>hack/cnb-release/offline_asset_prepare_test.py |
 | rainbond.release.source-asset-mode-scope | 新编译helper模式如实标记且复用资产来源不变 | active | regression | offline_asset_prepare.metadata; ROI binary source preparation | hack/cnb-release/offline_asset_prepare_test.py |
 | rainbond.release.standalone-install-evidence | Require real native standalone installations | active | regression | standalone source and installation receipts | hack/release/install_smoke_test.py |
 | rainbond.release.strict-dev-producer-consistency | Bind strict development build records to original source and actual UI bytes | active | regression | dev_build_proof.combine | hack/release/dev_build_proof_test.py |
@@ -6392,6 +6395,16 @@
 - 代码路径: `hack/cnb-release/latest.py`, `.github/workflows/prepare-cnb-release.yml`
 - 测试路径: `hack/cnb-release/latest_test.py`
 
+### Select formal upstream CNB Builder and paired Run via publication receipt and verify pre-compile source freeze
+
+- Capability ID: `rainbond.release.cnb-formal-selector`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `cnb_formal_selector.select; cnb_formal_selector.verify_frozen; cnb_formal_selector.extract_roi_inputs`
+- 代码路径: `hack/release/cnb_formal_selector.py`, `.github/workflows/release.yml`, `.github/workflows/release-v6.yml`, `.github/workflows/dev-build.yml`
+- 测试路径: `hack/release/cnb_formal_selector_test.py::test_selects_highest_qualified_builder_and_verifies_publication_run_and_sdk_without_run_ls`
+
 ### Prepare immutable CNB packages on bounded-disk hosted runners
 
 - Capability ID: `rainbond.release.cnb-hosted`
@@ -6661,6 +6674,16 @@
 - 业务入口: `platform_go_applicability CLI platform condition; physical_binary; platform runtime scan and publication`
 - 代码路径: `hack/release/platform_go_applicability.py`, `hack/release/platform_scan_evidence.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_cli_linux_test.py`
+
+### Allow empty console_generated_files in release and dev build proofs while keeping strict verification
+
+- Capability ID: `rainbond.release.empty-console-generated-files`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release_build_proof.verified_versions; dev_build_proof.versions`
+- 代码路径: `hack/release/release_build_proof.py`, `hack/release/dev_build_proof.py`
+- 测试路径: `hack/release/release_build_proof_test.py::test_verified_versions_allows_empty_console_generated_files_while_keeping_strict_checks`, `hack/release/dev_build_proof_test.py`
 
 ### Bind eStargz conversion to original native producer
 
@@ -7001,6 +7024,16 @@
 - 业务入口: `release entry source capture; reviewed E2E merge; official ROI acceptance cleanup`
 - 代码路径: `.github/workflows/offline-main-acceptance.yml`, `.github/workflows/release.yml`, `hack/cnb-release/continuation.py`, `hack/cnb-release/offline_asset_prepare.py`, `hack/cnb-release/release_entry.py`, `hack/release/offline_source_rules.py`, `hack/release/release_source_assets.py`
 - 测试路径: `hack/release/reviewed_private_pins_test.py`, `hack/release/release_source_assets_test.py`
+
+### Dispatch ROI from exact reviewed commit with three frozen CNB bindings and verify go version -m buildinfo
+
+- Capability ID: `rainbond.release.roi-exact-dispatch-and-buildinfo`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `cnb_formal_selector.dispatch_roi_release; cnb_formal_selector.verify_roi_binary_buildinfo; offline_asset_prepare.verify_roi_buildinfo`
+- 代码路径: `hack/release/cnb_formal_selector.py`, `hack/release/formal_release_publish.py`, `hack/cnb-release/offline_asset_prepare.py`, `.github/workflows/release-publish.yml`, `.github/workflows/cnb-offline-prepare-inputs.yml`, `.github/workflows/cnb-offline-continuation.yml`, `.github/workflows/offline-main-acceptance.yml`
+- 测试路径: `hack/release/cnb_formal_selector_test.py::test_dispatch_roi_uses_exact_commit_three_cnb_inputs_and_go_version_m_verification`, `hack/cnb-release/offline_asset_prepare_test.py`
 
 ### 新编译helper模式如实标记且复用资产来源不变
 

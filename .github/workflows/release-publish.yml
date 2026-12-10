@@ -59,8 +59,10 @@ env:
   DOCS_REPO: ${{ vars.RELEASE_DOCS_REPO || 'goodrain/rainbond-docs' }}
   # roi 发版工作流配置好之前保持关闭（RELEASE_ROI=true 才触发）。
   ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
+  REVIEWED_ROI_SOURCE_SHA: 43bacc8555502bfdf1103e99d973d4d9c99a44df
   ROI_WORKFLOW: release-from-rainbond.yml
   ROI_PUBLIC_URL: ${{ vars.RELEASE_ROI_PUBLIC_URL || 'https://get.rainbond.com/roi/roi-amd64' }}
+  ROI_PUBLIC_URL_ARM64: ${{ vars.RELEASE_ROI_PUBLIC_URL_ARM64 || 'https://get.rainbond.com/roi/roi-arm64' }}
   CHART_REPO_URL: ${{ vars.RELEASE_CHART_REPO_URL || 'https://chart.rainbond.com' }}
   CHART_UPLOAD: ${{ vars.RELEASE_CHART_UPLOAD || 'true' }}
   INSTALL_SCRIPT_URL: ${{ vars.RELEASE_INSTALL_SCRIPT_URL || 'https://get.rainbond.com' }}
@@ -73,6 +75,9 @@ jobs:
     outputs:
       chart_sha: ${{ steps.verify.outputs.chart_sha }}
       console_sha: ${{ steps.verify.outputs.console_sha }}
+      cnb_manifest_sha256: ${{ steps.verify.outputs.cnb_manifest_sha256 }}
+      cnb_expected_builder: ${{ steps.verify.outputs.cnb_expected_builder }}
+      cnb_expected_run: ${{ steps.verify.outputs.cnb_expected_run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -568,43 +573,92 @@ jobs:
           echo "文档 PR：$url" >> "$GITHUB_STEP_SUMMARY"
 
   roi:
-    needs: [prepare, publish]
+    needs: [acceptance, prepare, publish]
     # 回滚旧版本时（chart 不是最新）不动 roi。
     if: vars.RELEASE_ROI == 'true' && needs.prepare.outputs.chart_main_version == needs.prepare.outputs.chart_version
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout rainbond default branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.workflow_sha }}
+          persist-credentials: false
 
-      - name: Run the roi release workflow
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Download the accepted frozen CNB release manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+          path: accepted
+
+      - name: Verify the 3 frozen CNB bindings for ROI
+        env:
+          CNB_MANIFEST_SHA256: ${{ needs.acceptance.outputs.cnb_manifest_sha256 }}
+          CNB_EXPECTED_BUILDER: ${{ needs.acceptance.outputs.cnb_expected_builder }}
+          CNB_EXPECTED_RUN: ${{ needs.acceptance.outputs.cnb_expected_run }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/cnb_formal_selector.py roi-inputs \
+            --manifest accepted/cnb-release.json \
+            --expected-manifest-sha256 "$CNB_MANIFEST_SHA256" \
+            --output "$RUNNER_TEMP/roi-cnb-inputs.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          loaded = json.loads(Path(os.environ['RUNNER_TEMP'], 'roi-cnb-inputs.json').read_bytes())
+          expected = {
+              'cnb_manifest_sha256': os.environ['CNB_MANIFEST_SHA256'],
+              'cnb_expected_builder': os.environ['CNB_EXPECTED_BUILDER'],
+              'cnb_expected_run': os.environ['CNB_EXPECTED_RUN'],
+          }
+          if loaded != expected:
+              raise SystemExit('accepted CNB 3-tuple differs from frozen cnb-release.json')
+          PY
+
+      - name: Verify or dispatch exact-commit ROI release with frozen CNB bindings
         id: roi
         env:
           GH_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
+          CNB_MANIFEST_SHA256: ${{ needs.acceptance.outputs.cnb_manifest_sha256 }}
+          CNB_EXPECTED_BUILDER: ${{ needs.acceptance.outputs.cnb_expected_builder }}
+          CNB_EXPECTED_RUN: ${{ needs.acceptance.outputs.cnb_expected_run }}
         run: |
           set -euo pipefail
-          # 重跑时：线上 roi 已经是这个版本就不再构建。
-          if curl -fsSL "$ROI_PUBLIC_URL" -o "$RUNNER_TEMP/roi" && strings "$RUNNER_TEMP/roi" | grep -Fq "$TAG"; then
-            echo "roi at ${ROI_PUBLIC_URL} already embeds ${TAG}; nothing to do"
-            echo "url=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          gh workflow run "$ROI_WORKFLOW" --repo "$ROI_REPO" --ref main -f tag="$TAG"
-          run_id=
-          for _ in $(seq 1 24); do
-            sleep 5
-            run_id=$(gh run list --repo "$ROI_REPO" --workflow "$ROI_WORKFLOW" --event workflow_dispatch --limit 5 \
-              --json databaseId,createdAt --jq "[.[] | select(.createdAt >= \"${since}\")] | last | .databaseId // empty")
-            [ -n "$run_id" ] && break
-          done
-          [ -n "$run_id" ] || { echo "::error::dispatched ${ROI_WORKFLOW} but no run showed up in ${ROI_REPO}"; exit 1; }
-          url="https://github.com/${ROI_REPO}/actions/runs/${run_id}"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "roi 发版运行：$url" >> "$GITHUB_STEP_SUMMARY"
-          gh run watch "$run_id" --repo "$ROI_REPO" --interval 30 --exit-status > /dev/null
+          python3 hack/release/cnb_formal_selector.py dispatch-roi \
+            --roi-repo "$ROI_REPO" \
+            --roi-workflow "$ROI_WORKFLOW" \
+            --roi-sha "$REVIEWED_ROI_SOURCE_SHA" \
+            --tag "$TAG" \
+            --manifest accepted/cnb-release.json \
+            --expected-manifest-sha256 "$CNB_MANIFEST_SHA256" \
+            --public-url-amd64 "$ROI_PUBLIC_URL" \
+            --public-url-arm64 "$ROI_PUBLIC_URL_ARM64" \
+            --output "$RUNNER_TEMP/roi-publish-receipt.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          receipt = json.loads(Path(os.environ['RUNNER_TEMP'], 'roi-publish-receipt.json').read_bytes())
+          if receipt.get('run_url'):
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as stream:
+                  stream.write(f"roi 发版运行（{receipt['roi_source_commit']}）：{receipt['run_url']}\n")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-roi-receipt-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/roi-publish-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Notify roi published
         if: steps.roi.outputs.url != ''
@@ -614,7 +668,7 @@ jobs:
           ROI_RUN_URL: ${{ steps.roi.outputs.url }}
         run: |
           python3 hack/release/release.py notify --title "【roi 已发布】${TAG}" \
-            --line "amd64 / arm64 二进制已上传，并从线上回读校验了嵌入的版本。" \
+            --line "amd64 / arm64 二进制已上传，并从线上回读校验了精确源码提交（go version -m）与 SHA256。" \
             --link "$ROI_RUN_URL" --link-text "查看 roi 运行"
 
   notify-failure:

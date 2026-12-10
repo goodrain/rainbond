@@ -10607,6 +10607,27 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-formal-selector",
+      "title": "Select formal upstream CNB Builder and paired Run via publication receipt and verify pre-compile source freeze",
+      "title_zh": "Select formal upstream CNB Builder and paired Run via publication receipt and verify pre-compile source freeze",
+      "interface_type": "workflow",
+      "interface": "cnb_formal_selector.select; cnb_formal_selector.verify_frozen; cnb_formal_selector.extract_roi_inputs",
+      "code_paths": [
+        "hack/release/cnb_formal_selector.py",
+        ".github/workflows/release.yml",
+        ".github/workflows/release-v6.yml",
+        ".github/workflows/dev-build.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/cnb_formal_selector_test.py",
+          "selector": "test_selects_highest_qualified_builder_and_verifies_publication_run_and_sdk_without_run_ls"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-hosted",
       "title": "Prepare immutable CNB packages on bounded-disk hosted runners",
       "title_zh": "Prepare immutable CNB packages on bounded-disk hosted runners",
@@ -11104,6 +11125,28 @@
       "tests": [
         {
           "path": "hack/release/platform_cli_linux_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.empty-console-generated-files",
+      "title": "Allow empty console_generated_files in release and dev build proofs while keeping strict verification",
+      "title_zh": "Allow empty console_generated_files in release and dev build proofs while keeping strict verification",
+      "interface_type": "workflow",
+      "interface": "release_build_proof.verified_versions; dev_build_proof.versions",
+      "code_paths": [
+        "hack/release/release_build_proof.py",
+        "hack/release/dev_build_proof.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/release_build_proof_test.py",
+          "selector": "test_verified_versions_allows_empty_console_generated_files_while_keeping_strict_checks"
+        },
+        {
+          "path": "hack/release/dev_build_proof_test.py"
         }
       ],
       "test_type": "regression",
@@ -11753,6 +11796,33 @@
         },
         {
           "path": "hack/release/release_source_assets_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.roi-exact-dispatch-and-buildinfo",
+      "title": "Dispatch ROI from exact reviewed commit with three frozen CNB bindings and verify go version -m buildinfo",
+      "title_zh": "Dispatch ROI from exact reviewed commit with three frozen CNB bindings and verify go version -m buildinfo",
+      "interface_type": "workflow",
+      "interface": "cnb_formal_selector.dispatch_roi_release; cnb_formal_selector.verify_roi_binary_buildinfo; offline_asset_prepare.verify_roi_buildinfo",
+      "code_paths": [
+        "hack/release/cnb_formal_selector.py",
+        "hack/release/formal_release_publish.py",
+        "hack/cnb-release/offline_asset_prepare.py",
+        ".github/workflows/release-publish.yml",
+        ".github/workflows/cnb-offline-prepare-inputs.yml",
+        ".github/workflows/cnb-offline-continuation.yml",
+        ".github/workflows/offline-main-acceptance.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/cnb_formal_selector_test.py",
+          "selector": "test_dispatch_roi_uses_exact_commit_three_cnb_inputs_and_go_version_m_verification"
+        },
+        {
+          "path": "hack/cnb-release/offline_asset_prepare_test.py"
         }
       ],
       "test_type": "regression",
