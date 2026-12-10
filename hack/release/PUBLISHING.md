@@ -13,7 +13,7 @@
 
 ## 1. 固定组合来源和正式 CNB
 
-先合入离线升级/BuildKit 活动环境与冻结请求、在线升级语义、迁移/兼容及本门禁等修复。固定 Core、Console、UI、Operator、Chart 的完整 SHA。任何相关源码或 preparer 改变后，重建受影响的锁、证明与产物；不能手改 preparer hash 或复用修改前的绿色运行。
+先合入离线升级/BuildKit 活动环境与冻结请求、在线升级语义、迁移/兼容及本门禁等修复。固定 Core、Console、UI、Operator、Chart 的完整 SHA。静态 bootstrap policy 与可选旧 6.12 sourcebuild policy 必须先通过配置 PR 成为同一 Core commit 中的非敏感 JSON，并记录原始 SHA256；不能在候选完成后追加策略却继续复用旧 Core 候选。任何相关源码或 preparer 改变后，重建受影响的锁、证明与产物；不能手改 preparer hash 或复用修改前的绿色运行。
 
 在受信默认分支的 CNB 准备流程中，用目标版本与已审 ROI/E2E SHA 建立同一 `release_entry start` intent。prepare 必须启用 `release_intent`，按既有 `restore-lock → pin-lock → 原生构建/扫描 → prepared` 保存原始 lock/manifest 和准备 PR。普通不启用 intent 的手动 prepare 不能提供正式 gate 所需 journal；若入口尚未接回，停止并等待该准备 PR 合入，不在远端修改代码。
 
@@ -54,8 +54,18 @@ gh workflow run release.yml --repo goodrain/rainbond --ref main \
 gh workflow run offline-platform-package.yml --repo goodrain/rainbond --ref main \
   -f producer_ref_ap="$PRODUCER_REF_AP" -f offline_set_ref_ap="$OFFLINE_RESULT_REF_AP" \
   -f public_trust_ref_ap="$PUBLIC_TRUST_REF_AP" -f key_id="$EXISTING_KEY_ID" \
-  -f platform_range="$REVIEWED_PLATFORM_RANGE" -f architectures=both
+  -f platform_range="$REVIEWED_PLATFORM_RANGE" -f architectures=both \
+  -f bootstrap_policy_path="$BOOTSTRAP_POLICY_PATH" \
+  -f bootstrap_policy_sha256="$BOOTSTRAP_POLICY_SHA256" \
+  -f baseline_policy_path="$BASELINE_POLICY_PATH" \
+  -f baseline_policy_sha256="$BASELINE_POLICY_SHA256"
 ```
+
+`bootstrap_policy_path` / `bootstrap_policy_sha256` 是必需输入，路径相对候选 Core 根目录，内容必须与该 commit 的 tracked Git blob 逐字节相同。policy 仅包含 `namespace/release/pvc/image_selection/trust`：明确 `rbd-system/rainbond`、受审 PVC 名称/容量/访问模式及现有存储类策略，显式选择 candidate primary operator/API runner 和原 upgrade-feed 四角色；trust 只指定既有 `rbd-offline-trust` ConfigMap 名。公钥 SHA 从独立管理员变量派生，policy 不能添加信任、未来 UID、原 spec 或进程观测。生成的 `bootstrap-blueprint.json` 同时绑定原 producer、五仓 SHA、CNB/lock、原 Chart 包及 entrypoints typed refs；上传独立 `offline-bootstrap-blueprint-<run>.<attempt>` 小 artifact 后，才输出 `bootstrap_blueprint_ref` 和含实际 producer/job 的 `bootstrap_input_ap`，供验收输入关联使用。
+
+`baseline_policy_path` / `baseline_policy_sha256` 可同时省略；省略时不生成旧版材料，后续旧 6.12 必需验收仍被阻断。提供时必须成对，管理员还须在 `OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS` 显式批准实际 `.github/workflows/offline-platform-package.yml`。该 tracked policy 锁定官方 Core `b75eabebf676b0a7bd5ed3956ba122e199ea2f3c` 的 BuildKit `v0.12.0` 配置及独立 app-base 的原 immutable/native/config；实际 Dockerfile 来自受审 `fixtures/controlled-612.Dockerfile.in`，按原 app-base 引用替换唯一 FROM token并保留原字节 hash。该 capture 证明本次受控 main job 读取的原 OCI 图，不声称 mutable 旧 tag 的历史 digest 或 SDK 来源；Dockerfile 策略的 SDK 字段明确为 null。
+
+每架构先上传 `official612-sourcebuild-<arch>.tar` 原 OCI 字节到 `official612-sourcebuild-oci-<arch>-<run>.<attempt>`，再用实际 upload ID 生成 `profile.json`，上传到独立 `official612-sourcebuild-profile-<arch>-<run>.<attempt>` 小 artifact，最后 bind 得到 job outputs `baseline_sourcebuild_amd64_ref_ap` / `baseline_sourcebuild_arm64_ref_ap`。profile 内档案引用保持同 artifact，profile 自身与档案严格同 producer/run/attempt/source/job且 artifact ID 不同。消费者必须等该父运行和 job 最终成功；不能用当前 acceptance prep job 自等待或把捕获 complete 当部署成功。将对应 native ref 传给已审验收入口的 `baseline_sourcebuild_ref_ap`，若目标入口尚未声明该字段，应先合入其源码 PR 后再调度。
 
 该入口的 `signed-offline-bundle` job 从原 producer 的 primary digest 选取 API、Console、Chaos、Worker 四角色，保留其原始 OCI 图，不采用 mirror 引用或新标签解析。源码必须与候选 Core SHA 相同；源码变化则重建候选。`architectures=both` 用于普通双架构包；受控错误架构反例可以选择 `amd64` 或 `arm64`，声明范围在签名前固定，禁止修改已签字节。
 

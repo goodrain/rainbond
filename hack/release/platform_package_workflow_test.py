@@ -1,6 +1,7 @@
 """Guard the standalone signing workflow without running pack, Go or Docker."""
 import ast
 import json
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -20,6 +21,15 @@ class PlatformPackageWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.workflow=yaml.safe_load(Path(os.environ.get(CANDIDATE,ROOT/CALLER)).read_text())
         self.jobs=self.workflow['jobs'];self.job=self.jobs['signed-offline-bundle'];self.steps=self.job['steps']
+        self.policy_directory=tempfile.TemporaryDirectory(prefix='platform-workflow-policy-')
+        self.addCleanup(self.policy_directory.cleanup)
+        self.policy_root=Path(self.policy_directory.name).resolve()
+        self.bootstrap_path='policies/bootstrap.json';self.baseline_path='policies/baseline.json'
+        for name in (self.bootstrap_path,self.baseline_path):
+            path=self.policy_root/name;path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text(json.dumps({'fixture':'workflow policy path/hash only','name':name})+'\n')
+        self.bootstrap_sha=hashlib.sha256((self.policy_root/self.bootstrap_path).read_bytes()).hexdigest()
+        self.baseline_sha=hashlib.sha256((self.policy_root/self.baseline_path).read_bytes()).hexdigest()
 
     def step(self,name):return next(row for row in self.steps if row.get('id')==name)
 
@@ -32,19 +42,24 @@ class PlatformPackageWorkflowTests(unittest.TestCase):
             'OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256':'b'*64,
             'OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS':CALLER,'HAS_SIGNING_KEY':'true',
             'PRODUCER_REF_AP':'A'*32,'OFFLINE_SET_REF_AP':'B'*32,'PUBLIC_TRUST_REF_AP':'C'*32,
-            'KEY_ID':'independently-provisioned-fixture-id','PLATFORM_RANGE':'>=6.12.0 <6.14.0','ARCHITECTURES':'both'}
+            'KEY_ID':'independently-provisioned-fixture-id','PLATFORM_RANGE':'>=6.12.0 <6.14.0','ARCHITECTURES':'both',
+            'BOOTSTRAP_POLICY_PATH':self.bootstrap_path,'BOOTSTRAP_POLICY_SHA256':self.bootstrap_sha,
+            'BASELINE_POLICY_PATH':'','BASELINE_POLICY_SHA256':'','OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS':CALLER}
 
     def run_python(self,step,environment=None,cwd=None):
         self.assertEqual(step['shell'],'python3 {0}')
-        return subprocess.run([sys.executable,'-c',step['run']],env=environment or self.context(),cwd=cwd,capture_output=True,text=True)
+        return subprocess.run([sys.executable,'-c',step['run']],env=environment or self.context(),cwd=cwd or self.policy_root,capture_output=True,text=True)
 
-    def test_only_official_standalone_dispatch_with_six_explicit_inputs_and_read_permissions(self):
+    def test_only_official_standalone_dispatch_with_ten_explicit_inputs_and_read_permissions(self):
         events=self.workflow.get('on',self.workflow.get(True))
         self.assertEqual(set(events),{'workflow_dispatch'})
         inputs=events['workflow_dispatch']['inputs']
-        self.assertEqual(set(inputs),{'producer_ref_ap','offline_set_ref_ap','public_trust_ref_ap','key_id','platform_range','architectures'})
-        for name in ('key_id','platform_range'):
+        self.assertEqual(set(inputs),{'producer_ref_ap','offline_set_ref_ap','public_trust_ref_ap','key_id','platform_range','architectures',
+            'bootstrap_policy_path','bootstrap_policy_sha256','baseline_policy_path','baseline_policy_sha256'})
+        for name in ('key_id','platform_range','bootstrap_policy_path','bootstrap_policy_sha256'):
             self.assertIs(inputs[name]['required'],True);self.assertNotIn('default',inputs[name])
+        for name in ('baseline_policy_path','baseline_policy_sha256'):
+            self.assertIs(inputs[name]['required'],False);self.assertEqual(inputs[name]['default'],'')
         self.assertEqual(inputs['architectures']['options'],['both','amd64','arm64'])
         self.assertEqual(inputs['architectures']['default'],'both')
         self.assertEqual(set(self.jobs),{'signed-offline-bundle'})
@@ -54,6 +69,7 @@ class PlatformPackageWorkflowTests(unittest.TestCase):
         checkout=next(row for row in self.steps if row.get('uses','').startswith('actions/checkout@'))
         self.assertEqual(checkout['with']['ref'],'${{ github.workflow_sha }}')
         self.assertIs(checkout['with']['persist-credentials'],False)
+        self.assertEqual(checkout['with']['fetch-depth'],0)
         for name in ('OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256','OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS'):
             self.assertEqual(self.job['env'][name],'${{ vars.'+name+' }}')
 
@@ -88,6 +104,10 @@ class PlatformPackageWorkflowTests(unittest.TestCase):
         self.assertIn('cmd/offline-package/main.go',required)
         self.assertIn('hack/release/platform_package_verify.go',required)
         self.assertIn('hack/cnb-release/offline_bundle.py',required)
+        for name in ('hack/release/reviewed_policy.py','hack/release/bootstrap_blueprint_producer.py',
+            'hack/release/baseline_sourcebuild_producer.py','hack/offline-acceptance-assets/bootstrap_blueprint.py',
+            'hack/upgrade-validation/acceptance_receipt.py','hack/upgrade-validation/fixtures/controlled-612.Dockerfile.in'):
+            self.assertIn(name,required)
         with tempfile.TemporaryDirectory()as directory:
             root=Path(directory)
             for name in required:

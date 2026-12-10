@@ -4,7 +4,7 @@
 
 1. 在受信任默认分支准备同一个目标版本的 CNB intent，固定已审 ROI/E2E 源码；生成锁、清单及 Core/Console 准备 PR。人工合并后，用现有 continuation scan 派发关联全量 E2E；成功且恢复完成后再次 scan，保存原始 E2E 绑定。
 2. `release.yml` 消费该 `continuation_id`。它重新验证 CNB 版本、锁、清单、生成目录与 E2E，按固定来源构建 native16 producer，验证平台安全来源、双架构升级，转换 eStargz，构建并真实安装双架构 `${tag}-k3s`。它只产出候选，不公开 Release 或切换 feed。
-3. 用同一 producer 通过既有离线生产入口生成完整包，使用 `offline-platform-package.yml` 产出经独立公钥验签的四角色升级包，再关联实际验收输入。用同一 producer 和原始离线 continuation-result 执行 `release-613-acceptance.yml` 的断网安装、升级、业务构建及环境冻结/切换验收。缺候选、完整资产或执行环境时失败；工具帮助、数据库专项测试及 `platform_deployed=false` 只属于辅助物证。
+3. 用同一 producer 通过既有离线生产入口生成完整包，使用 `offline-platform-package.yml` 产出经独立公钥验签的四角色升级包、tracked policy 派生的静态 blueprint 及可选旧 6.12 Dockerfile OCI profile，再关联实际验收输入。用同一 producer 和原始离线 continuation-result 执行 `release-613-acceptance.yml` 的断网安装、升级、业务构建及环境冻结/切换验收。缺候选、完整资产或执行环境时失败；工具帮助、数据库专项测试及 `platform_deployed=false` 只属于辅助物证。
 4. `release-publish.yml` 接受 `tag`、`producer_ref_ap`、`acceptance_ref_ap`。先 `dry_run=true` 检查精确产物并预览；正式调用设 `dry_run=false`，经 **release-go** 审批后重新校验，在草稿中附齐清单、锁与原始回执，再公开 Release 并通知下游固定 SHA 打 tag。
 5. 同一发布运行在 **release-publish** 环境等待第二次审批，随后发布固定 Chart、安装脚本和 upgrade feed；`verify` 从公网回读。文档 PR 和可选 ROI 二进制发布保留现有收尾流程。
 

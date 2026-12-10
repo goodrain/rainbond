@@ -11291,6 +11291,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.platform-candidate-materials-workflow",
+      "title": "Keep blueprint and two-stage baseline captures in the approved platform job",
+      "title_zh": "Keep blueprint and two-stage baseline captures in the approved platform job",
+      "interface_type": "workflow",
+      "interface": "offline-platform-package tracked materials workflow",
+      "code_paths": [
+        ".github/workflows/offline-platform-package.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/platform_materials_workflow_test.py",
+          "selector": "PlatformMaterialsWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.platform-package-producer",
       "title": "Sign canonical four-role platform updates with independent external trust and original producer receipts",
       "title_zh": "\u56db\u89d2\u8272\u5e73\u53f0\u5347\u7ea7\u5305\u7ed1\u5b9a\u539fproducer\u4e0e\u72ec\u7acb\u516c\u94a5\u9a8c\u7b7e",

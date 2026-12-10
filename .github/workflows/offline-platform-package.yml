@@ -32,6 +32,25 @@ on:
         default: both
         options: [both, amd64, arm64]
 
+      bootstrap_policy_path:
+        description: Reviewed non-secret bootstrap policy path in this candidate Core commit
+        required: true
+        type: string
+      bootstrap_policy_sha256:
+        description: Original tracked bootstrap policy SHA256
+        required: true
+        type: string
+      baseline_policy_path:
+        description: Optional reviewed old612 Dockerfile materials policy path
+        required: false
+        type: string
+        default: ''
+      baseline_policy_sha256:
+        description: Original tracked old612 policy SHA256; required together with its path
+        required: false
+        type: string
+        default: ''
+
 permissions:
   contents: read
   actions: read
@@ -51,6 +70,10 @@ jobs:
       bundle_ref: ${{ steps.refs.outputs.bundle_ref }}
       source_receipt_ref: ${{ steps.refs.outputs.source_receipt_ref }}
       archive_receipt_ref: ${{ steps.refs.outputs.archive_receipt_ref }}
+      bootstrap_blueprint_ref: ${{ steps.blueprint-ref.outputs.bootstrap_blueprint_ref }}
+      bootstrap_input_ap: ${{ steps.blueprint-ref.outputs.bootstrap_input_ap }}
+      baseline_sourcebuild_amd64_ref_ap: ${{ steps.baseline-amd64-ref.outputs.baseline_sourcebuild_ref_ap }}
+      baseline_sourcebuild_arm64_ref_ap: ${{ steps.baseline-arm64-ref.outputs.baseline_sourcebuild_ref_ap }}
     env:
       OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256: ${{ vars.OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256 }}
       OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS }}
@@ -61,6 +84,13 @@ jobs:
       PLATFORM_RANGE: ${{ inputs.platform_range }}
       ARCHITECTURES: ${{ inputs.architectures }}
       PACKAGE_WORK_DIR: offline-platform-package-work
+      BOOTSTRAP_POLICY_PATH: ${{ inputs.bootstrap_policy_path }}
+      BOOTSTRAP_POLICY_SHA256: ${{ inputs.bootstrap_policy_sha256 }}
+      BASELINE_POLICY_PATH: ${{ inputs.baseline_policy_path }}
+      BASELINE_POLICY_SHA256: ${{ inputs.baseline_policy_sha256 }}
+      BLUEPRINT_WORK_DIR: ${{ github.workspace }}/offline-bootstrap-blueprint-work
+      BASELINE_WORK_DIR: ${{ github.workspace }}/official612-sourcebuild-work
+      OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS }}
     steps:
       - name: Require the approved main signing context and existing configuration
         id: guard
@@ -70,6 +100,7 @@ jobs:
           HAS_SIGNING_KEY: ${{ secrets.offline_signing_key_base64 != '' }}
         run: |
           import os, re
+          from pathlib import PurePosixPath
           caller = '.github/workflows/offline-platform-package.yml'
           expected_ref = 'goodrain/rainbond/' + caller + '@refs/heads/main'
           valid = (os.environ.get('GITHUB_REPOSITORY') == 'goodrain/rainbond'
@@ -108,11 +139,28 @@ jobs:
           if os.environ.get('ARCHITECTURES') not in ('both', 'amd64', 'arm64'):
               raise SystemExit('invalid input: ARCHITECTURES')
 
+          for prefix, required in (('BOOTSTRAP', True), ('BASELINE', False)):
+              path = os.environ.get(prefix + '_POLICY_PATH', '')
+              checksum = os.environ.get(prefix + '_POLICY_SHA256', '')
+              if not required and not path and not checksum:
+                  continue
+              relative = PurePosixPath(path)
+              if (not path or not re.fullmatch('[A-Za-z0-9_./-]+', path)
+                  or relative.is_absolute() or str(relative) != path
+                  or any(part in ('.', '..') or part.startswith('.') for part in relative.parts)
+                  or not re.fullmatch('[a-f0-9]{64}', checksum)):
+                  raise SystemExit('invalid tracked policy path/hash pair: ' + prefix)
+          if os.environ.get('BASELINE_POLICY_PATH'):
+              baseline_allowed = {value.strip() for value in os.environ.get('OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS', '').split(',') if value.strip()}
+              if caller not in baseline_allowed:
+                  raise SystemExit('missing or invalid var OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS')
+
       - name: Checkout the actual workflow source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Require committed publisher and verifier sources
         id: sources
@@ -124,7 +172,13 @@ jobs:
           required = ('go.mod', 'cmd/offline-package/main.go',
               'hack/release/platform_package_verify.go',
               'hack/release/platform_package_producer.py',
-              'hack/cnb-release/offline_bundle.py')
+              'hack/cnb-release/offline_bundle.py',
+              'hack/release/reviewed_policy.py',
+              'hack/release/bootstrap_blueprint_producer.py',
+              'hack/release/baseline_sourcebuild_producer.py',
+              'hack/offline-acceptance-assets/bootstrap_blueprint.py',
+              'hack/upgrade-validation/acceptance_receipt.py',
+              'hack/upgrade-validation/fixtures/controlled-612.Dockerfile.in')
           missing = [name for name in required if not Path(name).is_file() or Path(name).is_symlink()]
           if missing:
               raise SystemExit('missing required source: ' + ', '.join(missing))
@@ -181,6 +235,28 @@ jobs:
             --platform-range "$PLATFORM_RANGE" --architectures "$selected" \
             --caller-workflow-path .github/workflows/offline-platform-package.yml \
             --work-dir "$PACKAGE_WORK_DIR"
+
+      - name: Derive the static blueprint from tracked policy and original entrypoints
+        id: blueprint-prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/bootstrap_blueprint_producer.py prepare \
+            --producer-ref-ap "$PRODUCER_REF_AP" --policy-path "$BOOTSTRAP_POLICY_PATH" \
+            --policy-sha256 "$BOOTSTRAP_POLICY_SHA256" --work-dir "$BLUEPRINT_WORK_DIR"
+
+      - name: Capture reviewed old612 Dockerfile sources before loading the signing key
+        id: baseline-capture
+        if: inputs.baseline_policy_path != ''
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            python3 hack/release/baseline_sourcebuild_producer.py capture \
+              --policy-path "$BASELINE_POLICY_PATH" --policy-sha256 "$BASELINE_POLICY_SHA256" \
+              --architecture "$arch" --crane "$(command -v crane)" \
+              --work-dir "$BASELINE_WORK_DIR/$arch"
+          done
 
       - name: Package with the existing key and independent compiled verifier
         id: pack
@@ -294,3 +370,158 @@ jobs:
           path: offline-platform-package-work/platform-input.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Retain the static bootstrap blueprint as independent small metadata
+        id: blueprint-upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-bootstrap-blueprint-${{ github.run_id }}.${{ github.run_attempt }}
+          path: offline-bootstrap-blueprint-work/bootstrap-blueprint.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the original uploaded blueprint to the actual platform job
+        id: blueprint-ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.blueprint-upload.outputs.artifact-id }}
+          ARTIFACT_NAME: offline-bootstrap-blueprint-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/bootstrap_blueprint_producer.py bind \
+            --producer-ref-ap "$PRODUCER_REF_AP" --policy-path "$BOOTSTRAP_POLICY_PATH" \
+            --policy-sha256 "$BOOTSTRAP_POLICY_SHA256" --work-dir "$BLUEPRINT_WORK_DIR" \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME"
+
+      - name: Retain original old612 amd64 OCI bytes before writing typed references
+        id: baseline-amd64-upload
+        if: inputs.baseline_policy_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: official612-sourcebuild-oci-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: official612-sourcebuild-work/amd64/official612-sourcebuild-amd64.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the original old612 amd64 archive and actual still-running job
+        id: baseline-amd64-profile
+        if: inputs.baseline_policy_path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.baseline-amd64-upload.outputs.artifact-id }}
+          ARTIFACT_NAME: official612-sourcebuild-oci-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/baseline_sourcebuild_producer.py bind-profile \
+            --work-dir "$BASELINE_WORK_DIR/amd64" --job-name signed-offline-bundle \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output "$BASELINE_WORK_DIR/amd64/profile.json"
+
+      - name: Retain complete old612 amd64 profile in a separate small artifact
+        id: baseline-amd64-metadata
+        if: inputs.baseline_policy_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: official612-sourcebuild-profile-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: official612-sourcebuild-work/amd64/profile.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the uploaded old612 amd64 profile for downstream completed-run validation
+        id: baseline-amd64-ref
+        if: inputs.baseline_policy_path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.baseline-amd64-metadata.outputs.artifact-id }}
+          ARTIFACT_NAME: official612-sourcebuild-profile-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/baseline_sourcebuild_producer.py bind-ref \
+            --work-dir "$BASELINE_WORK_DIR/amd64" \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output-ref "$BASELINE_WORK_DIR/amd64/profile-ref.json"
+
+      - name: Retain original old612 arm64 OCI bytes before writing typed references
+        id: baseline-arm64-upload
+        if: inputs.baseline_policy_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: official612-sourcebuild-oci-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: official612-sourcebuild-work/arm64/official612-sourcebuild-arm64.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the original old612 arm64 archive and actual still-running job
+        id: baseline-arm64-profile
+        if: inputs.baseline_policy_path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.baseline-arm64-upload.outputs.artifact-id }}
+          ARTIFACT_NAME: official612-sourcebuild-oci-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/baseline_sourcebuild_producer.py bind-profile \
+            --work-dir "$BASELINE_WORK_DIR/arm64" --job-name signed-offline-bundle \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output "$BASELINE_WORK_DIR/arm64/profile.json"
+
+      - name: Retain complete old612 arm64 profile in a separate small artifact
+        id: baseline-arm64-metadata
+        if: inputs.baseline_policy_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: official612-sourcebuild-profile-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: official612-sourcebuild-work/arm64/profile.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the uploaded old612 arm64 profile for downstream completed-run validation
+        id: baseline-arm64-ref
+        if: inputs.baseline_policy_path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.baseline-arm64-metadata.outputs.artifact-id }}
+          ARTIFACT_NAME: official612-sourcebuild-profile-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/baseline_sourcebuild_producer.py bind-ref \
+            --work-dir "$BASELINE_WORK_DIR/arm64" \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output-ref "$BASELINE_WORK_DIR/arm64/profile-ref.json"
+
+      - name: Record public failure stages without signing material or raw logs
+        id: failure-diagnostic
+        if: failure()
+        shell: python3 {0}
+        env:
+          STAGE_GUARD: ${{ steps.guard.outcome }}
+          STAGE_SOURCES: ${{ steps.sources.outcome }}
+          STAGE_COMPILE: ${{ steps.compile.outcome }}
+          STAGE_PREPARE: ${{ steps.prepare.outcome }}
+          STAGE_BLUEPRINT: ${{ steps.blueprint-prepare.outcome }}
+          STAGE_BASELINE: ${{ steps.baseline-capture.outcome }}
+          STAGE_PACK: ${{ steps.pack.outcome }}
+          STAGE_FINALIZE: ${{ steps.finalize.outcome }}
+          STAGE_REFS: ${{ steps.refs.outcome }}
+        run: |
+          import json, os
+          from pathlib import Path
+          names = ('GUARD', 'SOURCES', 'COMPILE', 'PREPARE', 'BLUEPRINT', 'BASELINE', 'PACK', 'FINALIZE', 'REFS')
+          stages = {name.lower(): os.environ.get('STAGE_' + name, '') for name in names}
+          value = {'schema_version': 1, 'kind': 'rainbond-platform-package-diagnostic',
+              'release_ready': False, 'platform_deployed': False, 'stages': stages,
+              'source_sha': os.environ.get('GITHUB_SHA', ''),
+              'run_id': os.environ.get('GITHUB_RUN_ID', ''), 'attempt': os.environ.get('GITHUB_RUN_ATTEMPT', '')}
+          path = Path(os.environ['RUNNER_TEMP']) / 'platform-package-failure.json'
+          path.write_text(json.dumps(value, sort_keys=True) + '\n')
+
+      - name: Retain only the public failure status JSON
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-platform-package-failure-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/platform-package-failure.json
+          if-no-files-found: error
+          retention-days: 7
