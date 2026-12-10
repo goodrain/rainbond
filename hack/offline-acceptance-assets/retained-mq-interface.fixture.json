@@ -1,0 +1,246 @@
+{
+  "checkpoint": "Executable source interface; symbolic fixture is not platform evidence",
+  "scopes": [
+    "legacy-official612",
+    "current-candidate"
+  ],
+  "blueprint": {
+    "schema_version": 1,
+    "kind": "rainbond-bootstrap-blueprint",
+    "version": "${ORIGINAL_VERIFIED_VERSION}",
+    "candidate_producer": "${ORIGINAL_VERIFIED_CANDIDATE_PRODUCER}",
+    "producer_file_sha256": "${ORIGINAL_VERIFIED_PRODUCER_FILE_SHA256}",
+    "source_commits": "${ORIGINAL_VERIFIED_SOURCE_COMMITS}",
+    "cnb_manifest_sha256": "${ORIGINAL_VERIFIED_CNB_MANIFEST_SHA256}",
+    "lock_sha256": "${ORIGINAL_VERIFIED_LOCK_SHA256}",
+    "registry_refs": "${ORIGINAL_VERIFIED_REGISTRY_REFS}",
+    "namespace": "rbd-system",
+    "release": "rainbond",
+    "chart_ref": "${ORIGINAL_VERIFIED_CHART_TYPED_REF}",
+    "entrypoints_ref": "${ORIGINAL_VERIFIED_ENTRYPOINTS_TYPED_REF}",
+    "pvc": "${CANONICAL_REVIEWED_PVC_POLICY}",
+    "trust": {
+      "config_map": "rbd-offline-trust",
+      "public_trust_sha256": "${PROTECTED_ORIGINAL_PUBLIC_TRUST_BYTES_SHA256}"
+    },
+    "values": {
+      "Cluster": {
+        "installVersion": "${TARGET_RELEASE}"
+      },
+      "offlineUpgrade": {
+        "enabled": true,
+        "existingClaim": "${ACTUALLY_PROVISIONED_PVC}",
+        "runnerImage": "${APPROVED_API_REFERENCE}",
+        "storageGi": "${REVIEWED_PVC_GI_POSITIVE_INT}",
+        "storageClass": "${REVIEWED_EXISTING_STORAGE_CLASS_OR_EMPTY}"
+      },
+      "operator": {
+        "image": "${APPROVED_OPERATOR_REFERENCE}"
+      },
+      "Component": {
+        "rbd_api": {
+          "image": "${APPROVED_API_REFERENCE}"
+        },
+        "rbd_worker": {
+          "image": "${APPROVED_WORKER_REFERENCE}"
+        },
+        "rbd_chaos": {
+          "image": "${APPROVED_CHAOS_REFERENCE}"
+        },
+        "rbd_app_ui": {
+          "image": "${APPROVED_CONSOLE_REFERENCE}"
+        }
+      },
+      "mqRetention": {
+        "enabled": true
+      }
+    }
+  },
+  "live": {
+    "cluster_uid": "${ACTUAL_KUBE_SYSTEM_NAMESPACE_UID}",
+    "rbd_system_uid": "${ACTUAL_RBD_SYSTEM_NAMESPACE_UID}",
+    "release": "rainbond",
+    "namespace": "rbd-system",
+    "mq_component": {
+      "apiVersion": "rainbond.io/v1alpha1",
+      "kind": "RbdComponent",
+      "metadata": {
+        "name": "rbd-mq",
+        "namespace": "rbd-system",
+        "uid": "${ACTUAL_MQ_COMPONENT_UID}",
+        "labels": {
+          "app.kubernetes.io/managed-by": "Helm"
+        },
+        "annotations": {
+          "meta.helm.sh/release-name": "rainbond",
+          "meta.helm.sh/release-namespace": "rbd-system"
+        },
+        "ownerReferences": [],
+        "finalizers": []
+      },
+      "spec": "${ORIGINAL_RAW_MQ_COMPONENT_SPEC_OBJECT}"
+    },
+    "mq_deployment": "${ACTUAL_RAW_MQ_DEPLOYMENT_OBJECT}",
+    "mq_service": "${ACTUAL_RAW_MQ_SERVICE_OBJECT}",
+    "mq_pods": [
+      "${ACTUAL_RAW_ORIGINAL_MQ_POD_OBJECT}"
+    ],
+    "operator_deployment": "${ACTUAL_RAW_OPERATOR_DEPLOYMENT_OBJECT}",
+    "components": {
+      "rbd_api": "${ACTUAL_RAW_API_RBDCOMPONENT_OBJECT}",
+      "rbd_worker": "${ACTUAL_RAW_WORKER_RBDCOMPONENT_OBJECT}",
+      "rbd_chaos": "${ACTUAL_RAW_CHAOS_RBDCOMPONENT_OBJECT}",
+      "rbd_app_ui": "${ACTUAL_RAW_CONSOLE_RBDCOMPONENT_OBJECT}"
+    },
+    "operator_replica_sets": [
+      "${ACTUAL_RAW_OPERATOR_REPLICASET_OBJECT}"
+    ],
+    "native_images": {
+      "operator": {
+        "reference": "${APPROVED_OPERATOR_REFERENCE}",
+        "native_manifest_digest": "${VERIFIED_CANDIDATE_NATIVE_MANIFEST_DIGEST}",
+        "config_digest": "${VERIFIED_CANDIDATE_NATIVE_CONFIG_DIGEST}"
+      },
+      "rbd_api": {
+        "reference": "${ORIGINAL_PRIMARY_API_REFERENCE}",
+        "native_manifest_digest": "${ORIGINAL_VERIFIED_NATIVE_DIGEST}",
+        "config_digest": "${ORIGINAL_VERIFIED_CONFIG_DIGEST}",
+        "approved_references": "${ORIGINAL_PROOF_REGISTRY_REFS_TABLE}"
+      }
+    },
+    "component_pods": {
+      "rbd_api": [
+        "${ACTUAL_RAW_CURRENT_COMPONENT_PODS_FOR_TAG_TO_APPROVED_ALIAS_ONLY}"
+      ]
+    }
+  },
+  "derived_mqRetention_exact_keys": [
+    "enabled",
+    "componentUID",
+    "deploymentUID",
+    "serviceUID",
+    "containerName",
+    "image",
+    "componentMetadata",
+    "componentSpec"
+  ],
+  "phase1": "Preserve actual old Cluster.installVersion; four approved image pins; derive MQ fields from actual existing objects",
+  "phase2": "Target Cluster.installVersion; same four approved image pins; same actual existing MQ fields",
+  "operator_stage": "helm template --is-upgrade --dry-run=server --show-only templates/deployment.yaml; parse exactly one Recreate Deployment with explicitrollingUpdate:null, then parse admitted serverdryrun object before applying onlyit",
+  "claims": {
+    "ready": false,
+    "configured": false,
+    "platform_deployed": false,
+    "signed_upgrade_passed": false
+  },
+  "observe_signature": "observe(stage, *, dry_run_release=None) -> actual dict; no private rawrender uploaded",
+  "observe_stages": [
+    "before-phase1",
+    "after-phase1",
+    "before-phase2",
+    "after-phase2"
+  ],
+  "observe_value": {
+    "schema_version": 1,
+    "kind": "rainbond-retained-mq-host-observation",
+    "scope": "${legacy-official612_OR_current-candidate}",
+    "stage": "${REQUESTED_STAGE}",
+    "observed_at": "${ACTUAL_UNIX_SECONDS_INT}",
+    "cluster_uid": "${ACTUAL_KUBE_SYSTEM_NAMESPACE_UID}",
+    "rbd_system_uid": "${ACTUAL_RBD_SYSTEM_NAMESPACE_UID}",
+    "live": "${LIVE_CAPTURE_AS_ABOVE}",
+    "mq": "${ORIGINAL_DIRECT_MQ_RETENTION_CAPTURE_SNAPSHOT}",
+    "operator_pods": [
+      "${ALL_ACTUAL_RAW_OPERATOR_PODS_INCLUDING_TERMINATING_IF_ANY}"
+    ]
+  },
+  "legacy_extra_observe_key": {
+    "admission": "${SAME_ACTUAL_CLOSED_HARNESS_ADMISSION_FACTS}"
+  },
+  "current_context_exact_keys": {
+    "binding": "${ACTUAL_ACCEPTANCE_PRODUCER_ACTOR_ARCH_AND_TWO_NAMESPACE_UID_BINDING}",
+    "ownership": "${ACTUAL_DRIVER_INSPECT_OWNERSHIP}",
+    "mq_before": "${DIRECT_ORIGINAL_MQ_SNAPSHOT}"
+  },
+  "public_result_claims": {
+    "ready": false,
+    "platform_deployed": false,
+    "upgrade_passed": false,
+    "rollback_passed": false,
+    "signed_upgrade_passed": false,
+    "baseline_transport_only": true
+  },
+  "legacy_journey_exact_keys": [
+    "schema_version",
+    "kind",
+    "scope",
+    "binding",
+    "raw_refs",
+    "baseline_sourcebuild_ref",
+    "sealed_at_ms",
+    "unknown_queues_observed",
+    "legacy_mq_empty_claimed",
+    "old_messages_new_freeze_claimed"
+  ],
+  "legacy_binding_exact_keys": [
+    "acceptance_producer",
+    "actor",
+    "architecture",
+    "cluster_uid",
+    "rbd_system_uid",
+    "candidate_core_sha",
+    "candidate_producer",
+    "producer_file_sha256",
+    "cnb_manifest_sha256",
+    "lock_sha256",
+    "entrypoints_sha256",
+    "baseline_lock_sha256",
+    "baseline_install_receipt_sha256",
+    "baseline_sourcebuild_receipt_sha256"
+  ],
+  "legacy_completed_work_facts": {
+    "cluster_uid": "${ACTUAL_KUBE_SYSTEM_UID}",
+    "scope_owner": "${FULL_ACTUAL_DRIVER_OWNER}",
+    "requests": [
+      "${ACTUAL_EVENT_SERVICE_BUILD_VERSION_AND_TERMINAL_RESULT_ROWS}"
+    ],
+    "build_jobs": [
+      {
+        "uid": "${ACTUAL_JOB_OR_EXECUTOR_POD_UID}",
+        "resource_kind": "${Job_OR_Pod_OPTIONAL}",
+        "build_pod_uids": [
+          "${ACTUAL_EXECUTOR_POD_UID}"
+        ],
+        "succeeded": true,
+        "completed_at_ms": "${ACTUAL_FINISH_MS}",
+        "roles_used": "${ORIGINAL_RAW_ROLE_REF_MAP}",
+        "consumer_uid": "${ACTUAL_OLD_CONSUMER_POD_UID}"
+      }
+    ],
+    "old_consumers": [
+      {
+        "uid": "${ACTUAL_OLD_CONSUMER_POD_UID}",
+        "imageID": "${ACTUAL_OLD_CONSUMER_IMAGE_ID}"
+      }
+    ]
+  },
+  "source_recipe_template_path": "hack/upgrade-validation/fixtures/controlled-612.Dockerfile.in",
+  "role_evidence_ref": "original rooted path/sha256/size of actual observed role JSON; both buildkit and app-base bind original source_manifest_ref; generated internal FROM SHA may differ from original recipe SHA",
+  "actual_environment_bindings": [
+    "GITHUB_REPOSITORY",
+    "GITHUB_REF=refs/heads/main",
+    "GITHUB_RUN_ID",
+    "GITHUB_RUN_ATTEMPT",
+    "GITHUB_WORKFLOW_SHA",
+    "GITHUB_WORKFLOW_REF"
+  ],
+  "legacy_admission_seal": "sealed_at_ms is the actual original Node fact, equal to accepted_work.sealed_at_ms and journey.sealed_at_ms; wrappers may be captured later",
+  "legacy_accepted_work_facts": {
+    "cluster_uid": "${ACTUAL_KUBE_SYSTEM_UID}",
+    "scope_owner": "${FULL_ACTUAL_DRIVER_OWNER}",
+    "sealed_at_ms": "${ACTUAL_ORIGINAL_NODE_SEAL_MS}",
+    "requests": [
+      "${EXACT_ORIGINAL_SIX_FIELD_ACCEPTED_ROWS}"
+    ]
+  }
+}

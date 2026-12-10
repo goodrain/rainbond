@@ -176,6 +176,29 @@ class OriginalAssetIntegrationTests(unittest.TestCase):
                 assets.stream_file(io.BytesIO(b'x'), self.root / 'no-space', 1, sha(b'x'))
         self.assertFalse((self.root / 'no-space').exists())
 
+    def test_blueprint_is_materialized_as_original_wrapper_bytes_not_legacy_values(self):
+        raw_blueprint = b'{"schema_version":1,"unit_wrapper":true}\n'
+        reference = self.reader.put(raw_blueprint, 'bootstrap-blueprint.json', 25)
+        expected = {'unit_candidate': 'unchanged'}
+        with mock.patch('bootstrap_blueprint.load', return_value={'unit_wrapper': True}) as origin:
+            result = assets.materialize_bootstrap_blueprint(
+                self.reader, reference, expected, {}, 'a' * 64, self.root)
+        self.assertEqual(Path(result['bootstrap_blueprint']).read_bytes(), raw_blueprint)
+        self.assertEqual(result['bootstrap_blueprint_sha256'], reference['sha256'])
+        self.assertNotIn('candidate_values', result)
+        self.assertEqual(origin.call_args.args[1], reference)
+        self.assertEqual(origin.call_args.kwargs['public_trust_sha256'], 'a' * 64)
+
+    def test_materials_accept_reviewed_blueprint_without_legacy_values(self):
+        base = dict.fromkeys(('baseline_lock_ref', 'public_trust_ref', 'platform',
+                             'environment_a', 'environment_b', 'fixtures'), {})
+        with self.assertRaises(ValueError):
+            assets.bootstrap_reference_keys(base)
+        self.assertEqual(assets.bootstrap_reference_keys({**base, 'bootstrap_blueprint_ref': {}}),
+                         {'bootstrap_blueprint_ref'})
+        self.assertEqual(assets.bootstrap_reference_keys({**base, 'bootstrap_values_ref': {}}),
+                         {'bootstrap_values_ref'})
+
     def test_original_signing_workflow_and_coartifact_receipts(self):
         row = self.reader.row(b'original', 20)
         assets.signed_job(row, self.reader)

@@ -9441,6 +9441,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline.retained-mq-host",
+      "title": "Bounded retained-MQ capability configuration",
+      "title_zh": "Bounded retained-MQ capability configuration",
+      "interface_type": "workflow",
+      "interface": "hack/offline-acceptance-assets/host_path.py configure_retained_capability/derive_retained_mq_values",
+      "code_paths": [
+        "hack/offline-acceptance-assets/host_path.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/offline-acceptance-assets/retained_mq_host_test.py",
+          "selector": "RetainedMQHostTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.offline.runtime-usage-compatibility",
       "title": "runtime usage compatibility",
       "title_zh": "runtime usage compatibility",

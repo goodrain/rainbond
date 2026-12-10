@@ -177,3 +177,144 @@ passes `on_accepted` to `execute`/`activate` to persist safe operation/package/a
 or a disconnected client; it must not mark a request completed on connection
 loss. All returned helper summaries remain `ready=false` and
 `platform_deployed=false` pending those independent real deployment checks.
+
+## Two controlled scopes that retain the original MQ
+
+The Python helpers `derive_retained_mq_values` and
+`configure_retained_capability` support `legacy-official612` and
+`current-candidate`. The latter configures a freshly installed candidate at the
+same version. It consumes its own actual installation context, never the old
+ledger. Neither path turns a same-image configuration into signed upgrade,
+rollback, readiness or business success. The generic `validate_legacy_drain`
+and its empty supported queue-source list remain unchanged.
+
+The static `blueprint` argument is the **complete dictionary** returned by
+`bootstrap_blueprint.validate`: header, original Chart/entrypoint refs, namespace,
+release, PVC/trust policy and `values`. It is not a Helm values dictionary or a
+JSON path. The canonical producer/consumer schema is defined only in
+`bootstrap_blueprint.py`. The original blueprint byte SHA is supplied separately
+and must equal `expected.bootstrap_blueprint_sha256`. The wrapper header is
+revalidated against `expected.platform_proof` and protected
+`expected.public_trust_sha256`; no future instance UID belongs in that artifact.
+
+```python
+first = derive_retained_mq_values(
+    blueprint, original_helm_values, actual_live_capture, 1, scope=scope)
+second = derive_retained_mq_values(
+    blueprint, original_helm_values, actual_live_capture, 2, scope=scope)
+result = configure_retained_capability(
+    chart, chart_sha256, original_values_path, original_values_sha256,
+    blueprint=blueprint, blueprint_sha256=original_blueprint_sha256,
+    phase1_values=private_first_path, phase1_values_sha256=first_raw_sha256,
+    phase2_values=private_second_path, phase2_values_sha256=second_raw_sha256,
+    kubeconfig=private_kubeconfig, expected=expected,
+    observation_reader=read_original_local_bytes, observe=observe,
+    runner=fixed_privileged_runner, scope=scope,
+    journey=legacy_journey if scope == 'legacy-official612' else None,
+    current=current_context if scope == 'current-candidate' else None)
+```
+
+`bootstrap_retained_612_capability` is a keyword-compatible legacy adapter to
+this shared function. The runtime owns actual PVC/trust provisioning and
+post-configuration Bound/mount/runner/business checks. WFFC Pending is preparation,
+not readiness. This helper does not duplicate that storage implementation.
+
+Live capture contains the separate kube-system `cluster_uid` and rbd-system
+`rbd_system_uid`, namespace/release, raw MQ component/Deployment/Service/Pods,
+four actual component CRs, and actual operator resources. See
+`retained-mq-interface.fixture.json` for exact callback shape and symbolic inputs.
+The original broker container image string comes from its actual Deployment;
+the raw component spec may legitimately omit image or contain another alias.
+The deriver preserves absent fields, unknown fields, null, false and zero.
+Numbers outside the lossless Helm range (absolute value >=2^53) are rejected.
+Existing Helm ownership must already match all three fields; the helper never
+adopts a resource or inserts missing ownership.
+
+Phase 1 preserves the actual installed Cluster version and all four accepted
+image pins. It runs the original Chart with `helm template --is-upgrade
+--show-only templates/deployment.yaml`. It independently parses the actual
+render and requires exactly one operator Deployment, one replica, Recreate,
+explicit `rollingUpdate: null`, the approved immutable operator image, and the
+exact eight-key `MQ_RETENTION_CONFIG` identity. It server-dry-runs and applies
+only this one resource. The admitted dry-run resource is parsed and checked too.
+The pinned Chart computes the wire spec hash using Helm/Go JSON encoding;
+the Python MQ snapshot hash is a different convention.
+
+Phase 2 cannot start until all original operator Pod UIDs are absent and the
+actual new Ready operator Pod uses the candidate native graph, correct retention
+environment, observed Deployment generation, and controlling ReplicaSet chain.
+Every observation also compares the original MQ process fingerprint and raw
+spec/template/ownership/replicas. Phase 2 renders the complete overlay with
+`--is-upgrade`, then performs an actual `helm upgrade --dry-run=server
+--output=json`. Both original manifests are parsed; they must agree and preserve
+the exact MQ CR spec/ownership and all four accepted image refs. Only then is
+the same private input applied by Helm. Post-apply observations repeat the
+operator and MQ checks.
+
+All reopened inputs are snapshotted to an independent private 0700 directory
+with 0400 files, removed on success or failure. Original values, raw renders,
+kubeconfig, raw specs and command output stay private. Parser, observer, reader
+and runner errors redact private contents. Public results contain input/render
+hashes and transport status; `ready`, `platform_deployed`, `upgrade_passed`,
+`rollback_passed` and `signed_upgrade_passed` remain false.
+
+The trusted callback is
+`observe(stage, *, dry_run_release=None)`. Stages are exactly
+`before-phase1`, `after-phase1`, `before-phase2`, `after-phase2`.
+Each result has schema 1, kind `rainbond-retained-mq-host-observation`, scope,
+stage, actual Unix-second observation time, both namespace UIDs, `live`, a
+**direct** canonical `mq_retention.capture` snapshot in `mq`, and the complete
+actual `operator_pods` list (including terminating Pods). Legacy additionally
+includes unchanged `admission` facts. The observation must be <=60 seconds old.
+The helper lazily uses the acceptance owner's fixed-path MQ verifier.
+
+### Bounded official 6.12 ledger
+
+The legacy validator accepts only
+`kind=rainbond-official612-retained-mq-journey`,
+`scope=disposable-official612-owned-workload`, schema 1, binding, raw refs,
+`baseline_sourcebuild_ref`, `sealed_at_ms`, and three explicit false claims:
+`unknown_queues_observed`, `legacy_mq_empty_claimed`,
+`old_messages_new_freeze_claimed`. This is a finite harness maintenance boundary,
+not a queue-empty assertion or a guarantee about unknown old messages.
+
+Bindings include actual acceptance/candidate producer identities, architecture,
+both namespace UIDs, candidate Core SHA, full actual actor
+`rbacc<run>a<attempt>-<12hex-nonce>`, original producer/CNB/lock/entrypoint/
+baseline-install/baseline-sourcebuild hashes. Root's expected values and the
+actual main-run environment must match. Driver ownership uses actual
+container/network IDs, internal network, no published ports, sole actor, and
+distinct inner/outer namespace IDs.
+
+The source-build receipt is the independently verified official 6.12 Dockerfile
+profile: exact BuildKit v0.12.0 plus reviewed app-base native graphs, SDK null,
+original recipe and OCI archive provenance. Root verifies original jobs, all
+bytes and OCI closure. Profile metadata is independently uploaded after archive
+IDs exist; the profile need not share an artifact with the archives. The old
+platform-only installation lock does not substitute for this input.
+
+Each rooted original observation ref is `{path,sha256,size}`, <=4 MiB; aliases,
+links, reader substitution and mismatched bytes are rejected. Common envelope:
+`schema_version=1`, `kind=rainbond-retained-612-<key>`,
+`source=trusted-disposable-runtime/v1`, original binding SHA, observed_at, facts.
+Keys are ownership, admission, accepted_work, completed_work, mq_before.
+
+Accepted work uses `requests` with exact six fields event_id, service_id,
+build_version, request_kind, source_commit, submitted_at_ms. Completion matches
+the identity triple and original commit/time, actual_deploy_version, success,
+finish time, actual build/app Pod identities, HTTP marker hash and roles_used.
+Actual old Jobs and old consumer imageIDs close the same finite inventory.
+Admission proves the harness writer gate, terminal user actions, no active
+known handlers/Jobs, and complete IDs. Admission and accepted-work facts retain
+the same actual Node writer gate sealed_at_ms, equal to the journey seal. Both
+raw envelopes may be captured later. Mutating actions finish before the seal;
+closed read-only polls may finish later, before their actual capture. Ledger
+timestamps do not expire during a rollout; operations precede the transition.
+
+Every used role includes an original rooted evidence_ref, exact source native/
+config digests and basis. A real BuildKit executor Pod/container/imageID and
+matching Job UID are mandatory; metadata-only roles cannot stand in for actual
+execution. An app-base role binds both the original public-FROM recipe and actual
+internal-alias-FROM source bytes, recomputed from the pinned candidate template.
+The internal alias retains the original native manifest. It never invents an
+app-base Pod. These source checks never manufacture observed IDs.
