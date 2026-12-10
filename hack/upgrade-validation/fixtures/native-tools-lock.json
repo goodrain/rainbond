@@ -1,0 +1,67 @@
+{
+  "architectures": {
+    "amd64": {
+      "helm": {
+        "sha256": "a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496",
+        "url": "https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz",
+        "version": "v3.19.0"
+      },
+      "packages": {
+        "ca-certificates": "20261130ubuntu0.24.04.1",
+        "curl": "8.5.0-2ubuntu10.16",
+        "git": "1:2.43.0-1ubuntu7.5",
+        "gzip": "1.12-1ubuntu3.2",
+        "iproute2": "6.1.0-1ubuntu6.4",
+        "iptables": "1.8.10-3ubuntu2",
+        "kmod": "31+20240202-2ubuntu7.2",
+        "libstdc++6": "14.2.0-4ubuntu2~24.04.1",
+        "mount": "2.39.3-9ubuntu6.7",
+        "openssh-client": "1:9.6p1-3ubuntu13.20",
+        "procps": "2:4.0.4-4ubuntu3.3",
+        "python3": "3.12.3-0ubuntu2.1",
+        "python3-yaml": "6.0.1-2build2",
+        "sudo": "1.9.15p5-3ubuntu5.24.04.4",
+        "systemd": "255.4-1ubuntu8.19",
+        "systemd-sysv": "255.4-1ubuntu8.19",
+        "tar": "1.35+dfsg-3ubuntu0.4",
+        "util-linux": "2.39.3-9ubuntu6.7",
+        "xz-utils": "5.6.1+really5.4.5-1ubuntu0.4",
+        "zstd": "1.5.5+dfsg2-2ubuntu0.1"
+      }
+    },
+    "arm64": {
+      "helm": {
+        "sha256": "440cf7add0aee27ebc93fada965523c1dc2e0ab340d4348da2215737fc0d76ad",
+        "url": "https://get.helm.sh/helm-v3.19.0-linux-arm64.tar.gz",
+        "version": "v3.19.0"
+      },
+      "packages": {
+        "ca-certificates": "20261130ubuntu0.24.04.1",
+        "curl": "8.5.0-2ubuntu10.16",
+        "git": "1:2.43.0-1ubuntu7.5",
+        "gzip": "1.12-1ubuntu3.2",
+        "iproute2": "6.1.0-1ubuntu6.4",
+        "iptables": "1.8.10-3ubuntu2",
+        "kmod": "31+20240202-2ubuntu7.2",
+        "libstdc++6": "14.2.0-4ubuntu2~24.04.1",
+        "mount": "2.39.3-9ubuntu6.7",
+        "openssh-client": "1:9.6p1-3ubuntu13.20",
+        "procps": "2:4.0.4-4ubuntu3.3",
+        "python3": "3.12.3-0ubuntu2.1",
+        "python3-yaml": "6.0.1-2build2",
+        "sudo": "1.9.15p5-3ubuntu5.24.04.4",
+        "systemd": "255.4-1ubuntu8.19",
+        "systemd-sysv": "255.4-1ubuntu8.19",
+        "tar": "1.35+dfsg-3ubuntu0.4",
+        "util-linux": "2.39.3-9ubuntu6.7",
+        "xz-utils": "5.6.1+really5.4.5-1ubuntu0.4",
+        "zstd": "1.5.5+dfsg2-2ubuntu0.1"
+      }
+    }
+  },
+  "base_image": "docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+  "kind": "rainbond-isolated-native-tool-lock",
+  "schema_version": 1,
+  "snapshot": "20261209T000000Z",
+  "suite": "noble"
+}
