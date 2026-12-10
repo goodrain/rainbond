@@ -10780,6 +10780,42 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-pair-publication-transport",
+      "title": "Read CNB metadata anonymously and copy approved Aliyun aliases with scoped credentials",
+      "title_zh": "Read CNB metadata anonymously and copy approved Aliyun aliases with scoped credentials",
+      "interface_type": "workflow",
+      "interface": "Read CNB metadata anonymously and copy approved Aliyun aliases with scoped credentials",
+      "code_paths": [
+        "hack/release/cnb_image_publish.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/cnb_image_publish_test.py",
+          "selector": "PublicationTransportTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-paired-image-publication",
+      "title": "Freeze validated Aliyun Builder and label-bound Run contents into complete platform tags",
+      "title_zh": "Freeze validated Aliyun Builder and label-bound Run contents into complete platform tags",
+      "interface_type": "workflow",
+      "interface": "Freeze validated Aliyun Builder and label-bound Run contents into complete platform tags",
+      "code_paths": [
+        "hack/release/cnb_image_pair.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/cnb_image_pair_test.py",
+          "selector": "CnbImagePairTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-payload",
       "title": "Transfer bounded release metadata without artifact storage",
       "title_zh": "Transfer bounded release metadata without artifact storage",
@@ -10792,6 +10828,24 @@
         {
           "path": "hack/cnb-release/payload_test.py",
           "selector": "PayloadTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-platform-image-workflow",
+      "title": "Reuse original CNB pair selection across both publication approvals",
+      "title_zh": "Reuse original CNB pair selection across both publication approvals",
+      "interface_type": "workflow",
+      "interface": "Reuse original CNB pair selection across both publication approvals",
+      "code_paths": [
+        ".github/workflows/release-publish.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/cnb_image_release_workflow_test.py",
+          "selector": "CnbImageReleaseWorkflowTests"
         }
       ],
       "test_type": "regression",

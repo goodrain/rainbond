@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 import formal_release_publish as gate
 from dev_build_proof import canonical
@@ -283,9 +283,11 @@ class FormalPublicationTests(unittest.TestCase):
                  patch('formal_release_gate.validate_acceptance',return_value=receipt)as accept,\
                  patch('release_entrypoints.fetch_from_verified',return_value={'ready':True}),\
                  patch.object(gate.offline_inputs,'Resolver',return_value=store.reader),\
-                 patch.object(gate.producer,'command',side_effect=lambda cmd:self.registry_digest(cmd[-1]).encode()):
+                 patch.object(gate.producer,'command',side_effect=lambda cmd:self.registry_digest(cmd[-1]).encode()),\
+                 patch.object(gate,'image_selection',return_value={'platform_version':proof['tag']})as selected:
                 self.assertEqual(gate.verify(env,work),proof)
             accept.assert_called_once()
+            selected.assert_called_once_with(env,work,required=False,published=False)
             self.assertEqual(accept.call_args.kwargs['entrypoints_sha256'],sha(b'bound entrypoints'))
             self.assertEqual((work/'cnb-release.json').read_bytes(),manifest)
             self.assertEqual((work/'cnb-lock.json').read_bytes(),lock)
@@ -294,6 +296,76 @@ class FormalPublicationTests(unittest.TestCase):
             for key in ('PRODUCER_REF_AP','ACCEPTANCE_REF_AP'):
                 bad=dict(env);bad[key]=''
                 with self.assertRaises(ValueError):gate.verify(bad,work)
+
+
+    def test_approval_requires_original_selection_and_never_recaptures_latest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work=Path(directory)
+            with patch.object(gate,'verify') as verify,patch.object(gate,'publish_release') as publish:
+                with self.assertRaises(ValueError):gate.promote({'TAG':'v6.13.0-release'},work)
+                verify.assert_not_called();publish.assert_not_called()
+
+    def test_git_release_conflict_precedes_registry_authentication_and_image_copy(self):
+        proof={'tag':'v6.13.0-release','source_origins':{'rainbond':{'kind':'git','commit':'a'*40}}}
+        with tempfile.TemporaryDirectory() as directory:
+            work=Path(directory);(work/'cnb-image-selection.json').write_text('{}')
+            original=work/'original-producer';original.mkdir();gate.producer.write(original/'offline-source-bindings.json',{})
+            def api(method,path,**kwargs):
+                if '/git/ref/tags/' in path:return {'object':{'type':'commit','sha':'b'*40}}
+                raise AssertionError(path)
+            with patch.object(gate,'verify',return_value=proof),patch('release_entry.API',return_value=api),                 patch.object(gate,'publish_selected_images',create=True) as images,patch.object(gate,'publish_release') as release:
+                with self.assertRaises(ValueError):gate.promote({'TAG':proof['tag']},work)
+                images.assert_not_called();release.assert_not_called()
+
+    def test_validation_cannot_see_registry_write_credentials(self):
+        import os
+        full={'TAG':'v6.13.0-release','GH_TOKEN':'github-fixture','DOCKER_USERNAME':'hub-fixture',
+              'DOCKER_PASSWORD':'hub-test-value','DOMESTIC_DOCKER_USERNAME':'domestic-fixture',
+              'DOMESTIC_DOCKER_PASSWORD':'domestic-test-value','CNB_REGISTRY_PASSWORD':'cnb-test-value'}
+        with tempfile.TemporaryDirectory() as directory,patch.dict(os.environ,full,clear=True):
+            work=Path(directory);(work/'cnb-image-selection.json').write_text('{}')
+            def verify(environment,location,**kwargs):
+                self.assertEqual(environment.get('GH_TOKEN'),'github-fixture')
+                for name in ('DOCKER_USERNAME','DOCKER_PASSWORD','DOMESTIC_DOCKER_USERNAME','DOMESTIC_DOCKER_PASSWORD','CNB_REGISTRY_PASSWORD'):
+                    self.assertNotIn(name,environment);self.assertNotIn(name,os.environ)
+                raise ValueError('fixture stops before publication')
+            with patch.object(gate,'verify',side_effect=verify),self.assertRaises(ValueError):gate.promote(full,work)
+            self.assertEqual(dict(os.environ),full)
+
+
+    def test_saved_selection_is_revalidated_without_capturing_latest_again(self):
+        from types import SimpleNamespace
+        import sys
+        with tempfile.TemporaryDirectory() as directory:
+            work=Path(directory);selection=work/'cnb-image-selection.json'
+            capture=Mock(return_value={'source':'latest-once'})
+            verify=Mock(return_value={'source':'pinned'})
+            module=SimpleNamespace(capture_selection=capture,verify_selection=verify)
+            with patch.dict(sys.modules,{'cnb_image_publish':module}):
+                self.assertEqual(gate.image_selection({'TAG':'v6.13.0-release'},work),{'source':'latest-once'})
+                capture.assert_called_once();verify.assert_not_called()
+                selection.write_text('{}')
+                self.assertEqual(gate.image_selection({'TAG':'v6.13.0-release'},work,required=True),{'source':'pinned'})
+                self.assertEqual(capture.call_count,1);verify.assert_called_once()
+                gate.image_selection({'TAG':'v6.13.0-release'},work,required=True,published=True)
+                self.assertEqual(capture.call_count,1)
+                self.assertIs(verify.call_args.kwargs['published'],True)
+
+
+    def test_image_copy_failure_keeps_public_release_unreachable(self):
+        proof={'tag':'v6.13.0-release','source_origins':{'rainbond':{'kind':'git','commit':'a'*40}}}
+        with tempfile.TemporaryDirectory() as directory:
+            work=Path(directory);(work/'cnb-image-selection.json').write_text('{}')
+            original=work/'original-producer';original.mkdir();gate.producer.write(original/'offline-source-bindings.json',{})
+            def api(method,path,**kwargs):
+                if '/git/ref/tags/'in path or '/releases/tags/'in path:return None
+                if path.endswith('/commits/main'):return {'sha':'a'*40}
+                raise AssertionError(path)
+            with patch.object(gate,'verify',return_value=proof),patch('release_entry.API',return_value=api),\
+                 patch.object(gate,'publish_selected_images',side_effect=ValueError('copy failed'))as images,\
+                 patch.object(gate,'publish_release')as release:
+                with self.assertRaises(ValueError):gate.promote({'TAG':proof['tag']},work)
+                images.assert_called_once();release.assert_not_called()
 
 
 

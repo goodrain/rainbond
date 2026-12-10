@@ -89,7 +89,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: Install pinned anonymous registry reader
-        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
       - name: Verify completed candidate, CNB/security, dual-arch installs/upgrades and real disconnected acceptance
         id: verify
         env:
@@ -127,9 +127,23 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      - name: Download the original pre-approval image selection
+        id: approved-cnb-selection
+        uses: actions/download-artifact@v4
+        with:
+          name: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/approved-cnb-selection
+      - name: Restore the original pre-approval CNB image selection
+        run: |
+          set -euo pipefail
+          test -f "$RUNNER_TEMP/approved-cnb-selection/cnb-image-selection.json"
+          mkdir -p dist/approved
+          cp "$RUNNER_TEMP/approved-cnb-selection/cnb-image-selection.json" dist/approved/cnb-image-selection.json
       - name: Recheck immutable evidence after approval and publish the accepted release
         env:
+          DOMESTIC_DOCKER_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          DOMESTIC_DOCKER_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
           GH_TOKEN: ${{ github.token }}
           PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
           ACCEPTANCE_REF_AP: ${{ inputs.acceptance_ref_ap }}
@@ -368,7 +382,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      - name: Download the same pre-approval selection for final public-entrypoint verification
+        id: final-cnb-selection
+        uses: actions/download-artifact@v4
+        with:
+          name: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/final-cnb-selection
       - name: Revalidate accepted producer and real receipts before changing public entry points
         env:
           GH_TOKEN: ${{ github.token }}
@@ -378,7 +398,10 @@ jobs:
         run: |
           mkdir -p "$DOCKER_CONFIG"
           printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
-          python3 hack/release/formal_release_publish.py verify --work "$RUNNER_TEMP/final-approval"
+          test -f "$RUNNER_TEMP/final-cnb-selection/cnb-image-selection.json"
+          mkdir -p "$RUNNER_TEMP/final-approval"
+          cp "$RUNNER_TEMP/final-cnb-selection/cnb-image-selection.json" "$RUNNER_TEMP/final-approval/cnb-image-selection.json"
+          python3 hack/release/formal_release_publish.py verify --require-image-selection --require-published-images --work "$RUNNER_TEMP/final-approval"
           for file in "$RUNNER_TEMP/final-approval/entrypoints/"*; do
             cmp -- "$file" "dist/${file##*/}" || { echo '::error::public entry point differs from approved candidate'; exit 1; }
           done

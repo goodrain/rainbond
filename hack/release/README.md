@@ -12,6 +12,8 @@
 
 `release-v6` 可手动构建开发镜像；正式 tag 必须携带经过 CNB/source/security 门禁的 producer context。正式 Release 事件若没有原始 producer 与验收引用，入口切换会拒绝执行。重新发布既有版本也必须使用其原始回执，不接受裸 tag。
 
+平台版本的 CNB Builder/Run 另从阿里云日常 `latest` 固定一对已经验证的实际digest。首次验证保存 `cnb-image-selection.json`，`release-go` 审批后只复用该选择，将四角色内容不变复制为完整平台tag并附 `cnb-image-publication.json`，再公开Release。原manifest/lock/native/SDK门禁不变；内容与accepted候选不一致或旧Labels缺Run配对时阻断。完整命名、凭据scope和恢复顺序见 [PUBLISHING.md](PUBLISHING.md)。
+
 ## 它替代了哪些手工步骤
 
 | 原清单项 | 现在 |

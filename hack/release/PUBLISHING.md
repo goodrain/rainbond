@@ -92,6 +92,20 @@ Node/pnpm 依赖在围栏前按锁安装，忽略 lifecycle scripts 并剥离外
 
 typed ref 固定 `kind=github_artifact`、`repository`、`run_id`、`attempt`、`artifact_id`、`name`、`file`、`sha256`、`size`，用现有 `offline_wire.encode_ref` 编码。聚合回执 `kind=rainbond-release-acceptance/schema_version=1` 必须绑定候选 producer/file SHA256、五仓来源、CNB manifest/lock、完整 registry_refs 和两架构原始回执。验收 producer、child 与 package sidecar 固定同一 run/attempt。聚合、child 和原始 `evidence/runtime-result.json` 还须带 `entrypoints_sha256`，等于实际消费的候选 `entrypoints.json` 原始字节 hash；唯一原 runtime 还必须包含 `online_negative_cases_passed=true`，以及 `online_negative_required_cases` 精确两项 `counterfactual_target_not_completed`、`rejected_upgrade_preserves_state` 且均为 literal true。child/aggregate 保留原 CHECKS/typed refs 协议，汇总层或其他诊断添 true 不替代原测量；强 PATCHForbidden unit 和 UI502 browser 仍明确非 native。只有诊断 JSON 或手填的汇总 true 不能放行。正式门禁重读 API、原始 ZIP 与文件字节，并等待整个验收父运行真实成功。
 
+## Builder/Run 的日常入口与平台版本固化
+
+日常 CI 负责把已通过原生/扫描/依赖验证的 Builder 和原样配套 Run 发布到 `registry.cn-hangzhou.aliyuncs.com/goodrain/` 对应仓库的 `latest`。平台发布阶段从阿里云读取 `ubuntu-noble-builder:latest` 和 `builder-jammy-full:latest`，每个 Builder 只读取一次 mutable root，随后固定 root/child/config digest。Run 来自该 Builder 的 `io.rainbond.cnb.capabilities` schema 2 `paired_run`，在读取前与原 accepted CNB 对应角色的来源/digest核对，再从阿里云相应 Run 仓库按不可变 digest读取；不会重新选择一个独立变化的 Run latest。
+
+只有新配对清单完整、每架构配置真实、Run 覆盖 Builder 支持架构且全部内容与已验收 CNB 四角色一致时，才保存独立 `cnb-image-selection.json`。PHP Builder 的实际支持范围不能从 Run 的额外架构推断。日常 producer 的 `release/snapshot/build_id`、上游原引用和原 tag 保留在 Labels 中，平台 tag 单独沿用本流程唯一 `TAG` 输入的完整值，如 `v6.13.0-release`。当前旧 schema 1 没有 Run 配套信息，会被新入口拒绝；fixture、旧 v0 或未验证的 latest不能当本次交付。
+
+原 CNB manifest/lock、SDK、native/security/真实验收证据仍保持原字节。选择的 digest 与 accepted manifest 不一致时，必须重新 prepare、扫描和原生验证；平台别名 receipt不能把旧证据改成新候选。既有正式 gate仍要求原 manifest/lock 的平台版本与正式输入相符，本接线不绕过该条件，也不把日常 Labels 改写成平台版本。
+
+首次无写凭据验证把 selection 随 `release-acceptance-<run>.<attempt>` 保存。`release-go` 审批后下载同一次 artifact，仅恢复该 selection，再按其中固定digest重验；此阶段不会重读 Builder latest重新拼对。任何 Git tag/Release冲突、来源main移动或已有平台镜像tag内容不同，均在认证或复制前阻断。四个阿里云目标为 `ubuntu-noble-builder:$TAG`、`ubuntu-noble-run:$TAG`、`builder-jammy-full:$TAG`、`run-jammy-full:$TAG`；同digest可幂等重入，异digest不得覆盖。 镜像仓库没有跨 tag 原子事务：复制失败可能留下本次已写的部分别名，但不会生成成功 receipt、公开 Release 或切换 feed；应保留原 selection 幂等重入，不删除或覆盖未知内容。
+
+镜像写入只使用已有 `DOMESTIC_DOCKER_USERNAME` / `DOMESTIC_DOCKER_PASSWORD`，管理员须使完整凭据对在受保护 `release-go` 环境可用；其它 environment 的私有secret不会自动继承。本修改不创建、读取本地生产凭据或配置任何secret。缺配置继续failclosed，dry run和首次验证不获得registry写凭据。Run先于Builder复制，完整index、child、config、层和Labels身份必须保持；不会为平台tag重建或重标镜像config。完成后 `cnb-image-publication.json` 和原 selection在草稿Release中作为新附件核验，原CNB证据不被覆盖，然后才公开Release；第二次 `release-publish` 审批前后的入口重验仍下载同一 selection，并只读确认全部已发布平台 tag仍与原镜像一致，不重选latest、不重新复制；然后才切换feed。第二次 `release-publish` 审批和feed切换顺序保持。
+
+本次只完成发布端固化。运行时按约定镜像名与平台版本tag消费，API/chaos、CM和ROI/页面的消费逻辑由各自任务处理；本接线不增加运行时Run resolver。
+
 ## 4. 预览和两次审批
 
 ```sh

@@ -546,7 +546,10 @@
 | rainbond.release.cnb-online-candidate-gate | Validate production online gates against original candidate lock bytes | active | regression | hack/cnb-release/online_gate.py capture | hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests |
 | rainbond.release.cnb-online-import-isolation | Keep CNB candidate verification independent of the cached publication module | active | regression | hack/cnb-release/online.py:candidate_inputs | hack/cnb-release/online_import_order_test.py::OnlineImportOrderTests |
 | rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
+| rainbond.release.cnb-pair-publication-transport | Read CNB metadata anonymously and copy approved Aliyun aliases with scoped credentials | active | regression | Read CNB metadata anonymously and copy approved Aliyun aliases with scoped credentials | hack/release/cnb_image_publish_test.py::PublicationTransportTests |
+| rainbond.release.cnb-paired-image-publication | Freeze validated Aliyun Builder and label-bound Run contents into complete platform tags | active | regression | Freeze validated Aliyun Builder and label-bound Run contents into complete platform tags | hack/release/cnb_image_pair_test.py::CnbImagePairTests |
 | rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
+| rainbond.release.cnb-platform-image-workflow | Reuse original CNB pair selection across both publication approvals | active | regression | Reuse original CNB pair selection across both publication approvals | hack/release/cnb_image_release_workflow_test.py::CnbImageReleaseWorkflowTests |
 | rainbond.release.cnb-restore-intent-lock | Reject mismatched or finalized intents before restoring preparation locks | active | regression | hack/cnb-release/release_entry.py:main.restore-lock | hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests |
 | rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
 | rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
@@ -6478,6 +6481,26 @@
 - 代码路径: `hack/cnb-release/release.py`
 - 测试路径: `hack/cnb-release/orchestration_test.py::OrchestrationTests`
 
+### Read CNB metadata anonymously and copy approved Aliyun aliases with scoped credentials
+
+- Capability ID: `rainbond.release.cnb-pair-publication-transport`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `Read CNB metadata anonymously and copy approved Aliyun aliases with scoped credentials`
+- 代码路径: `hack/release/cnb_image_publish.py`
+- 测试路径: `hack/release/cnb_image_publish_test.py::PublicationTransportTests`
+
+### Freeze validated Aliyun Builder and label-bound Run contents into complete platform tags
+
+- Capability ID: `rainbond.release.cnb-paired-image-publication`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `Freeze validated Aliyun Builder and label-bound Run contents into complete platform tags`
+- 代码路径: `hack/release/cnb_image_pair.py`
+- 测试路径: `hack/release/cnb_image_pair_test.py::CnbImagePairTests`
+
 ### Transfer bounded release metadata without artifact storage
 
 - Capability ID: `rainbond.release.cnb-payload`
@@ -6487,6 +6510,16 @@
 - 业务入口: `hack/cnb-release/payload.py`
 - 代码路径: `hack/cnb-release/payload.py`
 - 测试路径: `hack/cnb-release/payload_test.py::PayloadTests`
+
+### Reuse original CNB pair selection across both publication approvals
+
+- Capability ID: `rainbond.release.cnb-platform-image-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `Reuse original CNB pair selection across both publication approvals`
+- 代码路径: `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/cnb_image_release_workflow_test.py::CnbImageReleaseWorkflowTests`
 
 ### Reject mismatched or finalized intents before restoring preparation locks
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Recheck immutable candidate and real acceptance before public promotion."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,35 @@ import workflow_receipts
 from upgrade_release_gate import artifact_files
 
 REPO = 'goodrain/rainbond'
+REGISTRY_CREDENTIALS = frozenset(('CNB_REGISTRY_USERNAME', 'CNB_REGISTRY_PASSWORD',
+    'DOCKER_USERNAME', 'DOCKER_PASSWORD', 'DOMESTIC_DOCKER_USERNAME', 'DOMESTIC_DOCKER_PASSWORD'))
+
+
+@contextmanager
+def anonymous_verification(environment):
+    # Verification subprocesses retain GitHub read access, never registry writes.
+    saved = {name: os.environ.pop(name) for name in REGISTRY_CREDENTIALS if name in os.environ}
+    try:
+        yield {key: value for key, value in environment.items() if key not in REGISTRY_CREDENTIALS}
+    finally:
+        os.environ.update(saved)
+
+
+def image_selection(environment, work, required=False, published=False):
+    import cnb_image_publish as images
+    selection = work/'cnb-image-selection.json'
+    if required or published:
+        require(selection.is_file() and not selection.is_symlink(),
+                'approval requires the original pre-approval image selection; never select latest again')
+    if selection.exists():
+        return images.verify_selection(environment['TAG'], work/'cnb-release.json', work/'cnb-lock.json', selection, env=environment, published=published)
+    return images.capture_selection(environment['TAG'], work/'cnb-release.json', work/'cnb-lock.json', selection, env=environment)
+
+
+def publish_selected_images(environment, work):
+    import cnb_image_publish as images
+    return images.publish_selection(environment['TAG'], work/'cnb-release.json', work/'cnb-lock.json',
+        work/'cnb-image-selection.json', work/'cnb-image-publication.json', env=environment)
 
 
 def artifact(identity, name, filename, reader, *, with_digest=False):
@@ -124,7 +154,7 @@ def attach(tag, paths, run=producer.command):
         else:run(['gh','release','upload',tag,str(path),'--repo',REPO])
 
 
-def verify(environment, work):
+def verify(environment, work, *, selection_required=False, published_images_required=False):
     from formal_release_gate import validate_acceptance
     require(environment.get('GITHUB_REPOSITORY')==REPO and environment.get('GITHUB_REF')=='refs/heads/main'
             and environment.get('GITHUB_EVENT_NAME')=='workflow_dispatch','formal publication requires an official main dispatch')
@@ -145,6 +175,7 @@ def verify(environment, work):
     (work/'cnb-release.json').write_bytes(manifest);(work/'cnb-lock.json').write_bytes(lock)
     producer.write(work/'release-acceptance.json',receipt);producer.write(work/'install-acceptance.json',installs)
     producer.write(work/'release-inputs.json',{'producer_ref_ap':encoded,'acceptance_ref_ap':acceptance})
+    image_selection(environment, work, required=selection_required, published=published_images_required)
     output=environment.get('GITHUB_OUTPUT')
     if output:
         with open(output,'a')as stream:
@@ -152,10 +183,7 @@ def verify(environment, work):
     return proof
 
 
-def publish_release(tag, proof, binding, paths, run=producer.command, api=None):
-    if api is None:
-        import release_entry
-        api=release_entry.API(os.environ.get('GH_TOKEN'))
+def preflight_release(tag, proof, api):
     target=proof['source_origins']['rainbond']['commit']
     existing_tag=api('GET',f'repos/{REPO}/git/ref/tags/{tag}',missing=True)
     if existing_tag is not None:
@@ -166,6 +194,21 @@ def publish_release(tag, proof, binding, paths, run=producer.command, api=None):
             obj=api('GET',f'repos/{REPO}/git/tags/{obj["sha"]}')['object']
         require(obj.get('type')=='commit'and obj.get('sha')==target,'existing tag differs from accepted source')
     existing=api('GET',f'repos/{REPO}/releases/tags/{tag}',missing=True)
+    if existing is not None:
+        if existing.get('draft')is False:
+            require(existing_tag is not None,'existing public Release is missing its accepted source tag')
+        require(existing.get('tag_name')==tag and existing.get('prerelease')is False
+                and(existing.get('draft')is False or existing.get('target_commitish')==target),
+                'existing Release target or mode differs from acceptance')
+    return existing_tag, existing
+
+
+def publish_release(tag, proof, binding, paths, run=producer.command, api=None):
+    if api is None:
+        import release_entry
+        api=release_entry.API(os.environ.get('GH_TOKEN'))
+    existing_tag, existing = preflight_release(tag, proof, api)
+    target=proof['source_origins']['rainbond']['commit']
     if existing is None:
         args=['gh','release','create',tag,'--repo',REPO,'--draft','--target',target,'--title',tag]
         notes=binding.get('release_notes','')
@@ -174,12 +217,6 @@ def publish_release(tag, proof, binding, paths, run=producer.command, api=None):
             args+=['--notes-file',str(notes_file)]
         else:args+=['--generate-notes']
         run(args)
-    else:
-        if existing.get('draft')is False:
-            require(existing_tag is not None,'existing public Release is missing its accepted source tag')
-        require(existing.get('tag_name')==tag and existing.get('prerelease')is False
-                and(existing.get('draft')is False or existing.get('target_commitish')==target),
-                'existing Release target or mode differs from acceptance')
     # All original evidence is attached and byte-checked while the release is a
     # draft. Upload failures cannot leave a newly public release without proof.
     attach(tag,paths,run)
@@ -193,20 +230,26 @@ def publish_release(tag, proof, binding, paths, run=producer.command, api=None):
 
 
 def promote(environment,work):
-    proof=verify(environment,work)
+    selection=work/'cnb-image-selection.json'
+    require(selection.is_file() and not selection.is_symlink(),
+            'approval requires the original pre-approval image selection; never select latest again')
+    with anonymous_verification(environment) as public:
+        proof=verify(public,work,selection_required=True)
     binding=producer.load(work/'original-producer/offline-source-bindings.json')
     import release_entry
     api=release_entry.API(environment.get('GH_TOKEN'))
-    existing=api('GET',f'repos/{REPO}/releases/tags/{proof["tag"]}',missing=True)
+    _,existing=preflight_release(proof['tag'],proof,api)
     if existing is None or existing.get('draft')is True:
         for owner,row in proof['source_origins'].items():
             if row.get('kind')!='git':continue
             now=api('GET',f'repos/goodrain/{owner}/commits/main')
             require(now.get('sha')==row['commit'],'reviewed source main moved; rebuild and accept the new candidate')
+    publish_selected_images(environment,work)
     manifest=work/'cnb-release.json'
     checksum=work/'cnb-release.json.sha256';checksum.write_text(sha(manifest.read_bytes())+'  cnb-release.json\n')
     files=[manifest,checksum,work/'cnb-lock.json',work/'release-acceptance.json',work/'install-acceptance.json',
-           work/'release-inputs.json',work/'original-producer/release-provenance.json']
+           work/'release-inputs.json',work/'original-producer/release-provenance.json',
+           work/'cnb-image-selection.json',work/'cnb-image-publication.json']
     files.extend(sorted(p for p in (work/'entrypoints').iterdir()if p.is_file()))
     sums=work/'acceptance-sha256.txt';sums.write_text(''.join(sha(p.read_bytes())+'  '+p.name+'\n'for p in files))
     publish_release(environment['TAG'],proof,binding,files+[sums],api=api)
@@ -215,8 +258,11 @@ def promote(environment,work):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command',choices=('verify','publish'));parser.add_argument('--work',required=True)
+    parser.add_argument('--require-image-selection',action='store_true',help='Revalidate the original pre-approval selection without querying latest')
+    parser.add_argument('--require-published-images',action='store_true',help='Read back every selected platform tag before changing public entrypoints')
     args=parser.parse_args();work=Path(args.work);work.mkdir(parents=True,exist_ok=True)
-    (promote if args.command=='publish'else verify)(os.environ,work)
+    if args.command=='publish':promote(os.environ,work)
+    else:verify(os.environ,work,selection_required=args.require_image_selection, published_images_required=args.require_published_images)
 
 
 if __name__=='__main__':
