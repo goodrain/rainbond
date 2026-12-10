@@ -464,6 +464,7 @@
 | rainbond.offline.api-storage-placement | api storage placement | active | regression | pkg/offlineupgrade/placement.go | pkg/offlineupgrade/placement_test.go |
 | rainbond.offline.build-maintenance-admission | Pause new build admission during platform maintenance | active | regression | api/handler.checkOfflineBuildAdmission | api/handler/offline_build_admission_test.go |
 | rainbond.offline.bundle-verification | Verify signed offline archives and OCI content | active | regression | pkg/offlinebundle.Inspect | pkg/offlinebundle/bundle_test.go<br>pkg/offlinebundle/integrity_test.go |
+| rainbond.offline.coartifact-metadata-ranges | Bounded receipt reads from original large co-artifacts | active | regression | hack/offline-acceptance-assets/artifact_metadata.py read/storage_open | hack/offline-acceptance-assets/artifact_metadata_test.py::CoartifactRegressionTests<br>hack/offline-acceptance-assets/artifact_metadata_test.py::ArtifactMetadataTests<br>hack/offline-acceptance-assets/artifact_metadata_test.py::StorageOpenerTests |
 | rainbond.offline.consumer-drain | consumer drain | active | regression | builder/discover/offline_maintenance.go | builder/discover/offline_maintenance_test.go<br>pkg/offlineupgrade/activity_test.go<br>builder/exector/offline_activity_test.go |
 | rainbond.offline.environment-configuration | Reject conflicting legacy environment overrides before activation | active | regression | pkg/offlineupgrade/configuration.go | pkg/offlineupgrade/configuration_test.go |
 | rainbond.offline.execution-recovery | execution recovery | active | regression | pkg/offlineupgrade/operations.go | pkg/offlineupgrade/recovery_test.go |
@@ -5605,6 +5606,16 @@
 - 业务入口: `pkg/offlinebundle.Inspect`
 - 代码路径: `pkg/offlinebundle/bundle.go`, `pkg/offlinebundle/archive.go`, `pkg/offlinebundle/oci.go`, `pkg/offlinebundle/types.go`
 - 测试路径: `pkg/offlinebundle/bundle_test.go`, `pkg/offlinebundle/integrity_test.go`
+
+### Bounded receipt reads from original large co-artifacts
+
+- Capability ID: `rainbond.offline.coartifact-metadata-ranges`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/offline-acceptance-assets/artifact_metadata.py read/storage_open`
+- 代码路径: `hack/offline-acceptance-assets/artifact_metadata.py`, `hack/offline-acceptance-assets/assets.py`
+- 测试路径: `hack/offline-acceptance-assets/artifact_metadata_test.py::CoartifactRegressionTests`, `hack/offline-acceptance-assets/artifact_metadata_test.py::ArtifactMetadataTests`, `hack/offline-acceptance-assets/artifact_metadata_test.py::StorageOpenerTests`
 
 ### consumer drain
 
