@@ -4376,6 +4376,216 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.api-build-admission",
+      "title": "Resolve CNB image and runtime once at API admission",
+      "title_zh": "Resolve CNB image and runtime once at API admission",
+      "interface_type": "workflow",
+      "interface": "api/handler.prepareCNBBuild",
+      "code_paths": [
+        "api/handler/cnb_selection.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cnb_selection_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-detection-inventory",
+      "title": "Detect CNB versions using API supplied inventory",
+      "title_zh": "Detect CNB versions using API supplied inventory",
+      "interface_type": "workflow",
+      "interface": "builder/parser/code.CheckRuntimeByInventory",
+      "code_paths": [
+        "builder/parser/code/runtime.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/parser/code/cnb_api_inventory_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-image-preparation",
+      "title": "API prepares immutable CNB images and reads architecture capabilities",
+      "title_zh": "API prepares immutable CNB images and reads architecture capabilities",
+      "interface_type": "workflow",
+      "interface": "util/cnbprepare.Prepare",
+      "code_paths": [
+        "util/cnbprepare/prepare.go",
+        "util/cnbprepare/capabilities.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbprepare/prepare_test.go"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-memory-response",
+      "title": "Read prepared API inventory without registry or builder requests",
+      "title_zh": "Read prepared API inventory without registry or builder requests",
+      "interface_type": "workflow",
+      "interface": "api/controller.bindAPISelection",
+      "code_paths": [
+        "api/controller/cnb_runtime.go",
+        "api/controller/cluster.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cnb_selection_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-memory-selection",
+      "title": "Publish prepared CNB selection atomically in API memory",
+      "title_zh": "Publish prepared CNB selection atomically in API memory",
+      "interface_type": "workflow",
+      "interface": "util/cnbruntime.PublishSelection",
+      "code_paths": [
+        "util/cnbruntime/selection.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbruntime/selection_test.go",
+          "selector": "TestMemorySelectionIsAtomicAndIsolated"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-registry-configuration",
+      "title": "CNB reuses platform registry namespace authentication and public certificate",
+      "title_zh": "CNB reuses platform registry namespace authentication and public certificate",
+      "interface_type": "workflow",
+      "interface": "pkg/component.prepareAPIEnvironment",
+      "code_paths": [
+        "pkg/component/cnb_selection.go",
+        "pkg/component/cnb_registry_transport.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/component/cnb_registry_test.go"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-selected-execution",
+      "title": "Execute and retain API-selected CNB image digests and runtime",
+      "title_zh": "Execute and retain API-selected CNB image digests and runtime",
+      "interface_type": "workflow",
+      "interface": "builder/exector.SourceCodeBuildItem.codeBuild",
+      "code_paths": [
+        "builder/exector/build_from_sourcecode_run.go",
+        "builder/build/cnb_execution.go",
+        "builder/build/cnb/api_selection.go",
+        "builder/build/cnb/job.go",
+        "builder/build/cnb/lang_static.go",
+        "db/model/version.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb_execution_test.go",
+          "selector": "TestValidateCNBExecutionRequiresAPISelection"
+        },
+        {
+          "path": "builder/build/cnb/api_selection_test.go",
+          "selector": "TestAPISelectedBuildIgnoresWorkerCatalogImagesAndPolicy"
+        },
+        {
+          "path": "builder/build/cnb/api_selection_test.go",
+          "selector": "TestAPIImageFieldsDoNotReplaceNodeDependencyMarker"
+        },
+        {
+          "path": "builder/build/cnb/api_selection_test.go",
+          "selector": "TestAPISelectedStaticOrderUsesSelectedBuilderBuildpack"
+        },
+        {
+          "path": "builder/build/cnb/api_selection_test.go",
+          "selector": "TestAPISelectedBuildRejectsInvalidNodeDependencyMarker"
+        },
+        {
+          "path": "builder/exector/source_build_policy_test.go",
+          "selector": "TestSourceCodeBuildItemValidateCNBVersionPolicy"
+        },
+        {
+          "path": "builder/exector/source_build_policy_test.go",
+          "selector": "TestSourceBuildParsesAPIImagesAndResolvedRuntime"
+        },
+        {
+          "path": "builder/exector/cnb_build_history_test.go",
+          "selector": "TestSourceBuildHistoryRetainsAPISelectedImageDigests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-selection-policy",
+      "title": "Keep administrator preference intent during API catalog sync",
+      "title_zh": "Keep administrator preference intent during API catalog sync",
+      "interface_type": "service_method",
+      "interface": "db/mysql.SyncCNBSelection",
+      "code_paths": [
+        "db/mysql/mysql.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/cnb_selection_test.go",
+          "selector": "TestCNBSelectionPreservesAdministratorDefaultIntent"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-selection-protocol",
+      "title": "Freeze API images and runtime before queue dispatch",
+      "title_zh": "Freeze API images and runtime before queue dispatch",
+      "interface_type": "workflow",
+      "interface": "api/handler.prepareCNBBuild",
+      "code_paths": [
+        "api/handler/cnb_selection.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cnb_selection_protocol_test.go"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.api-startup-isolation",
+      "title": "Prepare CNB without blocking base API startup",
+      "title_zh": "Prepare CNB without blocking base API startup",
+      "interface_type": "workflow",
+      "interface": "pkg/component.CNBEnvironment",
+      "code_paths": [
+        "pkg/component/cnb_selection.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/component/cnb_selection_test.go",
+          "selector": "TestCNBPreparationDoesNotBlockBaseAPI"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.bootstrap-enqueue-admission",
       "title": "bootstrap enqueue admission",
       "title_zh": "bootstrap enqueue admission",
@@ -5109,6 +5319,45 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.reference-protection",
+      "title": "Retain selected CNB images across cleanup audit and reservation",
+      "title_zh": "Retain selected CNB images across cleanup audit and reservation",
+      "interface_type": "workflow",
+      "interface": "pkg/cleanup.AuditRegionManifestReferences",
+      "code_paths": [
+        "pkg/cleanup/reference_audit.go",
+        "pkg/cleanup/reference_handoff.go",
+        "pkg/cleanup/reference_image.go",
+        "pkg/cleanup/store.go",
+        "pkg/cleanup/kubeidentity/platform_helper_references.go",
+        "db/mysql/dao/version.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/cleanup/cnb_references_test.go",
+          "selector": "TestCNBImageReferencesProtectQueuedAndHistoricalBuilds"
+        },
+        {
+          "path": "pkg/cleanup/cnb_references_test.go",
+          "selector": "TestImportHandoffIncludesRetainedCNBImages"
+        },
+        {
+          "path": "pkg/cleanup/kubeidentity/cnb_references_test.go",
+          "selector": "TestAPIHelperIncludesExplicitCNBSourcesWithoutLeakingEnvironment"
+        },
+        {
+          "path": "pkg/cleanup/kubeidentity/cnb_references_test.go",
+          "selector": "TestAPIHelperProtectsPreparedDigestsAndFailsClosedWhilePreparing"
+        },
+        {
+          "path": "db/mysql/dao/cnb_reference_test.go",
+          "selector": "TestCNBVersionReservationCannotRaceImageDeletion"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.run-image",
       "title": "Resolve CNB run image from environment",
       "title_zh": "\u89e3\u6790 CNB run \u955c\u50cf",
@@ -5178,6 +5427,29 @@
         {
           "path": "builder/build/cnb/cnb_test.go",
           "selector": "TestStaticBuildpacks"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.static-runtime-free",
+      "title": "Accept pure-static composite builds without a language runtime",
+      "title_zh": "Accept pure-static composite builds without a language runtime",
+      "interface_type": "workflow",
+      "interface": "builder/build.ValidateCNBExecution",
+      "code_paths": [
+        "builder/build/cnb_execution.go",
+        "builder/build/cnb/lang.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb_execution_test.go",
+          "selector": "TestValidateCNBExecutionStaticLanguageAliases"
+        },
+        {
+          "path": "builder/build/cnb/api_selection_test.go",
+          "selector": "TestAPISelectedCompositeStaticBuildNeedsNoLanguageRuntime"
         }
       ],
       "test_type": "regression",

@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/goodrain/rainbond/db"
+	"github.com/goodrain/rainbond/util/constants"
 	"github.com/jinzhu/gorm"
 
 	simplejson "github.com/bitly/go-simplejson"
@@ -46,7 +47,7 @@ func CheckRuntimeByStrategy(buildPath string, lang Lang, buildStrategy string) (
 	return checkRuntime(buildPath, lang, buildStrategy)
 }
 
-func checkRuntime(buildPath string, lang Lang, buildStrategy string) (map[string]string, error) {
+func checkRuntime(buildPath string, lang Lang, buildStrategy string, catalogs ...map[string][]constants.CNBVersion) (map[string]string, error) {
 	// Handle combined language types (e.g., "Node.js,static")
 	langStr := string(lang)
 
@@ -54,7 +55,7 @@ func checkRuntime(buildPath string, lang Lang, buildStrategy string) (map[string
 	// Note: NodeJSStatic is deprecated, all Node.js projects use Nodejs type now
 	if strings.Contains(langStr, string(Nodejs)) {
 		if buildStrategy == "cnb" {
-			return readNodeRuntimeInfoForCNB(buildPath)
+			return readNodeRuntimeInfoForCNB(buildPath, catalogs...)
 		}
 		return readNodeRuntimeInfo(buildPath)
 	}
@@ -62,7 +63,7 @@ func checkRuntime(buildPath string, lang Lang, buildStrategy string) (map[string
 	switch lang {
 	case PHP:
 		if buildStrategy == "cnb" {
-			return readPHPRuntimeInfoForCNB(buildPath)
+			return readPHPRuntimeInfoForCNB(buildPath, catalogs...)
 		}
 		return readPHPRuntimeInfo(buildPath)
 	case Python:
@@ -70,7 +71,7 @@ func checkRuntime(buildPath string, lang Lang, buildStrategy string) (map[string
 			return readPythonRuntimeInfoForCNB(buildPath)
 		}
 		return readPythonRuntimeInfo(buildPath)
-	case JavaMaven, JaveWar, JavaJar:
+	case JavaMaven, JaveWar, JavaJar, Gradle:
 		if buildStrategy == "cnb" {
 			return readJavaRuntimeInfoForCNB(buildPath)
 		}
@@ -94,7 +95,7 @@ func checkRuntime(buildPath string, lang Lang, buildStrategy string) (map[string
 	}
 }
 
-func readPHPRuntimeInfoForCNB(buildPath string) (map[string]string, error) {
+func readPHPRuntimeInfoForCNB(buildPath string, catalogs ...map[string][]constants.CNBVersion) (map[string]string, error) {
 	var runtimeInfo = make(map[string]string, 1)
 	if ok, _ := util.FileExists(path.Join(buildPath, "composer.json")); !ok {
 		return runtimeInfo, nil
@@ -119,7 +120,7 @@ func readPHPRuntimeInfoForCNB(buildPath string) (map[string]string, error) {
 	if version == "" {
 		return runtimeInfo, nil
 	}
-	normalized, err := normalizePHPRuntimeVersion(version)
+	normalized, err := normalizePHPRuntimeVersion(version, catalogs...)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +239,7 @@ func extractXMLTag(content, tag string) string {
 	return strings.TrimSpace(content[start : start+end])
 }
 
-func readNodeRuntimeInfoForCNB(buildPath string) (map[string]string, error) {
+func readNodeRuntimeInfoForCNB(buildPath string, catalogs ...map[string][]constants.CNBVersion) (map[string]string, error) {
 	var runtimeInfo = make(map[string]string, 1)
 	if ok, _ := util.FileExists(path.Join(buildPath, "package.json")); !ok {
 		return runtimeInfo, nil
@@ -262,7 +263,7 @@ func readNodeRuntimeInfoForCNB(buildPath string) (map[string]string, error) {
 				if !strings.ContainsAny(nodeVersion, "0123456789") {
 					return nil, ErrRuntimeNotSupport
 				}
-				resolved := MatchCNBVersion("nodejs", nodeVersion)
+				resolved := matchRuntimeInventory("nodejs", nodeVersion, catalogs...)
 				if resolved == "" {
 					return nil, ErrRuntimeNotSupport
 				}
@@ -273,7 +274,7 @@ func readNodeRuntimeInfoForCNB(buildPath string) (map[string]string, error) {
 		}
 	}
 	if runtimeInfo["RUNTIMES"] == "" {
-		runtimeInfo["RUNTIMES"] = MatchCNBVersion("nodejs", "")
+		runtimeInfo["RUNTIMES"] = matchRuntimeInventory("nodejs", "", catalogs...)
 		runtimeInfo["NODE_VERSION_SOURCE"] = "default"
 	}
 	if runtimeInfo["RUNTIMES"] == "" {
@@ -334,10 +335,10 @@ func normalizeDotnetRuntimeVersion(version string) (string, error) {
 	return strings.Join(parts[:2], "."), nil
 }
 
-func normalizePHPRuntimeVersion(version string) (string, error) {
+func normalizePHPRuntimeVersion(version string, catalogs ...map[string][]constants.CNBVersion) (string, error) {
 	version = strings.TrimSpace(version)
 	if strings.ContainsAny(version, "<>=^~|, *xX") {
-		resolved := MatchCNBVersion("php", version)
+		resolved := matchRuntimeInventory("php", version, catalogs...)
 		if resolved == "" {
 			return "", ErrRuntimeNotSupport
 		}
@@ -562,4 +563,72 @@ func boolToString(b bool) string {
 		return "true"
 	}
 	return "false"
+}
+
+// CheckRuntimeByInventory detects project requirements using only the API inventory.
+func CheckRuntimeByInventory(buildPath string, lang Lang, buildStrategy string, catalog map[string][]constants.CNBVersion) (map[string]string, error) {
+	strategy := strings.ToLower(strings.TrimSpace(buildStrategy))
+	if strategy != "cnb" {
+		return checkRuntime(buildPath, lang, strategy)
+	}
+	if len(catalog) == 0 {
+		return nil, ErrRuntimeNotSupport
+	}
+	info, err := checkRuntime(buildPath, lang, strategy, catalog)
+	if err != nil {
+		return nil, err
+	}
+	if lang == Static || lang == Dockerfile {
+		return info, nil
+	}
+	language := RuntimeLanguageKey(lang)
+	inventory := catalog[language]
+	if len(inventory) == 0 {
+		return nil, ErrRuntimeNotSupport
+	}
+	if info == nil {
+		info = map[string]string{}
+	}
+	field := "RUNTIMES"
+	if language == "golang" {
+		field = "GOVERSION"
+	}
+	requested := info[field]
+	actual := MatchCNBVersionFromInventory(language, requested, inventory)
+	if actual == "" {
+		return nil, ErrRuntimeNotSupport
+	}
+	info[field] = actual
+	if info["NODE_VERSION_SOURCE"] == "" && info["RUNTIMES_SOURCE"] == "" {
+		info["RUNTIMES_SOURCE"] = "default"
+		if requested != "" {
+			info["RUNTIMES_SOURCE"] = "project"
+		}
+	}
+	return info, nil
+}
+
+// RuntimeLanguageKey normalizes parser languages to the capability Label keys.
+func RuntimeLanguageKey(lang Lang) string {
+	value := strings.ToLower(lang.String())
+	if strings.Contains(value, "node.js") || value == "static" {
+		return "nodejs"
+	}
+	if strings.Contains(value, "java") || value == "gradle" {
+		return "java"
+	}
+	if value == "go" {
+		return "golang"
+	}
+	if value == ".netcore" {
+		return "dotnet"
+	}
+	return value
+}
+
+func matchRuntimeInventory(language, spec string, catalogs ...map[string][]constants.CNBVersion) string {
+	if len(catalogs) > 0 {
+		return MatchCNBVersionFromInventory(language, spec, catalogs[0][language])
+	}
+	return MatchCNBVersion(language, spec)
 }

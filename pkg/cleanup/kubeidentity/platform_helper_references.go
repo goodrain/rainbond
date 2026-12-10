@@ -5,13 +5,14 @@ import (
 	"strings"
 
 	guard "github.com/goodrain/rainbond/pkg/cleanup"
+	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/goodrain/rainbond/util/constants"
 	corev1 "k8s.io/api/core/v1"
 )
 
 func platformHelperEnvironmentReferences(component string, env []corev1.EnvVar, from []corev1.EnvFromSource) guard.RegionReferenceInventory {
 	if component == "rbd-api" {
-		return helperEnvironmentReferences(env, from)
+		return guard.MergeReferenceInventories(helperEnvironmentReferences(env, from), apiCNBImageReferences(env, from))
 	}
 	keys := map[string]bool{"BUILD_IMAGE_REPOSTORY_DOMAIN": true}
 	switch component {
@@ -71,6 +72,42 @@ func platformHelperEnvironmentReferences(component string, env []corev1.EnvVar, 
 			}
 		}
 		images = append(images, get("VM_QCOW2_CONVERTER_IMAGE", constants.VMQCOW2ConverterImage), get("VM_HTTP_ARTIFACT_IMAGE", constants.VMHTTPArtifactImage))
+	}
+	result := guard.ConfiguredImageReferences(images)
+	result.Complete = result.Complete && complete
+	return result
+}
+
+// API source overrides and prepared inner-registry digests are both retained.
+// Other services never consult process-local API selection memory.
+func apiCNBImageReferences(env []corev1.EnvVar, from []corev1.EnvFromSource) guard.RegionReferenceInventory {
+	complete := true
+	keys := []string{"CNB_BUILDER_IMAGE", "CNB_RUN_IMAGE"}
+	images := []string{}
+	for _, source := range from {
+		for _, key := range keys {
+			if strings.HasPrefix(key, source.Prefix) {
+				complete = false
+			}
+		}
+	}
+	for _, entry := range env {
+		if entry.Name != keys[0] && entry.Name != keys[1] {
+			continue
+		}
+		if entry.ValueFrom != nil || strings.Contains(entry.Value, "$(") {
+			complete = false
+			continue
+		}
+		images = append(images, entry.Value)
+	}
+	if cnbruntime.MemoryEnabled() {
+		selected, err := cnbruntime.CurrentSelection()
+		if err != nil {
+			complete = false
+		} else {
+			images = append(images, selected.Images.Builder, selected.Images.Run)
+		}
 	}
 	result := guard.ConfiguredImageReferences(images)
 	result.Complete = result.Complete && complete

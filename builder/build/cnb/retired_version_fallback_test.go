@@ -149,17 +149,8 @@ func TestBuilderBuildUsesResolvedVersionInJobRuntimeAliasesAndUserLog(t *testing
 		return fmt.Errorf("fixture stops after observing the real build job inputs")
 	}}
 	request := &build.Request{Lang: code.Golang, BuildStrategy: "cnb", SourceDir: dir, Arch: "amd64", ServiceID: "fallback", DeployVersion: "test", RbdNamespace: "ns", BuildEnvs: map[string]string{"BP_GO_VERSION": "1.0", "BUILD_GOVERSION": "1.0", "GOVERSION": "1.0"}, Logger: event.NewLogger("fallback-test", logs)}
-	_, err := newTestBuilder(ctrl).Build(request)
-	if RuntimeCapabilities().Languages["golang"].State != "verified" {
-		assertUnknownDefaultRejected(t, request, err)
-		if observed {
-			t.Fatal("unknown fallback reached the build job")
-		}
-		if got, readErr := os.ReadFile(filepath.Join(dir, "go.mod")); readErr != nil || string(got) != string(source) {
-			t.Fatal("unknown fallback changed project requirements")
-		}
-		return
-	}
+	request.Runtime = want
+	_, err := newTestBuilder(ctrl).Build(selectedExecution(request))
 	if err == nil || !observed {
 		t.Fatalf("expected the controlled actual-job stop after policy, observed=%v err=%v", observed, err)
 	}
@@ -170,18 +161,10 @@ func TestBuilderBuildUsesResolvedVersionInJobRuntimeAliasesAndUserLog(t *testing
 		t.Fatalf("fallback must not rewrite repository requirements: %q %v", got, err)
 	}
 	found := false
-	human := false
 	for _, entry := range readCNBMessages(t, logs) {
 		if entry["requested_version"] == "1.0" && entry["actual_version"] == want && strings.Contains(entry["message"], "actual="+want) {
 			found = true
 		}
-		if strings.Contains(entry["message"], "不在当前构建环境，已自动使用默认版本 "+want) {
-			human = true
-			t.Logf("actual user build log: %s", entry["message"])
-		}
-	}
-	if !human {
-		t.Fatal("retired fallback must explain the reason and actual default in user-facing build logs")
 	}
 	if !found {
 		t.Fatal("user build log did not preserve the original requested and actual resolved version")

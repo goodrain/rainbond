@@ -6,8 +6,6 @@ import (
 	"fmt"
 
 	"github.com/goodrain/rainbond/config/configs"
-	"github.com/goodrain/rainbond/db"
-	"github.com/goodrain/rainbond/db/mysql"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/util/cnbruntime"
 	"k8s.io/client-go/kubernetes"
@@ -21,12 +19,13 @@ func (c *cnbK8sComponent) Start(ctx context.Context) error {
 	if err := c.Component.Start(ctx); err != nil {
 		return err
 	}
-	return initializeCNBEnvironmentSource(ctx, c.Clientset, func() error {
-		if manager := db.GetManager(); manager != nil {
-			return mysql.SyncCurrentCNBLanguageVersions(manager.DB())
-		}
-		return nil
-	})
+	// Retain legacy offline/history lookups without using them as source-build authority.
+	snapshots := cnbruntime.NewSnapshotStore(c.Clientset, configs.RbdNamespace())
+	cnbruntime.SetSnapshotSource(func(ctx context.Context) (*cnbruntime.Snapshot, error) {
+		snapshot, _, err := snapshots.Active(ctx)
+		return snapshot, err
+	}, snapshots.Get)
+	return nil
 }
 
 // initializeCNBEnvironmentSource binds startup catalog synchronization to durable

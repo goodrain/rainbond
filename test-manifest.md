@@ -224,6 +224,16 @@
 | rainbond.cnb-version.runtime-constraints | Preserve runtime comparison constraints and reject unsupported explicit Node engines | active | regression | builder/parser/code.MatchCNBVersion | builder/parser/code/cnb_version_constraints_test.go::TestMatchCNBVersionRuntimeConstraints<br>builder/parser/code/cnb_version_constraints_test.go::TestCNBNodeRuntimeRejectsExplicitUnsupportedEngine<br>builder/parser/code/cnb_version_constraints_test.go::TestCNBPHPRuntimeRejectsUnsatisfiedComposerConstraint |
 | rainbond.cnb.annotation-key-decode | 将 CNB 注解键解码为 BP 环境变量名 | active | regression | builder/build/cnb.annotationKeyToBPEnv | builder/build/cnb/cnb_test.go::TestAnnotationKeyToBPEnv |
 | rainbond.cnb.annotation-key-encode | 将 BP 环境变量名编码为 CNB 注解键 | active | regression | builder/build/cnb.bpEnvToAnnotationKey | builder/build/cnb/cnb_test.go::TestBpEnvToAnnotationKey |
+| rainbond.cnb.api-build-admission | Resolve CNB image and runtime once at API admission | active | regression | api/handler.prepareCNBBuild | api/handler/cnb_selection_test.go |
+| rainbond.cnb.api-detection-inventory | Detect CNB versions using API supplied inventory | active | regression | builder/parser/code.CheckRuntimeByInventory | builder/parser/code/cnb_api_inventory_test.go |
+| rainbond.cnb.api-image-preparation | API prepares immutable CNB images and reads architecture capabilities | active | integration | util/cnbprepare.Prepare | util/cnbprepare/prepare_test.go |
+| rainbond.cnb.api-memory-response | Read prepared API inventory without registry or builder requests | active | regression | api/controller.bindAPISelection | api/controller/cnb_selection_test.go |
+| rainbond.cnb.api-memory-selection | Publish prepared CNB selection atomically in API memory | active | regression | util/cnbruntime.PublishSelection | util/cnbruntime/selection_test.go::TestMemorySelectionIsAtomicAndIsolated |
+| rainbond.cnb.api-registry-configuration | CNB reuses platform registry namespace authentication and public certificate | active | integration | pkg/component.prepareAPIEnvironment | pkg/component/cnb_registry_test.go |
+| rainbond.cnb.api-selected-execution | Execute and retain API-selected CNB image digests and runtime | active | regression | builder/exector.SourceCodeBuildItem.codeBuild | builder/build/cnb_execution_test.go::TestValidateCNBExecutionRequiresAPISelection<br>builder/build/cnb/api_selection_test.go::TestAPISelectedBuildIgnoresWorkerCatalogImagesAndPolicy<br>builder/build/cnb/api_selection_test.go::TestAPIImageFieldsDoNotReplaceNodeDependencyMarker<br>builder/build/cnb/api_selection_test.go::TestAPISelectedStaticOrderUsesSelectedBuilderBuildpack<br>builder/build/cnb/api_selection_test.go::TestAPISelectedBuildRejectsInvalidNodeDependencyMarker<br>builder/exector/source_build_policy_test.go::TestSourceCodeBuildItemValidateCNBVersionPolicy<br>builder/exector/source_build_policy_test.go::TestSourceBuildParsesAPIImagesAndResolvedRuntime<br>builder/exector/cnb_build_history_test.go::TestSourceBuildHistoryRetainsAPISelectedImageDigests |
+| rainbond.cnb.api-selection-policy | Keep administrator preference intent during API catalog sync | active | regression | db/mysql.SyncCNBSelection | db/mysql/cnb_selection_test.go::TestCNBSelectionPreservesAdministratorDefaultIntent |
+| rainbond.cnb.api-selection-protocol | Freeze API images and runtime before queue dispatch | active | integration | api/handler.prepareCNBBuild | api/handler/cnb_selection_protocol_test.go |
+| rainbond.cnb.api-startup-isolation | Prepare CNB without blocking base API startup | active | regression | pkg/component.CNBEnvironment | pkg/component/cnb_selection_test.go::TestCNBPreparationDoesNotBlockBaseAPI |
 | rainbond.cnb.bootstrap-enqueue-admission | bootstrap enqueue admission | active | regression | api/handler/cnb_bootstrap.go | api/handler/cnb_bootstrap_test.go |
 | rainbond.cnb.bootstrap-worker-admission | bootstrap worker admission | active | regression | builder/exector/build_from_sourcecode_run.go | builder/exector/cnb_bootstrap_test.go |
 | rainbond.cnb.bp-annotation-priority | 显式 CNB 注解优先于 BP 透传值 | active | regression | builder/build/cnb.Builder.buildPlatformAnnotations | builder/build/cnb/cnb_test.go::TestBuildPlatformAnnotationsBPNoOverride |
@@ -260,10 +270,12 @@
 | rainbond.cnb.platform-volume | 根据注解创建 CNB 平台卷 | active | regression | builder/build/cnb.Builder.createPlatformVolume | builder/build/cnb/cnb_test.go::TestCreatePlatformVolume<br>builder/build/cnb/cnb_test.go::TestCreatePlatformVolumeEmpty<br>builder/build/cnb/cnb_test.go::TestCreatePlatformVolumeNonCNBKeys |
 | rainbond.cnb.prebuild-job-cleanup | 清理历史 CNB 预构建任务 | active | regression | builder/build/cnb.Builder.stopPreBuildJob | builder/build/cnb/cnb_test.go::TestStopPreBuildJob |
 | rainbond.cnb.project-file-validation | CNB 构建前校验项目文件 | active | regression | builder/build/cnb.Builder.validateProjectFiles | builder/build/cnb/cnb_test.go::TestValidateProjectFiles |
+| rainbond.cnb.reference-protection | Retain selected CNB images across cleanup audit and reservation | active | regression | pkg/cleanup.AuditRegionManifestReferences | pkg/cleanup/cnb_references_test.go::TestCNBImageReferencesProtectQueuedAndHistoricalBuilds<br>pkg/cleanup/cnb_references_test.go::TestImportHandoffIncludesRetainedCNBImages<br>pkg/cleanup/kubeidentity/cnb_references_test.go::TestAPIHelperIncludesExplicitCNBSourcesWithoutLeakingEnvironment<br>pkg/cleanup/kubeidentity/cnb_references_test.go::TestAPIHelperProtectsPreparedDigestsAndFailsClosedWhilePreparing<br>db/mysql/dao/cnb_reference_test.go::TestCNBVersionReservationCannotRaceImageDeletion |
 | rainbond.cnb.run-image | 解析 CNB run 镜像 | active | regression | builder/build/cnb.GetCNBRunImage | builder/build/cnb/cnb_test.go::TestGetCNBRunImage |
 | rainbond.cnb.source-dir-permissions | CNB 构建前规范化源码目录权限 | active | regression | builder/build/cnb.Builder.setSourceDirPermissions | builder/build/cnb/cnb_test.go::TestSetSourceDirPermissions<br>builder/build/cnb/cnb_test.go::TestSetSourceDirPermissionsNonexistent |
 | rainbond.cnb.startup-environment-recovery | Recover only the persisted initial environment before catalog startup | active | integration | component.initializeCNBEnvironmentSource | pkg/component/cnb_environment_test.go |
 | rainbond.cnb.static-buildpacks | 纯静态源码使用 nginx buildpack | active | regression | builder/build/cnb.staticConfig.CustomOrder | builder/build/cnb/cnb_test.go::TestStaticBuildpacks |
+| rainbond.cnb.static-runtime-free | Accept pure-static composite builds without a language runtime | active | regression | builder/build.ValidateCNBExecution | builder/build/cnb_execution_test.go::TestValidateCNBExecutionStaticLanguageAliases<br>builder/build/cnb/api_selection_test.go::TestAPISelectedCompositeStaticBuildNeedsNoLanguageRuntime |
 | rainbond.cnb.uploaded-environment-snapshot | Persist and atomically activate imported CNB environments | active | regression | util/cnbruntime.SnapshotStore.Activate | util/cnbruntime/snapshot_test.go |
 | rainbond.cnb.volume-mounts | 创建 CNB 构建卷与挂载 | active | regression | builder/build/cnb.Builder.createVolumeAndMount | builder/build/cnb/cnb_test.go::TestCreateVolumeAndMount |
 | rainbond.cnb.waiting-complete | 等待 CNB 构建任务完成状态 | active | regression | builder/build/cnb.Builder.waitingComplete | builder/build/cnb/cnb_test.go::TestWaitingComplete |
@@ -3271,6 +3283,106 @@
 - 代码路径: `builder/build/cnb/platform.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestBpEnvToAnnotationKey`
 
+### Resolve CNB image and runtime once at API admission
+
+- Capability ID: `rainbond.cnb.api-build-admission`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.prepareCNBBuild`
+- 代码路径: `api/handler/cnb_selection.go`
+- 测试路径: `api/handler/cnb_selection_test.go`
+
+### Detect CNB versions using API supplied inventory
+
+- Capability ID: `rainbond.cnb.api-detection-inventory`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/parser/code.CheckRuntimeByInventory`
+- 代码路径: `builder/parser/code/runtime.go`
+- 测试路径: `builder/parser/code/cnb_api_inventory_test.go`
+
+### API prepares immutable CNB images and reads architecture capabilities
+
+- Capability ID: `rainbond.cnb.api-image-preparation`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `util/cnbprepare.Prepare`
+- 代码路径: `util/cnbprepare/prepare.go`, `util/cnbprepare/capabilities.go`
+- 测试路径: `util/cnbprepare/prepare_test.go`
+
+### Read prepared API inventory without registry or builder requests
+
+- Capability ID: `rainbond.cnb.api-memory-response`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `api/controller.bindAPISelection`
+- 代码路径: `api/controller/cnb_runtime.go`, `api/controller/cluster.go`
+- 测试路径: `api/controller/cnb_selection_test.go`
+
+### Publish prepared CNB selection atomically in API memory
+
+- Capability ID: `rainbond.cnb.api-memory-selection`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `util/cnbruntime.PublishSelection`
+- 代码路径: `util/cnbruntime/selection.go`
+- 测试路径: `util/cnbruntime/selection_test.go::TestMemorySelectionIsAtomicAndIsolated`
+
+### CNB reuses platform registry namespace authentication and public certificate
+
+- Capability ID: `rainbond.cnb.api-registry-configuration`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `pkg/component.prepareAPIEnvironment`
+- 代码路径: `pkg/component/cnb_selection.go`, `pkg/component/cnb_registry_transport.go`
+- 测试路径: `pkg/component/cnb_registry_test.go`
+
+### Execute and retain API-selected CNB image digests and runtime
+
+- Capability ID: `rainbond.cnb.api-selected-execution`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/exector.SourceCodeBuildItem.codeBuild`
+- 代码路径: `builder/exector/build_from_sourcecode_run.go`, `builder/build/cnb_execution.go`, `builder/build/cnb/api_selection.go`, `builder/build/cnb/job.go`, `builder/build/cnb/lang_static.go`, `db/model/version.go`
+- 测试路径: `builder/build/cnb_execution_test.go::TestValidateCNBExecutionRequiresAPISelection`, `builder/build/cnb/api_selection_test.go::TestAPISelectedBuildIgnoresWorkerCatalogImagesAndPolicy`, `builder/build/cnb/api_selection_test.go::TestAPIImageFieldsDoNotReplaceNodeDependencyMarker`, `builder/build/cnb/api_selection_test.go::TestAPISelectedStaticOrderUsesSelectedBuilderBuildpack`, `builder/build/cnb/api_selection_test.go::TestAPISelectedBuildRejectsInvalidNodeDependencyMarker`, `builder/exector/source_build_policy_test.go::TestSourceCodeBuildItemValidateCNBVersionPolicy`, `builder/exector/source_build_policy_test.go::TestSourceBuildParsesAPIImagesAndResolvedRuntime`, `builder/exector/cnb_build_history_test.go::TestSourceBuildHistoryRetainsAPISelectedImageDigests`
+
+### Keep administrator preference intent during API catalog sync
+
+- Capability ID: `rainbond.cnb.api-selection-policy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `service_method`
+- 业务入口: `db/mysql.SyncCNBSelection`
+- 代码路径: `db/mysql/mysql.go`
+- 测试路径: `db/mysql/cnb_selection_test.go::TestCNBSelectionPreservesAdministratorDefaultIntent`
+
+### Freeze API images and runtime before queue dispatch
+
+- Capability ID: `rainbond.cnb.api-selection-protocol`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `api/handler.prepareCNBBuild`
+- 代码路径: `api/handler/cnb_selection.go`
+- 测试路径: `api/handler/cnb_selection_protocol_test.go`
+
+### Prepare CNB without blocking base API startup
+
+- Capability ID: `rainbond.cnb.api-startup-isolation`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/component.CNBEnvironment`
+- 代码路径: `pkg/component/cnb_selection.go`
+- 测试路径: `pkg/component/cnb_selection_test.go::TestCNBPreparationDoesNotBlockBaseAPI`
+
 ### bootstrap enqueue admission
 
 - Capability ID: `rainbond.cnb.bootstrap-enqueue-admission`
@@ -3631,6 +3743,16 @@
 - 代码路径: `builder/build/cnb/build.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestValidateProjectFiles`
 
+### Retain selected CNB images across cleanup audit and reservation
+
+- Capability ID: `rainbond.cnb.reference-protection`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/cleanup.AuditRegionManifestReferences`
+- 代码路径: `pkg/cleanup/reference_audit.go`, `pkg/cleanup/reference_handoff.go`, `pkg/cleanup/reference_image.go`, `pkg/cleanup/store.go`, `pkg/cleanup/kubeidentity/platform_helper_references.go`, `db/mysql/dao/version.go`
+- 测试路径: `pkg/cleanup/cnb_references_test.go::TestCNBImageReferencesProtectQueuedAndHistoricalBuilds`, `pkg/cleanup/cnb_references_test.go::TestImportHandoffIncludesRetainedCNBImages`, `pkg/cleanup/kubeidentity/cnb_references_test.go::TestAPIHelperIncludesExplicitCNBSourcesWithoutLeakingEnvironment`, `pkg/cleanup/kubeidentity/cnb_references_test.go::TestAPIHelperProtectsPreparedDigestsAndFailsClosedWhilePreparing`, `db/mysql/dao/cnb_reference_test.go::TestCNBVersionReservationCannotRaceImageDeletion`
+
 ### 解析 CNB run 镜像
 
 - Capability ID: `rainbond.cnb.run-image`
@@ -3670,6 +3792,16 @@
 - 业务入口: `builder/build/cnb.staticConfig.CustomOrder`
 - 代码路径: `builder/build/cnb/order.go`
 - 测试路径: `builder/build/cnb/cnb_test.go::TestStaticBuildpacks`
+
+### Accept pure-static composite builds without a language runtime
+
+- Capability ID: `rainbond.cnb.static-runtime-free`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/build.ValidateCNBExecution`
+- 代码路径: `builder/build/cnb_execution.go`, `builder/build/cnb/lang.go`
+- 测试路径: `builder/build/cnb_execution_test.go::TestValidateCNBExecutionStaticLanguageAliases`, `builder/build/cnb/api_selection_test.go::TestAPISelectedCompositeStaticBuildNeedsNoLanguageRuntime`
 
 ### Persist and atomically activate imported CNB environments
 

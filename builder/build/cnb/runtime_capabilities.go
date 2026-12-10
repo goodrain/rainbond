@@ -6,7 +6,8 @@ import (
 	"github.com/goodrain/rainbond/util/constants"
 )
 
-// RuntimeCapabilities reads the same final configuration used by runCNBBuildJob.
+// RuntimeCapabilities describes legacy release evidence for offline tooling.
+// API-selected source builds consume only the image/version fields in their request.
 func RuntimeCapabilities() cnbruntime.Capabilities {
 	snapshot, err := cnbruntime.CurrentSnapshot()
 	if err != nil {

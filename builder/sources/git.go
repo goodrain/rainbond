@@ -23,7 +23,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"github.com/tidwall/gjson"
 	"net/http"
 	"net/url"
 	"os"
@@ -31,6 +30,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/goodrain/rainbond/util/constants"
+	"github.com/tidwall/gjson"
 
 	"github.com/go-git/go-git/v5/plumbing/object"
 
@@ -85,14 +87,15 @@ func (m *dirLockManager) unlock(dir string) {
 
 // CodeSourceInfo 代码源信息
 type CodeSourceInfo struct {
-	ServerType     string                  `json:"server_type"`
-	RepositoryURL  string                  `json:"repository_url"`
-	Branch         string                  `json:"branch"`
-	User           string                  `json:"user"`
-	Password       string                  `json:"password"`
-	BuildStrategy  string                  `json:"build_strategy"`
-	Configs        map[string]gjson.Result `json:"configs"`
-	DockerfilePath string                  `json:"dockerfile_path"` // Dockerfile路径，用于指定子目录中的Dockerfile
+	CNBInventory   map[string][]constants.CNBVersion `json:"cnb_inventory"`
+	ServerType     string                            `json:"server_type"`
+	RepositoryURL  string                            `json:"repository_url"`
+	Branch         string                            `json:"branch"`
+	User           string                            `json:"user"`
+	Password       string                            `json:"password"`
+	BuildStrategy  string                            `json:"build_strategy"`
+	Configs        map[string]gjson.Result           `json:"configs"`
+	DockerfilePath string                            `json:"dockerfile_path"` // Dockerfile路径，用于指定子目录中的Dockerfile
 	//避免项目之间冲突，代码缓存目录提高到租户
 	TenantID  string `json:"tenant_id"`
 	ServiceID string `json:"service_id"`
@@ -324,27 +327,25 @@ Loop:
 					logger.Error(errMsg, map[string]string{"step": "clone-code", "status": "failure"})
 				}
 				return rs, errMsg, err
-			} else {
-				// No credentials provided - could be private repo or truly doesn't exist
-				// Check if error message contains 404 vs authentication keywords
-				if strings.Contains(errLower, "404") && !strings.Contains(errLower, "authentication") && !strings.Contains(errLower, "unauthorized") {
-					// Pure 404 error, likely repository doesn't exist
-					logrus.Infof("[404 Detection] Decision: Repository doesn't exist (pure 404)")
-					errMsg := fmt.Sprintf("仓库不存在，请检查仓库地址是否正确：%s", csi.RepositoryURL)
-					if logger != nil {
-						logger.Error(errMsg, map[string]string{"step": "clone-code", "status": "failure"})
-					}
-					return rs, errMsg, err
-				} else {
-					// 404 with authentication keywords, could be private repo
-					logrus.Infof("[404 Detection] Decision: Private repo or doesn't exist (404 with auth keywords)")
-					errMsg := "仓库不存在或为私有仓库。如果是私有仓库，请配置访问凭证（用户名和密码或 Access Token）"
-					if logger != nil {
-						logger.Error(errMsg, map[string]string{"step": "clone-code", "status": "failure"})
-					}
-					return rs, errMsg, err
-				}
 			}
+			// No credentials provided - could be private repo or truly doesn't exist
+			// Check if error message contains 404 vs authentication keywords
+			if strings.Contains(errLower, "404") && !strings.Contains(errLower, "authentication") && !strings.Contains(errLower, "unauthorized") {
+				// Pure 404 error, likely repository doesn't exist
+				logrus.Infof("[404 Detection] Decision: Repository doesn't exist (pure 404)")
+				errMsg := fmt.Sprintf("仓库不存在，请检查仓库地址是否正确：%s", csi.RepositoryURL)
+				if logger != nil {
+					logger.Error(errMsg, map[string]string{"step": "clone-code", "status": "failure"})
+				}
+				return rs, errMsg, err
+			}
+			// 404 with authentication keywords, could be private repo
+			logrus.Infof("[404 Detection] Decision: Private repo or doesn't exist (404 with auth keywords)")
+			errMsg := "仓库不存在或为私有仓库。如果是私有仓库，请配置访问凭证（用户名和密码或 Access Token）"
+			if logger != nil {
+				logger.Error(errMsg, map[string]string{"step": "clone-code", "status": "failure"})
+			}
+			return rs, errMsg, err
 		}
 
 		// 4. Authentication required (401) - clear authentication needed

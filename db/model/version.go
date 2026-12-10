@@ -29,6 +29,9 @@ import (
 
 // VersionInfo version info struct
 type VersionInfo struct {
+	// CNB image identities are selected by API and retained for build audit and cleanup protection.
+	CNBBuilderImage string `gorm:"column:cnb_builder_image;size:1024;default:''" json:"cnb_builder_image,omitempty"`
+	CNBRunImage     string `gorm:"column:cnb_run_image;size:1024;default:''" json:"cnb_run_image,omitempty"`
 	// VMSourceMedia is written only after a server-side VM source build succeeds.
 	VMSourceMedia      string `gorm:"column:vm_source_media;size:8;default:''" json:"vm_source_media,omitempty"`
 	ActivationRevision string `gorm:"column:activation_revision;size:64" json:"activation_revision"`

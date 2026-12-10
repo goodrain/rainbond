@@ -454,6 +454,13 @@ func SnapshotByID(id string) (*Snapshot, error) {
 
 // CatalogVersions returns active choices, preserving bootstrap compatibility for new clusters.
 func CatalogVersions(language string) []constants.CNBVersion {
+	if MemoryEnabled() {
+		selection, err := CurrentSelection()
+		if err != nil {
+			return nil
+		}
+		return selection.Catalog()[language].Versions
+	}
 	snapshot, err := CurrentSnapshot()
 	if err != nil {
 		return nil
@@ -466,6 +473,13 @@ func CatalogVersions(language string) []constants.CNBVersion {
 
 // CatalogArchitectures returns the active language target architectures.
 func CatalogArchitectures(language string) []string {
+	if MemoryEnabled() {
+		selection, err := CurrentSelection()
+		if err != nil {
+			return nil
+		}
+		return selection.Catalog()[language].SupportedArchitectures
+	}
 	snapshot, err := CurrentSnapshot()
 	if err != nil {
 		return nil

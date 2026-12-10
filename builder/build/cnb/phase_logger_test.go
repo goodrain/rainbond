@@ -158,7 +158,7 @@ func TestCNBJobEmitsFinalPhaseTiming(t *testing.T) {
 			b.jobCtrl = &timingCleanupJobCtrl{mockJobCtrl: ctrl, beforeCleanup: func() {
 				entries = readCNBMessages(t, logs)
 			}}
-			err := b.runCNBBuildJob(re, "registry.test/app:v1")
+			err := b.runCNBBuildJob(selectedExecution(re), "registry.test/app:v1")
 			if (err != nil) != (status == "failed") {
 				t.Fatalf("unexpected result for status %s: %v", status, err)
 			}

@@ -520,7 +520,7 @@ func (o *OperationHandler) buildFromSourceCode(r *model.ComponentBuildReq, servi
 		body["build_strategy"] = buildStrategy
 	}
 	if strings.EqualFold(buildStrategy, "cnb") {
-		if err := freezeCNBEnvironment(context.Background(), body); err != nil {
+		if err := prepareCNBBuild(body, r); err != nil {
 			return err
 		}
 	}

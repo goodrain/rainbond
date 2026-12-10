@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/goodrain/rainbond/util/cnbruntime"
+	"github.com/goodrain/rainbond/util/constants"
 )
 
 func freezeCNBEnvironment(ctx context.Context, body map[string]interface{}) error {
@@ -76,5 +77,21 @@ func loadCNBBootstrap(ctx context.Context) (*cnbruntime.Bootstrap, error) {
 // first-use offline upgrade initialization. It never infers an environment from
 // the API process's own compiled defaults.
 func CaptureCNBBootstrap(ctx context.Context) (*cnbruntime.Bootstrap, error) {
+	if cnbruntime.MemoryEnabled() {
+		selected, err := cnbruntime.CurrentSelection()
+		if err != nil {
+			return nil, err
+		}
+		images := map[string]cnbruntime.Images{}
+		for language := range selected.Catalog() {
+			images[language] = selected.Images
+		}
+		// This legacy evidence envelope does not claim producer release proof.
+		baseline := &cnbruntime.Bootstrap{SchemaVersion: 1, ReleaseVersion: cnbruntime.LegacyRelease, Catalog: selected.Catalog(), ExpectedImages: images, ActualImages: images, DependencyMirror: constants.CNBDependencyMirror, NginxBuildpackVersion: constants.CNBNginxBuildpackVersion}
+		if err := baseline.Validate(); err != nil {
+			return nil, err
+		}
+		return baseline, nil
+	}
 	return loadCNBBootstrap(ctx)
 }

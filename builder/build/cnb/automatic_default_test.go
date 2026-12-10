@@ -20,47 +20,17 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
+// Legacy queued payloads must be resubmitted through API after upgrading.
 func TestUnknownCapabilityGuardsServerResolvedDefaultsInRealBuildChain(t *testing.T) {
-	usePackageWorkspaceTestDB(t)
-	t.Setenv("CNB_BUILDER_IMAGE", "custom.example/unverified:mutable")
-	for _, tc := range []struct {
-		name                 string
-		envs                 map[string]string
-		hasPackage, allowJob bool
-	}{
-		{"old-empty-env-no-project", map[string]string{}, false, false},
-		{"old-empty-env-empty-package", map[string]string{}, true, false},
-		{"retired-explicit-no-marker", map[string]string{"CNB_NODE_VERSION": "0.0.1"}, true, false},
-		{"user-marker-without-version", map[string]string{"CNB_RUNTIME_VERSION_SOURCE": "user"}, true, false},
-		{"supported-explicit-no-marker", map[string]string{"CNB_NODE_VERSION": constants.DefaultCNBVersion("nodejs")}, true, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			if tc.hasPackage {
-				if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{}`), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			observed := false
-			ctrl := &mockJobCtrl{execJobFn: func(_ context.Context, _ *corev1.Pod, _ io.Writer, _ *channels.RingChannel) error {
-				observed = true
-				return fmt.Errorf("fixture stopped at real Job boundary")
-			}}
-			request := &build.Request{Lang: code.Nodejs, BuildStrategy: "cnb", SourceDir: dir, Arch: "amd64", ServiceID: "unknown", DeployVersion: "test", RbdNamespace: "ns", BuildEnvs: tc.envs, Logger: event.NewLogger("unknown-default", make(chan []byte, 200))}
-			_, err := newTestBuilder(ctrl).Build(request)
-			if tc.allowJob {
-				if request.CNBDefaultUsed {
-					t.Fatal("explicit available request was classified as a default")
-				}
-				if !observed || err == nil || !strings.Contains(err.Error(), "fixture stopped") {
-					t.Fatalf("explicit available legacy request lost compatibility: observed=%v err=%v", observed, err)
-				}
-				return
-			}
-			if observed || err == nil || !strings.Contains(err.Error(), "capability is unknown") {
-				t.Fatalf("server-resolved default escaped unknown capability: observed=%v err=%v", observed, err)
-			}
-		})
+	request := &build.Request{Lang: code.Nodejs, BuildStrategy: "cnb", SourceDir: t.TempDir(), Logger: event.GetTestLogger(), BuildEnvs: map[string]string{"CNB_NODE_VERSION": "20"}}
+	observed := false
+	ctrl := &mockJobCtrl{execJobFn: func(context.Context, *corev1.Pod, io.Writer, *channels.RingChannel) error {
+		observed = true
+		return nil
+	}}
+	_, err := newTestBuilder(ctrl).Build(request)
+	if observed || err == nil || !strings.Contains(err.Error(), "resubmit") {
+		t.Fatalf("old request bypassed API selection: job=%v error=%v", observed, err)
 	}
 }
 
@@ -292,7 +262,8 @@ func TestWorkerBuildAcceptsNodeProjectWithLowerBoundEngine(t *testing.T) {
 				return fmt.Errorf("range fixture stopped at real Job boundary")
 			}}
 			request := &build.Request{Lang: code.Nodejs, BuildStrategy: "cnb", SourceDir: dir, Arch: "amd64", ServiceID: "range-project", DeployVersion: "test", RbdNamespace: "ns", BuildEnvs: map[string]string{"CNB_NODE_VERSION": want}, Logger: event.NewLogger("range-project", make(chan []byte, 200)), CNBVersionPolicy: &build.CNBVersionPolicy{Languages: map[string]build.CNBLanguagePolicy{"nodejs": {AllowedVersions: []string{want}, DefaultVersion: want}}}}
-			_, err := newTestBuilder(ctrl).Build(request)
+			request.Runtime = want
+			_, err := newTestBuilder(ctrl).Build(selectedExecution(request))
 			if !observed || request.Runtime == "" || request.Runtime != want || err == nil || !strings.Contains(err.Error(), "range fixture stopped") {
 				t.Fatalf("compatible lower-bound project rejected: runtime=%q observed=%v error=%v", request.Runtime, observed, err)
 			}

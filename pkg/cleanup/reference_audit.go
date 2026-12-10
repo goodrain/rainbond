@@ -53,7 +53,7 @@ func collectRegionReferenceImages(tx *gorm.DB) (RegionReferenceInventory, error)
 		images[image] = true
 	}
 	var versions []model.VersionInfo
-	if err := tx.Select("image_name, delivered_type, delivered_path, final_status").Limit(20001).Find(&versions).Error; err != nil {
+	if err := tx.Select("image_name, delivered_type, delivered_path, final_status, cnb_builder_image, cnb_run_image").Limit(20001).Find(&versions).Error; err != nil {
 		return denied, err
 	}
 	if len(versions) > 20000 {
@@ -61,6 +61,8 @@ func collectRegionReferenceImages(tx *gorm.DB) (RegionReferenceInventory, error)
 	}
 	for _, version := range versions {
 		inspect(version.ImageName)
+		inspect(version.CNBBuilderImage)
+		inspect(version.CNBRunImage)
 		if version.DeliveredType == "image" {
 			inspect(version.DeliveredPath)
 		}
