@@ -18,6 +18,7 @@ MAX_EVIDENCE = 64
 CHECKS = ('network_isolated', 'cold_cache', 'install_passed', 'upgrade_passed',
           'source_build_push_pull_http_passed', 'rollback_passed', 'negative_cases_passed',
           'active_environment_persisted', 'frozen_requests_preserved', 'environment_switch_verified')
+ONLINE_NEGATIVE_CASES = ('counterfactual_target_not_completed', 'rejected_upgrade_preserves_state')
 
 
 def source_commits(proof):
@@ -110,6 +111,19 @@ def _evidence(value, expected, architecture):
         c.require(value['architecture'] == architecture, 'raw evidence architecture differs')
 
 
+def _online_negative_cases(runtime):
+    """Only the original measured runtime can prove these native cases.
+
+    Summaries retain their existing refs/checks. A unit PATCH or browser result
+    does not substitute for either of these two measured online operations.
+    """
+    cases = runtime.get('online_negative_required_cases')
+    c.require(runtime.get('online_negative_cases_passed') is True
+              and isinstance(cases, dict) and set(cases) == set(ONLINE_NEGATIVE_CASES)
+              and all(cases[name] is True for name in ONLINE_NEGATIVE_CASES),
+              'original runtime must prove both measured online upgrade negative cases')
+
+
 def validate_acceptance(ref, reference, proof, reader, *, entrypoints_sha256=None):
     """Return the original validated receipt; perform no publishing or dispatch."""
     expected = _candidate(reference, proof)
@@ -178,4 +192,5 @@ def validate_acceptance(ref, reference, proof, reader, *, entrypoints_sha256=Non
                   and runtime.get('ready') is True and runtime.get('platform_deployed') is True
                   and all(runtime.get(name) is True and runtime[name] == child[name] for name in CHECKS),
                   'original disconnected runtime result must prove every accepted child check')
+        _online_negative_cases(runtime)
     return value

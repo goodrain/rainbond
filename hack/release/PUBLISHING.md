@@ -88,7 +88,7 @@ Node/pnpm 依赖在围栏前按锁安装，忽略 lifecycle scripts 并剥离外
 
 不可变上传顺序为：run 生成 draft/package/evidence → 上传 evidence → seal 为引用原始证据的 child → 上传 child → bind typed ref → assemble 双架构 aggregate → 上传 aggregate → bind 为 `acceptance_ref_ap`。禁止一个 artifact 自引用尚未取得的 artifact_id。
 
-typed ref 固定 `kind=github_artifact`、`repository`、`run_id`、`attempt`、`artifact_id`、`name`、`file`、`sha256`、`size`，用现有 `offline_wire.encode_ref` 编码。聚合回执 `kind=rainbond-release-acceptance/schema_version=1` 必须绑定候选 producer/file SHA256、五仓来源、CNB manifest/lock、完整 registry_refs 和两架构原始回执。验收 producer、child 与 package sidecar 固定同一 run/attempt。聚合、child 和原始 `evidence/runtime-result.json` 还须带 `entrypoints_sha256`，等于实际消费的候选 `entrypoints.json` 原始字节 hash；只有诊断 JSON 或手填的汇总 true 不能放行。正式门禁重读 API、原始 ZIP 与文件字节，并等待整个验收父运行真实成功。
+typed ref 固定 `kind=github_artifact`、`repository`、`run_id`、`attempt`、`artifact_id`、`name`、`file`、`sha256`、`size`，用现有 `offline_wire.encode_ref` 编码。聚合回执 `kind=rainbond-release-acceptance/schema_version=1` 必须绑定候选 producer/file SHA256、五仓来源、CNB manifest/lock、完整 registry_refs 和两架构原始回执。验收 producer、child 与 package sidecar 固定同一 run/attempt。聚合、child 和原始 `evidence/runtime-result.json` 还须带 `entrypoints_sha256`，等于实际消费的候选 `entrypoints.json` 原始字节 hash；唯一原 runtime 还必须包含 `online_negative_cases_passed=true`，以及 `online_negative_required_cases` 精确两项 `counterfactual_target_not_completed`、`rejected_upgrade_preserves_state` 且均为 literal true。child/aggregate 保留原 CHECKS/typed refs 协议，汇总层或其他诊断添 true 不替代原测量；强 PATCHForbidden unit 和 UI502 browser 仍明确非 native。只有诊断 JSON 或手填的汇总 true 不能放行。正式门禁重读 API、原始 ZIP 与文件字节，并等待整个验收父运行真实成功。
 
 ## 4. 预览和两次审批
 

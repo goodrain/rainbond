@@ -39,6 +39,9 @@ class FormalReleaseGateTests(unittest.TestCase):
             refs['packages'][arch] = self.put(store, arch + '-packages', documents['packages'][arch])
             documents['evidence'][arch] = {'kind': 'rainbond-disconnected-runtime-evidence',
                 'ready': True, 'platform_deployed': True, **{name: True for name in gate.CHECKS},
+                'online_negative_cases_passed': True,
+                'online_negative_required_cases': {'counterfactual_target_not_completed': True,
+                    'rejected_upgrade_preserves_state': True},
                 **copy.deepcopy(binding), 'architecture': arch}
             refs['evidence'][arch] = self.put(store, arch + '-evidence', documents['evidence'][arch],
                 'evidence/runtime-result.json')
@@ -332,6 +335,68 @@ class FormalReleaseGateTests(unittest.TestCase):
             with self.assertRaises(ValueError): gate.validate_acceptance(ref, reference, proof, store.reader)
             store.job_rows[700, 1].append(dict(store.job_rows[700, 1][0], id=300))
             with self.assertRaises(ValueError): gate.validate_acceptance(ref, reference, proof, store.reader)
+
+
+    def test_unique_runtime_requires_exact_two_measured_online_negative_cases(self):
+        changes = {
+            'missing-passed': lambda r: r.pop('online_negative_cases_passed'),
+            'failed-passed': lambda r: r.update(online_negative_cases_passed=False),
+            'integer-passed': lambda r: r.update(online_negative_cases_passed=1),
+            'missing-map': lambda r: r.pop('online_negative_required_cases'),
+            'internal-name-only': lambda r: r.update(required_cases=r.pop('online_negative_required_cases')),
+            'null-map': lambda r: r.update(online_negative_required_cases=None),
+            'list-map': lambda r: r.update(online_negative_required_cases=[]),
+            'missing-target-case': lambda r: r['online_negative_required_cases'].pop('counterfactual_target_not_completed'),
+            'missing-rejection-case': lambda r: r['online_negative_required_cases'].pop('rejected_upgrade_preserves_state'),
+            'failed-target-case': lambda r: r['online_negative_required_cases'].update(counterfactual_target_not_completed=False),
+            'failed-rejection-case': lambda r: r['online_negative_required_cases'].update(rejected_upgrade_preserves_state=False),
+            'integer-case': lambda r: r['online_negative_required_cases'].update(rejected_upgrade_preserves_state=1),
+            'string-case': lambda r: r['online_negative_required_cases'].update(counterfactual_target_not_completed='true'),
+            'extra-unit-case': lambda r: r['online_negative_required_cases'].update(patch_forbidden=True),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            _, reference, proof, store, receipt, documents, _ = self.fixture(directory)
+            for arch in ('amd64', 'arm64'):
+                for name, change in changes.items():
+                    with self.subTest(arch=arch, mutation=name):
+                        runtime=copy.deepcopy(documents['evidence'][arch]);change(runtime)
+                        child=copy.deepcopy(documents['children'][arch])
+                        child['evidence_refs']=[self.put(store,arch+'-'+name+'-runtime',runtime,'evidence/runtime-result.json')]
+                        aggregate=copy.deepcopy(receipt)
+                        aggregate['architectures'][arch]=self.put(store,arch+'-'+name+'-child',child)
+                        ref=self.put(store,arch+'-'+name+'-aggregate',aggregate)
+                        with self.assertRaises(ValueError):gate.validate_acceptance(ref,reference,proof,store.reader)
+
+    def test_online_summary_or_diagnostic_true_cannot_replace_missing_original_runtime_cases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _,reference,proof,store,receipt,documents,_=self.fixture(directory)
+            claimed={'online_negative_cases_passed':True,'online_negative_required_cases':{
+                'counterfactual_target_not_completed':True,'rejected_upgrade_preserves_state':True}}
+            for arch in ('amd64','arm64'):
+                runtime=copy.deepcopy(documents['evidence'][arch])
+                runtime.pop('online_negative_cases_passed');runtime.pop('online_negative_required_cases')
+                self.assertIs(runtime['negative_cases_passed'],True)
+                child=copy.deepcopy(documents['children'][arch]);child.update(copy.deepcopy(claimed))
+                diagnostic={'kind':'rainbond-browser-or-unit-evidence','native_executed':False,**copy.deepcopy(claimed)}
+                child['evidence_refs']=[self.put(store,arch+'-old-runtime',runtime,'evidence/runtime-result.json'),
+                    self.put(store,arch+'-non-native-diagnostic',diagnostic)]
+                aggregate=copy.deepcopy(receipt);aggregate.update(copy.deepcopy(claimed))
+                aggregate['architectures'][arch]=self.put(store,arch+'-claimed-child',child)
+                ref=self.put(store,arch+'-claimed-aggregate',aggregate)
+                with self.assertRaises(ValueError):gate.validate_acceptance(ref,reference,proof,store.reader)
+
+    def test_measured_online_runtime_does_not_expand_child_or_aggregate_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _,reference,proof,store,receipt,documents,refs=self.fixture(directory)
+            self.assertNotIn('online_negative_cases_passed',receipt)
+            for arch in ('amd64','arm64'):
+                self.assertNotIn('online_negative_required_cases',documents['children'][arch])
+            diagnostic={'kind':'rainbond-patch-forbidden-unit-evidence','native_executed':False}
+            child=copy.deepcopy(documents['children']['amd64'])
+            child['evidence_refs']=[refs['evidence']['amd64'],self.put(store,'unit-only-diagnostic',diagnostic)]
+            receipt['architectures']['amd64']=self.put(store,'native-runtime-unit-diagnostic-child',child)
+            ref=self.put(store,'native-runtime-unit-diagnostic-all',receipt)
+            self.assertTrue(gate.validate_acceptance(ref,reference,proof,store.reader)['ready'])
 
 
 if __name__ == '__main__':
