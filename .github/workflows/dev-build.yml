@@ -56,6 +56,10 @@ on:
         required: false
         default: true
         type: boolean
+      registry-native-image:
+        description: 'Registry helper 的原生镜像（构建前自动解析为固定 digest）'
+        required: false
+        default: 'registry:2.8.3'
 
 env:
   # dev 镜像统一打 dev-* tag，复用 release 的 registry/namespace，
@@ -116,7 +120,7 @@ jobs:
     environment: release-v6   # 复用现有 environment 以读取 DOCKER/Aliyun secrets
     strategy:
       matrix:
-        component: [api, chaos, worker, init-probe, mq]
+        component: [api, chaos, worker, init-probe, mq, registry-gc]
     if: ${{ github.event.inputs.build-who == 'all' || github.event.inputs.build-who == 'region' }}
     steps:
       - name: Resolve ref
@@ -156,12 +160,22 @@ jobs:
           git_commit=$(git log -n 1 --pretty --format=%h)
           echo "release_desc=${{ env.VERSION }}-${git_commit}-${buildTime}" >> "${GITHUB_ENV}"
 
+      - name: Resolve immutable native Registry image
+        if: matrix.component == 'registry-gc'
+        env:
+          REGISTRY_NATIVE_IMAGE: ${{ github.event.inputs.registry-native-image || 'registry:2.8.3' }}
+        run: |
+          native_digest="$(docker buildx imagetools inspect "$REGISTRY_NATIVE_IMAGE" --format '{{.Manifest.Digest}}')"
+          [[ "$native_digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'REGISTRY_IMAGE=%s@%s\n' "${REGISTRY_NATIVE_IMAGE%%@*}" "$native_digest" >> "$GITHUB_ENV"
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           platforms: linux/amd64
           build-args: |
             RELEASE_DESC=${{ env.release_desc }}
+            REGISTRY_IMAGE=${{ env.REGISTRY_IMAGE }}
             RAINBOND_ERROR_REPORTING_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_DSN }}
             RAINBOND_ERROR_REPORTING_REGION_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_REGION_DSN }}
             RAINBOND_ERROR_REPORTING_BACKEND_DSN=${{ secrets.RAINBOND_ERROR_REPORTING_BACKEND_DSN }}

@@ -96,7 +96,7 @@
 | rainbond.cleanup.idle-maintenance-preserves-push | Idle maintenance preserves push | active | regression | cleanup.RequestIdleMaintenance | pkg/cleanup/idle_maintenance_test.go::TestIdleMaintenanceLeavesAcceptedBuildWritableUntilPushFinishes<br>pkg/cleanup/idle_maintenance_test.go::TestIdleMaintenanceDoesNotIgnoreUnfinishedOperations |
 | rainbond.cleanup.import_reference_handoff | Atomically hand import references to successful versions | active | regression | TransferImportedReferencesToVersions | pkg/cleanup/reference_handoff_test.go::TestImportHandoffWaitsForEverySuccessfulVersionAndRollsBack |
 | rainbond.cleanup.installation-api | Prepare cleanup resources only for the registered enterprise plugin owner | active | integration | POST /v2/cleanup/installations | api/controller/cleanup_installation_test.go::TestCleanupInstallationRequiresAnOwnedRegisteredPlugin |
-| rainbond.cleanup.installation-coordinator | Install coordinator and adopt existing storage identity | active | integration | api/controller/cleanup_installation_reconcile.go | api/controller/cleanup_installation_reconcile_test.go::TestInstallationCoordinatorAdoptsOwnedConfigurationAndDisablesLegacyCleaners |
+| rainbond.cleanup.installation-coordinator | Install coordinator and adopt existing storage identity | active | integration | api/controller/cleanup_installation_reconcile.go | api/controller/cleanup_installation_reconcile_test.go::TestInstallationCoordinatorAdoptsOwnedConfigurationAndDisablesLegacyCleaners<br>api/controller/cleanup_helper_release_test.go::TestCleanupHelperUsesExplicitPlatformReleaseAfterImageOnlyUpgrade |
 | rainbond.cleanup.installation-registry-auth | Target Registry authentication projection | active | integration | pkg/cleanup/kubeidentity/installation_registry_auth.go | pkg/cleanup/kubeidentity/installation_registry_auth_test.go::TestInstallationProjectsTargetRegistryCredentialsWithoutReturningThem |
 | rainbond.cleanup.installation-registry-mount | Read-only target Registry storage projection | active | integration | pkg/cleanup/kubeidentity/installation_registry_mount.go | pkg/cleanup/kubeidentity/installation_registry_mount_test.go::TestInstallationMirrorsOnlyTheObservedRegistryVolumeReadOnly |
 | rainbond.cleanup.installation-registry-view | Owned installation Registry view | active | integration | api/controller/cleanup_installation_registry_view.go | api/controller/cleanup_installation_registry_view_test.go::TestInstallationRegistryViewUsesOwnedTargetResources |
@@ -1788,7 +1788,7 @@
 - 接口类型: `workflow`
 - 业务入口: `api/controller/cleanup_installation_reconcile.go`
 - 代码路径: `api/controller/cleanup_installation_reconcile.go`
-- 测试路径: `api/controller/cleanup_installation_reconcile_test.go::TestInstallationCoordinatorAdoptsOwnedConfigurationAndDisablesLegacyCleaners`
+- 测试路径: `api/controller/cleanup_installation_reconcile_test.go::TestInstallationCoordinatorAdoptsOwnedConfigurationAndDisablesLegacyCleaners`, `api/controller/cleanup_helper_release_test.go::TestCleanupHelperUsesExplicitPlatformReleaseAfterImageOnlyUpgrade`
 
 ### Target Registry authentication projection
 

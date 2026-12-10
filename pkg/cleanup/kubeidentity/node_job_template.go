@@ -123,6 +123,19 @@ func BuildManagedNodeJob(ctx context.Context, client kubernetes.Interface, sourc
 	mount.Name = data.Name
 	mount.MountPath = managedPath
 	mount.SubPath = relative
+	imageJob := intent.ResourceType == "images"
+	var runtimeVolume corev1.Volume
+	var runtimeMount corev1.VolumeMount
+	if imageJob {
+		if kind != "cache" {
+			return nil, ErrBinding
+		}
+		var ok bool
+		runtimeVolume, runtimeMount, ok = runtimeInventoryMount(pod)
+		if !ok {
+			return nil, ErrBinding
+		}
+	}
 	descriptor := nodeTaskDescriptor(settings.Region, request, intent, kind, managedPath)
 	raw, err := json.Marshal(descriptor)
 	if err != nil {
@@ -142,8 +155,14 @@ func BuildManagedNodeJob(ctx context.Context, client kubernetes.Interface, sourc
 		control.Items = []corev1.KeyToPath{{Key: "key", Path: "key"}}
 	}
 	c := corev1.Container{Name: "node-cleanup", Image: settings.Image, Command: []string{"/app/node-cleanup"}, Args: args, Env: []corev1.EnvVar{{Name: "CLEANUP_NODE_OPERATION_BASE64", Value: base64.StdEncoding.EncodeToString(raw)}, {Name: "POD_NAME", ValueFrom: &corev1.EnvVarSource{FieldRef: &corev1.ObjectFieldSelector{APIVersion: "v1", FieldPath: "metadata.name"}}}, {Name: "POD_UID", ValueFrom: &corev1.EnvVarSource{FieldRef: &corev1.ObjectFieldSelector{APIVersion: "v1", FieldPath: "metadata.uid"}}}}, VolumeMounts: []corev1.VolumeMount{mount, {Name: "node-state", MountPath: "/node-state"}, {Name: "node-control", MountPath: "/node-control", ReadOnly: true}}, SecurityContext: &corev1.SecurityContext{RunAsUser: &root, RunAsGroup: &root, AllowPrivilegeEscalation: &no, ReadOnlyRootFilesystem: &yes, Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}}}}
+	if imageJob {
+		c.VolumeMounts = append(c.VolumeMounts, runtimeMount)
+	}
 	// No service-account token or inherited builder environment/credentials.
 	job := &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Namespace: intent.Namespace}, Spec: batchv1.JobSpec{Suspend: &yes, BackoffLimit: &zero, Completions: &one, Parallelism: &one, Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{NodeName: intent.NodeName, RestartPolicy: corev1.RestartPolicyNever, AutomountServiceAccountToken: &no, ImagePullSecrets: append([]corev1.LocalObjectReference(nil), pod.Spec.ImagePullSecrets...), Containers: []corev1.Container{c}, Volumes: []corev1.Volume{*data, {Name: "node-state", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: settings.StateClaim}}}, {Name: "node-control", VolumeSource: corev1.VolumeSource{Secret: control}}}}}}}
+	if imageJob {
+		job.Spec.Template.Spec.Volumes = append(job.Spec.Template.Spec.Volumes, runtimeVolume)
+	}
 	source, _ := json.Marshal(struct {
 		IDs  []string
 		Spec batchv1.JobSpec
@@ -173,7 +192,21 @@ func nodeTaskDescriptor(region string, r coordination.CoordinationRequest, inten
 	if artifact != "" {
 		resource["artifactId"] = artifact
 	}
-	return map[string]interface{}{"protocol": 1, "generation": r.Generation, "owner": r.Owner, "operationId": r.OperationID, "fingerprint": r.Fingerprint, "stateDir": "/node-state", "config": map[string]interface{}{"region": region, "node": intent.NodeName, "nodeUid": intent.NodeUID, "roots": []interface{}{map[string]interface{}{"kind": kind, "storageId": r.StorageID, "path": managedPath}}}, "resource": resource}
+	config := map[string]interface{}{"region": region, "node": intent.NodeName, "nodeUid": intent.NodeUID, "roots": []interface{}{map[string]interface{}{"kind": kind, "storageId": r.StorageID, "path": managedPath}}}
+	if intent.ResourceType == "images" {
+		target["kind"] = "images"
+		imageID := "sha256:" + intent.Entry
+		id := sha256.Sum256([]byte(region + "/" + intent.NodeUID + "\x00cri_image\x00" + imageID))
+		resource["id"] = hex.EncodeToString(id[:])
+		resource["resourceType"] = "images"
+		resource["source"] = "cri_images"
+		resource["imageMetadata"] = intent.ImageMetadata
+		resource["runtime"] = "unix:///runtime/containerd.sock"
+		resource["name"] = imageID
+		config["runtimeEndpoint"] = "unix:///runtime/containerd.sock"
+	}
+
+	return map[string]interface{}{"protocol": 1, "generation": r.Generation, "owner": r.Owner, "operationId": r.OperationID, "fingerprint": r.Fingerprint, "stateDir": "/node-state", "config": config, "resource": resource}
 }
 
 // SameManagedNodeSource checks the freshly reconstructed source before startup.

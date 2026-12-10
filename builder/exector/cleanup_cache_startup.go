@@ -19,6 +19,31 @@ import (
 // Called before task discovery. A restarted process cannot inherit a previous
 // instance's readiness, even if its cache mount did not change.
 func registerCacheBuilderStartup(ctx context.Context, database *gorm.DB, client kubernetes.Interface, namespace, podName string) error {
+	return registerCacheBuilderStores(ctx, database, client, namespace, podName, true)
+}
+
+// Plugin installation may provision its first cache after this process started.
+// Enroll newly discovered stores without withdrawing an unchanged membership's
+// readiness. Aggregate certification and active-build checks remain separate.
+func maintainCacheBuilderRegistration(ctx context.Context, database *gorm.DB, client kubernetes.Interface, namespace, podName string, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			bounded, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := registerCacheBuilderStores(bounded, database, client, namespace, podName, false)
+			cancel()
+			if err != nil && ctx.Err() == nil {
+				logrus.WithError(err).Warn("Unable to refresh cache builder registration")
+			}
+		}
+	}
+}
+
+func registerCacheBuilderStores(ctx context.Context, database *gorm.DB, client kubernetes.Interface, namespace, podName string, startup bool) error {
 	if database == nil {
 		return guard.ErrCoordinationUnavailable
 	}
@@ -36,8 +61,10 @@ func registerCacheBuilderStartup(ctx context.Context, database *gorm.DB, client 
 		if binding.RootPath != "/cache/build" || binding.StorageID != hex.EncodeToString(domain[:]) {
 			continue
 		}
-		if err := guard.WithdrawManagedCacheReadiness(database, binding); err != nil {
-			return err
+		if startup {
+			if err := guard.WithdrawManagedCacheReadiness(database, binding); err != nil {
+				return err
+			}
 		}
 		bindings = append(bindings, binding)
 	}

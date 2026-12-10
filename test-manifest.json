@@ -1848,6 +1848,10 @@
         {
           "path": "api/controller/cleanup_installation_reconcile_test.go",
           "selector": "TestInstallationCoordinatorAdoptsOwnedConfigurationAndDisablesLegacyCleaners"
+        },
+        {
+          "path": "api/controller/cleanup_helper_release_test.go",
+          "selector": "TestCleanupHelperUsesExplicitPlatformReleaseAfterImageOnlyUpgrade"
         }
       ],
       "test_type": "integration",

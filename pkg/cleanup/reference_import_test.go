@@ -79,10 +79,48 @@ func TestFailedImportWithCompleteTargetMappingRemainsProtected(t *testing.T) {
 	}
 }
 
+func TestFailedServiceCheckWithCompleteTargetsRemainsProtected(t *testing.T) {
+	database, _ := coordinationDB(t)
+	if err := database.AutoMigrate(&model.VersionInfo{}, &model.TenantPluginBuildVersion{}, &model.K8sResource{}, &model.KeyValue{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	receipt := model.KeyValue{K: "/servicecheck/failed", V: `{"check_status":"Failure","service_info":[{"tar_images":[{"name":"source.test/team/app:v1","prefix":"goodrain.me/team"}]}]}`}
+	if err := database.Create(&receipt).Error; err != nil {
+		t.Fatal(err)
+	}
+	result, err := collectRegionReferenceImages(database)
+	if err != nil || !result.Complete || len(result.Images) != 1 || result.Images[0] != "goodrain.me/team/app:v1" {
+		t.Fatal("terminal failed check lost its known image protection", result, err)
+	}
+	for _, invalid := range []string{
+		`{"check_status":"Failure","service_info":[{"tar_images":[{"name":"app:v1"}]}]}`,
+		`{"check_status":"Checking","service_info":[{"tar_images":[{"name":"app:v1","prefix":"goodrain.me/team"}]}]}`,
+	} {
+		if inspectImportReceipt(receipt.K, invalid, func(string) {}) {
+			t.Fatal("incomplete or active check treated as complete", invalid)
+		}
+	}
+}
+
 func TestMalformedServiceCheckCannotProveEmptyReferences(t *testing.T) {
 	for _, value := range []string{`null`, `{}`, `{"check_status":"unknown"}`} {
 		if inspectImportReceipt("/servicecheck/owned", value, func(string) {}) {
 			t.Fatal("missing check status treated as complete")
 		}
+	}
+}
+
+func TestRejectedNestedTarImageNeverInventsRegistryDestination(t *testing.T) {
+	failed := `{"check_status":"Failure","service_info":[{"tar_images":[{"name":"registry.test/a/b/c/app:v1","prefix":"goodrain.me/team"}]}]}`
+	images := []string{}
+	if !inspectImportReceipt("/servicecheck/rejected", failed, func(image string) { images = append(images, image) }) {
+		t.Fatal("legacy parser rejection was treated as an unfinished import")
+	}
+	if len(images) != 0 {
+		t.Fatal("a destination was invented for an image the legacy parser could not tag", images)
+	}
+	succeeded := `{"check_status":"Success","service_info":[{"tar_images":[{"name":"registry.test/a/b/c/app:v1","prefix":"goodrain.me/team"}]}]}`
+	if inspectImportReceipt("/servicecheck/inconsistent", succeeded, func(string) {}) {
+		t.Fatal("unsupported successful import was assumed complete")
 	}
 }

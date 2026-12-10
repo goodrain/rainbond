@@ -2,6 +2,7 @@ package kubeidentity
 
 import (
 	"context"
+	"path"
 	"reflect"
 	"strings"
 	"time"
@@ -101,6 +102,28 @@ func inspectNodeExecutor(ctx context.Context, client kubernetes.Interface, job *
 	}
 	if execution.PodUID != "" && (execution.PodUID != podUID || execution.PodName != podName || execution.ContainerID != status.ContainerID || execution.ImageID != container.Image) {
 		return denied, ErrBinding
+	}
+	if execution.ResourceType == "images" {
+		if kind != "cache" {
+			return denied, ErrBinding
+		}
+		matched := false
+		for _, m := range container.VolumeMounts {
+			if m.MountPath != "/runtime/containerd.sock" {
+				continue
+			}
+			if matched || !m.ReadOnly || m.SubPath != "" || m.SubPathExpr != "" || m.MountPropagation != nil {
+				return denied, ErrBinding
+			}
+			for _, v := range spec.Volumes {
+				if v.Name == m.Name && v.HostPath != nil && cleanRoot(v.HostPath.Path) && path.Base(v.HostPath.Path) == "containerd.sock" && v.HostPath.Type != nil && *v.HostPath.Type == corev1.HostPathSocket {
+					matched = true
+				}
+			}
+		}
+		if !matched {
+			return denied, ErrBinding
+		}
 	}
 	managedPath := "/cache/build"
 	if kind != "cache" {

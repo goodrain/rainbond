@@ -23,9 +23,10 @@ type NodeStorageMeasurement struct {
 
 // NodeExecutionResult is an immutable receipt from the original native helper.
 type NodeExecutionResult struct {
-	State  string                  `json:"state"`
-	Before *NodeStorageMeasurement `json:"before,omitempty"`
-	After  *NodeStorageMeasurement `json:"after,omitempty"`
+	ResourceType string                  `json:"resourceType,omitempty"`
+	State        string                  `json:"state"`
+	Before       *NodeStorageMeasurement `json:"before,omitempty"`
+	After        *NodeStorageMeasurement `json:"after,omitempty"`
 }
 
 func validNodeMeasurement(m *NodeStorageMeasurement) bool {
@@ -33,6 +34,12 @@ func validNodeMeasurement(m *NodeStorageMeasurement) bool {
 }
 func validNodeResult(result NodeExecutionResult) bool {
 	if result.State != "deleted" && result.State != "failed" && result.State != "unknown" {
+		return false
+	}
+	if result.ResourceType == "images" {
+		return result.Before == nil && result.After == nil
+	}
+	if result.ResourceType != "" {
 		return false
 	}
 	if result.Before != nil && !validNodeMeasurement(result.Before) {
@@ -70,7 +77,7 @@ func RecordNodeResult(database *gorm.DB, r CoordinationRequest, observed NodeExe
 		if err != nil {
 			return err
 		}
-		if !matchesNodeExecutor(binding, observed) || observed.VolumeUID != storage.VolumeUID {
+		if result.ResourceType != binding.ResourceType || !matchesNodeExecutor(binding, observed) || observed.VolumeUID != storage.VolumeUID {
 			return ErrCoordinationChanged
 		}
 		encoded, err := json.Marshal(result)
