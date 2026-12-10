@@ -17,6 +17,12 @@ name: cnb-offline-prepare-inputs
         value: ${{ jobs.metadata.outputs.runtime_kit_ref }}
       tools_ref:
         value: ${{ jobs.metadata.outputs.tools_ref }}
+      cnb_manifest_sha256:
+        value: ${{ jobs.metadata.outputs.cnb_manifest_sha256 }}
+      cnb_expected_builder:
+        value: ${{ jobs.metadata.outputs.cnb_expected_builder }}
+      cnb_expected_run:
+        value: ${{ jobs.metadata.outputs.cnb_expected_run }}
   workflow_dispatch:
     inputs:
       source_json:
@@ -30,6 +36,7 @@ permissions:
   actions: read
 env:
   ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
+  REVIEWED_ROI_SOURCE_SHA: 43bacc8555502bfdf1103e99d973d4d9c99a44df
   E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
 jobs:
   build:
@@ -98,6 +105,9 @@ jobs:
       preparation_ref: ${{ steps.ref.outputs.preparation_ref }}
       runtime_kit_ref: ${{ steps.refs.outputs.runtime_kit_ref }}
       tools_ref: ${{ steps.refs.outputs.tools_ref }}
+      cnb_manifest_sha256: ${{ steps.refs.outputs.cnb_manifest_sha256 }}
+      cnb_expected_builder: ${{ steps.refs.outputs.cnb_expected_builder }}
+      cnb_expected_run: ${{ steps.refs.outputs.cnb_expected_run }}
     steps:
     - uses: actions/checkout@v4
       with:

@@ -83,8 +83,10 @@ def verified_versions(context,owner,root,read):
     manifest=json.loads(manifest_bytes)
     require(manifest.get('lock_sha256')==sha(lock_bytes) and manifest.get('snapshot')==context['snapshot']and
         manifest.get('release')==context['release']and json.loads(lock_bytes).get('release')==context['release'],'manifest release/snapshot/lock association differs')
-    for key,repository in [('generated_files','rainbond'),('console_generated_files','rainbond-console')]:
-        files=manifest.get(key);require(isinstance(files,dict) and 0<len(files)<=64,'missing actual generated source identities')
+    for key,repository,allow_empty in [('generated_files','rainbond',False),('console_generated_files','rainbond-console',True)]:
+        files=manifest.get(key)
+        min_count=0 if allow_empty else 1
+        require(isinstance(files,dict) and min_count<=len(files)<=64,'missing actual generated source identities')
         for name,expected in files.items():
             digest(expected);require(sha(actual(repository,name))==expected,'actual generated source differs')
     return {'online_manifest_sha256':sha(manifest_bytes),'lock_sha256':sha(lock_bytes)}

@@ -234,5 +234,40 @@ class ReleaseBuildProofTests(unittest.TestCase):
         self.assertEqual(len({r['role'] for r in proof.published_references('v6.11.1-release')}),8)
         self.assertNotIn('baseline_images',proof.published_references('v6.11.1-release')[0])
 
+    # capability_id: rainbond.release.empty-console-generated-files
+    def test_verified_versions_allows_empty_console_generated_files_while_keeping_strict_checks(self):
+        context, files = fixture()
+        manifest = json.loads(files['hack/cnb-release/cnb-release.json'])
+        manifest['console_generated_files'] = {}
+        empty_console_raw = proof.canonical(manifest)
+        context['online_manifest_sha256'] = proof.sha(empty_console_raw)
+        files['hack/cnb-release/cnb-release.json'] = empty_console_raw
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ('hack/cnb-release/lock.json', 'hack/cnb-release/cnb-release.json', 'util/constants/cnb_release_generated.go'):
+                p = root / name; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(files[name])
+            result = proof.verified_versions(context, 'rainbond', root, read=lambda repo, path, ref: self.fail('unexpected remote read'))
+            self.assertEqual(result['online_manifest_sha256'], context['online_manifest_sha256'])
+            # Non-empty rainbond generated_files remains strictly required.
+            bad_manifest = dict(manifest, generated_files={})
+            bad_raw = proof.canonical(bad_manifest)
+            bad_context = dict(context, online_manifest_sha256=proof.sha(bad_raw))
+            (root / 'hack/cnb-release/cnb-release.json').write_bytes(bad_raw)
+            with self.assertRaises(ValueError):
+                proof.verified_versions(bad_context, 'rainbond', root, read=lambda repo, path, ref: files[path])
+            # Non-dict or missing console_generated_files is still rejected.
+            for invalid in (None, [], 'bad'):
+                bad_manifest = dict(manifest, console_generated_files=invalid)
+                bad_raw = proof.canonical(bad_manifest)
+                bad_context = dict(context, online_manifest_sha256=proof.sha(bad_raw))
+                (root / 'hack/cnb-release/cnb-release.json').write_bytes(bad_raw)
+                with self.assertRaises(ValueError):
+                    proof.verified_versions(bad_context, 'rainbond', root, read=lambda repo, path, ref: files[path])
+            # Historical non-empty console_generated_files entries are still strictly verified.
+            hist_context, hist_files = fixture()
+            (root / 'hack/cnb-release/cnb-release.json').write_bytes(hist_files['hack/cnb-release/cnb-release.json'])
+            with self.assertRaises(ValueError):
+                proof.verified_versions(hist_context, 'rainbond', root, read=lambda repo, path, ref: b'tampered')
+
 
 if __name__ == '__main__': unittest.main()

@@ -243,6 +243,9 @@ jobs:
           args=(metadata --refs "$RUNNER_TEMP/cnb-refs/refs.json" --root source --component "$COMPONENT" --output "$RUNNER_TEMP/cnb-metadata.json")
           python3 .dev-control/hack/release/dev_build_proof.py "${args[@]}"
         if: needs.resolve.outputs.strict == 'true'
+      - name: Verify frozen CNB selection and generated source hashes before compile
+        run: python3 .dev-control/hack/release/cnb_formal_selector.py verify-frozen --repo source --expected-manifest-sha256 "$INPUT_MANIFEST_SHA256" --expected-lock-sha256 "$INPUT_LOCK_SHA256"
+        if: needs.resolve.outputs.strict == 'true'
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       - name: Login to Docker Hub

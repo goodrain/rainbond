@@ -1,11 +1,69 @@
 """Create actual source-assets, code-kit and tool references before the main request."""
-import argparse,base64,copy,hashlib,json,os,shutil,subprocess,zipfile
+import argparse,base64,copy,hashlib,json,os,re,shutil,subprocess,zipfile
 from pathlib import Path
 import continuation_contract as c
 import offline_inputs,offline_pipeline as pipeline,offline_workflow,offline_wire
 import platform_test_bundle,roi_authority,offline_port
 
 LIMIT=256*1024**2
+ACTIVE_REVIEWED_ROI_SHA='43bacc8555502bfdf1103e99d973d4d9c99a44df'
+ACTIVE_REVIEWED_ROI_TREE='8a386899809c06b94a50b691fb8df2c2f6375bf9'
+ROI_VERSION_PKG='github.com/rainbond/rainbond-offline-installer/pkg/version'
+PINNED_CNB_IMAGE=re.compile(r'[a-z0-9][a-z0-9.:-]*/[a-z0-9._/-]+:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64}\Z')
+RELEASE_VERSION_RE=re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+-release\Z')
+
+
+def roi_build_ldflags(release_version,roi_commit):
+    c.require(isinstance(release_version,str)and RELEASE_VERSION_RE.fullmatch(release_version),'formal Rainbond release version required for ROI ldflags')
+    c.require(c.commit(roi_commit),'exact 40-hex ROI commit required for ROI ldflags')
+    return '-X '+ROI_VERSION_PKG+'.RainbondVersion='+release_version+' -X '+ROI_VERSION_PKG+'.GitCommit='+roi_commit
+
+
+def verify_roi_buildinfo(binary_path,expected_commit,expected_arch,*,release_version=None,environment=None,runner=None):
+    c.require(c.commit(expected_commit)and expected_arch in c.ARCHES,'exact ROI commit and Linux architecture required for buildinfo check')
+    platform_test_bundle.verify_elf(binary_path,expected_arch)
+    argv=['go','version','-m',str(binary_path)]
+    if runner is not None:
+        done=runner(argv)
+        raw=done.stdout if hasattr(done,'stdout')else done
+        text=raw.decode('utf-8',errors='replace')if isinstance(raw,bytes)else str(raw)
+    else:
+        done=subprocess.run(argv,env=offline_inputs.source_environment(os.environ if environment is None else environment),capture_output=True,timeout=60)
+        c.require(done.returncode==0,'go version -m failed for ROI binary')
+        text=done.stdout.decode('utf-8',errors='replace')
+    settings={}
+    for line in text.splitlines():
+        parts=line.split('\t')
+        if len(parts)>=3 and parts[0]==''and parts[1]=='build':
+            entry=parts[2].strip()
+            if '='in entry:
+                k,v=entry.split('=',1);settings[k]=v
+            else:
+                settings[entry]='true'
+    c.require(settings.get('GOOS')=='linux','ROI binary GOOS must be linux')
+    c.require(settings.get('GOARCH')==expected_arch,'ROI binary GOARCH differs from '+expected_arch)
+    c.require(settings.get('CGO_ENABLED')=='0','ROI binary CGO_ENABLED must be 0')
+    c.require(settings.get('-trimpath')=='true','ROI binary must be compiled with -trimpath')
+    c.require(settings.get('vcs')=='git','ROI binary missing git VCS buildinfo')
+    c.require(settings.get('vcs.revision')==expected_commit,'ROI binary vcs.revision differs from reviewed ROI commit')
+    c.require(settings.get('vcs.modified')=='false','ROI binary built from dirty tree (vcs.modified != false)')
+    if release_version is not None and '-ldflags' in settings:
+        ldflags=settings['-ldflags']
+        c.require(ROI_VERSION_PKG+'.RainbondVersion='+release_version in ldflags,'ROI binary missing exact RainbondVersion ldflag')
+        c.require(ROI_VERSION_PKG+'.GitCommit='+expected_commit in ldflags,'ROI binary missing exact GitCommit ldflag')
+    return {'vcs_revision':settings['vcs.revision'],'vcs_modified':False,'goos':'linux','goarch':expected_arch,'trimpath':True}
+
+
+def extract_cnb_binding(online,manifest_sha256):
+    c.require(c.digest(manifest_sha256),'frozen CNB manifest SHA256 required')
+    images=online.get('images')
+    c.require(isinstance(images,dict)and'builder'in images and'run'in images,'frozen CNB manifest must provide builder and run references')
+    for role in('builder','run'):
+        ref=images[role]
+        c.require(isinstance(ref,str)and PINNED_CNB_IMAGE.fullmatch(ref),'frozen CNB '+role+' must be tag@sha256 pinned')
+        tag=ref.split('@',1)[0].rsplit(':',1)[1]
+        c.require(tag not in('latest','main','master'),'mutable CNB '+role+' tag rejected')
+    return {'cnb_manifest_sha256':manifest_sha256,'cnb_expected_builder':images['builder'],'cnb_expected_run':images['run']}
 
 
 def checkout_source(repository,commit,target,environment,*,private=False,runner=None):
@@ -17,7 +75,7 @@ def checkout_source(repository,commit,target,environment,*,private=False,runner=
             and repository.lower()not in offline_inputs.PUBLIC_SOURCE_REPOSITORIES,'private source must be the configured ROI repository')
         reviewed=environment.get('REVIEWED_ROI_SOURCE_SHA')
         if environment.get('GITHUB_REPOSITORY')=='goodrain/rainbond'and environment.get('RUNNER_ENVIRONMENT')=='github-hosted':
-            approved='fcc4a7030c9707453917e6c6f66609d0448be776'
+            approved=ACTIVE_REVIEWED_ROI_SHA
             c.require(repository=='goodrain/roi'and(reviewed or approved)==approved and commit==approved,'current reviewed private ROI commit required before fetch')
         elif reviewed:c.require(commit==reviewed,'private ROI checkout differs from reviewed source selection')
         credential=offline_inputs.github_token(repository,environment)
@@ -65,12 +123,13 @@ def validate_source(raw,expected,resolver):
     c.exact(selection,('schema_version','kind','rke2_version','rainbond_version','cni','nfs_storage_class','mysql'))
     c.require(selection['schema_version']==1 and selection['kind']=='rainbond-offline-selection-config'and selection['rainbond_version']==online['release'])
     for key in('provenance','producer_records'):c.validate_ref(base['platform'][key])
-    return source,lock
+    cnb_binding=extract_cnb_binding(online,base['online_manifest']['sha256'])if online.get('images')else None
+    return source,lock,cnb_binding
 
 
 def build(raw,expected,root,code_root,environment,*,resolver=None,builder=None,opener=None):
     bundle=pipeline.Bundle(root,create=True);resolver=resolver or offline_inputs.Resolver(bundle.root/'resolved',environment)
-    source,lock=validate_source(raw,expected,resolver);bundle.put(raw)
+    source,lock,cnb_binding=validate_source(raw,expected,resolver);bundle.put(raw)
     build_root=bundle.root/'build';build_root.mkdir(mode=0o700);bins=bundle.root/'binaries';bins.mkdir(mode=0o700)
     def command(argv,cwd=None,env=None):
         done=subprocess.run(argv,cwd=cwd,env=offline_inputs.source_environment(environment if env is None else env),capture_output=True,timeout=1800)
@@ -78,14 +137,20 @@ def build(raw,expected,root,code_root,environment,*,resolver=None,builder=None,o
     def clone(repository,commit,name):
         return checkout_source(repository,commit,build_root/name,environment,private=name=='roi')
     existing=source['roi_source']['existing_assets']
+    roi_buildinfo={}
     if builder is not None:builder(source,lock,bins)
     else:
         c.require(command(['go','env','GOVERSION']).stdout.decode().strip()=='go'+lock['go_version'])
         if existing is None:
             roi=clone(source['roi_source']['repository'],source['roi_source']['commit'],'roi')
+            release_version=source['base_inputs']['intent']['release']
+            roi_sha=source['roi_source']['commit']
+            ldflags=roi_build_ldflags(release_version,roi_sha)
             for arch in c.ARCHES:
-                command(['go','build','-mod=readonly','-trimpath','-o',str(bins/('roi-linux-'+arch)),'.'],cwd=roi,
+                target_bin=bins/('roi-linux-'+arch)
+                command(['go','build','-mod=readonly','-trimpath','-ldflags',ldflags,'-o',str(target_bin),'.'],cwd=roi,
                     env={**environment,'GOOS':'linux','GOARCH':arch,'CGO_ENABLED':'0','GOTOOLCHAIN':'local'})
+                roi_buildinfo[arch]=verify_roi_buildinfo(target_bin,roi_sha,arch,release_version=release_version,environment=environment)
         else:
             original=json.loads(resolver.read(existing['manifest']))
             for arch,row in original['architectures'].items():pipeline.download_asset(row['roi'],bins/('roi-linux-'+arch),resolver=resolver)
@@ -111,6 +176,7 @@ def build(raw,expected,root,code_root,environment,*,resolver=None,builder=None,o
     c.require(client[:6]==b'\x7fELF\x02\x01'and int.from_bytes(client[18:20],'little')==62,'client source must be the original Linux AMD64 binary')
     state={'schema_version':1,'kind':'rainbond-offline-source-assets-build','source':source,'source_sha256':expected,
         'files':files,'tosutil':{'url':uri,'sha256':sha(client),'size':len(client)},'go_version':lock['go_version'],
+        'cnb_binding':cnb_binding,'roi_buildinfo':roi_buildinfo,
         'runtime_kit':offline_workflow.manifest(code_root),'ready':False,'formal_release':False,'production_roi_urls_changed':False}
     state['runtime_kit']['image_reuse_evidence']=source['image_reuse_evidence']
     (bundle.root/'asset-build.json').write_bytes(roi_authority.canonical(state)+b'\n');return state
@@ -167,7 +233,7 @@ def references(root,artifact_id,artifact_name,environment):
         'producer_records':ref('roi-producer-records.json'),'manifest':ref('roi-assets.json'),
         'roi_source_commit':source['roi_source']['commit'],'chart':source['chart'],'cluster_config':source['cluster_config'],'legacy_offline_job_in_scope':False}
     value={'schema_version':1,'kind':'rainbond-offline-preparation-refs','source_sha256':state['source_sha256'],'mode':source['mode'],
-        'base_inputs':source['base_inputs'],'roi_assets':roi,'runtime_kit_ref':ref('runtime-kit.json'),'tools_ref':ref('tools.json'),
+        'base_inputs':source['base_inputs'],'roi_assets':roi,'cnb_binding':state.get('cnb_binding'),'runtime_kit_ref':ref('runtime-kit.json'),'tools_ref':ref('tools.json'),
         'ready':False,'formal_release':False,'production_roi_urls_changed':False}
     (root/'preparation.json').write_bytes(roi_authority.canonical(value)+b'\n');return value
 
@@ -193,10 +259,17 @@ def main():
     elif a.command=='references':
         result=references(a.root,a.artifact_id,a.artifact_name,environment);offline_workflow.output('prepared_refs',offline_wire.encode_ref(result))
         for key in('runtime_kit_ref','tools_ref'):offline_workflow.output(key,offline_wire.encode_ref(result[key]))
+        if isinstance(result.get('cnb_binding'),dict):
+            for key in('cnb_manifest_sha256','cnb_expected_builder','cnb_expected_run'):
+                offline_workflow.output(key,result['cnb_binding'][key])
     elif a.command=='field':
         resolver=offline_inputs.Resolver(Path(a.root)/'field-api',environment)
-        raw=offline_wire.decode_bytes(a.source_json or environment['OFFLINE_SOURCE_JSON']);source,lock=validate_source(raw,offline_wire.decode_sha(a.source_sha256 or environment['OFFLINE_SOURCE_SHA256']),resolver)
-        offline_workflow.output('go_version',lock['go_version']);return 0
+        raw=offline_wire.decode_bytes(a.source_json or environment['OFFLINE_SOURCE_JSON']);source,lock,cnb_binding=validate_source(raw,offline_wire.decode_sha(a.source_sha256 or environment['OFFLINE_SOURCE_SHA256']),resolver)
+        offline_workflow.output('go_version',lock['go_version'])
+        if isinstance(cnb_binding,dict):
+            for key in('cnb_manifest_sha256','cnb_expected_builder','cnb_expected_run'):
+                offline_workflow.output(key,cnb_binding[key])
+        return 0
     else:result=assemble(offline_wire.decode_ref(a.source_json),json.loads(a.caller_json),execution='execute_test')
     if a.output:Path(a.output).write_bytes(roi_authority.canonical(result)+b'\n')
     return 0

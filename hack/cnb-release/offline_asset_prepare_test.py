@@ -60,6 +60,8 @@ class PreparationTests(unittest.TestCase):
         build=value['jobs']['build'];exports=[row['with']['path']for row in build['steps']if str(row.get('uses','')).startswith('actions/upload-artifact@')]
         self.assertEqual(exports,['${{ runner.temp }}/cnb-offline-source-preparation/binaries/*','${{ runner.temp }}/cnb-offline-source-preparation/asset-build.json'])
         self.assertEqual(value['env']['ROI_REPO'],"${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}")
+        self.assertEqual(value['env']['REVIEWED_ROI_SOURCE_SHA'],assets.ACTIVE_REVIEWED_ROI_SHA)
+        self.assertTrue({'cnb_manifest_sha256','cnb_expected_builder','cnb_expected_run'}<=set(value['jobs']['metadata']['outputs']))
 
     def test_real_two_elf_zip_metadata_refs_assemble_without_placeholder_refs(self):
         with tempfile.TemporaryDirectory()as d:
@@ -173,5 +175,58 @@ class MetadataScopeTests(unittest.TestCase):
             manifest=assets.metadata(target,index,env,resolver=reader)['roi-assets.json']
             self.assertEqual(manifest,old);self.assertEqual((target/'metadata/roi-assets.json').read_bytes(),raw)
             self.assertNotEqual(manifest['producer']['run_id'],index['run_id'])
+
+    # capability_id: rainbond.release.roi-exact-dispatch-and-buildinfo
+    def test_roi_build_ldflags_and_go_version_m_buildinfo_proof(self):
+        go='/Users/zhangqihang/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.darwin-arm64/bin/go'
+        if not Path(go).is_file():
+            go=os.environ.get('GO_TEST_BINARY')or shutil.which('go')
+        if not go:self.skipTest('Go toolchain required for real go version -m buildinfo test')
+        with tempfile.TemporaryDirectory()as d:
+            base=Path(d).resolve()
+            repo=base/'roi';repo.mkdir()
+            (repo/'go.mod').write_text('module github.com/rainbond/rainbond-offline-installer\n\ngo 1.24\n')
+            (repo/'pkg/version').mkdir(parents=True)
+            (repo/'pkg/version/version.go').write_text('package version\nvar RainbondVersion = "dev"\nvar GitCommit = "dev"\n')
+            (repo/'main.go').write_text('package main\nimport ("fmt"\n"github.com/rainbond/rainbond-offline-installer/pkg/version")\nfunc main(){fmt.Println(version.RainbondVersion, version.GitCommit)}\n')
+            git_env={**os.environ,'GIT_AUTHOR_NAME':'Test','GIT_AUTHOR_EMAIL':'test@example.com','GIT_COMMITTER_NAME':'Test','GIT_COMMITTER_EMAIL':'test@example.com'}
+            subprocess.run(['git','init','--quiet'],cwd=repo,env=git_env,check=True)
+            subprocess.run(['git','add','.'],cwd=repo,env=git_env,check=True)
+            subprocess.run(['git','commit','--quiet','-m','init'],cwd=repo,env=git_env,check=True)
+            commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip()
+            ldflags=assets.roi_build_ldflags('v6.13.0-release',commit)
+            out_bin=base/'roi-linux-amd64'
+            subprocess.run([go,'build','-mod=readonly','-trimpath','-ldflags',ldflags,'-o',str(out_bin),'.'],
+                cwd=repo,env={**os.environ,'GOOS':'linux','GOARCH':'amd64','CGO_ENABLED':'0','GOTOOLCHAIN':'local'},check=True,capture_output=True,timeout=180)
+            info=assets.verify_roi_buildinfo(out_bin,commit,'amd64',release_version='v6.13.0-release',
+                runner=lambda argv:subprocess.run([go,*argv[1:]],capture_output=True,check=True))
+            self.assertEqual(info['vcs_revision'],commit);self.assertIs(info['vcs_modified'],False)
+            with self.assertRaises(ValueError):
+                assets.verify_roi_buildinfo(out_bin,'0'*40,'amd64',release_version='v6.13.0-release',
+                    runner=lambda argv:subprocess.run([go,*argv[1:]],capture_output=True,check=True))
+            with self.assertRaises(ValueError):
+                assets.verify_roi_buildinfo(out_bin,commit,'arm64',release_version='v6.13.0-release',
+                    runner=lambda argv:subprocess.run([go,*argv[1:]],capture_output=True,check=True))
+            # Verify ldflags check rejects wrong RainbondVersion when -ldflags is present in buildinfo.
+            with self.assertRaises(ValueError):
+                assets.verify_roi_buildinfo(out_bin,commit,'amd64',release_version='v6.14.0-release',
+                    runner=lambda argv:(f'bin: go1.27.4\n\tbuild\t-trimpath=true\n\tbuild\t-ldflags="{ldflags}"\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOOS=linux\n\tbuild\tGOARCH=amd64\n\tbuild\tvcs=git\n\tbuild\tvcs.revision={commit}\n\tbuild\tvcs.modified=false\n'))
+            # Dirty tree sets vcs.modified=true and MUST be rejected.
+            (repo/'dirty.txt').write_text('dirty\n')
+            dirty_bin=base/'roi-dirty'
+            subprocess.run([go,'build','-mod=readonly','-trimpath','-ldflags',ldflags,'-o',str(dirty_bin),'.'],
+                cwd=repo,env={**os.environ,'GOOS':'linux','GOARCH':'amd64','CGO_ENABLED':'0','GOTOOLCHAIN':'local'},check=True,capture_output=True,timeout=180)
+            with self.assertRaises(ValueError):
+                assets.verify_roi_buildinfo(dirty_bin,commit,'amd64',release_version='v6.13.0-release',
+                    runner=lambda argv:subprocess.run([go,*argv[1:]],capture_output=True,check=True))
+            # Verify extract_cnb_binding enforces all 3 frozen CNB fields and rejects mutable tags.
+            bref='registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-builder:0.0.238@sha256:'+'a'*64
+            rref='registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-run:0.0.167@sha256:'+'b'*64
+            self.assertEqual(assets.extract_cnb_binding({'images':{'builder':bref,'run':rref}},'c'*64),
+                {'cnb_manifest_sha256':'c'*64,'cnb_expected_builder':bref,'cnb_expected_run':rref})
+            with self.assertRaises(ValueError):
+                assets.extract_cnb_binding({'images':{'builder':bref.replace(':0.0.238@',':latest@'),'run':rref}},'c'*64)
+            with self.assertRaises(ValueError):
+                assets.extract_cnb_binding({'images':{'builder':bref}},'c'*64)
 
 if __name__=='__main__':unittest.main()
