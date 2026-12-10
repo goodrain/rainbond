@@ -15,6 +15,8 @@ SELECTORS = {'java': 'BP_JVM_VERSION', 'golang': 'BP_GO_VERSION', 'python': 'BP_
              'dotnet': 'BP_DOTNET_FRAMEWORK_VERSION', 'php': 'BP_PHP_VERSION', 'nodejs': 'BP_NODE_VERSION'}
 FIXTURES = {'java': ('java',), 'golang': ('go',), 'python': ('python',), 'dotnet': ('dotnet',),
             'php': ('php',), 'nodejs': ('npm', 'pnpm', 'yarn', 'nginx')}
+PHP_NOBLE_FIXTURES = {'php-nginx': 'nginx', 'php-httpd': 'httpd',
+                      'php-server': 'php-server', 'php-procfile': 'php-server'}
 IDS = {'java': ('jre', 'jdk'), 'golang': ('go', 'golang'), 'python': ('python', 'cpython'),
        'dotnet': ('dotnet-core-aspnet-runtime', 'dotnet-runtime', 'dotnet-core-runtime', 'aspnetcore', 'dotnet-aspnetcore-runtime'),
        'php': ('php', 'php-dist'), 'nodejs': ('node', 'nodejs')}
@@ -62,6 +64,7 @@ def sdk_rows(manifest, language, selected, architecture):
 
 
 def matrix(manifest, architecture):
+    from php_smoke_scan import shared_noble
     if architecture not in ('amd64', 'arm64') or set(manifest.get('languages', {})) != set(FIXTURES):
         raise ValueError('complete language inventory and native architecture required')
     scope = manifest.get('language_architectures', {})
@@ -88,7 +91,8 @@ def matrix(manifest, architecture):
                 if architecture not in manifest.get('image_architectures', {}).get(image, []):
                     raise ValueError('declared language lacks its native Builder/Run: ' + language)
             exact, artifacts = sdk_rows(manifest, language, version, architecture)
-            for fixture in FIXTURES[language]:
+            fixtures = PHP_NOBLE_FIXTURES if language == 'php' and shared_noble(manifest) else FIXTURES[language]
+            for fixture in fixtures:
                 case = {'language': language, 'requested_version': version, 'fixture': fixture,
                               'default': choice['default'], 'architecture': architecture,
                               'sdk_version': exact, 'artifacts': artifacts}
@@ -111,8 +115,9 @@ def render(manifest, case):
     languages = copy.deepcopy(manifest['languages'])
     for row in languages[case['language']]:
         row['default'] = row['version'] == case['requested_version']
-    files, env = fixtures(languages)[case['fixture']]
     language = case['language']
+    fixture = 'php' if language == 'php' and case['fixture'] in PHP_NOBLE_FIXTURES else case['fixture']
+    files, env = fixtures(languages)[fixture]
     if language == 'java':
         files['src/main/java/Main.java'] = '''public class Main { public static void main(String[] args) {
 System.out.println("cnb-smoke");
@@ -124,6 +129,10 @@ System.out.println("cnb-smoke-runtime:{\\"version\\":\\"" + System.getProperty("
         files['Program.cs'] = 'System.Console.WriteLine("cnb-smoke");System.Console.WriteLine("cnb-smoke-runtime:"+System.Text.Json.JsonSerializer.Serialize(new {version=System.Environment.Version.ToString(),architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString()}));\n'
     elif language == 'php':
         files['index.php'] = '<?php echo "cnb-smoke\\n";echo "cnb-smoke-runtime:".json_encode(["version"=>PHP_VERSION,"architecture"=>php_uname("m")]);'
+        if case['fixture'] in PHP_NOBLE_FIXTURES:
+            env['BP_PHP_SERVER'] = PHP_NOBLE_FIXTURES[case['fixture']]
+            if case['fixture'] == 'php-procfile':
+                files['Procfile'] = 'web: php index.php\n'
     elif language == 'nodejs':
         js = 'JSON.stringify({version:process.versions.node,architecture:process.arch})'
         if case['fixture'] == 'nginx':
@@ -184,7 +193,8 @@ def call(command):
 def scan_case(scanner, image, config, architecture, manifest, lock_path, case, output):
     from smoke import _header_scan_result, php_smoke_scan, scan_image
     if case['language'] == 'php':
-        return _header_scan_result(php_smoke_scan.scan_application(scanner, image, architecture, output / 'scan'))
+        options = {'noble': True} if php_smoke_scan.shared_noble(manifest) else {}
+        return _header_scan_result(php_smoke_scan.scan_application(scanner, image, architecture, output / 'scan', **options))
     if case['language'] == 'python':
         if case['default']:
             return upstream.scan_python(scanner, image, architecture, manifest, lock_path, output / 'scan')
@@ -244,6 +254,8 @@ def accept(manifest, architecture, scanner, lock_path, output, execute=call):
         row = {**case, 'status': 'pending'}
         directory = output / (case['fixture'] + '-' + case['requested_version']); directory.mkdir()
         image = 'cnb-smoke-' + case['fixture'] + ':' + architecture
+        if case['fixture'] in PHP_NOBLE_FIXTURES:
+            image += '-' + case['requested_version']
         phase = 'build'
         try:
             with tempfile.TemporaryDirectory(prefix='selectable-runtime-') as temp:
@@ -265,7 +277,7 @@ def accept(manifest, architecture, scanner, lock_path, output, execute=call):
             config = inspected[0]['Id']; row['config_digest'] = config
             scan_case(scanner, image, config, architecture, manifest, lock_path, case, directory)
             phase = 'runtime'
-            if case['fixture'] in ('php', 'nginx'):
+            if case['fixture'] in ('php', 'nginx', 'php-nginx', 'php-httpd', 'php-server'):
                 raw = verify_http(config, architecture).decode()
                 row['runtime_stage'] = 'build-runtime-served-over-HTTP' if case['fixture'] == 'nginx' else 'HTTP-runtime'
             else:

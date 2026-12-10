@@ -12,6 +12,7 @@ import subprocess
 import tarfile
 
 import buildkit_proof
+import oci_archive
 
 ARCHES=('amd64','arm64')
 PROOF_SHA256='3fdc42093e71fd4d3ec8275e584139afb950586496bc36e3ec81f846b4b1de7c'
@@ -93,12 +94,7 @@ def verify_contract(published,cnb,manifest_sha):
     if cnb.get('smoke_architectures')!=list(ARCHES):raise ValueError('both actual CNB native smoke gates must pass')
     if hashlib.sha256(Path(buildkit_proof.__file__).read_bytes()).hexdigest()!=PROOF_SHA256:raise ValueError('frozen production Ready validator changed')
     buildkit_proof.verify_ready(cnb)
-    required_roles={'builder','run','php_builder','php_run','buildkit'}
-    if set(cnb.get('images',{}))!=required_roles or any(not IMAGE.fullmatch(ref) for ref in cnb['images'].values()):
-        raise ValueError('the complete five fixed CNB role images are required')
-    scope=cnb.get('image_architectures',{})
-    if set(scope)!=required_roles or any(scope.get(role)!=(['amd64'] if role=='php_builder' else list(ARCHES)) for role in required_roles):
-        raise ValueError('CNB image architecture inventory must match the actual audited release')
+    oci_archive.validate_image_inventory(cnb.get('images'), cnb.get('image_architectures'))
     packages=cnb.get('packages',[])
     if len(packages)!=3 or {(p.get('kind'),p.get('architecture')) for p in packages}!={('dependencies','amd64'),('dependencies','arm64'),('images','all')}:
         raise ValueError('exactly both native dependency packages and the full CNB image archive are required')

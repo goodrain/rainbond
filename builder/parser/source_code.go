@@ -506,12 +506,12 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 			Value: "https://goproxy.cn",
 		}
 	}
-	runtimeInfo, err := code.CheckRuntimeByStrategy(buildPath, lang, csi.BuildStrategy)
+	runtimeInfo, err := code.CheckRuntimeByInventory(buildPath, lang, csi.BuildStrategy, csi.CNBInventory)
 	if err != nil && err == code.ErrRuntimeNotSupport {
 		d.errappend(ErrorAndSolve(FatalError, "代码选择的运行时版本不支持", "请参考文档查看平台各语言支持的Runtime版本"))
 		return d.errors
 	}
-	if strings.EqualFold(csi.BuildStrategy, "cnb") && len(code.GetCNBVersions(lang.String())) > 0 && runtimeInfo != nil {
+	if strings.EqualFold(csi.BuildStrategy, "cnb") && len(csi.CNBInventory) > 0 && runtimeInfo != nil {
 		if runtimeInfo["NODE_VERSION_SOURCE"] == "" && runtimeInfo["RUNTIMES_SOURCE"] == "" {
 			runtimeInfo["RUNTIMES_SOURCE"] = "default"
 			if runtimeInfo["RUNTIMES"] != "" || runtimeInfo["GOVERSION"] != "" {
@@ -521,7 +521,7 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 	}
 	applyRuntimeBuildEnvs(d.envs, runtimeInfo, csi.BuildStrategy)
 	// Build structured RuntimeInfo for API response
-	d.runtimeInfo = d.buildRuntimeInfo(runtimeInfo, lang)
+	d.runtimeInfo = d.buildRuntimeInfo(runtimeInfo, lang, csi.CNBInventory)
 
 	d.memory = getRecommendedMemory(lang)
 	var ProcfileLine string
@@ -897,7 +897,13 @@ func basicAuth(username, password string) string {
 
 // buildRuntimeInfo constructs a structured RuntimeInfo from the flat runtimeInfo map.
 // This provides a typed API response while BUILD_* envs are still used for the actual build process.
-func (d *SourceCodeParse) buildRuntimeInfo(runtimeInfo map[string]string, lang code.Lang) *types.RuntimeInfo {
+func (d *SourceCodeParse) buildRuntimeInfo(runtimeInfo map[string]string, lang code.Lang, inventories ...map[string][]code.CNBVersion) *types.RuntimeInfo {
+	var inventory []code.CNBVersion
+	if len(inventories) > 0 {
+		inventory = inventories[0][code.RuntimeLanguageKey(lang)]
+	} else {
+		inventory = code.GetCNBVersions(lang.String())
+	}
 	if runtimeInfo == nil {
 		return nil
 	}
@@ -910,7 +916,7 @@ func (d *SourceCodeParse) buildRuntimeInfo(runtimeInfo map[string]string, lang c
 	// Set language version
 	if version, ok := runtimeInfo["RUNTIMES"]; ok {
 		// Resolve fuzzy version (e.g. "20.x") to exact CNB version (e.g. "20.20.0")
-		if matched := code.MatchCNBVersion(lang.String(), version); matched != "" {
+		if matched := code.MatchCNBVersionFromInventory(lang.String(), version, inventory); matched != "" {
 			info.LanguageVersion = matched
 		} else {
 			info.LanguageVersion = version
@@ -923,7 +929,7 @@ func (d *SourceCodeParse) buildRuntimeInfo(runtimeInfo map[string]string, lang c
 		info.VersionSource = source
 	}
 	if info.VersionSource == "default" && info.LanguageVersion == "" {
-		info.LanguageVersion = code.GetDefaultCNBVersion(lang.String())
+		info.LanguageVersion = code.MatchCNBVersionFromInventory(lang.String(), "", inventory)
 	}
 
 	// Build framework info if present

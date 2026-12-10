@@ -59,6 +59,13 @@ def schema2(architecture='amd64', role='builder'):
     return result
 
 
+def schema3(architecture='amd64', *, languages=None):
+    return {'schema_version': 3, 'snapshot': IDENTITY['snapshot'], 'architecture': architecture,
+            'languages': copy.deepcopy(languages) if languages is not None else {
+                'java': [{'version': '17', 'default': True}],
+                'php': [{'version': '8.3', 'default': True}]}}
+
+
 def image_config(architecture='amd64'):
     return {'architecture': architecture, 'os': 'linux', 'created': '2026-12-10T00:00:00Z',
             'config': {'Labels': {'io.buildpacks.builder.metadata': '{"lifecycle":{}}',
@@ -185,7 +192,7 @@ class CapabilitiesTests(unittest.TestCase):
         base_root(root)
         supplied = provenance()
         before = copy.deepcopy(supplied)
-        actual = capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=supplied, paired_run=paired_run())
+        actual = capabilities.generate('amd64', root, IDENTITY, DEFAULTS, schema_version=2, provenance=supplied, paired_run=paired_run())
         self.assertEqual(actual['schema_version'], 2)
         self.assertEqual(actual['release'], IDENTITY['release'])
         self.assertEqual(actual['snapshot'], IDENTITY['snapshot'])
@@ -195,7 +202,7 @@ class CapabilitiesTests(unittest.TestCase):
         self.assertEqual(supplied, before)
         for invalid in (None, {}, provenance('php_builder')):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=invalid, paired_run=paired_run())
+                capabilities.generate('amd64', root, IDENTITY, DEFAULTS, schema_version=2, provenance=invalid, paired_run=paired_run())
         for kind in ('derived_image', 'other'):
             invalid = schema2(role='php_builder')
             invalid['upstream']['builder'] = {'kind': kind, 'source': provenance('php_builder')['builder'],
@@ -321,13 +328,13 @@ class CapabilitiesTests(unittest.TestCase):
                 capabilities.validate(invalid)
         root = self.root / 'metadata'
         base_root(root)
-        with self.assertRaises(TypeError):
-            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance())
         with self.assertRaises(ValueError):
-            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance(), paired_run='upstream:latest')
+            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, schema_version=2, provenance=provenance())
+        with self.assertRaises(ValueError):
+            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, schema_version=2, provenance=provenance(), paired_run='upstream:latest')
 
-    def test_old_schema1_and_new_schema2_labels_both_round_trip_through_config_and_layout(self):
-        for number, actual in enumerate((value(), schema2(), schema2(role='php_builder'))):
+    def test_old_schema1_schema2_and_new_schema3_labels_all_round_trip_through_config_and_layout(self):
+        for number, actual in enumerate((value(), schema2(), schema2(role='php_builder'), schema3())):
             with self.subTest(number=number):
                 config = capabilities.label_config(image_config(), actual)
                 self.assertEqual(capabilities.read_config(config, identity=IDENTITY), actual)
@@ -336,22 +343,74 @@ class CapabilitiesTests(unittest.TestCase):
                 digest = capabilities.label_layout(layout, actual)
                 index = json.loads((layout / 'index.json').read_bytes())
                 self.assertEqual(index['manifests'][0]['digest'], digest)
-        with self.assertRaises(TypeError):
-            capabilities.generate('amd64', self.root, IDENTITY, DEFAULTS)
+
+    def test_schema3_is_default_and_allows_shared_noble_php_coexistence(self):
+        root = self.root / 'shared-noble'
+        base_root(root)
+        write_pack(root, 'paketo-buildpacks/php-dist', '3.1.0', [
+            dep('php', '8.3.12', stack='io.buildpacks.stacks.noble'),
+            dep('php', '8.4.2', stack='io.buildpacks.stacks.noble')])
+        write_pack(root, 'paketo-buildpacks/php', '1.0.0',
+                   children=[('paketo-buildpacks/php-dist', '3.1.0')])
+        order_file = root / 'cnb/order.toml'
+        order_file.write_text(
+            order_file.read_text()
+            + '\n[[order]]\n[[order.group]]\nid = "paketo-buildpacks/php"\nversion = "1.0.0"\n'
+        )
+        actual = capabilities.generate('amd64', root, {'snapshot': IDENTITY['snapshot']},
+                                       {**DEFAULTS, 'php': '8.3'})
+        self.assertEqual(set(actual), {'schema_version', 'snapshot', 'architecture', 'languages'})
+        self.assertEqual(actual, {
+            'schema_version': 3,
+            'snapshot': IDENTITY['snapshot'],
+            'architecture': 'amd64',
+            'languages': {
+                'java': [{'version': '17', 'default': True}],
+                'nodejs': [{'version': '22.22.0', 'default': False},
+                           {'version': '24.13.0', 'default': True}],
+                'php': [{'version': '8.3', 'default': True},
+                        {'version': '8.4', 'default': False}],
+            },
+        })
+        self.assertTrue(capabilities.validate(actual, identity={'snapshot': IDENTITY['snapshot']}, architecture='amd64'))
+        self.assertTrue(capabilities.validate(actual, identity=IDENTITY, architecture='amd64'))
+        for forbidden_key, forbidden_val in (('release', 'v6.13.0-release'), ('image_role', 'builder'),
+                                             ('upstream', provenance()), ('paired_run', schema2()['paired_run']),
+                                             ('platform_version', 'v6.13.0-release')):
+            invalid = copy.deepcopy(actual)
+            invalid[forbidden_key] = forbidden_val
+            with self.subTest(forbidden_key=forbidden_key), self.assertRaises(ValueError):
+                capabilities.validate(invalid)
+        with self.assertRaises(ValueError):
+            capabilities.generate('amd64', root, IDENTITY, {**DEFAULTS, 'php': '8.3'},
+                                  provenance=provenance(), paired_run=paired_run())
+        with self.assertRaises(ValueError):
+            capabilities.validate(actual, identity={'snapshot': 'f' * 16})
+        # Schema 1 & 2 continue to enforce strict PHP separation.
+        for legacy in (value(), schema2()):
+            legacy['languages']['php'] = [{'version': '8.3', 'default': True}]
+            with self.assertRaises(ValueError):
+                capabilities.validate(legacy)
 
     def test_finished_metadata_generates_deterministic_sdk_versions_and_policy_defaults(self):
         root = self.root / 'metadata'
         base_root(root)
-        first = capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance(), paired_run=paired_run())
+        first = capabilities.generate('amd64', root, IDENTITY, DEFAULTS)
         second = capabilities.generate('amd64', root, dict(reversed(list(IDENTITY.items()))),
-                                       dict(reversed(list(DEFAULTS.items()))), provenance=provenance(), paired_run=paired_run())
+                                       dict(reversed(list(DEFAULTS.items()))))
         self.assertEqual(capabilities.canonical(first), capabilities.canonical(second))
-        self.assertEqual(first, {**schema2(), 'languages': {
-            'java': [{'version': '17', 'default': True}],
-            'nodejs': [{'version': '22.22.0', 'default': False},
-                       {'version': '24.13.0', 'default': True}]}})
+        self.assertEqual(first, {
+            'schema_version': 3,
+            'snapshot': IDENTITY['snapshot'],
+            'architecture': 'amd64',
+            'languages': {
+                'java': [{'version': '17', 'default': True}],
+                'nodejs': [{'version': '22.22.0', 'default': False},
+                           {'version': '24.13.0', 'default': True}]}})
         self.assertNotIn('11.10.6', capabilities.canonical(first).decode())
         self.assertNotIn('8', [row['version'] for row in first['languages']['java']])
+        legacy_v2 = capabilities.generate('amd64', root, IDENTITY, DEFAULTS, schema_version=2, provenance=provenance(), paired_run=paired_run())
+        self.assertEqual(legacy_v2, {**schema2(), 'languages': first['languages']})
 
     def test_architecture_specific_versions_do_not_inherit_the_global_intersection(self):
         root = self.root / 'metadata'
@@ -361,8 +420,8 @@ class CapabilitiesTests(unittest.TestCase):
         write_pack(root, 'paketo-buildpacks/nodejs', '10.0.0',
                    children=[('paketo-buildpacks/node-engine', '8.13.0')])
         write_order(root, [('paketo-buildpacks/nodejs', '10.0.0')])
-        x64 = capabilities.generate('amd64', root, IDENTITY, {'nodejs': '24.13.0'}, provenance=provenance(), paired_run=paired_run())
-        arm = capabilities.generate('arm64', root, IDENTITY, {'nodejs': '24.13.0'}, provenance=provenance(), paired_run=paired_run())
+        x64 = capabilities.generate('amd64', root, IDENTITY, {'nodejs': '24.13.0'})
+        arm = capabilities.generate('arm64', root, IDENTITY, {'nodejs': '24.13.0'})
         self.assertEqual([row['version'] for row in x64['languages']['nodejs']], ['24.13.0', '26.0.0'])
         self.assertEqual(arm['languages']['nodejs'], [{'version': '24.13.0', 'default': True}])
         self.assertEqual(arm['architecture'], 'arm64')
@@ -376,30 +435,31 @@ class CapabilitiesTests(unittest.TestCase):
         write_pack(root, 'paketo-buildpacks/php', '1.0.0',
                    children=[('paketo-buildpacks/php-dist', '3.1.0')])
         write_order(root, [('paketo-buildpacks/php', '1.0.0')])
-        actual = capabilities.generate('amd64-php', root, IDENTITY, {'php': '8.3'}, provenance=provenance('php_builder'), paired_run=paired_run('php_builder'))
+        actual = capabilities.generate('amd64-php', root, IDENTITY, {'php': '8.3'})
+        self.assertEqual(actual['schema_version'], 3)
         self.assertEqual(actual['languages'], {'php': [{'version': '8.3', 'default': True}]})
         with self.assertRaises(ValueError):
-            capabilities.generate('arm64-php', root, IDENTITY, {'php': '8.3'}, provenance=provenance('php_builder'), paired_run=paired_run('php_builder'))
+            capabilities.generate('arm64-php', root, IDENTITY, {'php': '8.3'})
 
     def test_missing_order_and_missing_or_unavailable_defaults_fail_closed(self):
         root = self.root / 'metadata'
         base_root(root)
         for defaults in ({}, {'java': '21', 'nodejs': '24.13.0'}, {'java': '17'}):
             with self.subTest(defaults=defaults), self.assertRaises(ValueError):
-                capabilities.generate('amd64', root, IDENTITY, defaults, provenance=provenance(), paired_run=paired_run())
+                capabilities.generate('amd64', root, IDENTITY, defaults)
         (root / 'cnb/order.toml').unlink()
         with self.assertRaisesRegex(ValueError, 'order'):
-            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance(), paired_run=paired_run())
+            capabilities.generate('amd64', root, IDENTITY, DEFAULTS)
 
     def test_empty_or_auxiliary_metadata_cannot_define_capabilities(self):
         root = self.root / 'metadata'
         root.mkdir()
         with self.assertRaises(ValueError):
-            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance(), paired_run=paired_run())
+            capabilities.generate('amd64', root, IDENTITY, DEFAULTS)
         write_pack(root, 'paketo-buildpacks/node-engine', '8.13.0', [dep('node', '24.13.0')])
         write_order(root, [('paketo-buildpacks/node-engine', '8.13.0')])
         with self.assertRaises(ValueError):
-            capabilities.generate('amd64', root, IDENTITY, {'nodejs': '24.13.0'}, provenance=provenance(), paired_run=paired_run())
+            capabilities.generate('amd64', root, IDENTITY, {'nodejs': '24.13.0'})
 
     def test_schema_rejects_invalid_identity_versions_defaults_and_architecture(self):
         edits = [lambda x: x.update(schema_version=True), lambda x: x.update(schema_version=2),

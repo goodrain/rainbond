@@ -26,6 +26,12 @@ name: cnb-offline-continuation
         value: ${{ jobs.finalize.outputs.state || jobs.archive.outputs.state || 'planned' }}
       ready:
         value: ${{ jobs.finalize.outputs.ready || 'false' }}
+      cnb_manifest_sha256:
+        value: ${{ jobs.prepare.outputs.cnb_manifest_sha256 }}
+      cnb_expected_builder:
+        value: ${{ jobs.prepare.outputs.cnb_expected_builder }}
+      cnb_expected_run:
+        value: ${{ jobs.prepare.outputs.cnb_expected_run }}
   workflow_dispatch:
     inputs:
       request_json:
@@ -45,7 +51,7 @@ concurrency:
   cancel-in-progress: false
 env:
   ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
-  REVIEWED_ROI_SOURCE_SHA: fcc4a7030c9707453917e6c6f66609d0448be776
+  REVIEWED_ROI_SOURCE_SHA: fbb1aa3b5fc8e960c479d10f408382abc75afa6c
   E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
 jobs:
   prepare:
@@ -54,6 +60,9 @@ jobs:
     outputs:
       execute: ${{ steps.validate.outputs.execute }}
       plan_ref: ${{ steps.ref.outputs.plan_ref }}
+      cnb_manifest_sha256: ${{ steps.validate.outputs.cnb_manifest_sha256 }}
+      cnb_expected_builder: ${{ steps.validate.outputs.cnb_expected_builder }}
+      cnb_expected_run: ${{ steps.validate.outputs.cnb_expected_run }}
     steps:
     - uses: actions/checkout@v4
       with:
@@ -139,6 +148,9 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         CROSS_REPO_RELEASE_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
         OFFLINE_ROOT: ${{ runner.temp }}/cnb-offline-bundle
+        CNB_MANIFEST_SHA256: ${{ needs.prepare.outputs.cnb_manifest_sha256 }}
+        CNB_EXPECTED_BUILDER: ${{ needs.prepare.outputs.cnb_expected_builder }}
+        CNB_EXPECTED_RUN: ${{ needs.prepare.outputs.cnb_expected_run }}
       run: python3 hack/cnb-release/offline_workflow.py prepare-assets --root "$OFFLINE_ROOT"
     - name: Execute only the fixed package-missing phase
       id: phase

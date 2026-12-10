@@ -267,7 +267,9 @@ class FormalPublicationTests(unittest.TestCase):
         from dev_build_proof import sha
         with tempfile.TemporaryDirectory()as d:
             root=Path(d);proof,store=self.fixture(root/'store')
-            manifest=b'{"release":"v6.13.0-release"}';lock=b'{"release":"v6.13.0-release","lock":true}'
+            builder_ref='registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-builder:0.0.238@sha256:'+'1'*64
+            run_ref='registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-run:0.0.167@sha256:'+'2'*64
+            manifest=canonical({'release':'v6.13.0-release','images':{'builder':builder_ref,'run':run_ref}});lock=b'{"release":"v6.13.0-release","lock":true}'
             proof.update(cnb_manifest_sha256=sha(manifest),lock_sha256=sha(lock))
             proof['source_origins']['rainbond-chart']={'commit':'c'*40,'kind':'git'}
             ref=store.add('original-cnb',{'manifest.json':manifest,'lock.json':lock},run=500)
@@ -289,8 +291,14 @@ class FormalPublicationTests(unittest.TestCase):
             self.assertEqual(accept.call_args.kwargs['entrypoints_sha256'],sha(b'bound entrypoints'))
             self.assertEqual((work/'cnb-release.json').read_bytes(),manifest)
             self.assertEqual((work/'cnb-lock.json').read_bytes(),lock)
+            self.assertEqual(json.loads((work/'roi-cnb-inputs.json').read_bytes()),
+                {'cnb_manifest_sha256':sha(manifest),'cnb_expected_builder':builder_ref,'cnb_expected_run':run_ref})
             self.assertEqual(json.loads((work/'release-acceptance.json').read_bytes()),receipt)
-            self.assertIn('chart_sha='+ 'c'*40,(root/'outputs').read_text())
+            outputs_text=(root/'outputs').read_text()
+            self.assertIn('chart_sha='+ 'c'*40,outputs_text)
+            self.assertIn('cnb_manifest_sha256='+sha(manifest),outputs_text)
+            self.assertIn('cnb_expected_builder='+builder_ref,outputs_text)
+            self.assertIn('cnb_expected_run='+run_ref,outputs_text)
             for key in ('PRODUCER_REF_AP','ACCEPTANCE_REF_AP'):
                 bad=dict(env);bad[key]=''
                 with self.assertRaises(ValueError):gate.verify(bad,work)

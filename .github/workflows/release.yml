@@ -206,6 +206,9 @@ jobs:
       - name: CNB dependencies and language catalog match this release
         run: python3 hack/cnb-release/release.py verify --delivery online --release "$TAG" --repo . --console .cnb-console
 
+      - name: Verify frozen CNB selection and generated source hashes before build
+        run: python3 hack/release/cnb_formal_selector.py verify-frozen --repo .
+
       - name: Resolve exact chart sources
         id: chart
         env:

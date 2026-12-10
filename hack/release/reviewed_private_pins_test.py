@@ -14,7 +14,8 @@ import offline_asset_prepare
 import release_entry as entry
 from release_intent_test import fixture,prepared,observation
 
-ROI='fcc4a7030c9707453917e6c6f66609d0448be776'
+ROI='fbb1aa3b5fc8e960c479d10f408382abc75afa6c'
+LEGACY_ROI='fcc4a7030c9707453917e6c6f66609d0448be776'
 E2E='9cdfdc43bd4a930b18839a1fd4dd844bee59338f'
 
 
@@ -46,8 +47,8 @@ class ReviewedPrivatePinsTests(unittest.TestCase):
     def test_private_raw_checkout_rejects_other_commits_and_repositories_before_credential_or_git(self):
         env={'GITHUB_REPOSITORY':'goodrain/rainbond','RUNNER_ENVIRONMENT':'github-hosted','ROI_REPO':'goodrain/roi'}
         with tempfile.TemporaryDirectory()as folder,patch.object(offline_asset_prepare.offline_inputs,'github_token')as token:
-            for repo,sha in [('goodrain/roi','d'*40),('other/roi',ROI)]:
-                with self.subTest(repo=repo):
+            for repo,sha in [('goodrain/roi','d'*40),('goodrain/roi',LEGACY_ROI),('other/roi',ROI)]:
+                with self.subTest(repo=repo,sha=sha):
                     other={**env,'ROI_REPO':repo}
                     with self.assertRaises(ValueError):offline_asset_prepare.checkout_source(repo,sha,Path(folder)/'unused',other,private=True)
             token.assert_not_called()

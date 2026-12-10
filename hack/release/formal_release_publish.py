@@ -143,12 +143,17 @@ def verify(environment, work):
     manifest=reader.read(reference['offline_inputs']['online_manifest']);lock=reader.read(reference['offline_inputs']['lock'])
     require(sha(manifest)==proof['cnb_manifest_sha256'] and sha(lock)==proof['lock_sha256'], 'original CNB snapshot or lock differs')
     (work/'cnb-release.json').write_bytes(manifest);(work/'cnb-lock.json').write_bytes(lock)
+    import cnb_formal_selector
+    roi_inputs=cnb_formal_selector.extract_roi_inputs(work/'cnb-release.json',expected_manifest_sha256=proof['cnb_manifest_sha256'])
+    producer.write(work/'roi-cnb-inputs.json',roi_inputs)
     producer.write(work/'release-acceptance.json',receipt);producer.write(work/'install-acceptance.json',installs)
     producer.write(work/'release-inputs.json',{'producer_ref_ap':encoded,'acceptance_ref_ap':acceptance})
     output=environment.get('GITHUB_OUTPUT')
     if output:
         with open(output,'a')as stream:
             stream.write('chart_sha='+sources['rainbond-chart']+'\nconsole_sha='+sources['rainbond-console']+'\n')
+            for key in ('cnb_manifest_sha256','cnb_expected_builder','cnb_expected_run'):
+                stream.write(key+'='+roi_inputs[key]+'\n')
     return proof
 
 

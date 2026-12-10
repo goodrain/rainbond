@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 import inventory
+import oci_archive
 import server_oci
 
 FILES=('source-input-manifest.json','source-publication-manifest.json','source-image-part.json',
@@ -16,6 +17,9 @@ FILES=('source-input-manifest.json','source-publication-manifest.json','source-i
        'source-registry-producer.json','source-runtime.json','source-state.json')
 DEFAULT_METADATA_FIELDS=('sources','worker_sha256','smoke_architectures','buildkit_smoke','acceptance','provenance','source_provenance','online_candidate')
 PROTECTED={'images','image_architectures','snapshot','release','dependency_mirror'}
+# Audited original helper for historical distinct-role archives only. Its source
+# identity remains in the original evidence; the current verifier rechecks the graph.
+LEGACY_HELPER_SHA='e3cd0f3a3ae1056d049c187df91badc6c3b79a97557acc140f0ee6760a795ab6'
 
 
 def require(ok,message):
@@ -47,9 +51,14 @@ def associate(current_manifest_bytes,source_dir,*,allowed_metadata_fields=DEFAUL
     require(package==expected and published.get('packages')==[package],'original package bytes or publication manifest differs')
     public=original['dependency_mirror'][:-len('/dependencies')]
     require(package['url']==public+'/packages/'+package['sha256']+'/'+package['name'],'original immutable archive URL differs')
+    oci_archive.validate_image_inventory(current['images'],current['image_architectures'])
+    allowed_helpers={server_oci.HELPER_SHA}
+    if not oci_archive.shared_php_pair(current['images']):allowed_helpers.add(LEGACY_HELPER_SHA)
+    source_helper=archive.get('archive_helper_sha256')
+    require(isinstance(source_helper,str)and source_helper in allowed_helpers,'original archive helper is not audited for this image inventory')
     require(archive.get('complete')is True and archive.get('image_execution')is False
-            and archive.get('images')==current['images']and archive.get('image_architectures')==current['image_architectures']
-            and archive.get('archive_helper_sha256')==server_oci.HELPER_SHA,'original full fixed graph archive record required')
+            and archive.get('images')==current['images']and archive.get('image_architectures')==current['image_architectures'],
+            'original full fixed graph archive record required')
     require(receipt.get('ok')is True and receipt.get('authenticated_whole_object_verified')is True and receipt.get('public_whole_object_verified')is True
             and receipt.get('subject')=={'kind':'images','architecture':'all'}and receipt.get('sha256')==package['sha256']
             and receipt.get('size')==package['size']and receipt.get('url')==package['url'],'original complete dual readback evidence required')
@@ -57,7 +66,7 @@ def associate(current_manifest_bytes,source_dir,*,allowed_metadata_fields=DEFAUL
             and receipt['binding']['snapshot']==current['snapshot']and receipt['binding']['release']==current['release'],'original upload binding differs')
     require(invocation.get('complete')is True and invocation.get('package')==package and invocation.get('publication')==receipt
             and invocation.get('ready')is False and invocation.get('gha_producer_success')is False,'original candidate invocation must remain independently reported')
-    require(runtime.get('files',{}).get('server_fixed_archive.py')==server_oci.HELPER_SHA,'original runtime helper fingerprint differs')
+    require(runtime.get('files',{}).get('server_fixed_archive.py')==source_helper,'original runtime helper fingerprint differs')
     require(state.get('manifest_sha256')==sha(raw['source-input-manifest.json'])and state['inventory']['images']==current['images']
             and state['inventory']['image_architectures']==current['image_architectures'],'original graph inventory binding differs')
     metadata=root/'metadata'

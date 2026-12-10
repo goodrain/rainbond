@@ -1,6 +1,8 @@
 package cnb
 
 import (
+	"strings"
+
 	"github.com/goodrain/rainbond/builder/build"
 	"github.com/goodrain/rainbond/builder/parser/code"
 	corev1 "k8s.io/api/core/v1"
@@ -24,6 +26,10 @@ type LanguageConfig interface {
 // Dispatches based on project type: pure static (no package.json) or Node.js.
 // Future languages (Python, Go, etc.) will be added here.
 func getLanguageConfig(re *build.Request) LanguageConfig {
+	language := strings.ToLower(string(re.Lang))
+	if strings.Contains(language, "static") && !strings.Contains(language, "node") {
+		return &staticConfig{}
+	}
 	switch re.Lang {
 	case code.JavaMaven, code.JaveWar, code.JavaJar, code.Gradle:
 		return &javaConfig{}

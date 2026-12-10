@@ -186,8 +186,9 @@ def main():
             # finished application image to cover its actual JDK/Node/Nginx/etc.
             if php:
                 evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
+                options = {'noble': True} if php_smoke_scan.shared_noble(manifest) else {}
                 result = php_smoke_scan.scan_application(args.scanner, image, args.architecture,
-                                                        evidence / ('application-php-' + args.architecture))
+                                                        evidence / ('application-php-' + args.architecture), **options)
                 _header_scan_result(result)
             elif name == 'python':
                 evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))

@@ -225,7 +225,7 @@ def _groups(document):
     return result
 
 
-def _descendants(start, packs):
+def _descendants(start, packs, target=None):
     visited, visiting = set(), set()
 
     def visit(key):
@@ -235,6 +235,8 @@ def _descendants(start, packs):
             return
         if key not in packs:
             raise ValueError(f"referenced buildpack is absent: {key[0]}@{key[1]}")
+        if target is not None and not _matches({}, packs[key], *target)[0]:
+            return
         visiting.add(key)
         for child in _groups(packs[key]):
             visit(child)
@@ -267,8 +269,10 @@ def _sort_version(value):
 def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version="24.04") -> dict:
     """Return dependencies and architecture-intersected UI language versions.
 
-    Keys ``amd64-php`` / ``arm64-php`` identify the separate Ubuntu Jammy PHP
-    Builder. Language defaults are candidates only: Java prefers the existing
+    Ordinary roots can provide all six languages, including PHP on Noble.
+    Legacy ``amd64-php`` / ``arm64-php`` roots remain explicit PHP authorities
+    for older Jammy snapshots and are not intersected with ordinary roots.
+    Language defaults are candidates only: Java prefers the existing
     platform major 17; other defaults must match leaf buildpack metadata. The
     caller can apply its stricter platform policy without silently changing a
     major version. Full metadata versions are retained in raw_dependency_versions.
@@ -282,8 +286,10 @@ def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version
     artifact_paths, pack_rows, language_sets, raw_sets, defaults = {}, set(), {}, {}, {}
     nginx_versions = set()
     language_architectures = {language: set() for language in LANGUAGES}
+    legacy_php = any(str(key).endswith("-php") for key in roots)
     for root_key, supplied_root in sorted(roots.items()):
         php = str(root_key).endswith("-php")
+        scoped_languages = ("php",) if php else tuple(language for language in LANGUAGES if language != "php" or not legacy_php)
         arch = str(root_key)[:-4] if str(root_key).endswith("-php") else str(root_key)
         if arch not in ARCHES:
             raise ValueError("root key must be amd64/arm64, optionally suffixed -php")
@@ -362,11 +368,18 @@ def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version
         composite_ids = {"nodejs": "paketo-buildpacks/nodejs", "python": "paketo-buildpacks/python",
                          "golang": "paketo-buildpacks/go", "dotnet": "paketo-buildpacks/dotnet-core", "php": "paketo-buildpacks/php"}
         language_paths = {"java": java_path}
+        primary_languages = {"java"} if ordinary_java else set()
         for language, composite_id in composite_ids.items():
             composites = [key for key in primary_roots if key[0] == composite_id]
             if len(composites) > 1:
                 raise ValueError(f"ambiguous {language} buildpack in root order")
-            language_paths[language] = _descendants(composites, packs) if composites else set()
+            if composites:
+                primary_languages.add(language)
+            # PHP may be present in the image for another target. Its entire
+            # effective composite path, as well as the runtime leaf, must match
+            # this exported child before it contributes language choices.
+            target = (arch, platform_os, distro_version, stack) if language == "php" else None
+            language_paths[language] = _descendants(composites, packs, target) if composites else set()
         runtime_providers = {language: set() for language in LANGUAGES}
         for key, dependency, artifact in rows:
             dep_id = dependency["id"]
@@ -381,11 +394,11 @@ def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version
                 language = "golang"
             elif dep_id in ("dotnet-runtime", "dotnet-core-runtime", "aspnetcore", "dotnet-aspnetcore-runtime", "dotnet-core-aspnet-runtime"):
                 language = "dotnet"
-            elif php and dep_id in ("php", "php-dist"):
+            elif key[0] == "paketo-buildpacks/php-dist" and dep_id in ("php", "php-dist"):
                 language = "php"
-            if language and key in reachable and (not php or language == "php") and not language_paths[language]:
+            if language in scoped_languages and key in reachable and language not in primary_languages:
                 raise ValueError(f"{root_key}: primary {language} composite is absent; an auxiliary runtime cannot define language choices")
-            if language and key in language_paths[language] and (not php or language == "php"):
+            if language in scoped_languages and key in language_paths[language]:
                 runtime_providers[language].add(key)
                 # Alternative groups may use different runtime implementations.
                 # Metadata alone cannot prove a global version choice for them.
@@ -403,9 +416,9 @@ def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version
                         defaults.setdefault(language, set()).add(str(configuration["default"]))
             if not php and key[0] == "paketo-buildpacks/nginx" and key in reachable:
                 nginx_versions.add(key[1])
-        # Every provided main architecture participates in the intersection,
-        # including a missing language (empty set). PHP has its own roots.
-        for language in ("php",) if php else LANGUAGES[:-1]:
+        # Every provided architecture in a language's selected environment
+        # participates, including a missing runtime (empty set).
+        for language in scoped_languages:
             language_sets.setdefault(language, []).append(root_versions[language])
             raw_sets.setdefault(language, []).append(root_raw[language])
             if root_versions[language]:

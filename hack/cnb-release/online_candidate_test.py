@@ -62,6 +62,15 @@ def fixture():
     return json.loads(json.dumps(manifest, sort_keys=True)), lock, lock_hash, bodies, lambda *args: registry[args]
 
 
+def dependency_part(manifest,base_sha,arch):
+    name='cnb-packages-'+arch+'.tar.gz';checksum=online.sha(('actual tiny package fixture '+arch).encode())
+    catalog=online.sha(('actual tiny resource catalog '+arch).encode());public=manifest['dependency_mirror'].removesuffix('/dependencies')
+    return {'base_manifest_sha256':base_sha,'artifacts':[copy.deepcopy(row)for row in manifest['artifacts']if arch in row['architectures']],
+        'package':{'name':name,'architecture':arch,'kind':'dependencies','sha256':checksum,'size':123,
+                   'url':public+'/packages/'+checksum+'/'+name},
+        'raw_resource_receipt':{'architecture':arch,'sha256':catalog,'size':456,'url':public+'/resources/'+catalog+'/raw-resources.json'}}
+
+
 def receipt(manifest, arch):
     plan = selectable_smoke.matrix(manifest, arch)
     return {'complete': True, 'cases': len(plan['cases']), 'unsupported': plan['unsupported'],
@@ -183,13 +192,7 @@ class OnlineCandidateTests(unittest.TestCase):
                 lock_path = root / 'lock.json'; lock_path.write_bytes(canonical(lock))
                 parts = root / 'parts'; parts.mkdir()
                 for arch in ('amd64', 'arm64'):
-                    selected = [a for a in manifest['artifacts'] if arch in a['architectures']]
-                    checks = [{'path': a['path'], 'sha256': a['sha256'],
-                               'bytes': len(bodies[manifest['dependency_mirror'] + '/' + a['path']]),
-                               'url': manifest['dependency_mirror'] + '/' + a['path']} for a in selected]
-                    release.write_json(parts / (arch + '.json'), {'schema_version': 1, 'kind': 'resources',
-                        'architecture': arch, 'base_manifest_sha256': release.sha256(base),
-                        'artifacts': selected, 'resource_checks': checks})
+                    release.write_json(parts / (arch + '.json'),dependency_part(manifest,release.sha256(base),arch))
                 if corrupt: bodies[next(iter(bodies))] = b'changed after resource part acceptance'
                 args = SimpleNamespace(manifest=base, parts_dir=parts, output=root / 'result.json', lock=lock_path)
                 def registry(command, **kwargs):
@@ -205,7 +208,61 @@ class OnlineCandidateTests(unittest.TestCase):
                         self.assertEqual(result['online_readiness']['source_base_manifest_sha256'], release.sha256(base))
                         self.assertTrue(online.verify_candidate(result, inventory, buildkit_proof, lock, lock_hash,
                                                                require_native=False))
+                        self.assertEqual(len(result['packages']),2)
+                        self.assertEqual({row['kind']for row in result['packages']},{'dependencies'})
+                        self.assertEqual(len(result['raw_resource_receipts']),2)
+                        self.assertEqual(result['online_readiness']['sdk_package_catalog_sha256'],online.sha(canonical(result['packages'])))
                         self.assertEqual(json.loads(args.output.read_text()), result)
+
+    # capability_id: rainbond.release.cnb-online-sdk-packages
+    def test_normal_online_assembly_requires_two_exact_sdk_package_parts_and_raw_receipts(self):
+        for mode in ('raw-only','base','missing-artifact','duplicate-arch','raw-missing','raw-arch','package-url','package-size','package-malformed','part-malformed'):
+            manifest,lock,_,_,_=fixture()
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory()as directory:
+                root=Path(directory);base=root/'base.json';release.write_json(base,manifest)
+                lock_path=root/'lock.json';lock_path.write_bytes(canonical(lock));parts=root/'parts';parts.mkdir()
+                for arch in ('amd64','arm64'):
+                    part=dependency_part(manifest,release.sha256(base),arch)
+                    if arch=='arm64':
+                        if mode=='raw-only':part.pop('package')
+                        if mode=='base':part['base_manifest_sha256']='0'*64
+                        if mode=='missing-artifact':part['artifacts'].pop()
+                        if mode=='duplicate-arch':part['package']['architecture']='amd64'
+                        if mode=='raw-missing':part.pop('raw_resource_receipt')
+                        if mode=='raw-arch':part['raw_resource_receipt']['architecture']='amd64'
+                        if mode=='package-url':part['package']['url']=part['package']['url'].replace('/packages/','/unbound/')
+                        if mode=='package-size':part['package']['size']=0
+                        if mode=='package-malformed':part['package']=[]
+                        if mode=='part-malformed':part=[]
+                    release.write_json(parts/(arch+'.json'),part)
+                args=SimpleNamespace(manifest=base,lock=lock_path,parts_dir=parts,output=root/'result.json')
+                with patch.object(hosted.subprocess,'run')as registry,patch.object(inventory,'_safe_open')as public:
+                    with self.assertRaises(ValueError):hosted.assemble_online(args)
+                    registry.assert_not_called();public.assert_not_called()
+                self.assertFalse(args.output.exists())
+
+    # capability_id: rainbond.release.cnb-online-sdk-packages
+    def test_online_sdk_catalog_is_anchored_and_legacy_raw_only_readiness_stays_readable(self):
+        manifest,lock,lock_hash,bodies,query=fixture()
+        parts=[dependency_part(manifest,'c'*64,arch)for arch in ('amd64','arm64')]
+        manifest['packages']=[part['package']for part in parts]
+        manifest['raw_resource_receipts']=[part['raw_resource_receipt']for part in parts]
+        with patch.object(inventory,'_safe_open',side_effect=lambda request,**kw:io.BytesIO(bodies[request.full_url])):
+            captured=online.capture_candidate(manifest,'c'*64,inventory,query,lock,lock_hash)
+        self.assertTrue(online.verify_candidate(captured,inventory,buildkit_proof,lock,lock_hash,require_native=False))
+        self.assertEqual(captured['online_readiness']['sdk_package_catalog_sha256'],online.sha(canonical(captured['packages'])))
+        for mutation in ('hash','size','url','architecture','images-package','raw-receipt'):
+            changed=copy.deepcopy(captured)
+            if mutation=='hash':changed['online_readiness']['sdk_package_catalog_sha256']='0'*64
+            if mutation=='size':changed['packages'][0]['size']+=1
+            if mutation=='url':changed['packages'][0]['url']='https://cdn.example.com/unbound/package.tgz'
+            if mutation=='architecture':changed['packages'][0]['architecture']='arm64'
+            if mutation=='images-package':changed['packages'][0]['kind']='images'
+            if mutation=='raw-receipt':changed['raw_resource_receipts'][0]['architecture']='arm64'
+            with self.subTest(mutation=mutation),self.assertRaises(ValueError):online.verify_candidate(changed,inventory,buildkit_proof,lock,lock_hash,require_native=False)
+        legacy,legacy_lock,legacy_hash=self.capture()
+        self.assertEqual(legacy['packages'],[])
+        self.assertTrue(online.verify_candidate(legacy,inventory,buildkit_proof,legacy_lock,legacy_hash,require_native=False))
 
     def test_hosted_online_assembly_requires_explicit_lock_before_any_public_read(self):
         manifest, _, _ = self.capture()

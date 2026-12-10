@@ -1320,6 +1320,13 @@ func SyncCNBSnapshot(database *gorm.DB, snapshot *cnbruntime.Snapshot) error {
 // A fresh cluster keeps the generated bootstrap catalog; imported environments
 // recover their own catalog and administrator defaults on every process start.
 func SyncCurrentCNBLanguageVersions(database *gorm.DB) error {
+	if cnbruntime.MemoryEnabled() {
+		selection, err := cnbruntime.CurrentSelection()
+		if err != nil {
+			return err
+		}
+		return SyncCNBSelection(database, selection)
+	}
 	if !cnbruntime.SnapshotSourceConfigured() {
 		return fmt.Errorf("CNB environment source is not initialized")
 	}
@@ -1331,4 +1338,34 @@ func SyncCurrentCNBLanguageVersions(database *gorm.DB) error {
 		return SyncCNBSnapshot(database, snapshot)
 	}
 	return syncCNBLanguageVersions(database, cnbSeedLanguageVersions())
+}
+
+// SyncCNBSelection preserves administrator policy while refreshing actual inventory.
+func SyncCNBSelection(database *gorm.DB, selected *cnbruntime.Selection) error {
+	var stored []model.EnterpriseLanguageVersion
+	if err := database.Where("build_strategy = ?", model.LongVersionBuildStrategyCNB).Find(&stored).Error; err != nil {
+		return err
+	}
+	hasRows, hasPreference := map[string]bool{}, map[string]bool{}
+	for _, row := range stored {
+		hasRows[row.Lang] = true
+		// Include retired versions: a retired preference permits migration to
+		// the new declared default, while no preference records an admin clear.
+		if row.FirstChoice {
+			hasPreference[row.Lang] = true
+		}
+	}
+	var versions []*model.EnterpriseLanguageVersion
+	names := map[string]string{"java": "openJDK", "nodejs": "node", "python": "python", "golang": "golang", "dotnet": "dotnet", "php": "php"}
+	for key, language := range selected.Catalog() {
+		lang := names[key]
+		seeds := buildStrategySeedVersions(lang, model.LongVersionBuildStrategyCNB, language.Versions)
+		if hasRows[lang] && !hasPreference[lang] {
+			for _, seed := range seeds {
+				seed.FirstChoice = false
+			}
+		}
+		versions = append(versions, seeds...)
+	}
+	return syncCNBLanguageVersions(database, versions)
 }

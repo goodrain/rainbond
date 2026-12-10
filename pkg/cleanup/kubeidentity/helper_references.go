@@ -17,7 +17,7 @@ import (
 
 // ReadAPIHelperReferences covers desired configuration, rollback templates and
 // live API instances, not just a currently running executor Pod. Only the known
-// executor-image variable is inspected; other environment values never escape.
+// image variables are inspected; other environment values never escape.
 func ReadAPIHelperReferences(ctx context.Context, client kubernetes.Interface, custom dynamic.Interface, namespace string) (guard.RegionReferenceInventory, error) {
 	return readComponentHelperReferences(ctx, client, custom, namespace, "rbd-api")
 }

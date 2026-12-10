@@ -341,11 +341,6 @@ jobs:
         run: |
           CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/amd64.json"
           CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/arm64.json"
-      # php_candidate labels the final OCI config before producing its strict scan.
-      - name: Rebuild and strictly scan the audited PHP source candidate without registry credentials
-        env:
-          BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
-        run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
       - name: Restore the two exact native Noble source repair results
         env:
           AMD64: ${{ needs.noble-amd64.outputs.payload }}
@@ -366,15 +361,7 @@ jobs:
           BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          php_target=$(python3 - <<'PY'
-          import json, os
-          lock = json.load(open('hack/cnb-release/lock.json'))
-          tag = lock['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + lock['snapshot'] + '.' + os.environ['BUILD_ID']
-          print(lock['registry'] + '/builder-jammy-full:' + tag)
-          PY
-          )
-          python3 hack/cnb-release/php_candidate.py publish --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --target "$php_target" --output "$RUNNER_TEMP/php-builder-result.json"
-          python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --buildkit-results-dir "$RUNNER_TEMP/buildkit-results" --noble-results-dir "$RUNNER_TEMP/noble-results" --php-builder-result "$RUNNER_TEMP/php-builder-result.json" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
+          python3 hack/cnb-release/release.py build --images-only --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --buildkit-results-dir "$RUNNER_TEMP/buildkit-results" --noble-results-dir "$RUNNER_TEMP/noble-results" --work-dir "$CNB_WORK_DIR" --output "$RUNNER_TEMP/base-manifest.json"
       - name: Pass the small image inventory
         id: payload
         run: python3 hack/cnb-release/payload.py emit --file "$RUNNER_TEMP/base-manifest.json"
@@ -490,7 +477,7 @@ jobs:
 
   finalize:
     outputs:
-      latest_manifest_sha256_ap: ${{ steps.freeze-latest-inputs.outputs.sha256_ap }}
+      formal_manifest_sha256_ap: ${{ steps.freeze-formal-inputs.outputs.sha256_ap }}
       manifest_sha256_ap: ${{ steps.ready-output.outputs.sha256_ap }}
       platform_pr_ap: ${{ steps.ready-output.outputs.platform_pr_ap }}
       console_pr_ap: ${{ steps.ready-output.outputs.console_pr_ap }}
@@ -569,11 +556,11 @@ jobs:
           python3 scripts/validate_test_manifest.py --repo-root . --manifest test-manifest.json
           python3 hack/cnb-release/release.py verify --manifest hack/cnb-release/cnb-release.json --release "$VERSION" --delivery "$DELIVERY" --console ../console
       - name: Freeze the strictly verified current-run inputs before PR checkout changes
-        id: freeze-latest-inputs
+        id: freeze-formal-inputs
         working-directory: rainbond
         run: |
           set -euo pipefail
-          frozen="$RUNNER_TEMP/cnb-latest-inputs"
+          frozen="$RUNNER_TEMP/cnb-formal-inputs"
           [ ! -e "$frozen" ] && [ ! -L "$frozen" ]
           mkdir -m 700 "$frozen"
           cp hack/cnb-release/cnb-release.json "$frozen/cnb-release.json"
@@ -582,18 +569,18 @@ jobs:
           python3 - <<'PYTHON'
           import hashlib, os
           from pathlib import Path
-          path = Path(os.environ['RUNNER_TEMP']) / 'cnb-latest-inputs/cnb-release.json'
+          path = Path(os.environ['RUNNER_TEMP']) / 'cnb-formal-inputs/cnb-release.json'
           encoded = hashlib.sha256(path.read_bytes()).hexdigest().translate(str.maketrans('0123456789abcdef', 'ABCDEFGHIJKLMNOP'))
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('sha256_ap=' + encoded + '\n')
           PYTHON
-      - name: Preserve this run's exact verified inputs for daily latest publication
+      - name: Preserve this run's exact verified inputs for final formal publication
         uses: actions/upload-artifact@v4
         with:
-          name: cnb-latest-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-formal-inputs-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/cnb-latest-inputs/cnb-release.json
-            ${{ runner.temp }}/cnb-latest-inputs/lock.json
+            ${{ runner.temp }}/cnb-formal-inputs/cnb-release.json
+            ${{ runner.temp }}/cnb-formal-inputs/lock.json
           if-no-files-found: error
           retention-days: 14
       - name: Install checksum-pinned TOS client
@@ -717,7 +704,6 @@ jobs:
           title: 'chore: prepare Console sources for ${{ inputs.version }}'
           body: 'Uses the same immutable snapshot as the platform preparation PR. Signed OS metadata is refreshed only when its validity margin is below 48 hours; package bytes, pins and dependencies stay fixed. Merge both source updates before full prerelease E2E. Merged Console metadata is checked again before native image production.'
           add-paths: |
-            console/utils/cnb_build.py
             build/os-security/curl-package-lock.json
             build/os-security/mariadb-package-lock.json
             build/os-security/package-locks/curl-InRelease
@@ -787,8 +773,8 @@ jobs:
         run: rm -f "$RUNNER_TEMP/cnb-final-tos.config"
 
 
-  publish-latest:
-    needs: [lock, finalize]
+  publish-formal:
+    needs: [lock, assemble, smoke-amd64, smoke-arm64, finalize]
     if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/main' && needs.finalize.result == 'success'
     runs-on: ubuntu-24.04
     environment: release-v6
@@ -797,7 +783,7 @@ jobs:
       contents: read
       actions: read
     concurrency:
-      group: cnb-daily-latest-${{ github.repository }}
+      group: cnb-formal-publish-${{ github.repository }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -813,36 +799,65 @@ jobs:
       - name: Restore only this run's exact finalized manifest and lock
         uses: actions/download-artifact@v4
         with:
-          name: cnb-latest-inputs-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/cnb-latest-inputs
+          name: cnb-formal-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cnb-formal-inputs
       - name: Install the original locked registry tool
-        run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/cnb-latest-inputs/lock.json" --tools crane
-      - name: Publish verified daily Aliyun Builder and pristine Run latest pairs
+        run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/cnb-formal-inputs/lock.json" --tools crane
+      - name: Install checksum-pinned TOS client for formal CAS publication
         env:
-          EXPECTED_MANIFEST_SHA256_AP: ${{ needs.finalize.outputs.latest_manifest_sha256_ap }}
+          TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
+          TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${TOSUTIL_URL:?configure TOSUTIL_URL}"
+          : "${TOSUTIL_SHA256:?configure TOSUTIL_SHA256}"
+          [[ "$TOSUTIL_URL" == https://* && "$TOSUTIL_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location "$TOSUTIL_URL" -o "$RUNNER_TEMP/tosutil"
+          printf '%s  %s\n' "$TOSUTIL_SHA256" "$RUNNER_TEMP/tosutil" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tosutil"
+      - name: Publish formal upstream-version Aliyun Builder/Run pair, sdk.json, and publication.json
+        env:
+          EXPECTED_MANIFEST_SHA256_AP: ${{ needs.finalize.outputs.formal_manifest_sha256_ap }}
           BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
           DOMESTIC_DOCKER_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
           DOMESTIC_DOCKER_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
-          DOCKER_CONFIG: ${{ runner.temp }}/cnb-latest-auth
+          TOS_ACCESS_KEY: ${{ secrets.CNB_TOS_ACCESS_KEY }}
+          TOS_SECRET_KEY: ${{ secrets.CNB_TOS_SECRET_KEY }}
+          TOS_ENDPOINT: ${{ vars.CNB_TOS_ENDPOINT }}
+          TOS_REGION: ${{ vars.CNB_TOS_REGION }}
+          TOS_PREFIX: ${{ vars.CNB_TOS_PREFIX }}
+          DOCKER_CONFIG: ${{ runner.temp }}/cnb-formal-auth
         run: |
           set -euo pipefail
           mkdir -m 700 -p "$DOCKER_CONFIG"
           trap 'rm -f "$DOCKER_CONFIG/config.json"' EXIT
           printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
-          python3 hack/cnb-release/latest.py --manifest "$RUNNER_TEMP/cnb-latest-inputs/cnb-release.json" \
-            --lock "$RUNNER_TEMP/cnb-latest-inputs/lock.json" --expected-sha256-ap "$EXPECTED_MANIFEST_SHA256_AP" \
-            --build-id "$BUILD_ID" --output "$RUNNER_TEMP/latest.json"
-      - name: Preserve the actual daily latest Builder and Run contract
+          python3 hack/cnb-release/formal_publish.py publish \
+            --manifest "$RUNNER_TEMP/cnb-formal-inputs/cnb-release.json" \
+            --lock "$RUNNER_TEMP/cnb-formal-inputs/lock.json" \
+            --expected-sha256-ap "$EXPECTED_MANIFEST_SHA256_AP" \
+            --build-id "$BUILD_ID" \
+            --source-repository "$GITHUB_REPOSITORY" \
+            --source-commit "$GITHUB_SHA" \
+            --workflow-run-id "$GITHUB_RUN_ID" \
+            --workflow-run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --tos-prefix "$TOS_PREFIX" \
+            --tosutil "$RUNNER_TEMP/tosutil" \
+            --output "$RUNNER_TEMP/publication.json" \
+            --sdk-binding-output "$RUNNER_TEMP/sdk-binding.json"
+      - name: Preserve immutable formal publication and SDK binding receipts
         uses: actions/upload-artifact@v4
         with:
-          name: cnb-daily-latest-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/latest.json
+          name: cnb-formal-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/publication.json
+            ${{ runner.temp }}/sdk-binding.json
           if-no-files-found: error
           retention-days: 14
 
   timing-summary:
     if: always()
-    needs: [lock, buildkit-amd64, buildkit-arm64, noble-amd64, noble-arm64, images, dependencies-amd64, dependencies-arm64, image-package, assemble, smoke-amd64, smoke-arm64, finalize, publish-latest]
+    needs: [lock, buildkit-amd64, buildkit-arm64, noble-amd64, noble-arm64, images, dependencies-amd64, dependencies-arm64, image-package, assemble, smoke-amd64, smoke-arm64, finalize, publish-formal]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

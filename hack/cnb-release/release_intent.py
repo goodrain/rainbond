@@ -74,8 +74,9 @@ def pin_lock(state, lock_bytes):
     return result
 
 
-def file_map(files):
-    require(isinstance(files, dict) and 0 < len(files) < 1024, 'missing generated files')
+def file_map(files, *, allow_empty=False):
+    require(isinstance(files, dict) and ((0 <= len(files)) if allow_empty else (0 < len(files))) and len(files) < 1024,
+            'missing generated files')
     for path, checksum in files.items():
         require(isinstance(path, str) and len(path) < 512 and '\\' not in path and
                 not path.startswith('/') and all(p not in ('', '.', '..') for p in path.split('/')),
@@ -100,7 +101,7 @@ def prepared(state, lock_bytes, manifest_bytes, reviews, producer):
                      'hack/cnb-release/lock.json': result['lock']['sha256']})
     candidate = {'manifest_sha256': sha(manifest_bytes), 'reviews': copy.deepcopy(reviews),
                  'producer': copy.deepcopy(producer), 'files': {
-                     'rainbond': platform, 'console': file_map(manifest.get('console_generated_files'))}}
+                     'rainbond': platform, 'console': file_map(manifest.get('console_generated_files'), allow_empty=True)}}
     if state['candidate'] is not None:
         require(all(state['candidate'][key] == candidate[key] for key in ('manifest_sha256', 'reviews', 'files')),
                 'finalized candidate bytes are immutable')

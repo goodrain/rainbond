@@ -16,18 +16,18 @@ const (
 	DefaultCNBBuilder = constants.CNBBuilderImage
 	// DefaultCNBRunImage is the default online CNB run image
 	DefaultCNBRunImage = constants.CNBRunImage
-	// DefaultPHPCNBBuilder is the default Jammy Full builder image for PHP CNB builds.
-	DefaultPHPCNBBuilder = constants.PHPCNBBuilderImage
-	// DefaultPHPCNBRunImage is the default Jammy Full run image for PHP CNB builds.
-	DefaultPHPCNBRunImage = constants.PHPCNBRunImage
+	// DefaultPHPCNBBuilder aliases the shared Noble builder for PHP CNB builds.
+	DefaultPHPCNBBuilder = DefaultCNBBuilder
+	// DefaultPHPCNBRunImage aliases the shared Noble run image for PHP CNB builds.
+	DefaultPHPCNBRunImage = DefaultCNBRunImage
 	// CNBLifecycleCreatorPath is the path to the lifecycle creator binary
 	CNBLifecycleCreatorPath = "/lifecycle/creator"
 
 	// Short image names for constructing internal registry references
 	cnbBuilderShortName = constants.CNBBuilderImageName
 	cnbRunShortName     = constants.CNBRunImageName
-	phpBuilderShortName = constants.PHPCNBBuilderImageName
-	phpRunShortName     = constants.PHPCNBRunImageName
+	phpBuilderShortName = cnbBuilderShortName
+	phpRunShortName     = cnbRunShortName
 )
 
 // isOfflineMode checks whether the cluster is in offline/air-gapped mode
@@ -75,7 +75,8 @@ func defaultImagesForLanguage(lang code.Lang) (string, string) {
 	return defaultImage(DefaultCNBBuilder, cnbBuilderShortName), defaultImage(DefaultCNBRunImage, cnbRunShortName)
 }
 
-// GetCNBBuilderImageForLanguage selects the main or PHP environment image.
+// GetCNBBuilderImageForLanguage uses the shared Noble default, retaining PHP
+// image roles from explicitly imported environments.
 func GetCNBBuilderImageForLanguage(lang code.Lang) string {
 	if lang == code.PHP {
 		if v := os.Getenv("CNB_BUILDER_IMAGE"); v != "" {

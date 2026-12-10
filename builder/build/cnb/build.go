@@ -70,11 +70,8 @@ func (b *Builder) Build(re *build.Request) (*build.Response, error) {
 		re.Logger.Info("Prepared source package build input", map[string]string{"step": "build-code"})
 	}
 
-	if err := applyVersionPolicy(re); err != nil {
+	if err := applyAPISelection(re); err != nil {
 		re.Logger.Error(err.Error(), map[string]string{"step": "build-code", "status": "failure"})
-		return nil, err
-	}
-	if err := validateImportedNode(re); err != nil {
 		return nil, err
 	}
 	if err := validateSupportedBuildParams(re); err != nil {

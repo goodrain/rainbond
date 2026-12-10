@@ -28,6 +28,7 @@ import (
 	sentryobs "github.com/goodrain/rainbond/pkg/observability/sentry"
 	"github.com/goodrain/rainbond/pkg/offlineupgrade"
 	"github.com/goodrain/rainbond/pkg/rainbond"
+	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/sirupsen/logrus"
 
 	"github.com/goodrain/rainbond/cmd"
@@ -45,6 +46,7 @@ func main() {
 		cmd.ShowVersion("api")
 	}
 	configs.Default().SetAppName("rbd-api").SetAPIFlags().SetPublicFlags().Parse().SetLog()
+	cnbruntime.EnableMemory()
 	sentryobs.Init("rbd-api")
 	defer sentryobs.Flush()
 	// 启动 rbd-api
@@ -59,6 +61,7 @@ func main() {
 		Registry(component.StorageClient()).
 		Registry(component.Cleanup()).
 		Registry(component.HubRegistry()).
+		Registry(component.CNBEnvironment()).
 		Registry(component.Proxy()).
 		Registry(component.MQ()).
 		Registry(component.Prometheus()).

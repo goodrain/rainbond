@@ -57,6 +57,12 @@ def main():
             value=pipeline.validate(raw,expected,a.root,a.code_root,online_validator,environment)
             execute=environment.get('OFFLINE_EXECUTE_REQUESTED')=='true'and json.loads(raw)['execution']=='execute_test'
             output('execute','true'if execute else'false')
+            bundle=pipeline.Bundle(a.root);state=bundle.load()
+            online_doc=json.loads(bundle.read(state['originals']['online_manifest']))
+            if isinstance(online_doc.get('images'),dict)and'builder'in online_doc['images']and'run'in online_doc['images']:
+                output('cnb_manifest_sha256',state['originals']['online_manifest']['sha256'])
+                output('cnb_expected_builder',online_doc['images']['builder'])
+                output('cnb_expected_run',online_doc['images']['run'])
         elif a.command=='prepare-assets':value=pipeline.prepare_assets(a.root,a.code_root,environment)
         elif a.command=='package-missing':value=pipeline.package_missing(a.root,a.code_root,environment,a.action_upload)
         elif a.command=='pack':
@@ -75,9 +81,15 @@ def main():
             state=pipeline.Bundle(a.root).load();value=state.get('final_result',state.get('server_result',{}))
             output('ready','true'if state.get('state')=='verified'else'false');output('state',state.get('state','planned'))
         elif a.command=='field':
-            state=pipeline.Bundle(a.root).load();allowed={'go_version':state['tools']['go_version'],'roi_repository':state['tools']['roi_repository'],
-                'roi_source_commit':state['request']['roi_assets']['roi_source_commit']}
-            contract.require(a.field in allowed);value=allowed[a.field];output(a.field,value)
+            bundle=pipeline.Bundle(a.root);state=bundle.load()
+            online_doc=json.loads(bundle.read(state['originals']['online_manifest']))
+            images=online_doc.get('images')if isinstance(online_doc,dict)else{}
+            allowed={'go_version':state['tools']['go_version'],'roi_repository':state['tools']['roi_repository'],
+                'roi_source_commit':state['request']['roi_assets']['roi_source_commit'],
+                'cnb_manifest_sha256':state['originals']['online_manifest']['sha256'],
+                'cnb_expected_builder':images.get('builder','')if isinstance(images,dict)else'',
+                'cnb_expected_run':images.get('run','')if isinstance(images,dict)else''}
+            contract.require(a.field in allowed and bool(allowed[a.field]));value=allowed[a.field];output(a.field,value)
         elif a.command=='runtime-manifest':value=manifest(a.code_root)
         else:
             target=Path(a.output);contract.require(not target.exists())

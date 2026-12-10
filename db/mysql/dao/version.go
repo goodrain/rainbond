@@ -131,7 +131,21 @@ func versionReferenceScopes(result *model.VersionInfo) []string {
 	if image == "" && result.DeliveredType == "image" {
 		image = result.DeliveredPath
 	}
-	return cleanupguard.ReferenceScopesForImage(image)
+	scopes := cleanupguard.ReferenceScopesForImage(image)
+	if len(scopes) == 0 {
+		return nil
+	}
+	for _, selected := range []string{result.CNBBuilderImage, result.CNBRunImage} {
+		if selected == "" {
+			continue
+		}
+		selectedScopes := cleanupguard.ReferenceScopesForImage(selected)
+		if len(selectedScopes) == 0 {
+			return nil
+		}
+		scopes = append(scopes, selectedScopes...)
+	}
+	return scopes
 }
 
 // VersionInfoDaoImpl VersionInfoDaoImpl

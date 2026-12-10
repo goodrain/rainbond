@@ -21,7 +21,7 @@ IMAGE={'application/vnd.oci.image.manifest.v1+json','application/vnd.docker.dist
 ARTIFACT='application/vnd.oci.artifact.manifest.v1+json'
 DIGEST=re.compile(r'sha256:[0-9a-f]{64}\Z')
 PIN=re.compile(r'[^@\s]+:[A-Za-z0-9_.-]+@sha256:[0-9a-f]{64}\Z')
-HELPER_SHA='e3cd0f3a3ae1056d049c187df91badc6c3b79a97557acc140f0ee6760a795ab6'
+HELPER_SHA='f2e256c55738b3721b8d192b68d87f54f7d34e97804583ca6189eb120ae6777e'
 MAX_METADATA=16*1024*1024
 MAX_BYTES=32*1024**3
 MAX_NODES=50000
@@ -59,15 +59,13 @@ def check_blob(path,digest,size):
     path=regular(path);require(type(size)is int and size>=0 and path.stat().st_size==size and sha(path)==digest[7:],'OCI blob SHA256 or size differs');return path
 
 def inventory(images,architectures):
-    require(isinstance(images,dict)and isinstance(architectures,dict)and set(images)==set(architectures)==ROLES,'exact five public CNB roles required')
-    require(all(isinstance(ref,str)and PIN.fullmatch(ref)for ref in images.values()),'full tagged digest pins required')
-    require(len({ref.split('@',1)[0]for ref in images.values()})==5,'unique complete import names required')
-    for role in ROLES:
-        require(architectures[role]==(['amd64']if role=='php_builder'else['amd64','arm64']),'actual role architecture scope differs')
+    oci_archive.validate_image_inventory(images,architectures)
+
 
 def graph(index,images,architectures,read_blob):
     inventory(images,architectures)
-    require(index.get('schemaVersion')==2 and isinstance(index.get('manifests'),list)and len(index['manifests'])==5,'exact five-root OCI index required')
+    groups=oci_archive.reference_groups(images)
+    require(index.get('schemaVersion')==2 and isinstance(index.get('manifests'),list)and len(index['manifests'])==len(groups),'exact physical OCI roots required for all five roles')
     required={};metadata=set();visited=set();documents={};platform_cache={}
     def descriptor(value):
         require(isinstance(value,dict)and DIGEST.fullmatch(str(value.get('digest','')))and type(value.get('size'))is int and value['size']>=0,'valid immutable OCI descriptor required')
@@ -107,10 +105,13 @@ def graph(index,images,architectures,read_blob):
             if actual[0]=='linux'and actual[1]in ARCHES:found.add(actual[1])
         platform_cache[name]=found;return found
     remaining={}
-    for role in sorted(images):remaining.setdefault(images[role].split('@',1)[1],[]).append(role)
+    for roles in groups.values():
+        remaining.setdefault(images[roles[0]].split('@',1)[1],[]).append(roles)
     for row in index['manifests']:
-        matching=remaining.get(row.get('digest'),[]);require(matching,'wrong or duplicated role root');role=matching.pop(0);visit(row)
-        require(platforms(row)==set(architectures[role]),'actual config architecture inventory differs')
+        matching=remaining.get(row.get('digest'),[]);require(matching,'wrong or duplicated role root');roles=matching.pop(0);visit(row)
+        actual=platforms(row)
+        for role in roles:
+            require(actual==set(architectures[role]),'actual config architecture inventory differs')
     require(not any(remaining.values()),'missing role root')
     return {'required':dict(sorted(required.items())),'metadata':sorted(metadata)}
 

@@ -193,6 +193,10 @@ jobs:
           path: ${{ inputs.producer_context != '' && 'source' || '.' }}
           persist-credentials: false
 
+      - name: Verify frozen CNB selection and generated source hashes before unit tests
+        if: ${{ inputs.producer_context != '' && (inputs.build-who == 'all' || inputs.build-who == 'region') }}
+        run: python3 .release-control/hack/release/cnb_formal_selector.py verify-frozen --repo source --context "$RUNNER_TEMP/release-context/context.json"
+
       - name: Install native dependencies
         if: ${{ inputs.build-who == 'all' || inputs.build-who == 'region' }}
         run: |
@@ -264,6 +268,10 @@ jobs:
         run: |
           args=(metadata --context "$RUNNER_TEMP/release-context/context.json" --root source --component "$COMPONENT" --arch "$ARCHITECTURE" --output "$RUNNER_TEMP/native-metadata.json")
           python3 .release-control/hack/release/release_build_proof.py "${args[@]}"
+
+      - name: Verify frozen CNB selection and generated source hashes before native compile
+        if: inputs.producer_context != ''
+        run: python3 .release-control/hack/release/cnb_formal_selector.py verify-frozen --repo source --context "$RUNNER_TEMP/release-context/context.json"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

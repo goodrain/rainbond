@@ -47,7 +47,6 @@ import (
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/event"
-	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/util"
 	"github.com/pquerna/ffjson/ffjson"
 	"github.com/sirupsen/logrus"
@@ -87,6 +86,8 @@ type SourceCodeBuildItem struct {
 	BuildType         string // cnb or slug
 	BuildStrategy     string // cnb or slug
 	BuildEnvs         map[string]string
+	CNBBuilderImage   string
+	CNBRunImage       string
 	CNBVersionPolicy  *build.CNBVersionPolicy
 	CNBSnapshotID     string
 	CNBBootstrap      *cnbruntime.Bootstrap
@@ -156,24 +157,14 @@ func NewSouceCodeBuildItem(in []byte) *SourceCodeBuildItem {
 		BuildStrategy:    parseSourceBuildStrategy(in),
 		Configs:          gjson.GetBytes(in, "configs").Map(),
 		BuildEnvs:        be,
+		CNBBuilderImage:  gjson.GetBytes(in, "cnb_builder_image").String(),
+		CNBRunImage:      gjson.GetBytes(in, "cnb_run_image").String(),
 		CNBVersionPolicy: parseCNBVersionPolicy(in),
-		CNBSnapshotID:    gjson.GetBytes(in, "cnb_snapshot_id").String(),
 	}
-	scb.CNBBootstrap, scb.CNBBootstrapError = parseCNBBootstrap(in)
 	scb.CacheDir = fmt.Sprintf("/cache/build/%s/cache/%s", scb.TenantID, scb.ServiceID)
 	//scb.SourceDir = scb.CodeSouceInfo.GetCodeSourceDir()
 	scb.TGZDir = fmt.Sprintf("/grdata/build/tenant/%s/slug/%s", scb.TenantID, scb.ServiceID)
 	return scb
-}
-
-var hasEnterpriseCNBPlugin = func() bool {
-	component := k8s.Default()
-	if component == nil || component.RainbondClient == nil {
-		return false
-	}
-	_, err := component.RainbondClient.RainbondV1alpha1().RBDPlugins(metav1.NamespaceNone).Get(
-		context.TODO(), "rainbond-enterprise-base", metav1.GetOptions{})
-	return err == nil
 }
 
 func parseSourceBuildStrategy(in []byte) string {
@@ -237,33 +228,21 @@ func parseCNBBootstrap(in []byte) (*cnbruntime.Bootstrap, error) {
 }
 
 func (i *SourceCodeBuildItem) validateCNBVersionPolicy() error {
-	if i.CNBBootstrapError != nil {
-		return i.CNBBootstrapError
+	strategy := strings.TrimSpace(i.BuildStrategy)
+	if strategy == "" {
+		strategy = strings.TrimSpace(i.BuildType)
 	}
-	if i.CNBSnapshotID == cnbruntime.LegacyRelease && i.CNBBootstrap == nil {
-		return fmt.Errorf("accepted legacy build has no frozen environment; resubmit the build")
-	}
-	if i.CNBBootstrap != nil && i.CNBSnapshotID != cnbruntime.LegacyRelease {
-		return fmt.Errorf("conflicting accepted CNB environment identities")
-	}
-	buildStrategy := strings.TrimSpace(i.BuildStrategy)
-	if buildStrategy == "" {
-		buildStrategy = strings.TrimSpace(i.BuildType)
-	}
-	if buildStrategy != "cnb" {
+	if strategy != "cnb" {
 		return nil
 	}
-	if i.CNBVersionPolicy != nil {
-		return nil
-	}
-	if !hasEnterpriseCNBPlugin() {
-		return nil
-	}
-	return fmt.Errorf("cnb_version_policy is required for enterprise cnb builds")
+	return build.ValidateCNBExecution(&build.Request{Lang: code.Lang(i.Lang), Runtime: i.Runtime, CNBBuilderImage: i.CNBBuilderImage, CNBRunImage: i.CNBRunImage})
 }
 
 // Run Run
 func (i *SourceCodeBuildItem) Run(timeout time.Duration) error {
+	if err := i.validateCNBVersionPolicy(); err != nil {
+		return err
+	}
 	// 1.clone
 	// 2.check dockerfile/ source_code
 	// 3.build
@@ -436,7 +415,7 @@ func (i *SourceCodeBuildItem) Run(timeout time.Duration) error {
 	}
 	info := fmt.Sprintf("CodeVersion:%s Author:%s Commit:%s ", hash, i.commit.Author, i.commit.Message)
 	i.Logger.Info(info, map[string]string{"step": "code-version"})
-	if _, ok := i.BuildEnvs["REPARSE"]; ok {
+	if _, ok := i.BuildEnvs["REPARSE"]; ok && i.BuildStrategy != "cnb" && i.BuildType != "cnb" {
 		_, lang, err := parser.ReadRbdConfigAndLang(rbi)
 		if err != nil {
 			failCause := util.Translation("reparse code lange error")
@@ -508,6 +487,8 @@ func (i *SourceCodeBuildItem) codeBuild() (*build.Response, error) {
 		ServerType:       i.CodeSouceInfo.ServerType,
 		Runtime:          i.Runtime,
 		BuildStrategy:    i.BuildStrategy,
+		CNBBuilderImage:  i.CNBBuilderImage,
+		CNBRunImage:      i.CNBRunImage,
 		CNBVersionPolicy: i.CNBVersionPolicy,
 		Branch:           i.CodeSouceInfo.Branch,
 		DeployVersion:    i.DeployVersion,
@@ -525,16 +506,6 @@ func (i *SourceCodeBuildItem) codeBuild() (*build.Response, error) {
 		CachePath:        i.CachePath,
 		Arch:             i.Arch,
 		BRVersion:        i.BRVersion,
-	}
-	if i.CNBSnapshotID == cnbruntime.LegacyRelease {
-		buildReq.CNBLegacySnapshot = true
-		buildReq.CNBBootstrap = i.CNBBootstrap
-	} else if i.CNBSnapshotID != "" {
-		snapshot, loadErr := cnbruntime.SnapshotByID(i.CNBSnapshotID)
-		if loadErr != nil {
-			return nil, fmt.Errorf("load accepted CNB environment: %w", loadErr)
-		}
-		buildReq.CNBSnapshot = snapshot
 	}
 	res, err := codeBuild.Build(buildReq)
 	return res, err
@@ -648,6 +619,12 @@ func (i *SourceCodeBuildItem) UpdateVersionInfo(vi *dbmodel.VersionInfo) error {
 	if vi.FinalStatus != "" {
 		version.FinalStatus = vi.FinalStatus
 	}
+	if vi.CNBBuilderImage != "" {
+		version.CNBBuilderImage = vi.CNBBuilderImage
+	}
+	if vi.CNBRunImage != "" {
+		version.CNBRunImage = vi.CNBRunImage
+	}
 	version.CommitMsg = vi.CommitMsg
 	version.Author = vi.Author
 	version.CodeVersion = vi.CodeVersion
@@ -672,6 +649,10 @@ func (i *SourceCodeBuildItem) UpdateBuildVersionInfo(res *build.Response) error 
 		CommitMsg:     i.commit.Message,
 		Author:        i.commit.Author,
 		FinishTime:    time.Now(),
+	}
+	if i.CNBBuilderImage != "" && i.CNBRunImage != "" {
+		vi.CNBBuilderImage = i.CNBBuilderImage
+		vi.CNBRunImage = i.CNBRunImage
 	}
 	if err := i.UpdateVersionInfo(vi); err != nil {
 		logrus.Errorf("update version info error: %s", err.Error())

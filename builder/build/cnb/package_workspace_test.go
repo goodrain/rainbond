@@ -187,7 +187,7 @@ func TestCNBPackageBuildUsesPristineWorkspace(t *testing.T) {
 			}
 			for attempt := 0; attempt < 2; attempt++ {
 				re.DeployVersion = fmt.Sprintf("build-%d", attempt)
-				_, err := b.Build(re)
+				_, err := b.Build(selectedExecution(re))
 				if (err != nil) != tc.fail {
 					t.Errorf("build %d error = %v, expected failure = %v", attempt, err, tc.fail)
 				}
@@ -218,7 +218,7 @@ func TestCNBPackageBuildUsesPristineWorkspace(t *testing.T) {
 			}
 		})
 	}
-	for _, failure := range []string{"corrupt archive", "empty lock", "version policy"} {
+	for _, failure := range []string{"corrupt archive", "empty lock", "missing API selection"} {
 		t.Run(failure+" releases workspace before job", func(t *testing.T) {
 			source := newNodeDir(t)
 			contents := map[string]string{"package.json": `{"name":"package-demo"}`}
@@ -237,16 +237,13 @@ func TestCNBPackageBuildUsesPristineWorkspace(t *testing.T) {
 			}}
 			re := &build.Request{SourceDir: source, ServerType: "pkg", Lang: code.Nodejs,
 				Commit: build.Commit{Message: name}, Logger: event.GetTestLogger()}
-			if failure == "version policy" {
-				re.BuildStrategy = "cnb"
-				re.BuildEnvs = map[string]string{"CNB_NODE_VERSION": "20.20.0"}
-				re.CNBVersionPolicy = &build.CNBVersionPolicy{Languages: map[string]build.CNBLanguagePolicy{
-					"nodejs": {AllowedVersions: []string{"24.13.0"}},
-				}}
+			if failure != "missing API selection" {
+				selectedExecution(re)
 			}
 			if _, err := newTestBuilder(ctrl).Build(re); err == nil {
 				t.Fatal("invalid package/configuration was accepted")
 			}
+
 			entries, err := os.ReadDir(filepath.Dir(source))
 			if err != nil {
 				t.Fatal(err)
@@ -280,11 +277,11 @@ func TestCNBNonPackageBuildKeepsSourceDirectory(t *testing.T) {
 		}()
 		return nil
 	}}
-	_, err := newTestBuilder(ctrl).Build(&build.Request{
+	_, err := newTestBuilder(ctrl).Build(selectedExecution(&build.Request{
 		ServiceID: "git-demo", DeployVersion: "v1", SourceDir: source,
 		ServerType: "git", Lang: code.Nodejs, Logger: event.GetTestLogger(),
 		Commit: build.Commit{Message: "ordinary git commit"},
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}

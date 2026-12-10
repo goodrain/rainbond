@@ -23,6 +23,7 @@ type Images struct {
 
 // Language describes supported runtimes and their verified environment identity.
 type Language struct {
+	Images                 *Images                `json:"images,omitempty"`
 	State                  string                 `json:"state"`
 	Identity               string                 `json:"identity,omitempty"`
 	Versions               []constants.CNBVersion `json:"versions"`

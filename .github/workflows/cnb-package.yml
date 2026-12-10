@@ -53,8 +53,10 @@ jobs:
         run: |
           set -euo pipefail
           case "$DELIVERY" in online|offline) ;; *) exit 1 ;; esac
-          if [ "$DELIVERY" = online ]; then [ "$KIND" = dependencies ]; fi
-          case "$KIND/$ARCHITECTURE" in dependencies/amd64|dependencies/arm64|images/all) ;; *) exit 1 ;; esac
+          if [ "$DELIVERY" = online ]; then
+            case "$KIND" in dependencies|resources) ;; *) exit 1 ;; esac
+          fi
+          case "$KIND/$ARCHITECTURE" in dependencies/amd64|dependencies/arm64|resources/amd64|resources/arm64|images/all) ;; *) exit 1 ;; esac
           CNB_PAYLOAD="$LOCK" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/lock.json"
           CNB_PAYLOAD="$MANIFEST" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/base-manifest.json"
           echo "DOCKER_CONFIG=$RUNNER_TEMP/cnb-package-docker" >> "$GITHUB_ENV"
@@ -112,7 +114,7 @@ jobs:
           ref: ea165f8d65b6e75b540449e92b4886f43607fa02
           path: .cnb-upload-artifact
           persist-credentials: false
-      - name: Relay missing raw files for online use or build offline packages on the server
+      - name: Relay missing raw files and build verified native SDK packages on the server
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea9
         env:
           GH_TOKEN: ${{ github.token }}
@@ -129,7 +131,7 @@ jobs:
           TOSUTIL_URL: ${{ vars.TOSUTIL_URL }}
           TOSUTIL_SHA256: ${{ vars.TOSUTIL_SHA256 }}
           CNB_PUBLIC_BASE: ${{ vars.CNB_PUBLIC_BASE }}
-          KIND: ${{ inputs.delivery == 'online' && 'resources' || inputs.kind }}
+          KIND: ${{ inputs.kind }}
           ARCHITECTURE: ${{ inputs.architecture }}
         with:
           script: |

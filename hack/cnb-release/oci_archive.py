@@ -48,25 +48,55 @@ def metadata(path):
     return value
 
 
+def shared_php_pair(images):
+    """Only the complete exact Noble pair can alias the legacy PHP roles."""
+    builder = 'builder' in images and 'php_builder' in images and images['builder'] == images['php_builder']
+    run = 'run' in images and 'php_run' in images and images['run'] == images['php_run']
+    if builder != run:
+        raise ValueError('PHP compatibility aliases require the complete same Builder/Run pair')
+    return builder
+
+
+def reference_groups(images):
+    """Return physical import names, retaining every logical role for checks."""
+    shared_php_pair(images)
+    groups = {}
+    for role in sorted(images):
+        reference = images[role].split('@', 1)[0]
+        roles = groups.setdefault(reference, [])
+        if roles and images[role] != images[roles[0]]:
+            raise ValueError('one image import name cannot select different digests')
+        roles.append(role)
+    aliases = ({'builder', 'php_builder'}, {'run', 'php_run'})
+    for roles in groups.values():
+        if len(roles) > 1 and set(roles) not in aliases:
+            raise ValueError('only the same PHP Builder/Run pair may share image import names')
+    return groups
+
+
+def validate_image_inventory(images, architectures):
+    if (not isinstance(images, dict) or set(images) != set(ROLES)
+            or not isinstance(architectures, dict) or set(architectures) != set(ROLES)):
+        raise ValueError('the exact five CNB image roles and actual architecture inventory are required')
+    for image in images.values():
+        if not isinstance(image, str) or not IMAGE.fullmatch(image):
+            raise ValueError('every CNB image needs its full tagged SHA256 pin')
+    shared = shared_php_pair(images)
+    reference_groups(images)
+    for role in ROLES:
+        expected = architectures['builder'] if role == 'php_builder' and shared else (['amd64'] if role == 'php_builder' else list(ARCHES))
+        if architectures[role] != expected:
+            raise ValueError('actual CNB architecture inventory differs from the audited five-role scope')
+
+
 def read_manifest(path):
     path=real(path);manifest=metadata(path)
-    images=manifest.get('images');architectures=manifest.get('image_architectures')
-    if (not isinstance(images,dict) or set(images)!=set(ROLES)
-        or not isinstance(architectures,dict) or set(architectures)!=set(ROLES)):
-        raise ValueError('the exact five CNB image roles and actual architecture inventory are required')
-    refs=[]
-    for role in ROLES:
-        image=images[role]
-        if not isinstance(image,str) or not IMAGE.fullmatch(image):raise ValueError('every CNB image needs its full tagged SHA256 pin')
-        reference=image.split('@',1)[0]
-        if reference in refs:raise ValueError('CNB import references must be unique')
-        refs.append(reference)
-        expected=['amd64'] if role=='php_builder' else list(ARCHES)
-        if architectures[role]!=expected:raise ValueError('actual CNB architecture inventory differs from the audited five-role scope')
+    validate_image_inventory(manifest.get('images'), manifest.get('image_architectures'))
     return manifest
 
 
 def verify_layout(layout,images,architectures):
+    groups=reference_groups(images)
     layout=real(layout,True);files={};blobs={}
     for path in sorted(layout.rglob('*')):
         if path.is_symlink():raise ValueError('OCI layout links are forbidden')
@@ -84,7 +114,7 @@ def verify_layout(layout,images,architectures):
     if set(files)!= {'index.json','oci-layout'} or metadata(files['oci-layout'])!={'imageLayoutVersion':'1.0.0'}:
         raise ValueError('the complete standard OCI layout is required')
     root=metadata(files['index.json']);rows=root.get('manifests')
-    if root.get('schemaVersion')!=2 or not isinstance(rows,list) or len(rows)!=len(images):raise ValueError('OCI root must contain exactly the fixed image descriptors')
+    if root.get('schemaVersion')!=2 or not isinstance(rows,list) or len(rows)!=len(groups):raise ValueError('OCI root must contain exactly the fixed image descriptors')
     used=set();cache={};visited=set()
     def descriptor(value):
         if (not isinstance(value,dict) or not isinstance(value.get('digest'),str) or not DIGEST.fullmatch(value['digest'])
@@ -127,16 +157,19 @@ def verify_layout(layout,images,architectures):
             raise ValueError('declared OCI platform differs from actual image config')
         return {actual[1]} if actual[0]=='linux' and actual[1] in ARCHES else set()
     remaining={}
-    for role in sorted(images):remaining.setdefault(images[role].split('@',1)[1],[]).append(role)
+    for roles in groups.values():
+        remaining.setdefault(images[roles[0]].split('@',1)[1],[]).append(roles)
     media={}
     for row in rows:
-        roles=remaining.get(row.get('digest'),[])
-        if not roles:raise ValueError('OCI root selected an unrelated or duplicate image')
-        role=roles.pop(0);closure(row)
-        if platforms(row)!=set(architectures[role]):raise ValueError('image config architectures differ from the complete inventory')
-        reference=images[role].split('@',1)[0]
+        matching=remaining.get(row.get('digest'),[])
+        if not matching:raise ValueError('OCI root selected an unrelated or duplicate image')
+        roles=matching.pop(0);closure(row)
+        actual=platforms(row)
+        for role in roles:
+            if actual!=set(architectures[role]):raise ValueError('image config architectures differ from the complete inventory')
+            media[role]=row['mediaType']
+        reference=images[roles[0]].split('@',1)[0]
         row['annotations']={'org.opencontainers.image.ref.name':reference,'io.containerd.image.name':reference}
-        media[role]=row['mediaType']
     if any(remaining.values()) or used!=set(blobs):raise ValueError('OCI layout has missing references or unreferenced extra blobs')
     rows.sort(key=lambda row:row['annotations']['io.containerd.image.name'])
     files['index.json'].write_bytes(canonical(root))
@@ -170,17 +203,14 @@ def archive(images,architectures,output,*,registry_environment=None):
     if (not isinstance(images,dict) or not images or not isinstance(architectures,dict)
         or set(images)!=set(architectures)):
         raise ValueError('pinned images and their actual architecture inventory are required')
-    references=[]
     for name,image in images.items():
         if (not isinstance(name,str) or not name or not isinstance(image,str)
             or not re.fullmatch(r'[^@\s]+@sha256:[a-f0-9]{64}',image)):
             raise ValueError('every image archive input must be digest pinned')
-        reference=image.split('@',1)[0]
-        if reference in references:raise ValueError('image import references must be unique')
-        references.append(reference)
         arches=architectures[name]
         if not isinstance(arches,list) or not arches or len(set(arches))!=len(arches) or not set(arches)<=set(ARCHES):
             raise ValueError('image archive architecture scope is invalid')
+    groups=reference_groups(images)
     output=Path(output)
     if not output.name.endswith('.tar.gz') or output.exists() or output.is_symlink():raise ValueError('CNB image output must be a fresh .tar.gz archive')
     real(output.parent,True)
@@ -199,7 +229,7 @@ def archive(images,architectures,output,*,registry_environment=None):
                 real(Path(registry_environment['DOCKER_CONFIG'])/'config.json')
                 environment.update(registry_environment)
             layout=root/'oci'
-            command=['crane','pull','--format','oci','--annotate-ref']+[images[role] for role in sorted(images)]+[str(layout)]
+            command=['crane','pull','--format','oci','--annotate-ref']+[images[roles[0]] for roles in groups.values()]+[str(layout)]
             result=subprocess.run(command,env=environment,capture_output=True,text=True,timeout=5400)
             if result.returncode:raise ValueError('anonymous crane OCI pull failed: '+result.stderr[-8000:])
             media,blobs=verify_layout(layout,images,architectures)

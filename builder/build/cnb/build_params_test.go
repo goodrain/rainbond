@@ -73,7 +73,8 @@ func TestValidateSupportedBuildParamsRejectsUnknownPHPServer(t *testing.T) {
 	}
 }
 
-func TestValidateSupportedBuildParamsDefaultsPHPServerAndComposerVersion(t *testing.T) {
+// capability_id: rainbond.cnb.php-composer-and-startup
+func TestValidateSupportedBuildParamsDefaultsPHPServerWithoutComposerPin(t *testing.T) {
 	re := &build.Request{
 		Lang:          code.PHP,
 		BuildStrategy: "cnb",
@@ -85,11 +86,13 @@ func TestValidateSupportedBuildParamsDefaultsPHPServerAndComposerVersion(t *test
 	if got := re.BuildEnvs["BUILD_RUNTIMES_SERVER"]; got != "nginx" {
 		t.Fatalf("expected BUILD_RUNTIMES_SERVER=nginx, got %q", got)
 	}
-	if got := re.BuildEnvs["BP_COMPOSER_VERSION"]; got != "2.7.9" {
-		t.Fatalf("expected BP_COMPOSER_VERSION=2.7.9, got %q", got)
+	for _, key := range []string{"BP_COMPOSER_VERSION", "BUILD_COMPOSER_VERSION"} {
+		if got := re.BuildEnvs[key]; got != "" {
+			t.Fatalf("default %s must defer to the actual Composer buildpack, got %q", key, got)
+		}
 	}
-	if got := re.BuildEnvs["BUILD_COMPOSER_VERSION"]; got != "2.7.9" {
-		t.Fatalf("expected BUILD_COMPOSER_VERSION=2.7.9, got %q", got)
+	if got := (&Builder{}).buildPlatformAnnotations(re)["cnb-bp-composer-version"]; got != "" {
+		t.Fatalf("unexpected synthesized Composer version annotation %q", got)
 	}
 }
 
@@ -247,4 +250,30 @@ func TestResolvePlatformBindings(t *testing.T) {
 			t.Fatalf("unexpected nuget binding files: %+v", bindings[0])
 		}
 	})
+}
+
+// capability_id: rainbond.cnb.php-composer-and-startup
+func TestValidateSupportedBuildParamsPreservesExplicitComposerVersion(t *testing.T) {
+	for _, tc := range []struct {
+		name, bp, legacy, want string
+	}{
+		{name: "buildpack selector", bp: "2.*", want: "2.*"},
+		{name: "legacy selector", legacy: "2.*", want: "2.*"},
+		{name: "buildpack selector takes precedence", bp: "2.*", legacy: "1.*", want: "2.*"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			re := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", BuildEnvs: map[string]string{"BP_COMPOSER_VERSION": tc.bp, "BUILD_COMPOSER_VERSION": tc.legacy}}
+			if err := validateSupportedBuildParams(re); err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range []string{"BP_COMPOSER_VERSION", "BUILD_COMPOSER_VERSION"} {
+				if got := re.BuildEnvs[key]; got != tc.want {
+					t.Fatalf("%s = %q, want explicit selector %q", key, got, tc.want)
+				}
+			}
+			if got := (&Builder{}).buildPlatformAnnotations(re)["cnb-bp-composer-version"]; got != tc.want {
+				t.Fatalf("Composer annotation = %q, want %q", got, tc.want)
+			}
+		})
+	}
 }

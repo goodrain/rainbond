@@ -15,6 +15,8 @@ type versionRow struct {
 	ID                 uint `gorm:"column:ID"`
 	ServiceID          string
 	BuildVersion       string
+	CNBBuilderImage    string
+	CNBRunImage        string
 	ImageName          string
 	DeliveredPath      string
 	DeliveredType      string

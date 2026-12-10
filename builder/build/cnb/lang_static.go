@@ -49,6 +49,9 @@ func (s *staticConfig) InjectMirrorConfig(re *build.Request) error {
 
 // CustomOrder returns nginx-only buildpack order for static projects.
 func (s *staticConfig) CustomOrder(re *build.Request) []orderBuildpack {
+	if re.CNBBuilderImage != "" {
+		return []orderBuildpack{{ID: "paketo-buildpacks/nginx"}}
+	}
 	version := util.GetenvDefault("CNB_NGINX_BUILDPACK_VERSION", constants.CNBNginxBuildpackVersion)
 	if re.CNBSnapshot != nil {
 		version = re.CNBSnapshot.NginxBuildpackVersion

@@ -288,6 +288,33 @@ class ExactDevBuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build.resolve(dict(env, INPUT_UNIT_TEST='false'), github)
 
+    # capability_id: rainbond.release.empty-console-generated-files
+    def test_versions_allows_empty_console_generated_files_and_keeps_strict_rainbond_and_historical_checks(self):
+        env, refs, data = self.fixture()
+        manifest = json.loads(data['hack/cnb-release/cnb-release.json'])
+        manifest['console_generated_files'] = {}
+        empty_raw = build.canonical(manifest)
+        env['INPUT_MANIFEST_SHA256'] = build.sha(empty_raw)
+        data['hack/cnb-release/cnb-release.json'] = empty_raw
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build.versions(env, refs, 'console', root, read=lambda repo, path, ref: data[path])
+            self.assertEqual(result['manifest_sha256'], env['INPUT_MANIFEST_SHA256'])
+            # Empty rainbond generated_files is still rejected.
+            bad_manifest = dict(manifest, generated_files={})
+            bad_raw = build.canonical(bad_manifest)
+            bad_env = dict(env, INPUT_MANIFEST_SHA256=build.sha(bad_raw))
+            bad_data = dict(data, **{'hack/cnb-release/cnb-release.json': bad_raw})
+            with self.assertRaises(ValueError):
+                build.versions(bad_env, refs, 'console', root, read=lambda repo, path, ref: bad_data[path])
+            # Non-dict console_generated_files is still rejected.
+            bad_manifest = dict(manifest, console_generated_files=None)
+            bad_raw = build.canonical(bad_manifest)
+            bad_env = dict(env, INPUT_MANIFEST_SHA256=build.sha(bad_raw))
+            bad_data = dict(data, **{'hack/cnb-release/cnb-release.json': bad_raw})
+            with self.assertRaises(ValueError):
+                build.versions(bad_env, refs, 'console', root, read=lambda repo, path, ref: bad_data[path])
+
 
 if __name__ == '__main__':
     unittest.main()
