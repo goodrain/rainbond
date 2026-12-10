@@ -68,7 +68,10 @@ func defaultImage(online, shortName string) string {
 
 // defaultImagesForLanguage returns the compiled defaults the final configuration
 // is expected to use when no env override is set.
-func defaultImagesForLanguage(_ code.Lang) (string, string) {
+func defaultImagesForLanguage(lang code.Lang) (string, string) {
+	if lang == code.PHP {
+		return defaultImage(DefaultPHPCNBBuilder, phpBuilderShortName), defaultImage(DefaultPHPCNBRunImage, phpRunShortName)
+	}
 	return defaultImage(DefaultCNBBuilder, cnbBuilderShortName), defaultImage(DefaultCNBRunImage, cnbRunShortName)
 }
 

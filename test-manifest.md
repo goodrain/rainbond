@@ -6864,7 +6864,7 @@
 - 测试类型: `regression`
 - 接口类型: `workflow`
 - 业务入口: `release.build`
-- 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/capabilities.py`, `hack/cnb-release/latest.py`, `hack/cnb-release/online.py`, `hack/cnb-release/policy.json`
+- 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/capabilities.py`, `hack/cnb-release/online.py`, `hack/cnb-release/policy.json`
 - 测试路径: `hack/cnb-release/php_noble_release_test.py::NoblePHPProducerTests`
 
 ### Shared Noble PHP native matrix requires all supported server and Procfile modes

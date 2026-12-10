@@ -90,28 +90,26 @@ class NoblePHPProducerTests(unittest.TestCase):
         self.assertIn('php', policy['builder_buildpacks'])
         self.assertEqual(policy['php_builder_mode'], 'shared-noble')
 
-    def test_daily_latest_uses_one_noble_pair_for_compatibility_roles(self):
-        import latest
-        from latest_test import fixture, sha
-        raw, lock, query, commands, _, _ = fixture(shared=True)
-        value = latest.publish(raw, lock, expected_sha256=sha(raw), build_id='500.1', query=query, authenticate=lambda: None)
-        self.assertEqual(value['builders']['builder'], value['builders']['php_builder'])
-        self.assertEqual(value['runs']['run'], value['runs']['php_run'])
-        self.assertFalse(any('jammy' in str(row) for row in commands))
-        self.assertTrue(value['ready'])
-        copies=[row[-1] for row in commands if row[:2]==['crane','copy']]
-        self.assertEqual(len(copies),len(set(copies)))
+    def test_php_aliases_follow_the_selected_versioned_noble_pair(self):
+        lock = {'php': {'mode': 'shared-noble'}}
+        for tag in ('0.0.167', '0.0.168'):
+            builder = 'registry.invalid/ubuntu-noble-builder:' + tag + '@sha256:' + 'a' * 64
+            run = 'registry.invalid/ubuntu-noble-run:' + tag + '@sha256:' + 'b' * 64
+            manifest = {'images': {'builder': builder, 'php_builder': builder, 'run': run, 'php_run': run},
+                        'image_architectures': {role: ['amd64', 'arm64'] for role in ('builder', 'php_builder', 'run', 'php_run')}}
+            before = copy.deepcopy(manifest)
+            with patch.object(release, 'run') as command:
+                release.verify_shared_php_images(lock, manifest)
+            self.assertEqual(manifest, before)
+            command.assert_not_called()
 
-    def test_shared_alias_mismatch_is_rejected_before_registry_access(self):
-        import latest
-        from latest_test import fixture, sha
-        raw, lock_raw, query, commands, _, _ = fixture(shared=True)
-        manifest = json.loads(raw)
-        manifest['images']['php_run'] = manifest['images']['run'].replace('ubuntu-noble-run', 'run-jammy-full')
-        changed = json.dumps(manifest).encode()
-        with self.assertRaisesRegex(ValueError, 'shared Noble PHP'):
-            latest.plan(changed, lock_raw, expected_sha256=sha(changed), build_id='500.1', query=query)
-        self.assertEqual(commands, [])
+    def test_shared_alias_mismatch_is_rejected_without_registry_access(self):
+        manifest = {'images': {'builder': 'builder', 'php_builder': 'builder', 'run': 'run', 'php_run': 'other-run'},
+                    'image_architectures': {role: ['amd64'] for role in ('builder', 'php_builder', 'run', 'php_run')}}
+        with patch.object(release, 'run') as command:
+            with self.assertRaisesRegex(ValueError, 'shared Noble PHP'):
+                release.verify_shared_php_images({'php': {'mode': 'shared-noble'}}, manifest)
+            command.assert_not_called()
 
     def test_generated_catalog_keeps_shared_pair_and_actual_php_scope(self):
         import platform_sync
