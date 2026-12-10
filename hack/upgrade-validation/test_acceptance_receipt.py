@@ -117,6 +117,8 @@ class AcceptanceReceiptTests(unittest.TestCase):
                 'platform_deployed': True, **{key: True for key in receipt.CHECKS}}
             runtime = {'schema_version': 1, 'kind': 'rainbond-disconnected-runtime-evidence', **copy.deepcopy(binding),
                 'architecture': architecture, 'producer': identity, 'ready': True, 'test_only': False, 'platform_deployed': True,
+                'online_negative_cases_passed': True,
+                'online_negative_required_cases': {name: True for name in receipt.ONLINE_CASES},
                 **{key: True for key in receipt.CHECKS}}
             files = {'child-draft.json': raw(draft), 'package-set.json': raw(package),
                      'evidence/network.json': raw(evidence), 'evidence/runtime-result.json': raw(runtime)}
@@ -142,6 +144,19 @@ class AcceptanceReceiptTests(unittest.TestCase):
             'conclusion': 'success' if completed else None}, 'jobs': jobs}
 
     # capability_id: rainbond.upgrade-validation.immutable-acceptance-receipt
+    def test_original_runtime_cannot_borrow_missing_online_cases_from_other_checks(self):
+        _, _, _, _, _, documents, _, _ = self.fixture()
+        document = documents['amd64']; value = copy.deepcopy(document['runtime'])
+        binding = {key: value[key] for key in ('version', 'candidate_producer', 'producer_file_sha256', 'source_commits',
+                   'cnb_manifest_sha256', 'lock_sha256', 'registry_refs', 'entrypoints_sha256')}
+        for changed in ({}, {'online_negative_cases_passed': True, 'online_negative_required_cases': {}},
+                        {'online_negative_cases_passed': True, 'online_negative_required_cases': {
+                            'counterfactual_target_not_completed': True, 'rejected_upgrade_preserves_state': 1}}):
+            altered = {key: item for key, item in value.items() if not key.startswith('online_negative')}
+            altered.update(changed)
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                receipt._runtime(altered, document['child'], binding, 'amd64')
+
     def test_successful_architectures_assemble_while_the_aggregate_is_still_running(self):
         encoded, reader, env, identity, parts, _, _, _ = self.fixture()
         value = receipt.assemble(encoded, parts, env, reader)

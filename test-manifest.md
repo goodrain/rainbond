@@ -665,13 +665,19 @@
 | rainbond.upgrade-service-aggregates-create-update-errors | Aggregate Service create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeService | worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation |
 | rainbond.upgrade-validation.actual-pod-network-isolation | Require real application Pod egress rejection and internal routing | active | regression | hack/upgrade-validation/network_probe.py | hack/upgrade-validation/test_network_probe.py::ActualPodNetworkTests |
 | rainbond.upgrade-validation.baseline-sourcebuild-closure | 校验官方6.12 Dockerfile源码构建材料闭包 | active | regression | baseline_sourcebuild.materialize | hack/upgrade-validation/test_baseline_sourcebuild.py::BaselineSourcebuildTests |
+| rainbond.upgrade-validation.capability-input-provisioning | Prepare reviewed PVC and public trust and require a real ready API consumer | active | regression | hack/upgrade-validation/capability_provisioning.py | hack/upgrade-validation/test_capability_provisioning.py |
 | rainbond.upgrade-validation.container-isolation-boundaries | Constrain isolated execution to the official native source and tools | active | regression | hack/upgrade-validation/isolated_container.py | hack/upgrade-validation/test_isolated_container.py::ContainerBoundaryTests<br>hack/upgrade-validation/test_isolated_container.py::ContainerPreparationTests<br>hack/upgrade-validation/test_isolated_container.py::ChildPayloadTests |
 | rainbond.upgrade-validation.container-narrow-inputs | Expose only hash-verified read-only inputs and dedicated inner writes | active | regression | hack/upgrade-validation/isolated_container.py | hack/upgrade-validation/test_isolated_container.py::NarrowInputStageTests |
 | rainbond.upgrade-validation.container-owned-cleanup | Remove only original resources owned by the current isolated run | active | regression | hack/upgrade-validation/isolated_container.py | hack/upgrade-validation/test_isolated_container.py::ContainerLifecycleTests |
+| rainbond.upgrade-validation.controlled-four-database-rollback | controlled four database rollback | active | regression | hack/upgrade-validation/restore_journey.py | hack/upgrade-validation/test_restore_journey.py::ControlledJourneyTests.test_real_sqlite_restore_with_control_boundary_preserves_app_and_mq |
+| rainbond.upgrade-validation.controlled-restore-boundaries | controlled restore boundaries | active | regression | hack/upgrade-validation/restore_journey.py | hack/upgrade-validation/test_restore_journey.py::RestoreBoundaryTests.test_missing_source_or_scope_cannot_start_control_mutations |
+| rainbond.upgrade-validation.controlled612-retained-mq-journey | Measure finite official612 source work, retained MQ migration and restoration | active | regression | hack/upgrade-validation/legacy_journey.py / hack/upgrade-validation/harness/controlled-612.mjs | hack/upgrade-validation/test_legacy_journey.py<br>hack/upgrade-validation/harness/controlled-612.test.mjs |
 | rainbond.upgrade-validation.disconnected-business | Measure language dependencies image identity and durable application data | active | regression | hack/upgrade-validation/business_scenarios.py | hack/upgrade-validation/test_business_scenarios.py::BusinessScenarioTests<br>hack/upgrade-validation/harness/disconnected-business.test.mjs |
 | rainbond.upgrade-validation.disconnected-runtime-boundaries | Verify actual platform and bounded disconnected runtime scopes | active | regression | hack/upgrade-validation/disconnected_runtime.py | hack/upgrade-validation/test_disconnected_runtime.py |
 | rainbond.upgrade-validation.frozen-build-execution | Verify accepted source requests retain their actual environment | active | regression | hack/upgrade-validation/freeze_scenarios.py | hack/upgrade-validation/test_freeze_scenarios.py::FrozenExecutionTests<br>hack/upgrade-validation/harness/environment-freeze.test.mjs |
 | rainbond.upgrade-validation.immutable-acceptance-receipt | Seal original source-bound runtime and architecture artifacts | active | regression | hack/upgrade-validation/acceptance_receipt.py | hack/upgrade-validation/test_acceptance_receipt.py::AcceptanceReceiptTests<br>hack/upgrade-validation/test_acceptance_receipt.py::EntrypointHashTests |
+| rainbond.upgrade-validation.independent-scenario-composition | Require original successful independent scope results before a formal runtime result | active | regression | hack/upgrade-validation/scenario_composition.py | hack/upgrade-validation/test_scenario_composition.py |
+| rainbond.upgrade-validation.online-negative-cases | Observe non-mutating online upgrade rejection and counterfactual target status | active | regression | hack/upgrade-validation/online_negative_scenarios.py | hack/upgrade-validation/test_online_negative_scenarios.py::OnlineNegativeTests |
 | rainbond.upgrade-validation.original-mq-process-retention | Preserve original MQ configuration and exact running processes | active | regression | hack/upgrade-validation/mq_retention.py | hack/upgrade-validation/test_mq_retention.py::MQRetentionTests |
 | rainbond.upgrade-validation.recovery-fault-boundaries | Limit recovery faults to the disposable bound platform | active | regression | hack/upgrade-validation/recovery_scenarios.py | hack/upgrade-validation/test_recovery_scenarios.py::RecoveryBoundaryTests |
 | rainbond.upgrade-validation.recovery-file-restoration | Restore original SDK and marker file identity after injected faults | active | regression | hack/upgrade-validation/recovery_scenarios.py | hack/upgrade-validation/test_recovery_scenarios.py::FileFaultTests |
@@ -679,6 +685,9 @@
 | rainbond.upgrade-validation.recovery-operation-truth | Bind explicit retry and process restart to actual operations | active | regression | hack/upgrade-validation/recovery_scenarios.py | hack/upgrade-validation/test_recovery_scenarios.py::OperationTests<br>hack/upgrade-validation/test_recovery_scenarios.py::ScenarioFlowTests |
 | rainbond.upgrade-validation.recovery-verifier-causality | Require the actual failed verifier and target semantic reason | active | regression | hack/upgrade-validation/recovery_scenarios.py | hack/upgrade-validation/test_recovery_scenarios.py::VerifierEvidenceTests |
 | rainbond.upgrade-validation.release-runtime-gate | Run exact release acceptance through the isolated container | active | regression | hack/upgrade-validation/release_acceptance.py | hack/upgrade-validation/test_release_acceptance.py::ReleaseAcceptanceTests |
+| rainbond.upgrade-validation.restore-database-bindings | restore database bindings | active | regression | hack/upgrade-validation/restore_journey.py | hack/upgrade-validation/test_restore_journey.py::PersistentDatabaseBindingTests.test_actual_pvc_pv_subpath_binding_rejects_foreign_claim_or_link |
+| rainbond.upgrade-validation.retained-live-observation | Observe native workloads and retained-MQ two-phase transitions from actual Kubernetes state | active | regression | hack/upgrade-validation/retained_live.py | hack/upgrade-validation/test_retained_live.py |
+| rainbond.upgrade-validation.sqlite-restore-point | sqlite restore point | active | regression | hack/upgrade-validation/restore_journey.py | hack/upgrade-validation/test_restore_journey.py::SQLiteRestoreTests.test_real_wal_backup_restores_original_schema_rows_and_permissions |
 | rainbond.upgrade-validation.wrong-architecture-negative | Reject a genuine signed other-architecture package without changes | active | regression | hack/upgrade-validation/recovery_scenarios.py | hack/upgrade-validation/test_recovery_scenarios.py::WrongArchitectureTests |
 | rainbond.upgrade.configured-namespace-isolation | Upgrade preflight and image patches share the configured namespace | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages |
 | rainbond.upgrade.current-target-planning | Observe current component presence and verified readiness in the configured namespace before online upgrade planning | active | regression | clusterAction.GetUpgradeTargetPlanning | api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningUsesConfiguredNamespaceAndCurrentImages<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningReportsPresenceAndReadinessSeparately<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningFailsOnUnknownObservation<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningAdditionalTargets<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradePlanningNotFoundRequiresNamedResourceEvidence |
@@ -7638,6 +7647,16 @@
 - 代码路径: `hack/upgrade-validation/baseline_sourcebuild.py`, `hack/upgrade-validation/fixtures/controlled-612.Dockerfile.in`
 - 测试路径: `hack/upgrade-validation/test_baseline_sourcebuild.py::BaselineSourcebuildTests`
 
+### Prepare reviewed PVC and public trust and require a real ready API consumer
+
+- Capability ID: `rainbond.upgrade-validation.capability-input-provisioning`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/capability_provisioning.py`
+- 代码路径: `hack/upgrade-validation/capability_provisioning.py`
+- 测试路径: `hack/upgrade-validation/test_capability_provisioning.py`
+
 ### Constrain isolated execution to the official native source and tools
 
 - Capability ID: `rainbond.upgrade-validation.container-isolation-boundaries`
@@ -7667,6 +7686,36 @@
 - 业务入口: `hack/upgrade-validation/isolated_container.py`
 - 代码路径: `hack/upgrade-validation/isolated_container.py`
 - 测试路径: `hack/upgrade-validation/test_isolated_container.py::ContainerLifecycleTests`
+
+### controlled four database rollback
+
+- Capability ID: `rainbond.upgrade-validation.controlled-four-database-rollback`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/restore_journey.py`
+- 代码路径: `hack/upgrade-validation/restore_journey.py`
+- 测试路径: `hack/upgrade-validation/test_restore_journey.py::ControlledJourneyTests.test_real_sqlite_restore_with_control_boundary_preserves_app_and_mq`
+
+### controlled restore boundaries
+
+- Capability ID: `rainbond.upgrade-validation.controlled-restore-boundaries`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/restore_journey.py`
+- 代码路径: `hack/upgrade-validation/restore_journey.py`
+- 测试路径: `hack/upgrade-validation/test_restore_journey.py::RestoreBoundaryTests.test_missing_source_or_scope_cannot_start_control_mutations`
+
+### Measure finite official612 source work, retained MQ migration and restoration
+
+- Capability ID: `rainbond.upgrade-validation.controlled612-retained-mq-journey`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/legacy_journey.py / hack/upgrade-validation/harness/controlled-612.mjs`
+- 代码路径: `hack/upgrade-validation/legacy_journey.py`, `hack/upgrade-validation/harness/controlled-612.mjs`
+- 测试路径: `hack/upgrade-validation/test_legacy_journey.py`, `hack/upgrade-validation/harness/controlled-612.test.mjs`
 
 ### Measure language dependencies image identity and durable application data
 
@@ -7707,6 +7756,26 @@
 - 业务入口: `hack/upgrade-validation/acceptance_receipt.py`
 - 代码路径: `hack/upgrade-validation/acceptance_receipt.py`
 - 测试路径: `hack/upgrade-validation/test_acceptance_receipt.py::AcceptanceReceiptTests`, `hack/upgrade-validation/test_acceptance_receipt.py::EntrypointHashTests`
+
+### Require original successful independent scope results before a formal runtime result
+
+- Capability ID: `rainbond.upgrade-validation.independent-scenario-composition`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/scenario_composition.py`
+- 代码路径: `hack/upgrade-validation/scenario_composition.py`
+- 测试路径: `hack/upgrade-validation/test_scenario_composition.py`
+
+### Observe non-mutating online upgrade rejection and counterfactual target status
+
+- Capability ID: `rainbond.upgrade-validation.online-negative-cases`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/online_negative_scenarios.py`
+- 代码路径: `hack/upgrade-validation/online_negative_scenarios.py`
+- 测试路径: `hack/upgrade-validation/test_online_negative_scenarios.py::OnlineNegativeTests`
 
 ### Preserve original MQ configuration and exact running processes
 
@@ -7777,6 +7846,36 @@
 - 业务入口: `hack/upgrade-validation/release_acceptance.py`
 - 代码路径: `hack/upgrade-validation/release_acceptance.py`
 - 测试路径: `hack/upgrade-validation/test_release_acceptance.py::ReleaseAcceptanceTests`
+
+### restore database bindings
+
+- Capability ID: `rainbond.upgrade-validation.restore-database-bindings`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/restore_journey.py`
+- 代码路径: `hack/upgrade-validation/restore_journey.py`
+- 测试路径: `hack/upgrade-validation/test_restore_journey.py::PersistentDatabaseBindingTests.test_actual_pvc_pv_subpath_binding_rejects_foreign_claim_or_link`
+
+### Observe native workloads and retained-MQ two-phase transitions from actual Kubernetes state
+
+- Capability ID: `rainbond.upgrade-validation.retained-live-observation`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/retained_live.py`
+- 代码路径: `hack/upgrade-validation/retained_live.py`
+- 测试路径: `hack/upgrade-validation/test_retained_live.py`
+
+### sqlite restore point
+
+- Capability ID: `rainbond.upgrade-validation.sqlite-restore-point`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/upgrade-validation/restore_journey.py`
+- 代码路径: `hack/upgrade-validation/restore_journey.py`
+- 测试路径: `hack/upgrade-validation/test_restore_journey.py::SQLiteRestoreTests.test_real_wal_backup_restores_original_schema_rows_and_permissions`
 
 ### Reject a genuine signed other-architecture package without changes
 

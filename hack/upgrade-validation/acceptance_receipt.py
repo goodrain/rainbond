@@ -30,6 +30,7 @@ RUNTIME_KIND = 'rainbond-disconnected-runtime-evidence'
 CHECKS = ('network_isolated', 'cold_cache', 'install_passed', 'upgrade_passed',
           'source_build_push_pull_http_passed', 'rollback_passed', 'negative_cases_passed',
           'active_environment_persisted', 'frozen_requests_preserved', 'environment_switch_verified')
+ONLINE_CASES = ('counterfactual_target_not_completed', 'rejected_upgrade_preserves_state')
 
 
 def sha(raw):
@@ -223,6 +224,10 @@ def _runtime(value, child, expected, architecture):
               'original complete disconnected runtime execution required')
     if 'producer' in value:
         c.require(_same(value['producer'], child['producer']), 'runtime acceptance producer differs')
+    cases = value.get('online_negative_required_cases')
+    c.require(value.get('online_negative_cases_passed') is True and isinstance(cases, dict)
+              and set(cases) == set(ONLINE_CASES) and all(cases[name] is True for name in ONLINE_CASES),
+              'original runtime must contain both bounded native online observations')
 
 
 def _child(value, expected, producer, architecture):

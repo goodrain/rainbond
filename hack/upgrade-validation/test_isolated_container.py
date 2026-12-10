@@ -162,25 +162,25 @@ class ContainerLifecycleTests(unittest.TestCase):
                 'work': str(root/'work'), 'node_bin': str(root/'node/bin'), 'uid': 1001, 'gid': 1001,
                 'environment': ContainerBoundaryTests().environment(root),
                 'outer_namespaces': {'net': 'net:[1]', 'pid': 'pid:[2]', 'mnt': 'mnt:[3]', 'cgroup': 'cgroup:[4]'},
-                'expected': {'source_commits': {'rainbond': 'a'*40}}, 'tools': {'tool_lock_sha256': 'd'*64},
+                'expected': {'source_commits': {'rainbond': 'a'*40}, 'execution_scenario': 'current-candidate'}, 'tools': {'tool_lock_sha256': 'd'*64},
                 'source_manifest_sha256':driver.source_manifest_sha256(self.MANIFEST),'inner_root':str(root/'work/inner')}
         value['binds']=[{'source':value[name],'target':value[name],'readonly':readonly,'kind':kind}
                        for name,readonly,kind in [('source',True,'source'),('node_bin',True,'node'),('inner_root',False,'inner')]]
         return value
 
     def payload(self, root):
-        return {'folder': str(root/'package'), 'architecture': 'arm64', 'expected': {'source_commits': {'rainbond': 'a'*40}},
+        return {'folder': str(root/'package'), 'architecture': 'arm64', 'expected': {'source_commits': {'rainbond': 'a'*40}, 'execution_scenario': 'current-candidate'},
                 'output': str(root/'evidence'), 'assets': {}, 'entrypoints': {'directory': str(root/'entrypoints')},
                 'business_context': {'private_root': str(root/'private'), 'session_file': str(root/'private/session.json')}}
 
     def inspection(self, context):
-        return {'Config': {'Labels': {driver.LABEL: context['owner']},
+        return {'Id': '1'*64, 'Name': '/'+context['name'], 'Config': {'Labels': {driver.LABEL: context['owner']},
                            'Env': [key+'='+value for key, value in driver.child_environment(context['environment'], context['node_bin']).items()]}, 'State': {'Running': True},
                 'HostConfig': {'Privileged': True, 'NetworkMode': context['network'], 'PidMode': '',
-                               'CgroupnsMode': 'private', 'Dns': ['192.0.2.53']},
+                               'CgroupnsMode': 'private', 'Dns': ['192.0.2.53'], 'PortBindings': {}, 'PublishAllPorts': False},
                 'Mounts': [{'Type':'bind','Source':row['source'],'Destination':row['target'],'RW':not row['readonly'],
                             'Propagation':'rprivate'} for row in context['binds']],
-                'NetworkSettings':{'Networks':{context['network']:{'IPAddress':'172.31.0.2'}}}}
+                'NetworkSettings':{'Ports':{},'Networks':{context['network']:{'IPAddress':'172.31.0.2','NetworkID':'2'*64}}}}
 
     def test_container_argv_has_only_private_namespaces_and_the_three_scoped_binds(self):
         context = self.context(Path('/runner/temp'))
@@ -215,10 +215,48 @@ class ContainerLifecycleTests(unittest.TestCase):
         driver.validate_namespaces(context['outer_namespaces'], inner)
         with self.assertRaises(ValueError): driver.validate_namespaces(context['outer_namespaces'], context['outer_namespaces'])
 
+    def test_actual_inspection_builds_the_ownership_bridge_and_rejects_forged_bindings(self):
+        context = self.context(Path('/runner/temp'))
+        inner = {name: name+':['+str(index+10)+']' for index, name in enumerate(driver.NAMESPACE_NAMES)}
+        inspected = self.inspection(context)
+        network = {'Id': '2'*64, 'Name': context['network'], 'Labels': {driver.LABEL: context['owner']},
+                   'Internal': True, 'Driver': 'bridge', 'Containers': {'1'*64: {'Name': context['name']}}}
+        actual = driver.observed_ownership(context, inspected, network, inner)
+        self.assertEqual(actual['container_id'], inspected['Id'])
+        self.assertEqual(actual['network_id'], network['Id'])
+        self.assertEqual(actual['owner'], context['owner'])
+        self.assertEqual(actual['run_id'], 123)
+        self.assertEqual(actual['run_attempt'], 1)
+        self.assertEqual(actual['actor_container_ids'], [inspected['Id']])
+        self.assertEqual(actual['inner_namespaces'], inner)
+        driver.validate_ownership(actual, context['environment'], inner, context['name'])
+        for key, value in [('run_attempt', 10), ('owner', 'rbacc123a1'), ('container_id', '3'*64),
+                           ('inner_namespaces', context['outer_namespaces']), ('published_ports', ['8080'])]:
+            changed = copy.deepcopy(actual); changed[key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                driver.validate_ownership(changed, context['environment'], inner, context['name'])
+        for change in ('foreign-label', 'foreign-network', 'extra-actor', 'published-port'):
+            changed, net = copy.deepcopy(inspected), copy.deepcopy(network)
+            if change == 'foreign-label': net['Labels'][driver.LABEL] = 'foreign'
+            elif change == 'foreign-network': changed['NetworkSettings']['Networks'][context['network']]['NetworkID'] = 'f'*64
+            elif change == 'extra-actor': net['Containers']['4'*64] = {'Name':'other'}
+            else: changed['NetworkSettings']['Ports'] = {'80/tcp':[{'HostIp':'0.0.0.0','HostPort':'8080'}]}
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                driver.observed_ownership(context, changed, net, inner)
+
+    def test_unknown_scenario_is_rejected_before_any_container_or_network_mutation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();context=self.context(root);Path(context['work']).mkdir()
+            payload=self.payload(root);payload['expected']['execution_scenario']='arbitrary-module'
+            engine,calls=self.engine(context,payload)
+            with patch.object(driver,'validate_outer'),patch.object(driver,'docker',side_effect=engine),self.assertRaises(ValueError):
+                driver.run_in_container(context,payload)
+            self.assertFalse(any(row[0]=='run' or row[:2]==['network','create'] for row in calls))
+
     def test_payload_never_contains_environment_tokens_commands_or_outer_private_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve(); context = self.context(root)
-            payload = {'folder': str(root/'package'), 'architecture': 'arm64', 'expected': {'source_commits': {'rainbond': 'a'*40}},
+            payload = {'folder': str(root/'package'), 'architecture': 'arm64', 'expected': {'source_commits': {'rainbond': 'a'*40}, 'execution_scenario': 'current-candidate'},
                        'output': str(root/'evidence'), 'assets': {}, 'entrypoints': {'directory': str(root/'entrypoints')},
                        'business_context': {'private_root': str(root/'private'), 'session_file': str(root/'private/session.json')}}
             driver.validate_payload(context, payload)
@@ -247,12 +285,12 @@ class ContainerLifecycleTests(unittest.TestCase):
         def docker(candidate, arguments, **kwargs):
             calls.append(arguments)
             if arguments[0] == 'info': return '{"OSType":"linux","Architecture":"arm64"}'
-            if arguments[:2] == ['network', 'create']: return 'owned-network-id'
-            if arguments[0] == 'run': return 'owned-container-id'
+            if arguments[:2] == ['network', 'create']: return '2'*64
+            if arguments[0] == 'run': return '1'*64
             if arguments[:2] == ['container', 'inspect']:
-                return json.dumps([{**self.inspection(context), 'Id': 'owned-container-id'}])
+                return json.dumps([self.inspection(context)])
             if arguments[:2] == ['network', 'inspect']:
-                return json.dumps([{'Id': 'owned-network-id', 'Labels': {driver.LABEL: context['owner']},'Internal':True,'Driver':'bridge'}])
+                return json.dumps([{'Id': '2'*64, 'Name': context['network'], 'Labels': {driver.LABEL: context['owner']},'Internal':True,'Driver':'bridge','Containers':{'1'*64:{'Name':context['name']}}}])
             if arguments[:2] == ['image', 'inspect']:
                 return json.dumps([{'Id': context['tool_image'], 'Config': {'Labels': {driver.LABEL: context['owner']}}}])
             if len(arguments) > 1 and arguments[1] == 'rm': return ''
@@ -279,6 +317,7 @@ class ContainerLifecycleTests(unittest.TestCase):
                  patch.object(driver, 'docker', side_effect=engine), patch.object(driver, '_chown_public') as chown:
                 result = driver.run_in_container(context, payload)
             self.assertFalse(result['ready']); self.assertFalse(result['platform_deployed'])
+            self.assertEqual(result['child_exit_code'], 1)
             chown.assert_called_once();self.assertNotEqual(chown.call_args.args[1]['output'],payload['output'])
             removed = [arguments for arguments in calls if len(arguments)>1 and arguments[1]=='rm']
             self.assertEqual([item[0] for item in removed], ['container', 'network', 'image'])
@@ -347,11 +386,11 @@ class ContainerPreparationTests(unittest.TestCase):
             with patch.object(driver,'validate_outer'),patch.object(driver,'validate_source',return_value=ContainerLifecycleTests.MANIFEST),patch.object(driver,'namespaces',return_value={}),\
                  patch.object(driver,'docker',side_effect=docker),patch.object(driver.shutil,'which',return_value=str(node)),\
                  patch.object(driver,'run_command',return_value='v22.22.1'),patch.object(driver,'_tool_image',return_value={'tool_lock_sha256':env['ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256']}):
-                result=driver.prepare_container('arm64',{'source_commits':{'rainbond':'a'*40}},root/'work',env)
+                result=driver.prepare_container('arm64',{'source_commits':{'rainbond':'a'*40},'execution_scenario':'current-candidate'},root/'work',env)
                 self.assertNotIn('GITHUB_TOKEN',result['environment'])
                 self.assertEqual(json.loads((root/'work/docker-config/config.json').read_text()),{'auths':{},'proxies':{}})
-                with self.assertRaises(ValueError):driver.prepare_container('arm64',{'source_commits':{'rainbond':'a'*40}},root/'work',env)
-                with self.assertRaises(ValueError):driver.prepare_container('arm64',{'source_commits':{'rainbond':'a'*40}},root/'bad-work',{**env,'ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256':'0'*64})
+                with self.assertRaises(ValueError):driver.prepare_container('arm64',{'source_commits':{'rainbond':'a'*40},'execution_scenario':'current-candidate'},root/'work',env)
+                with self.assertRaises(ValueError):driver.prepare_container('arm64',{'source_commits':{'rainbond':'a'*40},'execution_scenario':'current-candidate'},root/'bad-work',{**env,'ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256':'0'*64})
 
     def test_native_helm_download_checks_original_archive_hash_and_elf_architecture(self):
         output=io.BytesIO()
@@ -403,45 +442,82 @@ class ContainerPreparationTests(unittest.TestCase):
 
 
 class ChildPayloadTests(unittest.TestCase):
-    def test_child_records_only_sanitized_runtime_and_namespace_evidence(self):
+    def execute_child_fixture(self, scenario, *, complete=False, tamper=None):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory).resolve(); context=ContainerLifecycleTests().context(root);context['source']=str(driver.SOURCE)
-            payload=ContainerLifecycleTests().payload(root)
+            root=Path(directory).resolve(); lifecycle=ContainerLifecycleTests();context=lifecycle.context(root)
+            context['source']=str(driver.SOURCE);payload=lifecycle.payload(root)
+            payload['expected']['execution_scenario']=scenario
             carrier={'schema_version':1,'container':{key:context[key] for key in
                 ('architecture','source','runner_temp','node_bin','outer_namespaces','tools','uid','gid','source_manifest_sha256')},'payload':payload}
             carrier['container']['node_ip']='172.31.0.2'
-            path=root/'child-payload.json';path.write_text(json.dumps(carrier))
             inner={name:name+':['+str(index+10)+']' for index,name in enumerate(driver.NAMESPACE_NAMES)}
+            network={'Id':'2'*64,'Name':context['network'],'Labels':{driver.LABEL:context['owner']},
+                     'Internal':True,'Driver':'bridge','Containers':{'1'*64:{'Name':context['name']}}}
+            ownership=driver.observed_ownership(context,lifecycle.inspection(context),network,inner)
+            carrier['container']['ownership']=copy.deepcopy(ownership)
+            if tamper: tamper(carrier)
+            path=root/'child-payload.json';path.write_text(json.dumps(carrier))
             original_text=Path.read_text;original_file=Path.is_file
             def text(candidate,*args,**kwargs):
                 if str(candidate)=='/proc/1/comm':return 'systemd\n'
                 if str(candidate)=='/etc/os-release':return 'ID=ubuntu\nVERSION_ID="24.04"\n'
                 return original_text(candidate,*args,**kwargs)
             def is_file(candidate):return True if str(candidate)=='/.dockerenv' else original_file(candidate)
-            def execute(folder,arch,expected,output,**kwargs):
-                self.assertEqual(kwargs['business_context'],payload['business_context'])
-                self.assertNotIn('GITHUB_TOKEN',kwargs['environment'])
-                self.assertEqual(kwargs['environment']['ACCEPTANCE_CONTAINER_OUTER_NETNS'],context['outer_namespaces']['net'])
-                self.assertEqual(os.environ['ACCEPTANCE_CONTAINER_OUTER_NETNS'],context['outer_namespaces']['net'])
-                output=Path(output);output.mkdir()
-                result={'kind':'rainbond-disconnected-runtime-evidence','ready':False,'platform_deployed':False,
-                        'evidence_paths':[str(output/'runtime-result.json')]}
-                (output/'runtime-result.json').write_text(json.dumps(result));return result
+            calls=[]
+            def execute(module):
+                def invoke(folder,arch,expected,output,**kwargs):
+                    calls.append(module)
+                    self.assertEqual(module, 'disconnected_runtime' if scenario=='current-candidate' else 'legacy_journey')
+                    self.assertEqual(kwargs['business_context'],payload['business_context'])
+                    self.assertEqual(kwargs['ownership'],ownership)
+                    self.assertEqual(expected['execution_scenario'],scenario)
+                    self.assertNotIn('GITHUB_TOKEN',kwargs['environment'])
+                    self.assertEqual(kwargs['environment']['ACCEPTANCE_CONTAINER_OUTER_NETNS'],context['outer_namespaces']['net'])
+                    self.assertEqual(os.environ['ACCEPTANCE_CONTAINER_OUTER_NETNS'],context['outer_namespaces']['net'])
+                    output=Path(output);output.mkdir()
+                    result={'kind':'rainbond-disconnected-runtime-evidence','ready':False,'platform_deployed':complete,
+                            'scenario':scenario,'scenario_ready':complete,'evidence_paths':[str(output/'runtime-result.json')]}
+                    (output/'runtime-result.json').write_text(json.dumps(result));return result
+                return invoke
+            modules={name:types.SimpleNamespace(run=execute(name)) for name in ('disconnected_runtime','legacy_journey')}
             with patch.dict(os.environ,{**driver.child_environment(context['environment'],context['node_bin']),
-                                        'ACCEPTANCE_CONTAINER_OUTER_NETNS':'net:[99999]'},clear=True),\
-                 patch.object(driver.os,'geteuid',return_value=0),patch.object(driver,'namespaces',return_value=inner),\
-                 patch.object(driver.Path,'read_text',text),patch.object(driver.Path,'is_file',is_file),\
-                 patch.object(driver,'validate_outer') as outer,patch.object(driver,'validate_source',return_value=ContainerLifecycleTests.MANIFEST),\
-                 patch.object(driver,'run_command',return_value='[{"addr_info":[{"family":"inet","local":"172.31.0.2"}]}]'),\
-                 patch.dict(sys.modules,{'disconnected_runtime':types.SimpleNamespace(run=execute)}):
-                self.assertEqual(driver.main(['child','--payload',str(path)]),1)
+                                        'ACCEPTANCE_CONTAINER_OUTER_NETNS':'net:[99999]'},clear=True),                 patch.object(driver.os,'geteuid',return_value=0),                 patch.object(driver.os,'uname',return_value=types.SimpleNamespace(nodename=context['name'])),                 patch.object(driver,'namespaces',return_value=inner),                 patch.object(driver.Path,'read_text',text),patch.object(driver.Path,'is_file',is_file),                 patch.object(driver,'validate_outer') as outer,                 patch.object(driver,'validate_source',return_value=ContainerLifecycleTests.MANIFEST),                 patch.object(driver,'run_command',return_value='[{"addr_info":[{"family":"inet","local":"172.31.0.2"}]}]'),                 patch.dict(sys.modules,modules):
+                code=driver.main(['child','--payload',str(path)])
             outer.assert_called_once()
             result=json.loads((Path(payload['output'])/'container-result.json').read_text())
-            self.assertEqual(result['kind'],'rainbond-container-execution-result')
-            self.assertFalse(result['runtime']['ready'])
             isolation=json.loads((Path(payload['output'])/'container-isolation.json').read_text())
-            self.assertNotEqual(isolation['outer_namespaces'],isolation['inner_namespaces'])
-            self.assertEqual(isolation['blackhole_dns'],'192.0.2.53')
+            return code,result,isolation,calls
+
+    def test_child_records_only_sanitized_runtime_and_namespace_evidence(self):
+        code,result,isolation,calls=self.execute_child_fixture('current-candidate')
+        self.assertEqual(code,1)
+        self.assertEqual(result['kind'],'rainbond-container-execution-result')
+        self.assertFalse(result['runtime']['ready'])
+        self.assertNotEqual(isolation['outer_namespaces'],isolation['inner_namespaces'])
+        self.assertEqual(isolation['blackhole_dns'],'192.0.2.53')
+        self.assertEqual(calls,['disconnected_runtime'])
+
+    def test_dispatches_each_supported_scenario_with_the_verified_actual_ownership(self):
+        for scenario,module in (('current-candidate','disconnected_runtime'),('controlled-official612','legacy_journey')):
+            with self.subTest(scenario=scenario):
+                code,result,isolation,calls=self.execute_child_fixture(scenario,complete=True)
+                self.assertEqual(code,0)
+                self.assertFalse(result['runtime']['ready'])
+                self.assertTrue(result['runtime']['scenario_ready'])
+                self.assertEqual(calls,[module])
+                self.assertEqual(isolation['execution_scenario'],scenario)
+                if scenario=='controlled-official612':
+                    self.assertEqual(isolation['network_isolation_basis'],'docker_internal+readonly_pod_probes')
+                    self.assertFalse(isolation['network_fence_confined_to_child_namespace'])
+
+    def test_child_rejects_an_aliased_namespace_foreign_actor_or_changed_inspection(self):
+        def changed_namespace(carrier): carrier['container']['ownership']['inner_namespaces']['net']='net:[999]'
+        def changed_attempt(carrier): carrier['container']['ownership']['run_attempt']=10
+        def changed_label(carrier): carrier['container']['ownership']['inspection']['container_label']='foreign'
+        def changed_scope(carrier): carrier['payload']['expected']['execution_scenario']='arbitrary-module'
+        for tamper in (changed_namespace,changed_attempt,changed_label,changed_scope):
+            with self.subTest(tamper=tamper.__name__),self.assertRaises(ValueError):
+                self.execute_child_fixture('controlled-official612',tamper=tamper)
 
     def test_public_output_ownership_worker_never_touches_private_or_session_and_refuses_links(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -458,56 +534,6 @@ class ChildPayloadTests(unittest.TestCase):
 
 
 class NarrowInputStageTests(unittest.TestCase):
-    def negative_fixture(self, directory):
-        context, payload = self.fixture(directory)
-        parent = Path(context['runner_temp'])/'negative-assets'; parent.mkdir()
-        archive = parent/'downloaded-other-architecture.tar'; archive.write_bytes(b'original signed negative package')
-        (parent/'outer-auth-canary.env').write_text('not an approved mounted input')
-        reference = {'kind': 'github_artifact', 'repository': 'goodrain/rainbond', 'run_id': 7, 'attempt': 1,
-                     'artifact_id': 8, 'name': 'signed-original', 'file': 'original/platform-other.tar',
-                     'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(), 'size': archive.stat().st_size}
-        payload['assets']['negative_inputs'] = {'wrong_architecture': {'status': 'materialized', 'complete': True,
-            'materialized': {'archive': str(archive), 'archive_ref': reference}}}
-        return context, payload
-
-    def test_negative_package_mounts_only_the_original_verified_file_read_only(self):
-        with tempfile.TemporaryDirectory() as directory:
-            context, payload = self.negative_fixture(directory); original = copy.deepcopy(payload)
-            material = payload['assets']['negative_inputs']['wrong_architecture']['materialized']
-            driver.stage_payload(context, payload)
-            rows = {row['source']: row for row in context['binds']}
-            self.assertTrue(rows[material['archive']]['readonly'])
-            self.assertEqual(rows[material['archive']]['target'], material['archive'])
-            self.assertNotIn(str(Path(material['archive']).parent), rows)
-            self.assertNotIn(str(Path(material['archive']).parent/'outer-auth-canary.env'), rows)
-            self.assertNotIn(context['runner_temp'], rows)
-            self.assertEqual(payload, original)
-
-    def test_negative_package_requires_original_hash_size_and_independent_scoped_file(self):
-        for change in ('hash', 'size', 'missing-size', 'directory', 'linked', 'outside', 'too-large'):
-            with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
-                context, payload = self.negative_fixture(directory)
-                material = payload['assets']['negative_inputs']['wrong_architecture']['materialized']
-                archive = Path(material['archive'])
-                if change == 'hash': archive.write_bytes(b'x'*archive.stat().st_size)
-                elif change == 'size': material['archive_ref']['size'] += 1
-                elif change == 'missing-size': material['archive_ref'].pop('size')
-                elif change == 'directory': material['archive'] = str(archive.parent)
-                elif change == 'linked':
-                    link = archive.with_name('linked.tar'); link.symlink_to(archive); material['archive'] = str(link)
-                elif change == 'outside':
-                    outside = Path(directory).resolve()/'outside.tar'; outside.write_bytes(archive.read_bytes()); material['archive'] = str(outside)
-                else: material['archive_ref']['size'] = 40*1024**3+1
-                with self.assertRaises(ValueError): driver.stage_payload(context, payload)
-
-    def test_pending_negative_input_does_not_mount_an_unverified_download(self):
-        with tempfile.TemporaryDirectory() as directory:
-            context, payload = self.negative_fixture(directory)
-            archive = payload['assets']['negative_inputs']['wrong_architecture']['materialized']['archive']
-            payload['assets']['negative_inputs']['wrong_architecture'] = {'status': 'pending', 'complete': False}
-            driver.stage_payload(context, payload)
-            self.assertNotIn(archive, {row['source'] for row in context['binds']})
-
     def fixture(self, directory):
         root=Path(directory).resolve();outer=root/'outer-temp';outer.mkdir();source=root/'checkout';source.mkdir()
         context=ContainerLifecycleTests().context(outer);context['source']=str(source);Path(context['work']).mkdir()
@@ -569,6 +595,115 @@ class NarrowInputStageTests(unittest.TestCase):
             self.assertNotIn('payload.tar',copied);self.assertNotIn('outer-auth.env',copied)
             self.assertEqual(sum(name=='reporter.mjs' for name in copied),1)
 
+    def supplemental_fixture(self, directory):
+        context,payload=self.fixture(directory)
+        root=Path(context['runner_temp'])
+        def original(name, body):
+            path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(body)
+            checksum=hashlib.sha256(body).hexdigest()
+            reference={'kind':'github_artifact','repository':'goodrain/rainbond','run_id':7,'attempt':1,
+                       'artifact_id':8,'name':'original-inputs','file':name,'sha256':checksum,'size':len(body)}
+            return path,reference
+        wrong,wrong_ref=original('negative-assets/platform-only-amd64.tar',b'original signed wrong-architecture bytes')
+        wrong_ref['file']='original-signer/platform-amd64.tar'
+        payload['assets']['negative_inputs']={'wrong_architecture':{'status':'materialized','complete':True,
+            'materialized':{'archive':str(wrong),'archive_ref':wrong_ref}}}
+        baseline=root/'baseline-sourcebuild';baseline.mkdir()
+        originals=[];mapped=[]
+        for role in ('buildkit','app-base'):
+            archive,reference=original('baseline-sourcebuild/'+role+'.oci.tar',('original '+role).encode())
+            row={'archive_ref':reference,'sha256':reference['sha256'],'size':reference['size']}
+            originals.append(row);mapped.append({'path':str(archive),**copy.deepcopy(row)})
+        profile={'schema_version':1,'kind':'rainbond-official612-sourcebuild-materials','complete':True,
+                 'archives':originals}
+        receipt=baseline/'sourcebuild-original.json';receipt.write_text(json.dumps(profile,sort_keys=True)+'\n')
+        payload['assets']['materialized']['baseline_sourcebuild']={'archives':mapped,'receipt_path':str(receipt),
+            'receipt_sha256':hashlib.sha256(receipt.read_bytes()).hexdigest(),'original_profile':profile}
+        blueprint,blueprint_ref=original('blueprint/original.json',b'{"mqRetention":{"enabled":true}}\n')
+        materials=payload['assets']['materialized'];materials['bootstrap_blueprint']=str(blueprint)
+        materials['bootstrap_blueprint_sha256']=blueprint_ref['sha256']
+        payload['assets']['original_inputs']['bootstrap_blueprint_ref']=blueprint_ref
+        for path in (wrong.parent,baseline,blueprint.parent):
+            (path/'outer-auth-canary.env').write_text('not an approved mounted input')
+        return context,payload
+
+    def test_exact_original_supplemental_archives_receipt_and_blueprint_are_ro_file_mounts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            context,payload=self.supplemental_fixture(directory)
+            baseline=payload['assets']['materialized']['baseline_sourcebuild']
+            original_path=Path(baseline['archives'][0]['path']);alias=original_path.with_name('downloaded-buildkit-original.oci.tar')
+            original_path.rename(alias);baseline['archives'][0]['path']=str(alias)
+            original=copy.deepcopy(payload);mapped=driver.stage_payload(context,payload)
+            materials=payload['assets']['materialized'];baseline=materials['baseline_sourcebuild']
+            expected={payload['assets']['negative_inputs']['wrong_architecture']['materialized']['archive'],
+                      baseline['receipt_path'],materials['bootstrap_blueprint'],*(row['path'] for row in baseline['archives'])}
+            rows={row['source']:row for row in context['binds']}
+            self.assertTrue(expected <= rows.keys())
+            for path in expected:
+                self.assertTrue(rows[path]['readonly'])
+                self.assertEqual(rows[path]['target'],path)
+                self.assertTrue(Path(path).is_file())
+                self.assertNotIn(str(Path(path).parent),rows)
+            self.assertNotIn(context['runner_temp'],rows)
+            self.assertEqual(payload,original)
+            self.assertEqual(mapped['assets']['materialized'],materials)
+            self.assertFalse(any(path.name=='buildkit.oci.tar' for path in Path(context['inner_root']).rglob('*')))
+
+    def test_wrong_architecture_mount_requires_original_hash_size_and_regular_scoped_path(self):
+        for change in ('hash','size','missing-size','directory','outside','unbounded-size','invalid-kind','foreign-repository'):
+            with self.subTest(change=change),tempfile.TemporaryDirectory() as directory:
+                context,payload=self.supplemental_fixture(directory)
+                row=payload['assets']['negative_inputs']['wrong_architecture']['materialized']
+                if change=='hash':Path(row['archive']).write_bytes(b'changed package')
+                elif change=='size':row['archive_ref']['size']+=1
+                elif change=='missing-size':row['archive_ref'].pop('size')
+                elif change=='directory':row['archive']=str(Path(row['archive']).parent)
+                elif change=='outside':
+                    outside=Path(directory).resolve()/'outside.tar';outside.write_bytes(Path(row['archive']).read_bytes());row['archive']=str(outside)
+                elif change=='invalid-kind':row['archive_ref']['kind']='unverified-local-file'
+                elif change=='foreign-repository':row['archive_ref']['repository']='unrelated/fixture'
+                else:row['archive_ref']['size']=40*1024**3+1
+                with self.assertRaises(ValueError):driver.stage_payload(context,payload)
+
+    def test_baseline_archive_ref_inventory_and_original_receipt_must_agree(self):
+        for change in ('self-checksum','ref-file','extra-archive','duplicate-path','duplicate-original','receipt','receipt-profile','wrong-size','relative-receipt','relative-archive'):
+            with self.subTest(change=change),tempfile.TemporaryDirectory() as directory:
+                context,payload=self.supplemental_fixture(directory)
+                material=payload['assets']['materialized']['baseline_sourcebuild']
+                if change=='self-checksum':material['archives'][0]['sha256']='0'*64
+                elif change=='ref-file':material['archives'][0]['archive_ref']['file']='unrelated.tar'
+                elif change=='extra-archive':
+                    extra=copy.deepcopy(material['archives'][0]);extra['path']=str(Path(extra['path']).parent/'outer-auth-canary.env');material['archives'].append(extra)
+                elif change=='duplicate-path':material['archives'][1]['path']=material['archives'][0]['path']
+                elif change=='duplicate-original':material['original_profile']['archives'].append(copy.deepcopy(material['original_profile']['archives'][0]))
+                elif change=='receipt':Path(material['receipt_path']).write_text('{}')
+                elif change=='receipt-profile':material['original_profile']['complete']=False
+                elif change=='relative-receipt':material['receipt_path']='relative.json'
+                elif change=='relative-archive':material['archives'][0]['path']='relative.tar'
+                else:material['archives'][0]['size']+=1
+                with self.assertRaises(ValueError):driver.stage_payload(context,payload)
+
+    def test_new_blueprint_requires_its_protected_original_ref_and_complete_optional_pair(self):
+        for change in ('hash','size','missing-ref','missing-path','missing-hash'):
+            with self.subTest(change=change),tempfile.TemporaryDirectory() as directory:
+                context,payload=self.supplemental_fixture(directory)
+                materials=payload['assets']['materialized']
+                if change=='hash':materials['bootstrap_blueprint_sha256']='f'*64
+                elif change=='size':payload['assets']['original_inputs']['bootstrap_blueprint_ref']['size']+=1
+                elif change=='missing-ref':payload['assets']['original_inputs'].pop('bootstrap_blueprint_ref')
+                elif change=='missing-path':materials.pop('bootstrap_blueprint')
+                else:materials.pop('bootstrap_blueprint_sha256')
+                with self.assertRaises(ValueError):driver.stage_payload(context,payload)
+
+    def test_pending_supplement_does_not_mount_an_unverified_download_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            context,payload=self.fixture(directory)
+            directory=Path(context['runner_temp'])/'negative-assets';directory.mkdir()
+            (directory/'unverified.tar').write_text('unverified pending input')
+            payload['assets']['negative_inputs']={'wrong_architecture':{'status':'pending','complete':False}}
+            driver.stage_payload(context,payload)
+            self.assertFalse(any(str(directory) in row['source'] for row in context['binds']))
+
     def test_extra_file_in_ro_asset_and_modified_private_helper_fail_before_container_creation(self):
         for change in ('unbound-asset','modified-helper','dependency-link-escape','scope-metadata-drift'):
             with self.subTest(change=change),tempfile.TemporaryDirectory() as directory:
@@ -591,10 +726,32 @@ class NarrowInputStageTests(unittest.TestCase):
             (output/'unlisted-session.json').write_text('must not be copied')
             result={**evidence,'evidence_paths':[str(output/'runtime-result.json')]}
             (output/'container-result.json').write_text(json.dumps({'kind':'rainbond-container-execution-result','runtime':result}))
-            public=driver._copy_public(context,mapped,original)
+            public=driver._copy_public(context,mapped,original,1)
             self.assertEqual(public['evidence_paths'],[str(Path(original['output'])/'runtime-result.json')])
             self.assertEqual({path.name for path in Path(original['output']).iterdir()},{'runtime-result.json','container-result.json'})
             self.assertEqual((Path(original['output'])/'runtime-result.json').read_bytes(),raw_evidence)
+
+    def test_actual_exec_status_cannot_be_replaced_by_a_child_success_claim(self):
+        for flag in ('ready','scenario_ready'):
+            with self.subTest(flag=flag),tempfile.TemporaryDirectory() as directory:
+                context,original=self.fixture(directory);mapped=driver.stage_payload(context,original)
+                output=Path(mapped['output']);output.mkdir()
+                result={'ready':False,'scenario_ready':False,'evidence_paths':[str(output/'scope.json')],flag:True,'child_exit_code':0}
+                (output/'scope.json').write_text('{}')
+                (output/'container-result.json').write_text(json.dumps({'kind':'rainbond-container-execution-result','runtime':result}))
+                with self.assertRaises(ValueError):driver._copy_public(context,mapped,original,1)
+                self.assertFalse(Path(original['output']).exists())
+        with tempfile.TemporaryDirectory() as directory:
+            context,original=self.fixture(directory);mapped=driver.stage_payload(context,original)
+            output=Path(mapped['output']);output.mkdir()
+            result={'ready':False,'scenario_ready':True,'evidence_paths':[str(output/'scope.json')],'child_exit_code':91}
+            (output/'scope.json').write_text('{}')
+            (output/'container-result.json').write_text(json.dumps({'kind':'rainbond-container-execution-result','runtime':result}))
+            actual=driver._copy_public(context,mapped,original,0)
+            self.assertEqual(actual['child_exit_code'],0)
+            stored=json.loads((Path(original['output'])/'container-result.json').read_text())
+            self.assertEqual(stored['runtime']['child_exit_code'],0)
+            self.assertFalse(actual['ready'])
 
     def test_inner_cleanup_worker_checks_inode_and_ownership_and_does_not_follow_private_links(self):
         with tempfile.TemporaryDirectory() as directory:

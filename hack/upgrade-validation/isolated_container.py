@@ -44,6 +44,9 @@ PUBLIC_BOOLEAN_FIELDS = frozenset(('docker_embedded_dns_proxy_blocked',))
 NAMESPACE_NAMES = ('net', 'pid', 'mnt', 'cgroup')
 NODE_RELATIVE = 'hack/upgrade-validation/node_modules'
 API_RELATIVE = 'hack/upgrade-validation/harness/api'
+SCENARIOS = frozenset(('current-candidate', 'controlled-official612'))
+MAX_INPUT_ARCHIVE = 40*1024**3
+MAX_INPUT_METADATA = 4*1024**2
 
 
 def require(ok, reason):
@@ -260,10 +263,19 @@ def _no_credentials(value):
         require(value is None or type(value) in (str, int, float, bool), 'JSON-only public payload required')
 
 
+def execution_scenario(expected):
+    require(isinstance(expected, dict) and expected.get('execution_scenario') in SCENARIOS,
+            'an explicitly supported acceptance execution scenario is required')
+    return expected['execution_scenario']
+
+
 def validate_payload(context, payload):
     require(isinstance(payload, dict) and set(payload) == {'folder', 'architecture', 'expected', 'output', 'assets', 'entrypoints', 'business_context'}
             and payload['architecture'] == context['architecture'], 'fixed native child payload shape required')
     _no_credentials(payload)
+    scenario = execution_scenario(payload['expected'])
+    if 'expected' in context:
+        require(execution_scenario(context['expected']) == scenario, 'prepared and dispatched scenarios differ')
     base = Path(context['runner_temp']).absolute()
     output = Path(payload['output']).absolute()
     for name in ('folder', 'output'):
@@ -336,6 +348,91 @@ def _readonly(path, kind):
     return {'source': path, 'target': path, 'readonly': True, 'kind': kind}
 
 
+def _reference_identity(reference):
+    require(isinstance(reference, dict) and reference.get('kind') == 'github_artifact'
+            and reference.get('repository') == 'goodrain/rainbond'
+            and all(type(reference.get(key)) is int and reference[key] > 0 for key in ('run_id', 'attempt', 'artifact_id'))
+            and isinstance(reference.get('sha256'), str)
+            and SHA.fullmatch(reference['sha256']) and type(reference.get('size')) is int
+            and 0 < reference['size'] <= MAX_INPUT_ARCHIVE
+            and isinstance(reference.get('file'), str) and 0 < len(reference['file']) <= 4096
+            and not Path(reference['file']).is_absolute() and '..' not in Path(reference['file']).parts,
+            'original immutable input hash, size and file identity required')
+    return json.dumps(reference, sort_keys=True, allow_nan=False)
+
+
+def _scoped_input_file(context, path, checksum, size, *, limit=MAX_INPUT_ARCHIVE):
+    require(isinstance(path, str) and Path(path).is_absolute() and str(Path(path)) == path
+            and '..' not in Path(path).parts and Path(context['runner_temp']) in Path(path).parents
+            and type(size) is int and 0 < size <= limit, 'bounded original input file must stay in this preparation scope')
+    source = regular(path, limit=limit)
+    require(source.stat().st_size == size, 'original immutable input file size differs')
+    return _bound_file(source, checksum)
+
+
+def _supplemental_mounts(context, payload):
+    """Mount verified original files only, never their containing download trees."""
+    assets = payload['assets']; materials = assets['materialized']; inputs = assets['original_inputs']
+    mounts = []
+    negative = assets.get('negative_inputs')
+    if negative is not None:
+        require(isinstance(negative, dict), 'original negative-input association required')
+        row = negative.get('wrong_architecture')
+        if row is not None:
+            require(isinstance(row, dict), 'original wrong-architecture row required')
+            if row.get('status') == 'materialized' and row.get('complete') is True:
+                material = row.get('materialized')
+                require(isinstance(material, dict), 'verified wrong-architecture materialization required')
+                reference = material.get('archive_ref'); _reference_identity(reference)
+                source = _scoped_input_file(context, material.get('archive'), reference['sha256'], reference['size'])
+                mounts.append(_readonly(source, 'assets'))
+            else:
+                require(row.get('status') in ('pending', 'unsupported') and row.get('complete') is False,
+                        'incomplete negative input must remain explicitly pending')
+    if 'baseline_sourcebuild' in materials:
+        material = materials['baseline_sourcebuild']
+        require(isinstance(material, dict) and isinstance(material.get('original_profile'), dict),
+                'original baseline sourcebuild receipt required')
+        profile = material['original_profile']
+        receipt = regular(material.get('receipt_path', ''), limit=MAX_INPUT_METADATA)
+        receipt = _scoped_input_file(context, material.get('receipt_path'), material.get('receipt_sha256'), receipt.stat().st_size,
+                                     limit=MAX_INPUT_METADATA)
+        require(json.dumps(json.loads(receipt.read_bytes()), sort_keys=True, allow_nan=False)
+                == json.dumps(profile, sort_keys=True, allow_nan=False), 'baseline sourcebuild receipt bytes and verified profile differ')
+        originals, mapped = profile.get('archives'), material.get('archives')
+        require(isinstance(originals, list) and isinstance(mapped, list) and 0 < len(originals) == len(mapped) <= 64,
+                'bounded complete baseline sourcebuild archive inventory required')
+        inventory = {}
+        for row in originals:
+            require(isinstance(row, dict), 'original sourcebuild archive row required')
+            reference = row.get('archive_ref'); key = _reference_identity(reference)
+            require(row.get('sha256') == reference['sha256'] and type(row.get('size')) is int
+                    and row['size'] == reference['size'] and key not in inventory,
+                    'unique original sourcebuild archive reference, hash and size required')
+            inventory[key] = reference
+        seen_refs, seen_paths = set(), set()
+        for row in mapped:
+            require(isinstance(row, dict), 'materialized sourcebuild archive row required')
+            reference = row.get('archive_ref'); key = _reference_identity(reference)
+            require(key in inventory and key not in seen_refs and isinstance(row.get('path'), str) and row['path'] not in seen_paths
+                    and row.get('sha256') == inventory[key]['sha256'] and type(row.get('size')) is int
+                    and row['size'] == inventory[key]['size'],
+                    'materialized sourcebuild archive must retain one exact original typed reference')
+            source = _scoped_input_file(context, row.get('path'), inventory[key]['sha256'], inventory[key]['size'])
+            seen_refs.add(key); seen_paths.add(str(source)); mounts.append(_readonly(source, 'assets'))
+        mounts.append(_readonly(receipt, 'assets'))
+    blueprint_keys = ('bootstrap_blueprint', 'bootstrap_blueprint_sha256')
+    if any(key in materials for key in blueprint_keys):
+        require(all(key in materials for key in blueprint_keys), 'complete protected bootstrap blueprint materialization required')
+        reference = inputs.get('bootstrap_blueprint_ref'); _reference_identity(reference)
+        require(materials['bootstrap_blueprint_sha256'] == reference['sha256'],
+                'bootstrap blueprint hash must retain its protected original reference')
+        source = _scoped_input_file(context, materials['bootstrap_blueprint'], reference['sha256'], reference['size'],
+                                    limit=MAX_INPUT_METADATA)
+        mounts.append(_readonly(source, 'assets'))
+    return mounts
+
+
 def _prepared_code_mounts(context, business):
     source = Path(context['source'])
     modules = source/NODE_RELATIVE
@@ -365,35 +462,6 @@ def _prepared_code_mounts(context, business):
     return [_readonly(modules, 'dependencies'), _readonly(api, 'helpers'), _readonly(package, 'helpers')]
 
 
-def _negative_archive_mounts(context, payload):
-    """Keep the verified negative archive readable without exposing its download directory."""
-    negative = payload['assets'].get('negative_inputs')
-    if negative is None: return []
-    require(isinstance(negative, dict), 'original negative-input association required')
-    row = negative.get('wrong_architecture')
-    if row is None: return []
-    require(isinstance(row, dict), 'original wrong-architecture input row required')
-    if row.get('status') != 'materialized':
-        require(row.get('status') in ('pending', 'unsupported') and row.get('complete') is False,
-                'incomplete negative input must remain explicitly pending')
-        return []
-    material = row.get('materialized')
-    require(row.get('complete') is True and isinstance(material, dict), 'verified negative archive materialization required')
-    reference = material.get('archive_ref'); maximum = 40*1024**3
-    require(isinstance(reference, dict) and reference.get('kind') == 'github_artifact'
-            and reference.get('repository') == 'goodrain/rainbond'
-            and all(type(reference.get(key)) is int and reference[key] > 0 for key in ('run_id', 'attempt', 'artifact_id'))
-            and isinstance(reference.get('sha256'), str) and SHA.fullmatch(reference['sha256'])
-            and type(reference.get('size')) is int and 0 < reference['size'] <= maximum,
-            'original negative archive typed identity, hash and bounded size required')
-    value = material.get('archive')
-    require(isinstance(value, str) and Path(value).is_absolute() and '..' not in Path(value).parts
-            and Path(context['runner_temp']) in Path(value).parents, 'negative archive must stay in its outer preparation scope')
-    path = regular(value, limit=maximum)
-    require(path.stat().st_size == reference['size'], 'original negative archive size differs')
-    return [_readonly(_bound_file(path, reference['sha256']), 'assets')]
-
-
 def stage_payload(context, original):
     """Build a narrow mount plan and new private working tree; never mount outer temp."""
     validate_payload(context, original)
@@ -418,7 +486,7 @@ def stage_payload(context, original):
     for key in ('environment_a', 'environment_b'):
         row = materials[key]; files.append((row['archive'], row['archive_ref']['sha256']))
     for path, checksum in files: bindings.append(_readonly(_bound_file(path, checksum), 'assets'))
-    bindings.extend(_negative_archive_mounts(context, payload))
+    bindings.extend(_supplemental_mounts(context, payload))
     business = payload['business_context']
     require(Path(business['fixture_root']).absolute() == Path(materials['fixture_root']).absolute(), 'prepared business fixture differs from verified assets')
     fixture = _bound_directory(materials['fixture_root'], 'fixture-lock.json', business['fixture_lock_sha256'])
@@ -481,7 +549,11 @@ def validate_inspection(value, context):
     require(value.get('Config', {}).get('Labels', {}).get(LABEL) == context['owner'] and value.get('State', {}).get('Running') is True
             and host.get('Privileged') is True and host.get('NetworkMode') == context['network']
             and host.get('PidMode') in ('', 'private') and host.get('CgroupnsMode') == 'private'
-            and host.get('Dns') == [DNS_BLACKHOLE], 'owned private container namespaces and blackhole DNS required')
+            and host.get('Dns') == [DNS_BLACKHOLE]
+            and host.get('PublishAllPorts') is False and host.get('PortBindings') in ({}, None)
+            and isinstance(value.get('NetworkSettings', {}).get('Ports'), dict)
+            and all(item is None or item == [] for item in value['NetworkSettings']['Ports'].values()),
+            'owned private container namespaces, no published ports and blackhole DNS required')
     expected = {(row['source'], row['target'], not row['readonly']) for row in context['binds']}
     actual = value.get('Mounts', [])
     binds = [row for row in actual if row.get('Type') == 'bind']
@@ -504,6 +576,68 @@ def validate_inspection(value, context):
             and ipaddress.ip_address(address).is_private and not ipaddress.ip_address(address).is_loopback,
             'actual isolated node IPv4 required')
     return address
+
+
+def observed_ownership(context, inspected, network, inner_namespaces):
+    """Build the bridge exclusively from actual Docker and /proc observations."""
+    validate_inspection(inspected, context)
+    validate_namespaces(context['outer_namespaces'], inner_namespaces)
+    identifier, network_id = inspected.get('Id'), network.get('Id')
+    require(isinstance(identifier, str) and SHA.fullmatch(identifier)
+            and isinstance(network_id, str) and SHA.fullmatch(network_id)
+            and inspected.get('Name') == '/'+context['name'] and network.get('Name') == context['network']
+            and network.get('Labels', {}).get(LABEL) == context['owner'] and network.get('Internal') is True
+            and network.get('Driver') == 'bridge' and isinstance(network.get('Containers'), dict)
+            and set(network['Containers']) == {identifier}
+            and network['Containers'][identifier].get('Name') == context['name']
+            and inspected['NetworkSettings']['Networks'][context['network']].get('NetworkID') == network_id,
+            'actual labeled container and its exclusive internal bridge must identify one another')
+    actual = {'container_id': identifier, 'network_id': network_id,
+              'container_name': inspected['Name'][1:], 'network_name': network['Name'],
+              'container_label': inspected['Config']['Labels'][LABEL], 'network_label': network['Labels'][LABEL],
+              'network_driver': network['Driver'], 'internal_network': network['Internal'],
+              'actor_container_ids': sorted(network['Containers']), 'dns_servers': inspected['HostConfig']['Dns'],
+              'published_ports': [row for rows in inspected['NetworkSettings']['Ports'].values() for row in (rows or [])]}
+    value = {'schema_version': 1, 'kind': 'rainbond-controlled612-isolation', 'source': 'owned-driver-inspection',
+             'owner': context['owner'], 'scope_owner': context['owner'],
+             'run_id': int(context['environment']['GITHUB_RUN_ID']),
+             'run_attempt': int(context['environment']['GITHUB_RUN_ATTEMPT']),
+             'container_id': identifier, 'network_id': network_id, 'internal_network': actual['internal_network'],
+             'published_ports': actual['published_ports'], 'actor_container_ids': actual['actor_container_ids'],
+             'outer_namespaces': copy.deepcopy(context['outer_namespaces']), 'inner_namespaces': copy.deepcopy(inner_namespaces),
+             'inspection': actual}
+    validate_ownership(value, context['environment'], inner_namespaces, context['name'])
+    return value
+
+
+def validate_ownership(value, environment, inner_namespaces, hostname):
+    require(isinstance(value, dict) and type(value.get('schema_version')) is int and value['schema_version'] == 1
+            and value.get('kind') == 'rainbond-controlled612-isolation' and value.get('source') == 'owned-driver-inspection',
+            'actual owned-driver inspection required')
+    require(all(re.fullmatch('[1-9][0-9]*', environment.get(key, '')) for key in ('GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT'))
+            and type(value.get('run_id')) is int and str(value['run_id']) == environment['GITHUB_RUN_ID']
+            and type(value.get('run_attempt')) is int and str(value['run_attempt']) == environment['GITHUB_RUN_ATTEMPT'],
+            'inspection must bind the actual workflow run and exact attempt')
+    owner = value.get('owner')
+    require(isinstance(owner, str) and re.fullmatch('rbacc'+re.escape(environment['GITHUB_RUN_ID'])+'a'+
+            re.escape(environment['GITHUB_RUN_ATTEMPT'])+'-[a-f0-9]{12}', owner)
+            and value.get('scope_owner') == owner and hostname == owner+'-host',
+            'actual driver nonce and private hostname must identify the same actor')
+    validate_namespaces(value.get('outer_namespaces', {}), inner_namespaces)
+    require(value.get('inner_namespaces') == inner_namespaces, 'driver and actual child namespace observations differ')
+    actual = value.get('inspection')
+    require(isinstance(actual, dict) and set(actual) == {'container_id', 'network_id', 'container_name', 'network_name',
+            'container_label', 'network_label', 'network_driver', 'internal_network', 'actor_container_ids', 'dns_servers', 'published_ports'}
+            and all(isinstance(value.get(key), str) and SHA.fullmatch(value[key]) and actual.get(key) == value[key]
+                    for key in ('container_id', 'network_id'))
+            and actual['container_name'] == hostname and actual['network_name'] == owner+'-network'
+            and actual['container_label'] == actual['network_label'] == owner
+            and actual['network_driver'] == 'bridge' and actual['dns_servers'] == [DNS_BLACKHOLE]
+            and actual['internal_network'] is True and value.get('internal_network') is True
+            and actual['actor_container_ids'] == value.get('actor_container_ids') == [value['container_id']]
+            and actual['published_ports'] == value.get('published_ports') == [],
+            'child carrier must retain the actual exclusive labeled internal-network inspection')
+    return value
 
 
 def remove_owned(context, kind, reference):
@@ -592,6 +726,7 @@ def _tool_image(context, lock, raw_lock, record):
 def prepare_container(architecture, expected, work, environment=None):
     environment = dict(os.environ) if environment is None else dict(environment)
     validate_outer(environment, architecture, expected.get('source_commits', {}).get('rainbond'))
+    execution_scenario(expected)
     source_manifest = validate_source(SOURCE, expected['source_commits']['rainbond'])
     base = Path(environment['RUNNER_TEMP']).absolute(); work = Path(work).absolute()
     require(base.is_dir() and '..' not in base.parts and '..' not in work.parts and base in work.parents and not any(path.is_symlink() for path in (base, work, *work.parents))
@@ -677,11 +812,14 @@ def _cleanup_inner(context):
         return False
 
 
-def _copy_public(context, mapped, original):
+def _copy_public(context, mapped, original, exit_code):
     source = Path(mapped['output']); destination = Path(original['output'])
     wrapper = json.loads(regular(source/'container-result.json', limit=4*1024**2).read_bytes())
     require(wrapper.get('kind') == 'rainbond-container-execution-result' and isinstance(wrapper.get('runtime'), dict), 'sanitized original child result required')
     result = wrapper['runtime']; _no_credentials(result)
+    require(type(exit_code) is int and (not (result.get('ready') is True or result.get('scenario_ready') is True) or exit_code == 0),
+            'a failed child cannot authorize either full acceptance or a successful scenario')
+    result['child_exit_code'] = exit_code  # The actual Docker exec status overrides any child-supplied claim.
     paths = result.get('evidence_paths')
     require(isinstance(paths, list) and 0 < len(paths) <= 63 and len(set(paths)) == len(paths), 'bounded actual public JSON evidence required')
     prepared = []
@@ -740,10 +878,12 @@ def run_in_container(context, payload):
             time.sleep(1)
         raw = docker(context, ['exec', context['name'], '/usr/bin/python3', '-c',
             'import json,os; print(json.dumps({n:os.readlink("/proc/self/ns/"+n) for n in ("net","pid","mnt","cgroup")}))'])
-        validate_namespaces(context['outer_namespaces'], json.loads(raw))
+        inner_namespaces = json.loads(raw)
+        network = json.loads(docker(context, ['network', 'inspect', context['network']]))[0]
+        ownership = observed_ownership(context, inspected, network, inner_namespaces)
         carrier = Path(context['inner_root'])/'control/child-payload.json'
         _new_json(carrier, {'schema_version': 1, 'container': {**{key: context[key] for key in
-            ('architecture', 'source', 'runner_temp', 'node_bin', 'outer_namespaces', 'tools', 'uid', 'gid', 'source_manifest_sha256')}, 'node_ip': node_ip}, 'payload': mapped})
+            ('architecture', 'source', 'runner_temp', 'node_bin', 'outer_namespaces', 'tools', 'uid', 'gid', 'source_manifest_sha256')}, 'node_ip': node_ip, 'ownership': ownership}, 'payload': mapped})
         code, _ = docker(context, ['exec', '--workdir', context['source'], context['name'], '/usr/bin/python3',
             str(Path(context['source'])/'hack/upgrade-validation/isolated_container.py'), 'child', '--payload', str(carrier)],
             check=False, timeout=8*60*60)
@@ -762,8 +902,7 @@ def run_in_container(context, payload):
             clean['tool_image'] = remove_owned(context, 'image', context['tool_image'])
             try:
                 if failure is None and all(clean.values()):
-                    result = _copy_public(context, mapped, payload)
-                    require(not result.get('ready') or code == 0, 'failed child cannot authorize successful acceptance')
+                    result = _copy_public(context, mapped, payload, code)
             except BaseException as error:
                 failure = error
             finally:
@@ -781,7 +920,8 @@ def child(payload_file):
     require(carrier.get('schema_version') == 1 and set(carrier) == {'schema_version', 'container', 'payload'}, 'fixed child carrier required')
     context, payload = carrier['container'], carrier['payload']
     require(Path('/.dockerenv').is_file() and os.geteuid() == 0, 'owned root container required')
-    validate_namespaces(context['outer_namespaces'], namespaces())
+    inner_namespaces = namespaces()
+    validate_namespaces(context['outer_namespaces'], inner_namespaces)
     validate_payload(context, payload)
     require(source_manifest_sha256(validate_source(SOURCE, payload['expected']['source_commits']['rainbond'])) == context['source_manifest_sha256'],
             'mounted runtime/helper source differs from the fixed Git manifest')
@@ -799,21 +939,30 @@ def child(payload_file):
     validate_outer(environment, payload['architecture'], payload['expected']['source_commits']['rainbond'])
     require(all(not SENSITIVE_KEY.search(key) or key in ('GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM') for key in os.environ)
             and not any(key.upper().endswith('_PROXY') for key in os.environ), 'outer credentials or proxy environment entered the child')
+    ownership = validate_ownership(context.get('ownership'), environment, inner_namespaces, os.uname().nodename)
+    require(ownership['outer_namespaces'] == context['outer_namespaces'], 'ownership and source carrier outer namespaces differ')
     os.environ.clear(); os.environ.update(environment)
-    import disconnected_runtime
-    result = disconnected_runtime.run(payload['folder'], payload['architecture'], payload['expected'], payload['output'],
-        environment=environment, assets=payload['assets'], entrypoints=payload['entrypoints'], business_context=payload['business_context'])
+    scenario = execution_scenario(payload['expected'])
+    if scenario == 'current-candidate':
+        import disconnected_runtime as runtime
+    else:
+        import legacy_journey as runtime
+    result = runtime.run(payload['folder'], payload['architecture'], payload['expected'], payload['output'],
+        environment=environment, assets=payload['assets'], entrypoints=payload['entrypoints'], business_context=payload['business_context'],
+        ownership=copy.deepcopy(ownership))
     _no_credentials(result)
     observed = {'schema_version': 1, 'kind': 'rainbond-container-namespace-observation',
-        'outer_namespaces': context['outer_namespaces'], 'inner_namespaces': namespaces(), 'host_network_used': False,
-        'network_fence_confined_to_child_namespace': True, 'blackhole_dns': DNS_BLACKHOLE, 'tools': context['tools']}
+        'outer_namespaces': context['outer_namespaces'], 'inner_namespaces': inner_namespaces, 'host_network_used': False,
+        'execution_scenario': scenario, 'ownership': ownership,
+        'network_isolation_basis': 'docker_internal+readonly_pod_probes' if scenario == 'controlled-official612' else 'docker_internal+inner_fence+readonly_pod_probes',
+        'network_fence_confined_to_child_namespace': scenario == 'current-candidate', 'blackhole_dns': DNS_BLACKHOLE, 'tools': context['tools']}
     observed['source_manifest_sha256'] = context['source_manifest_sha256']
     observed['internal_docker_network'] = True
     path = Path(payload['output'])/'container-isolation.json'; _new_json(path, observed)
     result['evidence_paths'].append(str(path))
     _new_json(Path(payload['output'])/'container-result.json', {'schema_version': 1,
         'kind': 'rainbond-container-execution-result', 'runtime': result})
-    return 0 if result.get('ready') is True else 1
+    return 0 if result.get('scenario_ready') is True else 1
 
 
 def main(argv=None):

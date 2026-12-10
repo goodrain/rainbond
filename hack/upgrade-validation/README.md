@@ -1,8 +1,15 @@
 # Release acceptance
 
-Run the real platform acceptance only in the official native main-dispatch
-workflow `.github/workflows/release-613-acceptance.yml`. Developer machines and
-customer clusters are rejected. No release or feed is published by these tools.
+Execute platform acceptance only in the official native main-dispatch workflow
+`.github/workflows/release-613-acceptance.yml`. Developer machines, emulated
+architectures and customer clusters are rejected. These tools publish no release
+or feed.
+
+The follow-up source connects two independent scenarios and database/spec
+restoration. **The combined candidate has not completed real native platform
+acceptance.** Source/unit tests, asset closure, local components and kernel-only
+smokes cannot authorize release. The foundational PR2818 checkpoint and the
+separate PR2819 baseline module do not by themselves contain this follow-up.
 
 ```sh
 python3 hack/upgrade-validation/release_acceptance.py run \
@@ -10,75 +17,168 @@ python3 hack/upgrade-validation/release_acceptance.py run \
   --producer-ref-ap "$PRODUCER_REF_AP" \
   --offline-set-ref-ap "$OFFLINE_SET_REF_AP" \
   --acceptance-inputs-ref-ap "$ACCEPTANCE_INPUTS_REF_AP" \
+  --baseline-sourcebuild-ref-ap "$BASELINE_SOURCEBUILD_REF_AP" \
   --negative-inputs-ref-ap "$NEGATIVE_INPUTS_REF_AP" \
   --architecture "$ARCHITECTURE" --output "$RUNNER_TEMP/release-acceptance"
 ```
 
-The producer reference points at the original completed native16 release
-candidate. Offline metadata accepts the existing GitHub artifact or fixed
-buildpack HTTPS immutable typed reference to `continuation-result.json`.
-Its original continuation/native jobs, production descriptor, CNB lock and
-candidate provenance are rechecked. The existing native consumer materializes
-and verifies input bytes; its tool-only result never proves platform deployment.
+## Original inputs and isolated execution
 
-`hack/offline-acceptance-assets/assets.py verify` supplies a separately verified
-official 6.12 cold folder, signed environments A/B, platform package and real
-internal dependency fixtures. Public trust must match the protected
-`OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256` runner setting. Secrets are neither
-accepted in command arguments nor written to the report. Missing assets fail
-before installation. No user cache is deleted to satisfy resource checks.
+The producer ref identifies the original completed native16 release candidate.
+Offline metadata accepts the existing GitHub artifact or fixed buildpack HTTPS
+immutable typed ref to `continuation-result.json`. Original jobs, production
+metadata, CNB locks and provenance are checked. First metadata reads use the
+canonical bounded artifact-member reader, including metadata beside large
+archives. The existing native consumer verifies/materializes bytes; its
+tool-only receipt does not prove deployment.
 
-Pure official 6.12 has no snapshot/package API. Its first offline migration uses
-the supported external path with maintenance and old-queue drain evidence.
-After capability bootstrap, A/B queue/in-flight/retry freezing is a separate
-scenario. It cannot establish that old requests lacking environment metadata
-were frozen. Applying the same-image signed package proves transport and
-idempotence, not replacement with another candidate.
+`hack/offline-acceptance-assets/assets.py verify` supplies the official 6.12 cold
+folder, signed environments A/B, four-role platform upgrade package and real
+internal dependency fixtures. The association's `bootstrap_blueprint_ref`
+materializes as `bootstrap_blueprint` and `bootstrap_blueprint_sha256`. This
+protected static wrapper binds the original producer/Chart/entrypoints and
+reviewed PVC/trust/Helm policy; it contains no future instance UID. It is never
+passed directly to Helm as a values file. Public trust must also match the
+protected `OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256` runner setting.
 
-Execution prepares authenticated metadata, the five pinned private helpers and
-tools outside the platform. A private privileged/systemd container then receives
-only a dedicated writable workspace and hash-checked read-only inputs. The outer
-runner's temporary authentication and command files are not mounted. All tracked
-source bytes are checked against their original Git blobs before launch and in
-the child; Git rewrites, credentials and extra execution files are rejected.
+The full run requires `--baseline-sourcebuild-ref-ap` before installation. Its
+completed producer profile binds the official b75 Core BuildKit v0.12.0 default,
+native OCI bytes, a separately approved application base and the tracked
+[Dockerfile template](fixtures/controlled-612.Dockerfile.in). SDK inventory is
+inapplicable to this Dockerfile strategy. Source archives are uploaded first;
+actual upload IDs then bind a complete profile in separate small metadata. No
+current-run self-wait, future artifact ID, current environment A or installation
+image inventory can substitute for these materials. The supplemental negative
+ref supplies the original signed other-architecture package; missing required
+negative evidence cannot be replaced by a fixture.
 
-The child performs ROI installation, original Chart configuration, signed A/B
-import/activation, six-language dependency builds, actual Builder/Run and global
-BuildKit image checks, PVC watermark replacement checks, original-request
-freezing and recovery scenarios. CNI hook priority and actual application-Pod
-IPv4/IPv6/DNS rejection plus working internal DNS/HTTP are required; host curl
-alone cannot establish platform isolation. Public observations retain their
-original bytes in bounded JSON carriers, never private sessions or SQL backups.
+The current instance also runs two read-only or input-rejected online API cases:
+a healthy worker must not complete a different, original 6.12 target; an empty
+upgrade request must return HTTP 400 without changing CR or Pod fingerprints.
+Both are mandatory in the original runtime's `online_negative_required_cases`
+map. Offline negative success cannot replace them. Precise PATCH Forbidden
+coverage remains a unit-layer result, and UI transport 502 coverage remains a
+browser-layer result; neither is reported as native RBAC fault injection.
 
-This checkpoint is **not full acceptance-ready**. The separate controlled
-official-6.12 first-migration journey and measured database/configuration restore
-remain mandatory source work; `upgrade_passed` and `rollback_passed` cannot yet
-become true through this checkpoint. Their follow-up implementation must use the
-reviewed retained-MQ boundary and real private restore points. Missing genuine
-signed negative-case assets also remain pending. No unit, component fixture or
-kernel-only smoke result may authorize a release.
+Authenticated metadata, five pinned private helpers and tools are prepared
+outside the platform. Each scenario gets its own privileged/systemd container,
+dedicated writable workspace and hash-checked read-only source/input files.
+Outer authentication/command files, whole outer temp directories and Docker
+sockets are not mounted. Complete tracked Git bytes are checked before launch
+and in the child; rewrites, credentials and extra execution files are rejected.
+Private helper implementation, sessions and SQL backups are not public outputs.
 
-Ordinary upgrade feeds and signed platform packages update exactly API, Chaos,
-Worker and Console. MQ is omitted by the real publisher before signing; a
-consumer never edits a signed manifest. Full installation still includes the
-candidate MQ. `mq_retention.capture/verify` checks the original MQ CR/spec,
-workload template and Pod/container/start/restart identity through the ordinary
-journey, even when its image digest happens to match. An original broker must
-not be described as a fifth upgraded candidate.
-
-The isolated tool image requires the reviewed public environment inputs
+The outer workflow explicitly prepares the cached native base using
 `ACCEPTANCE_CONTAINER_BASE_IMAGE`, `ACCEPTANCE_CONTAINER_TOOL_LOCK` and
-`ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256`. The lock is the regular repository file
-`hack/upgrade-validation/fixtures/native-tools-lock.json`; cached native base
-preparation belongs to the outer workflow, without an implicit pull fallback.
-It fixes the official Ubuntu snapshot, per-architecture package versions and
-official Helm archive hashes. APT still verifies the Ubuntu archive signature.
+`ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256`. The lock is
+[fixtures/native-tools-lock.json](fixtures/native-tools-lock.json). There is no
+implicit pull fallback. Ubuntu snapshot/packages and official Helm hashes are
+fixed, APT still verifies archive signatures, and no user cache is deleted to
+satisfy resource checks.
 
-## Immutable artifact sequence
+## Two independent platform scenarios
+
+`run_prepared_runtime` executes `current-candidate`, then
+`controlled-official612`, in separate pristine instances. Actual container,
+cluster and Rainbond-namespace UIDs must differ. Each scope must complete its
+own checks with a genuine zero child exit status and matching candidate,
+architecture and workflow bindings. Neither scope fills another's missing work.
+
+The current scope installs the production ROI folder while disconnected/cold,
+configures offline capability, imports A/B without implicit activation and
+checks explicit activation plus persistent snapshot/bootstrap identity across
+API/Chaos restarts. Supported language fixtures use real internal
+npm/pip/Go/Maven/NuGet/Composer sources and actual build, push, fresh Pod pull and
+HTTP checks; PHP is AMD64-only. Original queued/in-flight request identities,
+SDK/cache selection, PVC watermarks, recovery faults and application-Pod network
+probes are observed. Same-version capability configuration does not count as
+`upgrade_passed` or `rollback_passed`.
+
+CNB activation controls Builder/Run and language assets. Dockerfile/VM BuildKit
+uses the effective explicit platform override or fixed Core default separately
+from a snapshot's packaged BuildKit asset. Real Dockerfile builds and actual
+BuildKit Pod image IDs verify that choice. A/B activation must preserve an
+explicit global override; it does not claim Dockerfile/VM BuildKit hot-switching
+or a new Dockerfile/VM environment-freezing model.
+
+The controlled 6.12 scope has no published ports or external writers and only
+the harness actor. Real old Dockerfile work records original
+accepted event/service/build-version identities, source Git/recipe, actual
+BuildJob/Pod images, push/pull, HTTP and a PVC watermark. Known accepted work
+must complete in old consumers; actual old handler observations and the sealed
+ledger close that finite window. It never peeks/dequeues MQ, claims unknown old
+queues are empty, or claims old messages gained new snapshot/freeze semantics.
+
+Only canonical API, Chaos, Worker and Console targets enter the old upgrade API
+request. Publishers omit MQ before signing; consumers never edit a signed
+manifest. MQ CR/spec, Deployment template and actual Pod/container/image/start/
+restart identities must remain unchanged through migration, new business under
+the old broker, capability configuration and restoration. Full new installation
+still includes candidate MQ; the retained broker is not a fifth upgraded role.
+
+The current scope retains its namespace-confined fence and CNI-priority checks.
+Legacy uses inspected Docker internal networking, no ports, blackhole DNS, no
+proxy and distinct namespaces plus ordinary read-only application-Pod probes;
+its basis is `docker_internal+readonly_pod_probes`, without an additional legacy
+iptables fence. Both need real Pod IPv4/IPv6/DNS public rejection and working
+internal DNS/HTTP. Host curl alone cannot prove platform isolation.
+
+## Shared two-phase capability and measured restoration
+
+`prepare_capability_inputs` validates the original blueprint bytes and creates
+only the reviewed named PVC and public-trust ConfigMap, then reads actual state.
+WaitForFirstConsumer Pending is valid preparation and is never called ready.
+After the real API consumer exists, readiness requires Bound/PV identity and
+topology, retained trust data, the candidate API controller chain/native image,
+effective public offline configuration and a real writable configured-root
+mount. No synthetic consumer bypasses WFFC.
+
+The host's `derive_retained_mq_values` receives the complete validated wrapper,
+actual original Helm values and live MQ/Operator/component observations. Derived
+phase values and sensitive raw spec/render inputs stay private. With genuine
+upgrade semantics (`helm template --is-upgrade` and server dry-run in the same
+release/context), `configure_retained_capability` independently checks actual
+raw renders. Phase one applies only the Operator Deployment with Recreate and
+no rollingUpdate. Old Operator Pods must exit and the new native image/retention
+configuration must take effect while MQ and four accepted targets stay intact.
+Only then does phase two render, server-dry-run and apply full Helm. Missing
+original Helm ownership, MQ drift, wrong targets or unsafe renders fail closed;
+install rendering, resource adoption or a handwritten queue count cannot bypass
+these checks.
+
+`restore_journey.capture_restore_point` takes private observed backups before
+migration. Database slots come from actual API flags/container environment,
+not an ROI `database_mode` label: region defaults to MySQL, Console to SQLite,
+and supported configured slots follow their observed type. MySQL must resolve
+to the verified local database Pod; SQLite files require actual storage binding.
+Unknown/external bindings fail closed. Results report actual
+`databases[].slot/type`; a mixed MySQL/SQLite platform is not SQLite-only.
+
+`restore_and_verify` requires an observed different-image migration, blocks
+harness writes, stops four service writers/Operator, restores original database
+schema/data and four component specs/images, then checks original service/PVC
+watermark, HTTP, Registry data and unchanged MQ. Its scope is
+`controlled-four-components-and-databases`, with
+`helm_release_metadata_restored=false`. It does not rewrite Helm release
+metadata or count a same-image restart or failed path guard as rollback.
+
+The combined candidate must include the separately owned schema/blueprint
+reader (`3fe68bbd`, PR2822), bounded artifact reader (`e135dcdf`) and reviewed
+host implementation (owner source checkpoint `9bc08aca`, pending DCO delivery).
+Their files are integrated by their owners, not copied into this acceptance
+change. Real producer inputs and native execution remain mandatory afterwards.
+
+## Original evidence and immutable artifact sequence
+
+`scenario_composition.write_combined` checks each unique original scope result,
+actual exit and candidate bindings before writing the sole formal
+`evidence/runtime-result.json`. A green returned header cannot override failed
+original JSON. Exact public bytes and hashes survive in bounded carriers;
+fixtures and private/unlisted files are rejected.
 
 1. A successful `run` writes `child-draft.json`, `package-set.json` and bounded
-   `evidence/*.json`. Upload only these metadata files as the evidence artifact.
-2. Seal against the original upload, then upload `child.json` separately:
+   `evidence/*.json`. Upload only those metadata files as the evidence artifact.
+2. Seal against the actual original upload, then upload `child.json` separately:
 
    ```sh
    python3 hack/upgrade-validation/acceptance_receipt.py seal \
@@ -88,20 +188,22 @@ official Helm archive hashes. APT still verifies the Ubuntu archive signature.
    ```
 
 3. `bind --directory DIR --artifact-id ID --artifact-name NAME --output-ref REF`
-   compares local and original uploaded bytes and creates the child typed ref.
+   compares local/original uploaded bytes and creates the child typed ref.
    `--file` defaults to `child.json`; use `aggregate.json` after aggregation.
 4. `assemble --producer-ref-ap AP --parts parts.json --output aggregate.json`
-   requires a JSON map `{amd64: typedRef, arm64: typedRef}` and both actual native
-   jobs already successful. It permits its own aggregate job to be in progress.
-5. Upload and bind the aggregate independently. Formal publication validates
-   the entire successful parent run and aggregate job afterwards.
+   requires `{amd64: typedRef, arm64: typedRef}` and both native jobs successful;
+   its own aggregate job may still be in progress.
+5. Upload and bind the aggregate independently. Formal publication checks the
+   entire successful parent run and aggregate job afterwards.
 
-`seal` and `assemble` require original `evidence/runtime-result.json` with the
-runtime kind and every check actually true. Database-only evidence, asset
-closure and arbitrary diagnostic JSON cannot replace it. Same run/attempt,
-five repository SHAs, original producer file hash, CNB manifest/lock and all
-registry references remain bound; no synthetic producer file ref is generated.
+`seal` and `assemble` require the original runtime kind and every required
+measured check true. Database-only evidence, asset closure, a tool smoke or
+diagnostic JSON cannot replace deployment. Same run/attempt, five repository
+SHAs, producer file hash, CNB manifest/lock, registry refs and original
+entrypoints hash remain bound. This child's disconnected ROI install and the
+producer's public `install.sh` smoke are distinct, mandatory evidence; neither
+substitutes for the other. No synthetic producer ref is generated.
 
-The independent local MySQL migration runner and its privacy/cleanup constraints
-are documented in [migrations/README.md](migrations/README.md). Its receipts
-always say `database_only=true` and `platform_deployed=false`.
+The independent MySQL migration runner is documented in
+[migrations/README.md](migrations/README.md). Its auxiliary receipts remain
+`database_only=true` and `platform_deployed=false`.
