@@ -570,6 +570,7 @@
 | rainbond.release.native-acceptance-workflow | 原生隔离验收绑定已审工具与两阶段原始回执 | active | regression | .github/workflows/release-613-acceptance.yml | hack/release/release_acceptance_workflow_test.py::ReleaseAcceptanceWorkflowTests |
 | rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
 | rainbond.release.native-producer-workflow | Preserve native producer and source evidence | active | regression | release-v6 producer_context contract | hack/release/release_producer_workflow_test.py |
+| rainbond.release.official612-sourcebuild-producer | Capture official 6.12 Dockerfile OCI materials and bind independent completed-run profiles | active | regression | baseline_sourcebuild_producer capture/bind-profile/bind-ref | hack/release/baseline_sourcebuild_producer_test.py::BaselineCaptureTests |
 | rainbond.release.offline-host-path | Offline native install and existing package API execution | active | integration | hack/offline-acceptance-assets/host_path.py install/bootstrap-capability/package/activate | hack/offline-acceptance-assets/host_path_test.py::HostPathTests |
 | rainbond.release.offline-upgrade-parallel-preparation | 离线并行准备保留最终父运行升级及安全发布校验 | active | regression | release offline-handoff; producer preparation-only; offline final publication | hack/release/offline_parallel_test.py |
 | rainbond.release.original-console-native-security-capture | 正常 producer 导出 Console 原始编译产物和最终安全功能收据 | active | regression | hack/release/console_native_export.py:build | hack/release/console_native_export_test.py |
@@ -586,6 +587,7 @@
 | rainbond.release.registry-sync-ssh-transport | Relay release images through pinned SSH without exposing credentials | active | regression | release-v6.sync-aliyun | hack/release/sync_image_ssh_test.py::SyncImageSSHTest |
 | rainbond.release.registry-upload-timeout | Allow slow registry uploads to outlive the download timeout | active | regression | hack/release/sync-image.sh | hack/release/sync_image_test.py::SyncImageTest.test_slow_upload_can_outlive_the_download_timeout |
 | rainbond.release.remaining-noble-helper-source | Bind remaining Noble helper parents and preserve dependency vectors | active | regression | remaining_helpers.materialize | hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests |
+| rainbond.release.reviewed-nonsecret-json-policy | Read reviewed non-secret policy from exact candidate Git bytes | active | regression | Candidate tracked JSON path/raw SHA256/git blob | hack/release/baseline_sourcebuild_producer_test.py::ReviewedPolicyTests |
 | rainbond.release.reviewed-parent-source | 将已审构建父镜像变更绑定原生摘要和文件内容 | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py |
 | rainbond.release.reviewed-private-source-pins | 正常入口锁定已审ROI与E2E源码身份并清理临时源码 | active | regression | release entry source capture; reviewed E2E merge; official ROI acceptance cleanup | hack/release/reviewed_private_pins_test.py<br>hack/release/release_source_assets_test.py |
 | rainbond.release.source-asset-mode-scope | 新编译helper模式如实标记且复用资产来源不变 | active | regression | offline_asset_prepare.metadata; ROI binary source preparation | hack/cnb-release/offline_asset_prepare_test.py |
@@ -6711,6 +6713,16 @@
 - 代码路径: `.github/workflows/release-v6.yml`
 - 测试路径: `hack/release/release_producer_workflow_test.py`
 
+### Capture official 6.12 Dockerfile OCI materials and bind independent completed-run profiles
+
+- Capability ID: `rainbond.release.official612-sourcebuild-producer`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `baseline_sourcebuild_producer capture/bind-profile/bind-ref`
+- 代码路径: `hack/release/baseline_sourcebuild_producer.py`
+- 测试路径: `hack/release/baseline_sourcebuild_producer_test.py::BaselineCaptureTests`
+
 ### Offline native install and existing package API execution
 
 - Capability ID: `rainbond.release.offline-host-path`
@@ -6870,6 +6882,16 @@
 - 业务入口: `remaining_helpers.materialize`
 - 代码路径: `hack/cnb-release/remaining_helpers.py`, `hack/cnb-release/reviewed-remaining-helpers.json.gz`, `hack/cnb-release/noble_selection.py`, `hack/cnb-release/noble_repair.py`
 - 测试路径: `hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests`
+
+### Read reviewed non-secret policy from exact candidate Git bytes
+
+- Capability ID: `rainbond.release.reviewed-nonsecret-json-policy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `Candidate tracked JSON path/raw SHA256/git blob`
+- 代码路径: `hack/release/reviewed_policy.py`
+- 测试路径: `hack/release/baseline_sourcebuild_producer_test.py::ReviewedPolicyTests`
 
 ### 将已审构建父镜像变更绑定原生摘要和文件内容
 

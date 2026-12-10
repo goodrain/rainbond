@@ -11197,6 +11197,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.official612-sourcebuild-producer",
+      "title": "Capture official 6.12 Dockerfile OCI materials and bind independent completed-run profiles",
+      "title_zh": "Capture official 6.12 Dockerfile OCI materials and bind independent completed-run profiles",
+      "interface_type": "workflow",
+      "interface": "baseline_sourcebuild_producer capture/bind-profile/bind-ref",
+      "code_paths": [
+        "hack/release/baseline_sourcebuild_producer.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/baseline_sourcebuild_producer_test.py",
+          "selector": "BaselineCaptureTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.offline-host-path",
       "title": "Offline native install and existing package API execution",
       "title_zh": "Offline native install and existing package API execution",
@@ -11508,6 +11526,24 @@
         {
           "path": "hack/cnb-release/remaining_helpers_test.py",
           "selector": "RemainingHelperTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.reviewed-nonsecret-json-policy",
+      "title": "Read reviewed non-secret policy from exact candidate Git bytes",
+      "title_zh": "Read reviewed non-secret policy from exact candidate Git bytes",
+      "interface_type": "workflow",
+      "interface": "Candidate tracked JSON path/raw SHA256/git blob",
+      "code_paths": [
+        "hack/release/reviewed_policy.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/baseline_sourcebuild_producer_test.py",
+          "selector": "ReviewedPolicyTests"
         }
       ],
       "test_type": "regression",
