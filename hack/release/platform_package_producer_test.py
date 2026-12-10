@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
+import zipfile
 from unittest.mock import patch
 
 import platform_package_producer as package
@@ -47,6 +48,21 @@ def fixed_module(source,filename):
     path=source/'hack/offline-acceptance-assets'/filename
     spec=importlib.util.spec_from_file_location('_platform_test_'+path.stem,path)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+
+
+def actual_assets():
+    """Load actual checkout assets with its sibling imports and isolated cache."""
+    directory=Path(__file__).resolve().parents[1]/'offline-acceptance-assets'
+    path=directory/'assets.py'
+    with patch.dict(sys.modules),patch.object(sys,'path',sys.path.copy()):
+        for name in('assets','artifact_metadata'):sys.modules.pop(name,None)
+        sys.path.insert(0,str(directory))
+        spec=importlib.util.spec_from_file_location('_platform_actual_assets_contract',path)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        sibling=sys.modules.get('artifact_metadata')
+        if sibling is not None and Path(sibling.__file__).resolve()!=(directory/'artifact_metadata.py').resolve():
+            raise AssertionError('assets imported another candidate metadata reader')
+    return module
 
 
 class PlatformPackageProducerTests(unittest.TestCase):
@@ -210,9 +226,7 @@ class PlatformPackageProducerTests(unittest.TestCase):
             root=Path(directory).resolve();source=canonical_metadata_source(root)
             # Reuse the owner's fixed virtual ZIP fixtures without copying its
             # reader, bounds, or transport logic into the platform producer.
-            path=Path(__file__).resolve().parents[1]/'offline-acceptance-assets/assets.py'
-            spec=importlib.util.spec_from_file_location('_platform_range_fixture_assets',path)
-            assets=importlib.util.module_from_spec(spec);spec.loader.exec_module(assets)
+            assets=actual_assets()
             with patch.dict(sys.modules,{'assets':assets}):fixtures=fixed_module(source,'artifact_metadata_test.py')
             for size in(70*1024**2,(1<<32)+4096):
                 with self.subTest(virtual_zip_bytes=size):
@@ -428,25 +442,51 @@ class PlatformPackageProducerTests(unittest.TestCase):
             self.assertFalse((work/'platform-input.json').exists())
 
     def test_same_artifact_row_matches_the_actual_assets_receipt_contract_only_after_final_success(self):
-        path=Path(__file__).resolve().parents[1]/'offline-acceptance-assets/assets.py'
-        spec=importlib.util.spec_from_file_location('_platform_package_assets_contract',path)
-        assets=importlib.util.module_from_spec(spec);spec.loader.exec_module(assets)
+        assets=actual_assets()
         with tempfile.TemporaryDirectory()as directory:
             root=Path(directory).resolve();f=self.fixture(root/'fixtures');work,_,_=self.pack_fixture(root,f)
             package.finalize(work,'signed-offline-bundle',environment=f.environment,reader=f.reader)
             row=package.artifact_refs(work,999,'signed-platform-200.1',environment=f.environment,reader=f.reader)
-            for name in('source_receipt_ref','archive_receipt_ref'):
-                f.values[row[name]['sha256']]=(work/row[name]['file']).read_bytes()
+            # The actual owner reader first inspects API artifact size/digest,
+            # then delegates a small ZIP to the unchanged original Resolver.
+            # Supply a real co-artifact ZIP rather than bypassing those checks
+            # with a dictionary-only read(ref) fixture.
+            archive=io.BytesIO()
+            with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_STORED)as output:
+                for field in('archive_ref','source_receipt_ref','archive_receipt_ref'):
+                    name=row[field]['file'];output.writestr(name,(work/name).read_bytes())
+            original=archive.getvalue();payload=[original]
+            item={'id':999,'name':'signed-platform-200.1','expired':False,
+                  'size_in_bytes':len(original),'digest':'sha256:'+package.sha(original),
+                  'workflow_run':{'id':200,'head_sha':'a'*40}}
+            artifact='/repos/goodrain/rainbond/actions/artifacts/999'
+            attempt='/repos/goodrain/rainbond/actions/runs/200/attempts/1'
+            storage='https://fixture.blob.core.windows.net/signed-platform-small.zip'
+            def api(path):
+                if path==artifact:return copy.deepcopy(item)
+                if path==artifact+'/zip':return {'redirect':storage}
+                if path==attempt:return copy.deepcopy(f.live['run'])
+                if path==attempt+'/jobs?per_page=100&page=1':return {'jobs':copy.deepcopy(f.live['jobs'])}
+                raise AssertionError('unexpected small artifact API fixture path')
+            def public(url,limit):
+                self.assertEqual(url,storage);self.assertEqual(limit,len(original));return payload[0]
+            reader=package.offline_inputs.Resolver(root/'original-small-zip',{},api=api,public=public)
             with patch.dict(os.environ,{'OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS':f.caller},clear=True):
-                with self.assertRaises(ValueError):assets.signed_job(row,f.reader)
+                with self.assertRaises(ValueError):assets.signed_job(row,reader)
                 f.live['run'].update(status='completed',conclusion='success')
                 f.live['jobs'][0].update(status='completed',conclusion='success')
-                receipt=assets.signed_job(row,f.reader)
+                receipt=assets.signed_job(row,reader)
+                self.assertEqual(assets.read_json(reader,row['source_receipt_ref']),
+                                 json.loads((work/'source-receipt.json').read_bytes()))
                 self.assertEqual(receipt['bundle_kind'],'platform')
                 self.assertEqual(receipt['source_receipt_sha256'],row['source_receipt_ref']['sha256'])
                 manifest,_=assets.inspect_package(work/'archive.tar','platform','arm64',
                     manifest_sha256=receipt['archive']['bundle_manifest_sha256'])
                 self.assertEqual(set(manifest['components']),set(package.COMPONENTS))
+                # Metadata success must still depend on the original whole-ZIP
+                # API digest when this small-artifact transport is re-read.
+                payload[0]=original[:-1]+bytes([original[-1]^1]);reader.artifacts.clear()
+                with self.assertRaises(ValueError):assets.signed_job(row,reader)
 
     def test_payload_inventory_cannot_include_unrelated_files(self):
         with tempfile.TemporaryDirectory()as directory:
