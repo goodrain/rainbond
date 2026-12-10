@@ -711,6 +711,7 @@
 | rainbond.upgrade-validation.sqlite-restore-point | sqlite restore point | active | regression | hack/upgrade-validation/restore_journey.py | hack/upgrade-validation/test_restore_journey.py::SQLiteRestoreTests.test_real_wal_backup_restores_original_schema_rows_and_permissions |
 | rainbond.upgrade-validation.wrong-architecture-negative | Reject a genuine signed other-architecture package without changes | active | regression | hack/upgrade-validation/recovery_scenarios.py | hack/upgrade-validation/test_recovery_scenarios.py::WrongArchitectureTests |
 | rainbond.upgrade.configured-namespace-isolation | Upgrade preflight and image patches share the configured namespace | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages |
+| rainbond.upgrade.cri-runtime-image-evidence | Distinguish CRI config image IDs from named target digest evidence | active | regression | upgradePodImage / clusterAction.GetUpgradeTargetPlanning | api/handler/cluster_upgrade_cri_test.go::TestUpgradePodImageCRIDigestEvidence<br>api/handler/cluster_upgrade_cri_test.go::TestUpgradeCRIWorkerPlanningAndCompletion<br>api/handler/cluster_upgrade_cri_test.go::TestUpgradeCRIWorkerRejectsIncompleteOrForeignRuntimeState<br>api/handler/cluster_upgrade_cri_test.go::TestUpgradeCRIManagedRolesActualLayout |
 | rainbond.upgrade.current-target-planning | Observe current component presence and verified readiness in the configured namespace before online upgrade planning | active | regression | clusterAction.GetUpgradeTargetPlanning | api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningUsesConfiguredNamespaceAndCurrentImages<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningReportsPresenceAndReadinessSeparately<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningFailsOnUnknownObservation<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningAdditionalTargets<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradePlanningNotFoundRequiresNamedResourceEvidence |
 | rainbond.upgrade.desired-image-read-failure | Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage |
 | rainbond.upgrade.http-component-results | Return structured per-component upgrade failures with a non-success HTTP status | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeHTTPComponentResults |
@@ -8127,6 +8128,16 @@
 - 业务入口: `POST /v2/cluster/rbd-upgrade`
 - 代码路径: `api/controller/cluster.go`
 - 测试路径: `api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages`
+
+### Distinguish CRI config image IDs from named target digest evidence
+
+- Capability ID: `rainbond.upgrade.cri-runtime-image-evidence`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `upgradePodImage / clusterAction.GetUpgradeTargetPlanning`
+- 代码路径: `api/handler/cluster_upgrade_status.go`, `api/handler/cluster_upgrade_planning.go`
+- 测试路径: `api/handler/cluster_upgrade_cri_test.go::TestUpgradePodImageCRIDigestEvidence`, `api/handler/cluster_upgrade_cri_test.go::TestUpgradeCRIWorkerPlanningAndCompletion`, `api/handler/cluster_upgrade_cri_test.go::TestUpgradeCRIWorkerRejectsIncompleteOrForeignRuntimeState`, `api/handler/cluster_upgrade_cri_test.go::TestUpgradeCRIManagedRolesActualLayout`
 
 ### Observe current component presence and verified readiness in the configured namespace before online upgrade planning
 
