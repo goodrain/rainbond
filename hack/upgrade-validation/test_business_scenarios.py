@@ -16,6 +16,35 @@ spec.loader.exec_module(business)
 
 # capability_id: rainbond.upgrade-validation.disconnected-business
 class BusinessScenarioTests(unittest.TestCase):
+    def test_trusted_asset_helper_resolves_its_candidate_local_dependencies(self):
+        import sys
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve(); directory = root/'hack/offline-acceptance-assets'; directory.mkdir(parents=True)
+            main = directory/'candidate_fixture.py'; main.write_text('from acceptance_candidate_dependency import VALUE\nRESULT=VALUE+1\n')
+            (directory/'acceptance_candidate_dependency.py').write_text('VALUE=41\n')
+            original = list(sys.path)
+            try:
+                with patch.object(business, 'REPO', root), patch.object(business, 'command', return_value=main.read_bytes()):
+                    module = business.trusted_module(main.name, 'acceptance_candidate_main_fixture')
+                    self.assertEqual(module.RESULT, 42)
+                    self.assertEqual(sys.path, original)
+            finally:
+                sys.path[:] = original
+                sys.modules.pop('acceptance_candidate_dependency', None)
+
+    def test_trusted_asset_helper_rejects_dependency_cached_from_another_checkout(self):
+        import sys
+        import types
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve(); directory = root/'hack/offline-acceptance-assets'; directory.mkdir(parents=True)
+            main = directory/'candidate_fixture.py'; main.write_text('from acceptance_candidate_dependency import VALUE\nRESULT=VALUE\n')
+            (directory/'acceptance_candidate_dependency.py').write_text('VALUE=41\n')
+            cached = types.ModuleType('acceptance_candidate_dependency')
+            cached.__file__ = str(root/'another-checkout/acceptance_candidate_dependency.py'); cached.VALUE = 99
+            with patch.object(business, 'REPO', root), patch.object(business, 'command', return_value=main.read_bytes()), \
+                 patch.dict(sys.modules, {'acceptance_candidate_dependency': cached}):
+                with self.assertRaises(ValueError): business.trusted_module(main.name, 'acceptance_candidate_main_fixture')
+
     def test_git_reads_inside_root_driver_trust_only_the_exact_readonly_checkout(self):
         with patch.object(business.subprocess, 'run') as run:
             run.return_value.returncode = 0

@@ -78,9 +78,22 @@ def trusted_module(filename, name):
     require(path.is_file() and not path.is_symlink(), 'reviewed asset helper absent')
     source = command(['git', '--no-replace-objects', '-C', REPO, 'show', 'HEAD:' + path.relative_to(REPO).as_posix()], binary=True)
     require(hashlib.sha256(path.read_bytes()).digest() == hashlib.sha256(source).digest(), 'asset helper differs from candidate source')
+    for dependency in path.parent.glob('*.py'):
+        cached = sys.modules.get(dependency.stem)
+        if cached is not None:
+            location = getattr(cached, '__file__', None)
+            require(isinstance(location, str) and Path(location).absolute() == dependency.absolute(),
+                    'asset helper dependency was cached from another checkout')
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # Asset helpers import their sibling candidate modules. The execution source
+    # has already passed the complete Git manifest check before helper loading.
+    search_path = list(sys.path)
+    try:
+        sys.path.insert(0, str(path.parent))
+        spec.loader.exec_module(module)
+    finally:
+        sys.path[:] = search_path
     return module
 
 
