@@ -14,7 +14,7 @@ import offline_asset_prepare
 import release_entry as entry
 from release_intent_test import fixture,prepared,observation
 
-ROI='43bacc8555502bfdf1103e99d973d4d9c99a44df'
+ROI='fbb1aa3b5fc8e960c479d10f408382abc75afa6c'
 LEGACY_ROI='fcc4a7030c9707453917e6c6f66609d0448be776'
 E2E='9cdfdc43bd4a930b18839a1fd4dd844bee59338f'
 

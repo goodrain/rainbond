@@ -59,7 +59,7 @@ env:
   DOCS_REPO: ${{ vars.RELEASE_DOCS_REPO || 'goodrain/rainbond-docs' }}
   # roi 发版工作流配置好之前保持关闭（RELEASE_ROI=true 才触发）。
   ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
-  REVIEWED_ROI_SOURCE_SHA: 43bacc8555502bfdf1103e99d973d4d9c99a44df
+  REVIEWED_ROI_SOURCE_SHA: fbb1aa3b5fc8e960c479d10f408382abc75afa6c
   ROI_WORKFLOW: release-from-rainbond.yml
   ROI_PUBLIC_URL: ${{ vars.RELEASE_ROI_PUBLIC_URL || 'https://get.rainbond.com/roi/roi-amd64' }}
   ROI_PUBLIC_URL_ARM64: ${{ vars.RELEASE_ROI_PUBLIC_URL_ARM64 || 'https://get.rainbond.com/roi/roi-arm64' }}

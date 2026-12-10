@@ -6,7 +6,7 @@ import offline_inputs,offline_pipeline as pipeline,offline_workflow,offline_wire
 import platform_test_bundle,roi_authority,offline_port
 
 LIMIT=256*1024**2
-ACTIVE_REVIEWED_ROI_SHA='43bacc8555502bfdf1103e99d973d4d9c99a44df'
+ACTIVE_REVIEWED_ROI_SHA='fbb1aa3b5fc8e960c479d10f408382abc75afa6c'
 ACTIVE_REVIEWED_ROI_TREE='8a386899809c06b94a50b691fb8df2c2f6375bf9'
 ROI_VERSION_PKG='github.com/rainbond/rainbond-offline-installer/pkg/version'
 PINNED_CNB_IMAGE=re.compile(r'[a-z0-9][a-z0-9.:-]*/[a-z0-9._/-]+:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64}\Z')
