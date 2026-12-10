@@ -15,6 +15,11 @@ name: release-613-acceptance
       acceptance_inputs_ref_ap:
         type: string
         required: false
+      negative_inputs_ref_ap:
+        description: Optional original signed negative-case association; absent evidence cannot pass its checks
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -23,12 +28,18 @@ concurrency:
   cancel-in-progress: false
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  PYTHONDONTWRITEBYTECODE: '1'
 jobs:
   acceptance:
     name: acceptance (${{ matrix.arch }})
     if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
+    env:
+      NATIVE_ARCH: ${{ matrix.arch }}
+      ACCEPTANCE_CONTAINER_BASE_IMAGE: ${{ vars.ACCEPTANCE_CONTAINER_BASE_IMAGE }}
+      ACCEPTANCE_CONTAINER_TOOL_LOCK: ${{ github.workspace }}/hack/upgrade-validation/fixtures/native-tools-lock.json
+      ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256: ${{ vars.ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256 }}
     strategy:
       fail-fast: false
       matrix:
@@ -40,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-python@v5
@@ -48,8 +60,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.22.1
-      - name: Prepare pinned public harness dependencies before isolation
-        run: corepack pnpm --dir hack/upgrade-validation install --frozen-lockfile
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: hack/upgrade-validation/package.json
+          run_install: false
+      - name: Validate fixed tool lock and complete source before preparation
+        run: |
+          python3 - <<'PYSOURCE'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/upgrade-validation')
+          import isolated_container as c
+          architecture = os.environ['NATIVE_ARCH']
+          c.validate_outer(os.environ, architecture, os.environ['GITHUB_SHA'])
+          c.validate_source(c.SOURCE, os.environ['GITHUB_SHA'])
+          path = c.regular(os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK'], limit=4*1024**2)
+          expected = c.SOURCE/'hack/upgrade-validation/fixtures/native-tools-lock.json'
+          c.require(path == expected.absolute(), 'fixed tracked native tool lock path required')
+          raw = path.read_bytes()
+          c.require(c.SHA.fullmatch(os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256'])
+                    and c.sha(raw) == os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256'],
+                    'independently reviewed original native tool lock bytes required')
+          c.validate_tool_lock(json.loads(raw), os.environ['ACCEPTANCE_CONTAINER_BASE_IMAGE'], architecture)
+          print('Fixed native source and tool lock validated for ' + architecture)
+          PYSOURCE
+      - name: Prepare locked public dependencies without outer credentials or lifecycle scripts
+        run: |
+          python3 - <<'PYPNPM'
+          import os, subprocess
+          public = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LC_ALL', 'CI', 'RUNNER_TEMP', 'PNPM_HOME') if key in os.environ}
+          public.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
+                        NPM_CONFIG_USERCONFIG=os.devnull, NPM_CONFIG_GLOBALCONFIG=os.devnull)
+          subprocess.run(['pnpm', '--dir', 'hack/upgrade-validation', 'install', '--frozen-lockfile', '--ignore-scripts'],
+                         env=public, check=True)
+          PYPNPM
       - name: Free only unused SDKs on the disposable hosted VM
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
@@ -58,12 +102,41 @@ jobs:
         run: |
           python3 -m pip install PyYAML==6.0.2
           command -v zstd >/dev/null || sudo apt-get -q -y --no-install-recommends install zstd
+      - name: Cache only the reviewed native base before the isolated runtime
+        run: |
+          python3 - <<'PYBASE'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/upgrade-validation')
+          import isolated_container as c
+          architecture = os.environ['NATIVE_ARCH']
+          c.validate_outer(os.environ, architecture, os.environ['GITHUB_SHA'])
+          path = c.regular(os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK'], limit=4*1024**2)
+          raw = path.read_bytes()
+          c.require(c.sha(raw) == os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256'], 'original native tool lock changed')
+          lock = json.loads(raw)
+          c.validate_tool_lock(lock, os.environ['ACCEPTANCE_CONTAINER_BASE_IMAGE'], architecture)
+          endpoint = c.local_endpoint(os.environ)
+          work = Path(os.environ['RUNNER_TEMP'])/'acceptance-base-cache'
+          work.mkdir(mode=0o700)
+          config = work/'docker-config'
+          config.mkdir(mode=0o700)
+          (config/'config.json').write_text('{"auths":{},"proxies":{}}\n')
+          context = {'work': str(work), 'endpoint': endpoint}
+          c.validate_server(json.loads(c.docker(context, ['info', '--format', '{{json .}}'])), architecture)
+          c.docker(context, ['pull', '--platform', 'linux/'+architecture, lock['base_image']], timeout=1800)
+          image = json.loads(c.docker(context, ['image', 'inspect', lock['base_image']]))[0]
+          c.validate_server(image, architecture)
+          c.require(c.SHA.fullmatch(image.get('Id', '').removeprefix('sha256:')), 'full cached native base image identity required')
+          print('Reviewed native base cached for ' + architecture)
+          PYBASE
       - name: Execute the exact candidate on the native isolated host
         env:
           VERSION: ${{ inputs.version }}
           PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
           OFFLINE_SET_REF_AP: ${{ inputs.offline_set_ref_ap }}
           ACCEPTANCE_INPUTS_REF_AP: ${{ inputs.acceptance_inputs_ref_ap }}
+          NEGATIVE_INPUTS_REF_AP: ${{ inputs.negative_inputs_ref_ap }}
           NATIVE_ARCH: ${{ matrix.arch }}
           OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256: ${{ vars.OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256 }}
           OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS }}
@@ -73,6 +146,7 @@ jobs:
             --version "$VERSION" --producer-ref-ap "$PRODUCER_REF_AP" \
             --offline-set-ref-ap "$OFFLINE_SET_REF_AP" \
             --acceptance-inputs-ref-ap "$ACCEPTANCE_INPUTS_REF_AP" \
+            --negative-inputs-ref-ap "$NEGATIVE_INPUTS_REF_AP" \
             --architecture "$NATIVE_ARCH" --output "$RUNNER_TEMP/release-acceptance"
       - uses: actions/upload-artifact@v4
         id: evidence
@@ -107,6 +181,8 @@ jobs:
           path: |
             ${{ runner.temp }}/release-acceptance/failure.json
             ${{ runner.temp }}/release-acceptance/runtime-result.json
+            ${{ runner.temp }}/release-acceptance/container-tools/container-preparation.json
+            ${{ runner.temp }}/release-acceptance/container-tools/container-cleanup.json
             ${{ runner.temp }}/release-acceptance/evidence/**/*.json
           if-no-files-found: ignore
           retention-days: 7

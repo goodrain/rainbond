@@ -11144,6 +11144,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.native-acceptance-workflow",
+      "title": "Bind native isolated acceptance to reviewed tools and original two-stage artifact receipts",
+      "title_zh": "\u539f\u751f\u9694\u79bb\u9a8c\u6536\u7ed1\u5b9a\u5df2\u5ba1\u5de5\u5177\u4e0e\u4e24\u9636\u6bb5\u539f\u59cb\u56de\u6267",
+      "interface_type": "workflow",
+      "interface": ".github/workflows/release-613-acceptance.yml",
+      "code_paths": [
+        ".github/workflows/release-613-acceptance.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/release_acceptance_workflow_test.py",
+          "selector": "ReleaseAcceptanceWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.native-private-memfd",
       "title": "Native private memfd with scoped storage architecture guard",
       "title_zh": "Native private memfd with scoped storage architecture guard",
