@@ -552,6 +552,7 @@
 | rainbond.release.console-sqlite-protected-runpath | SQLite 固定 RUNPATH 要求受保护原生目录链与真实 loader 证据 | active | regression | hack/release/platform_console_security.py:sqlite_runpath | hack/release/platform_sqlite_runpath_test.py |
 | rainbond.release.console-util78409-exact-source-branch | 78409 条件绑定精确 util 分支及已审维护补丁实物源码 | active | regression | hack/release/platform_console_security.py:util_source_condition | hack/release/platform_util78409_test.py |
 | rainbond.release.dedicated-e2e-automation-credential | E2E观察证明与受控触发统一专用credential并保留其他仓库凭据 | active | regression | release_entry scan/gate; E2E controlled workflow dispatch; continuation environment | hack/cnb-release/e2e_credential_routing_test.py |
+| rainbond.release.dev-producer-workflow | Produce exact development build provenance for strict E2E requests | active | regression | dev-build.yml | hack/release/dev_build_workflow_test.py::DevBuildWorkflowTests |
 | rainbond.release.docker-cli-linux-applicability | Windows限定Docker CLI漏洞绑定实际Linux ELF与同producer编译证据 | active | regression | platform_go_applicability CLI platform condition; physical_binary; platform runtime scan and publication | hack/release/platform_cli_linux_test.py |
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
 | rainbond.release.managed-local-go-source-coverage | 受管Go本地模块绑定同producer源码archive与完整编译文件清单 | active | regression | go_info; go_coverage; platform_local_go_sources; platform_runtime_security | hack/release/platform_local_go_sources_test.py |
@@ -573,6 +574,7 @@
 | rainbond.release.reviewed-parent-source | 将已审构建父镜像变更绑定原生摘要和文件内容 | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py |
 | rainbond.release.reviewed-private-source-pins | 正常入口锁定已审ROI与E2E源码身份并清理临时源码 | active | regression | release entry source capture; reviewed E2E merge; official ROI acceptance cleanup | hack/release/reviewed_private_pins_test.py |
 | rainbond.release.source-asset-mode-scope | 新编译helper模式如实标记且复用资产来源不变 | active | regression | offline_asset_prepare.metadata; ROI binary source preparation | hack/cnb-release/offline_asset_prepare_test.py |
+| rainbond.release.strict-dev-producer-consistency | Bind strict development build records to original source and actual UI bytes | active | regression | dev_build_proof.combine | hack/release/dev_build_proof_test.py |
 | rainbond.resource-center.collect-ingress-services | 收集 Ingress 后端服务名 | active | regression | api/handler.collectIngressServiceNames | api/handler/resource_center_test.go::TestCollectIngressServiceNames |
 | rainbond.resource-center.event-summary | 汇总资源事件信息 | active | regression | api/handler.toResourceEventInfo | api/handler/resource_center_test.go::TestToResourceEventInfo |
 | rainbond.resource-center.match-selector | 按选择器匹配资源标签 | active | regression | api/handler.labelsMatchSelector | api/handler/resource_center_test.go::TestLabelsMatchSelector |
@@ -6484,6 +6486,16 @@
 - 代码路径: `hack/cnb-release/release_entry.py`, `.github/workflows/release.yml`, `.github/workflows/cnb-release-continuation.yml`
 - 测试路径: `hack/cnb-release/e2e_credential_routing_test.py`
 
+### Produce exact development build provenance for strict E2E requests
+
+- Capability ID: `rainbond.release.dev-producer-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `dev-build.yml`
+- 代码路径: `.github/workflows/dev-build.yml`
+- 测试路径: `hack/release/dev_build_workflow_test.py::DevBuildWorkflowTests`
+
 ### Windows限定Docker CLI漏洞绑定实际Linux ELF与同producer编译证据
 
 - Capability ID: `rainbond.release.docker-cli-linux-applicability`
@@ -6693,6 +6705,16 @@
 - 业务入口: `offline_asset_prepare.metadata; ROI binary source preparation`
 - 代码路径: `hack/cnb-release/offline_asset_prepare.py`
 - 测试路径: `hack/cnb-release/offline_asset_prepare_test.py`
+
+### Bind strict development build records to original source and actual UI bytes
+
+- Capability ID: `rainbond.release.strict-dev-producer-consistency`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `dev_build_proof.combine`
+- 代码路径: `hack/release/dev_build_proof.py`
+- 测试路径: `hack/release/dev_build_proof_test.py`
 
 ### 收集 Ingress 后端服务名
 

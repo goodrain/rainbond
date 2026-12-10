@@ -62,11 +62,14 @@ def resolve(env, github=None):
     require(who in ('region', 'console', 'operator', 'all'), 'invalid dev build selection')
     require(re.fullmatch('dev-[A-Za-z0-9_.-]{1,124}', env.get('INPUT_DEV_TAG', '')), 'dev tags must be isolated')
     fields = [env.get('INPUT_' + key, '') for key in ('REQUEST_ID', 'MANIFEST_SHA256', 'LOCK_SHA256')]
-    strict = any(fields)
+    core_ref = env.get('INPUT_RAINBOND_REF', '')
+    strict = bool(core_ref) or any(fields)
     if strict:
+        digest(core_ref, 40)
         for value in fields:
             digest(value)
         require(who in ('region', 'console') and env.get('INPUT_UNIT_TEST') == 'true', 'strict builds retain required tests')
+        require(who != 'region' or env.get('INPUT_BRANCH') == core_ref, 'strict region source differs from its Core binding')
     refs = dict.fromkeys(REPOS, '')
     required = []
     if who in ('region', 'all'):
@@ -127,6 +130,12 @@ def versions(env, refs, role, root, read=None):
     return {'manifest_sha256': sha(manifest_bytes), 'lock_sha256': sha(lock_bytes)}
 
 
+def image_reference(component, tag):
+    image = 'rainbond' if component == 'console' else 'rainbond-ui' if component == 'ui' else 'rainbond-operator' if component == 'operator' else 'rbd-' + component
+    registry = 'docker.io/rainbond' if component == 'ui' else 'registry.cn-hangzhou.aliyuncs.com/goodrain'
+    return registry + '/' + image + ':' + tag
+
+
 def metadata(env, refs, component, root, ui=None, read=None):
     read = read or read_source
     role = 'rainbond' if component in REGION else component
@@ -137,6 +146,7 @@ def metadata(env, refs, component, root, ui=None, read=None):
     labels = {'org.opencontainers.image.revision': actual,
               'org.opencontainers.image.source': 'https://github.com/' + REPOS[role]}
     sources = {role: actual}
+    extra = {}
     if refs['strict']:
         labels.update({'io.rainbond.cnb.request-id': env['INPUT_REQUEST_ID'],
                        'io.rainbond.cnb.manifest-sha256': ver['manifest_sha256'],
@@ -159,27 +169,74 @@ def metadata(env, refs, component, root, ui=None, read=None):
         (Path(root) / filename).write_bytes(recipe)
         labels.update({'io.rainbond.ui.revision': refs['ui'], 'io.rainbond.ui.digest': ui_digest})
         sources['ui'] = refs['ui']
+        if refs['strict']:
+            extra['ui_image'] = 'docker.io/rainbond/rainbond-ui@' + ui_digest
     elif role == 'console':
         require(not refs['strict'], 'strict console cannot reuse an unproven UI')
-    image_name = 'rainbond' if role == 'console' else 'rainbond-ui' if role == 'ui' else 'rainbond-operator' if role == 'operator' else 'rbd-' + component
-    registry = 'docker.io/rainbond' if role == 'ui' else 'registry.cn-hangzhou.aliyuncs.com/goodrain'
     return {'schema_version': 1, 'component': component, 'request_id': env.get('INPUT_REQUEST_ID', ''),
             'run_id': env['GITHUB_RUN_ID'], 'run_attempt': int(env['GITHUB_RUN_ATTEMPT']),
             'workflow_source': digest(env.get('GITHUB_WORKFLOW_SHA') or env['GITHUB_SHA'], 40),
-            'sources': sources, 'image': registry + '/' + image_name + ':' + env['INPUT_DEV_TAG'],
+            'sources': sources, 'image': image_reference(component, env['INPUT_DEV_TAG']),
             'labels': labels, 'dockerfile': str(Path(root) / filename), 'original_dockerfile_sha256': recipe_sha,
-            'actual_dockerfile_sha256': sha(recipe), **ver}
+            'actual_dockerfile_sha256': sha(recipe), **ver, **extra}
+
+
+def strict_part(row, refs, env):
+    component = row.get('component')
+    require(isinstance(component, str), 'build component missing')
+    role = 'rainbond' if component in REGION else component
+    require(role in REPOS, 'unknown build component')
+    sources = {role: digest(refs.get(role), 40)}
+    if role == 'console':
+        sources['ui'] = digest(refs.get('ui'), 40)
+    require(row.get('sources') == sources, 'strict build part checkout differs')
+    require(row.get('image') == image_reference(component, env['INPUT_DEV_TAG']), 'strict build image repository or tag differs')
+    labels = row.get('labels')
+    expected = {'org.opencontainers.image.revision': sources[role],
+                'org.opencontainers.image.source': 'https://github.com/' + REPOS[role],
+                'io.rainbond.cnb.request-id': env['INPUT_REQUEST_ID']}
+    for key in ('manifest_sha256', 'lock_sha256'):
+        value = env['INPUT_' + key.upper()]
+        require(row.get(key) == value, 'strict build manifest or lock differs')
+        expected['io.rainbond.cnb.' + key.replace('_', '-')] = value
+    require(isinstance(labels, dict) and all(labels.get(key) == value for key, value in expected.items()),
+            'strict build source or CNB labels differ')
+    digest(row.get('original_dockerfile_sha256'))
+    digest(row.get('actual_dockerfile_sha256'))
+
+
+def strict_ui_links(records, refs):
+    for row in records:
+        if row['component'] != 'console':
+            continue
+        labels = row['labels']
+        value = labels.get('io.rainbond.ui.digest')
+        require(isinstance(value, str) and re.fullmatch('sha256:[a-f0-9]{64}', value)
+                and labels.get('io.rainbond.ui.revision') == refs['ui']
+                and row.get('ui_image') == 'docker.io/rainbond/rainbond-ui@' + value,
+                'Console UI image and labels differ')
+        # A partial rerun may leave Console consuming an earlier original UI.
+        # Keep that proof and its attempt; never relabel it as the newest build.
+        require(any(ui['component'] == 'ui' and ui['digest'] == value
+                    and ui['run_attempt'] <= row['run_attempt'] for ui in records),
+                'Console consumed UI has no original same-run producer')
 
 
 def combine(records, refs, env):
+    if refs['strict']:
+        for key in ('REQUEST_ID', 'MANIFEST_SHA256', 'LOCK_SHA256'):
+            digest(env.get('INPUT_' + key))
+        require(re.fullmatch('dev-[A-Za-z0-9_.-]{1,124}', env.get('INPUT_DEV_TAG', '')), 'dev tags must be isolated')
     by_component = {}
     seen = set()
     for row in records:
-        require(row.get('schema_version') == 1 and row.get('run_id') == env['GITHUB_RUN_ID'] and
+        require(isinstance(row, dict) and row.get('schema_version') == 1 and row.get('run_id') == env['GITHUB_RUN_ID'] and
                 type(row.get('run_attempt')) is int and 0 < row['run_attempt'] <= int(env['GITHUB_RUN_ATTEMPT']) and
                 row.get('workflow_source') == (env.get('GITHUB_WORKFLOW_SHA') or env['GITHUB_SHA']) and
                 row.get('request_id') == env.get('INPUT_REQUEST_ID', ''), 'mixed build producers')
-        require(re.fullmatch('sha256:[a-f0-9]{64}', row.get('digest', '')), 'build output digest missing')
+        require(isinstance(row.get('digest'), str) and re.fullmatch('sha256:[a-f0-9]{64}', row['digest']), 'build output digest missing')
+        if refs['strict']:
+            strict_part(row, refs, env)
         component = row['component']
         key = (component, row['run_attempt'])
         require(key not in seen, 'duplicate producer for component attempt')
@@ -201,6 +258,8 @@ def combine(records, refs, env):
     if refs['who'] in ('operator', 'all'):
         required.add('operator')
     require(set(by_component) == required, 'required dev build components did not all complete')
+    if refs['strict']:
+        strict_ui_links(records, refs)
     return {'schema_version': 1, 'request_id': env.get('INPUT_REQUEST_ID', ''),
             'run_id': env['GITHUB_RUN_ID'], 'run_attempt': int(env['GITHUB_RUN_ATTEMPT']),
             'workflow_source': env.get('GITHUB_WORKFLOW_SHA') or env['GITHUB_SHA'], 'components': by_component,

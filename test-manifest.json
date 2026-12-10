@@ -10864,6 +10864,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.dev-producer-workflow",
+      "title": "Produce exact development build provenance for strict E2E requests",
+      "title_zh": "Produce exact development build provenance for strict E2E requests",
+      "interface_type": "workflow",
+      "interface": "dev-build.yml",
+      "code_paths": [
+        ".github/workflows/dev-build.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/dev_build_workflow_test.py",
+          "selector": "DevBuildWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.docker-cli-linux-applicability",
       "title": "Bind the reviewed Windows-only Docker CLI advisory to actual Linux ELF and same-producer compilation evidence",
       "title_zh": "Windows\u9650\u5b9aDocker CLI\u6f0f\u6d1e\u7ed1\u5b9a\u5b9e\u9645Linux ELF\u4e0e\u540cproducer\u7f16\u8bd1\u8bc1\u636e",
@@ -11271,6 +11289,23 @@
       "tests": [
         {
           "path": "hack/cnb-release/offline_asset_prepare_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.strict-dev-producer-consistency",
+      "title": "Bind strict development build records to original source and actual UI bytes",
+      "title_zh": "Bind strict development build records to original source and actual UI bytes",
+      "interface_type": "workflow",
+      "interface": "dev_build_proof.combine",
+      "code_paths": [
+        "hack/release/dev_build_proof.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/dev_build_proof_test.py"
         }
       ],
       "test_type": "regression",
