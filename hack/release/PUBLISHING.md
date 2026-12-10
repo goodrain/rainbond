@@ -48,6 +48,19 @@ gh workflow run release.yml --repo goodrain/rainbond --ref main \
 
 资产配置必须预先由管理员固定 `OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256`，并在 `OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS` 中批准实际 top-level signing caller；不从传入资产或当前运行自动自授权。缺配置时阻断，格式与来源证明按资产 PR #2810 的校验入口执行。
 
+原始完整平台 OCI 归档可用于签名升级包，但 CNB build-environment publisher 不能充当 platform producer。受控入口为 `offline-platform-package.yml`，使用现有 `cmd/offline-package` 及独立公钥 `Inspect` 校验，不生成或登记密钥。先在现有 `cnb-release` environment 配置已有 `offline_signing_key_base64`，并由管理员将 `.github/workflows/offline-platform-package.yml` 加入 `OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS`。`public_trust_ref_ap` 必须指向独立配置的公钥 JSON 原始字节，SHA256 与管理员配置 `OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256` 相同；`key_id` 必须预先存在于该信任文件。配置缺失、签名失败或外置信任不符均阻断。
+
+```sh
+gh workflow run offline-platform-package.yml --repo goodrain/rainbond --ref main \
+  -f producer_ref_ap="$PRODUCER_REF_AP" -f offline_set_ref_ap="$OFFLINE_RESULT_REF_AP" \
+  -f public_trust_ref_ap="$PUBLIC_TRUST_REF_AP" -f key_id="$EXISTING_KEY_ID" \
+  -f platform_range="$REVIEWED_PLATFORM_RANGE" -f architectures=both
+```
+
+该入口的 `signed-offline-bundle` job 从原 producer 的 primary digest 选取 API、Console、Chaos、Worker 四角色，保留其原始 OCI 图，不采用 mirror 引用或新标签解析。源码必须与候选 Core SHA 相同；源码变化则重建候选。`architectures=both` 用于普通双架构包；受控错误架构反例可以选择 `amd64` 或 `arm64`，声明范围在签名前固定，禁止修改已签字节。
+
+完成后保留同一 `offline-platform-package-<run>.<attempt>` artifact 中的 `archive.tar`、`source-receipt.json`、`archive-receipt.json`。独立 `offline-platform-input-<run>.<attempt>/platform-input.json` 提供真实上传后取得的 `archive_ref/producer/job_id/source_receipt_ref/archive_receipt_ref`，供资产关联输入消费。receipt 记录当前实际 job，`producer_final_success_verified=false` 表示不能在上传中的 job 自等待；下游必须核对整个父运行和该 job 最终成功。不能把打包/验签通过记成平台部署通过；`platform_deployed` 始终为 false。大归档的小 receipt 需要已审的 bounded metadata reader，完整归档仍核原 ZIP 与文件 SHA，不能绕过同 artifact 绑定或提高内存上限。
+
 准备验收输入的原始 typed ref `acceptance_inputs_ref_ap`：关联当前完整包、官方 6.12 冷基线、已签名 A/B 构建环境及内网语言依赖源。缺少这些完整输入时，实际 runtime 验收必须失败，不得将消耗工具帮助、Helm render 或数据库检查改标为业务通过。
 
 ```sh
@@ -56,6 +69,10 @@ gh workflow run release-613-acceptance.yml --repo goodrain/rainbond --ref main \
   -f offline_set_ref_ap="$OFFLINE_RESULT_REF_AP" \
   -f acceptance_inputs_ref_ap="$ACCEPTANCE_INPUTS_REF_AP"
 ```
+
+验收使用原生 hosted AMD64/ARM64 外层控制面与专属内层 systemd 容器。管理员必须配置 `ACCEPTANCE_CONTAINER_BASE_IMAGE` 为已审锁中的完整官方 Ubuntu digest 引用，以及 `ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256` 为锁原始字节 hash。workflow 将 `ACCEPTANCE_CONTAINER_TOOL_LOCK` 固定到已提交的 `hack/upgrade-validation/fixtures/native-tools-lock.json`；先核对完整 Git 源码与锁的 hash/base/architecture，再用独立匿名 Docker 配置显式缓存该 native base，driver 不会隐式拉取或选默认版本。当前已审锁 SHA 为 `9bdc95abeff1be4ddb6012ce85c11f80a74987225292aa6d03aaecf6212576a3`，base 为 `docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391`；更新工具锁必须重新审查配置并重建相关证明。
+
+Node/pnpm 依赖在围栏前按锁安装，忽略 lifecycle scripts 并剥离外层认证。`E2E_READ_TOKEN` 仅供外层准备已锁私有 helper；inner 不接收 GitHub/E2E 凭据。driver 校验完整执行源码字节、Node 和 helper 来源，只将专属 inner 目录读写挂入，其余允许输入只读；不挂整个外层 `RUNNER_TEMP`、认证文件或工具构建区。可选 `negative_inputs_ref_ap` 使用原始已签反例关联引用；省略它不能把缺失反例记为通过。失败仅上传允许的公开 JSON 诊断，不上传材料目录、会话文件或原始日志。
 
 该 workflow 必须执行候选 Core SHA 上已审脚本；实际 jobs 名称为 `acceptance (amd64)`、`acceptance (arm64)`、`release-acceptance`。验收包括断网/冷缓存真实安装、6.12 升级、构建→推送→新 Pod 拉取→HTTP、拒绝分支/恢复，以及活动环境持久化、冻结请求跨切换与重启、自升级后业务一致。数据库专项 `database_only=true/platform_deployed=false` 只作为下级物证。
 

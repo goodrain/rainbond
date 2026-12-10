@@ -11273,6 +11273,43 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.platform-package-producer",
+      "title": "Sign canonical four-role platform updates with independent external trust and original producer receipts",
+      "title_zh": "\u56db\u89d2\u8272\u5e73\u53f0\u5347\u7ea7\u5305\u7ed1\u5b9a\u539fproducer\u4e0e\u72ec\u7acb\u516c\u94a5\u9a8c\u7b7e",
+      "interface_type": "workflow",
+      "interface": "platform_package_producer prepare/pack/finalize/artifact-ref",
+      "code_paths": [
+        "hack/release/platform_package_producer.py",
+        "hack/release/platform_package_verify.go"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/platform_package_producer_test.py",
+          "selector": "PlatformPackageProducerTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.platform-package-workflow",
+      "title": "Keep platform signing on approved main and bind post-upload coartifact receipts",
+      "title_zh": "\u5e73\u53f0\u7b7e\u540d\u5de5\u4f5c\u6d41\u7ea6\u675f\u53d7\u4fe1main\u4e0e\u540c\u4ea7\u7269\u539f\u59cb\u56de\u6267",
+      "interface_type": "workflow",
+      "interface": ".github/workflows/offline-platform-package.yml",
+      "code_paths": [
+        ".github/workflows/offline-platform-package.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/platform_package_workflow_test.py",
+          "selector": "PlatformPackageWorkflowTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.platform-runtime-security",
       "title": "Bind actual platform OS language and Go coverage to every native producer subject",
       "title_zh": "\u5e73\u53f0OS\u8bed\u8a00\u53caGo\u8986\u76d6\u7ed1\u5b9a\u5b9e\u9645\u53cc\u67b6\u6784producer",

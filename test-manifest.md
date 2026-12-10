@@ -574,6 +574,8 @@
 | rainbond.release.offline-upgrade-parallel-preparation | 离线并行准备保留最终父运行升级及安全发布校验 | active | regression | release offline-handoff; producer preparation-only; offline final publication | hack/release/offline_parallel_test.py |
 | rainbond.release.original-console-native-security-capture | 正常 producer 导出 Console 原始编译产物和最终安全功能收据 | active | regression | hack/release/console_native_export.py:build | hack/release/console_native_export_test.py |
 | rainbond.release.original-rootfs-permission-metadata | 原始rootfs权限属主与链接元数据保留并安全提取host数据 | active | regression | materialize; archive metadata sidecar; optional publication metadata verification | hack/release/platform_archive_metadata_test.py |
+| rainbond.release.platform-package-producer | 四角色平台升级包绑定原producer与独立公钥验签 | active | regression | platform_package_producer prepare/pack/finalize/artifact-ref | hack/release/platform_package_producer_test.py::PlatformPackageProducerTests |
+| rainbond.release.platform-package-workflow | 平台签名工作流约束受信main与同产物原始回执 | active | regression | .github/workflows/offline-platform-package.yml | hack/release/platform_package_workflow_test.py::PlatformPackageWorkflowTests |
 | rainbond.release.platform-runtime-security | 平台OS语言及Go覆盖绑定实际双架构producer | active | regression | release.yml images; release_build_proof.fetch_reference; platform_runtime_security | hack/release/platform_scan_evidence_test.py<br>hack/release/platform_runtime_security_test.py<br>hack/release/platform_scan_execution_test.py<br>hack/release/platform_scan_tools_test.py |
 | rainbond.release.private-e2e-read-capability | 固定E2E helper复用既有专用只读能力并仅报告仓库与ref状态 | active | regression | fixed private E2E helper preparation and status-only read capability check | hack/release/private_e2e_access_test.py |
 | rainbond.release.private-source-log-boundary | 私有编译与加载诊断不进入公开日志 | active | regression | offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver | hack/release/private_source_command_test.py<br>hack/cnb-release/offline_inputs_test.py |
@@ -6748,6 +6750,26 @@
 - 业务入口: `materialize; archive metadata sidecar; optional publication metadata verification`
 - 代码路径: `hack/release/platform_scan_evidence.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_archive_metadata_test.py`
+
+### 四角色平台升级包绑定原producer与独立公钥验签
+
+- Capability ID: `rainbond.release.platform-package-producer`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `platform_package_producer prepare/pack/finalize/artifact-ref`
+- 代码路径: `hack/release/platform_package_producer.py`, `hack/release/platform_package_verify.go`
+- 测试路径: `hack/release/platform_package_producer_test.py::PlatformPackageProducerTests`
+
+### 平台签名工作流约束受信main与同产物原始回执
+
+- Capability ID: `rainbond.release.platform-package-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `.github/workflows/offline-platform-package.yml`
+- 代码路径: `.github/workflows/offline-platform-package.yml`
+- 测试路径: `hack/release/platform_package_workflow_test.py::PlatformPackageWorkflowTests`
 
 ### 平台OS语言及Go覆盖绑定实际双架构producer
 
