@@ -1,0 +1,6 @@
+FROM @@APP_BASE@@
+ENTRYPOINT []
+WORKDIR /app
+COPY app.py /app/controlled612.py
+EXPOSE 8080
+CMD ["python","/app/controlled612.py"]

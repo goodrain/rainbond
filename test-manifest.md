@@ -661,6 +661,7 @@
 | rainbond.upgrade-configmap-aggregates-create-update-errors | Aggregate ConfigMap create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapErrorAggregation |
 | rainbond.upgrade-configmap-preserves-resource-version | Use observed ConfigMap versions and retain data on failed updates | active | regression | worker/appm/controller.upgradeController.upgradeConfigMap | worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUsesCurrentVersionAndRetriesConflicts<br>worker/appm/controller/upgrade_test.go::TestUpgradeConfigMapUpdateFailurePreservesExistingData |
 | rainbond.upgrade-service-aggregates-create-update-errors | Aggregate Service create/update errors during upgrade | active | regression | worker/appm/controller.upgradeController.upgradeService | worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation |
+| rainbond.upgrade-validation.baseline-sourcebuild-closure | 校验官方6.12 Dockerfile源码构建材料闭包 | active | regression | baseline_sourcebuild.materialize | hack/upgrade-validation/test_baseline_sourcebuild.py::BaselineSourcebuildTests |
 | rainbond.upgrade.configured-namespace-isolation | Upgrade preflight and image patches share the configured namespace | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_results_test.go::TestUpgradeUsesConfiguredNamespaceForPreflightAndImages |
 | rainbond.upgrade.current-target-planning | Observe current component presence and verified readiness in the configured namespace before online upgrade planning | active | regression | clusterAction.GetUpgradeTargetPlanning | api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningUsesConfiguredNamespaceAndCurrentImages<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningReportsPresenceAndReadinessSeparately<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningFailsOnUnknownObservation<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradeTargetPlanningAdditionalTargets<br>api/handler/cluster_upgrade_planning_test.go::TestUpgradePlanningNotFoundRequiresNamedResourceEvidence |
 | rainbond.upgrade.desired-image-read-failure | Fail upgrade verification when desired images cannot be read and preserve rollout evidence on Pod API errors | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusCannotCompleteWithoutDesiredImage |
@@ -7578,6 +7579,16 @@
 - 业务入口: `worker/appm/controller.upgradeController.upgradeService`
 - 代码路径: `worker/appm/controller/upgrade.go`
 - 测试路径: `worker/appm/controller/upgrade_test.go::TestUpgradeServiceErrorAggregation`
+
+### 校验官方6.12 Dockerfile源码构建材料闭包
+
+- Capability ID: `rainbond.upgrade-validation.baseline-sourcebuild-closure`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `baseline_sourcebuild.materialize`
+- 代码路径: `hack/upgrade-validation/baseline_sourcebuild.py`, `hack/upgrade-validation/fixtures/controlled-612.Dockerfile.in`
+- 测试路径: `hack/upgrade-validation/test_baseline_sourcebuild.py::BaselineSourcebuildTests`
 
 ### Upgrade preflight and image patches share the configured namespace
 

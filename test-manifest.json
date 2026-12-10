@@ -12906,6 +12906,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade-validation.baseline-sourcebuild-closure",
+      "title": "Verify official 6.12 Dockerfile source materials",
+      "title_zh": "\u6821\u9a8c\u5b98\u65b96.12 Dockerfile\u6e90\u7801\u6784\u5efa\u6750\u6599\u95ed\u5305",
+      "interface_type": "workflow",
+      "interface": "baseline_sourcebuild.materialize",
+      "code_paths": [
+        "hack/upgrade-validation/baseline_sourcebuild.py",
+        "hack/upgrade-validation/fixtures/controlled-612.Dockerfile.in"
+      ],
+      "tests": [
+        {
+          "path": "hack/upgrade-validation/test_baseline_sourcebuild.py",
+          "selector": "BaselineSourcebuildTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.upgrade.configured-namespace-isolation",
       "title": "Upgrade preflight and image patches share the configured namespace",
       "title_zh": "Upgrade preflight and image patches share the configured namespace",
