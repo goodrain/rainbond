@@ -47,7 +47,7 @@ func newUpgradeStatusFixture() *upgradeStatusFixture {
 	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: "api-new-pod", Namespace: "rbd-system", UID: "pod", Labels: map[string]string{"component": ComponentRBDAPI}, OwnerReferences: []metav1.OwnerReference{upgradeOwner("ReplicaSet", rs.Name, string(rs.UID))}},
 		Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: ComponentRBDAPI, Image: upgradeTarget}}},
-		Status:     corev1.PodStatus{Phase: corev1.PodRunning, Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}}, ContainerStatuses: []corev1.ContainerStatus{{Name: ComponentRBDAPI, Image: upgradeTarget, ImageID: "containerd://sha256:resolved", Ready: true, State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}}}},
+		Status:     corev1.PodStatus{Phase: corev1.PodRunning, Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}}, ContainerStatuses: []corev1.ContainerStatus{{Name: ComponentRBDAPI, Image: upgradeTarget, ImageID: "containerd://sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ContainerID: "containerd://dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", Ready: true, State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}}}},
 	}
 	return &upgradeStatusFixture{deployment: deployment, replicaSet: rs, pods: []*corev1.Pod{pod}, component: &operator.RbdComponent{ObjectMeta: metav1.ObjectMeta{Name: ComponentRBDAPI, Namespace: "rbd-system"}, Spec: operator.RbdComponentSpec{Image: upgradeTarget}}}
 }

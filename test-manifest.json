@@ -13821,6 +13821,37 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgrade.cri-runtime-image-evidence",
+      "title": "Distinguish CRI config image IDs from named target digest evidence",
+      "title_zh": "Distinguish CRI config image IDs from named target digest evidence",
+      "interface_type": "workflow",
+      "interface": "upgradePodImage / clusterAction.GetUpgradeTargetPlanning",
+      "code_paths": [
+        "api/handler/cluster_upgrade_status.go",
+        "api/handler/cluster_upgrade_planning.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cluster_upgrade_cri_test.go",
+          "selector": "TestUpgradePodImageCRIDigestEvidence"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_cri_test.go",
+          "selector": "TestUpgradeCRIWorkerPlanningAndCompletion"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_cri_test.go",
+          "selector": "TestUpgradeCRIWorkerRejectsIncompleteOrForeignRuntimeState"
+        },
+        {
+          "path": "api/handler/cluster_upgrade_cri_test.go",
+          "selector": "TestUpgradeCRIManagedRolesActualLayout"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.upgrade.current-target-planning",
       "title": "Observe current component presence and verified readiness in the configured namespace before online upgrade planning",
       "title_zh": "Observe current component presence and verified readiness in the configured namespace before online upgrade planning",

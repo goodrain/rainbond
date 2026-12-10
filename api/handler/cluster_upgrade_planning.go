@@ -126,9 +126,9 @@ func (c *clusterAction) observeUpgradePlanningComponent(ctx context.Context, nam
 	// image. A failure to observe that state is not evidence of unreadiness.
 	var status model.ComponentStatus
 	if name == ComponentRBDChaos {
-		status, err = c.checkDaemonSetStatus(name)
+		status, err = c.checkDaemonSetStatusEvidence(name, true)
 	} else {
-		status, err = c.checkDeploymentStatus(name)
+		status, err = c.checkDeploymentStatusEvidence(name, true)
 	}
 	if err != nil {
 		return result, fmt.Errorf("verify current component %s: %w", name, err)

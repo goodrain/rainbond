@@ -9,6 +9,7 @@ import (
 	"github.com/distribution/reference"
 	operator "github.com/goodrain/rainbond-operator/api/v1alpha1"
 	"github.com/goodrain/rainbond/api/model"
+	digest "github.com/opencontainers/go-digest"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -127,6 +128,11 @@ func upgradeProgress(updated, available, desired int32) int64 {
 }
 
 func (c *clusterAction) checkDeploymentStatus(name string, requested ...string) (model.ComponentStatus, error) {
+	return c.checkDeploymentStatusEvidence(name, false, requested...)
+}
+
+// checkDeploymentStatusEvidence keeps current-installation health private to planning.
+func (c *clusterAction) checkDeploymentStatusEvidence(name string, currentHealth bool, requested ...string) (model.ComponentStatus, error) {
 	deployment, err := c.clientset.AppsV1().Deployments(c.namespace).Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		return model.ComponentStatus{}, fmt.Errorf("get deployment %s: %w", name, err)
@@ -169,7 +175,7 @@ func (c *clusterAction) checkDeploymentStatus(name string, requested ...string) 
 	}
 	desired := *deployment.Spec.Replicas
 	status.Progress = upgradeProgress(deployment.Status.UpdatedReplicas, deployment.Status.AvailableReplicas, desired)
-	ready, message, failed, err := c.verifyUpgradePods(name, container.Name, target, deployment.Spec.Selector, "Deployment", deployment.UID, desired, &status)
+	ready, message, failed, err := c.verifyUpgradePods(name, container.Name, target, deployment.Spec.Selector, "Deployment", deployment.UID, desired, &status, currentHealth)
 	if err != nil {
 		return status, err
 	}
@@ -191,6 +197,11 @@ func (c *clusterAction) checkDeploymentStatus(name string, requested ...string) 
 }
 
 func (c *clusterAction) checkDaemonSetStatus(name string, requested ...string) (model.ComponentStatus, error) {
+	return c.checkDaemonSetStatusEvidence(name, false, requested...)
+}
+
+// checkDaemonSetStatusEvidence keeps current-installation health private to planning.
+func (c *clusterAction) checkDaemonSetStatusEvidence(name string, currentHealth bool, requested ...string) (model.ComponentStatus, error) {
 	daemonSet, err := c.clientset.AppsV1().DaemonSets(c.namespace).Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		return model.ComponentStatus{}, fmt.Errorf("get daemonset %s: %w", name, err)
@@ -220,7 +231,7 @@ func (c *clusterAction) checkDaemonSetStatus(name string, requested ...string) (
 		return status, nil
 	}
 	status.Progress = upgradeProgress(daemonSet.Status.UpdatedNumberScheduled, daemonSet.Status.NumberAvailable, desired)
-	ready, message, failed, err := c.verifyUpgradePods(name, container.Name, target, daemonSet.Spec.Selector, "DaemonSet", daemonSet.UID, desired, &status)
+	ready, message, failed, err := c.verifyUpgradePods(name, container.Name, target, daemonSet.Spec.Selector, "DaemonSet", daemonSet.UID, desired, &status, currentHealth)
 	if err != nil {
 		return status, err
 	}
@@ -243,7 +254,7 @@ func (c *clusterAction) checkDaemonSetStatus(name string, requested ...string) (
 	return status, nil
 }
 
-func (c *clusterAction) verifyUpgradePods(component, container, target string, selector *metav1.LabelSelector, kind string, uid types.UID, desired int32, status *model.ComponentStatus) (bool, string, bool, error) {
+func (c *clusterAction) verifyUpgradePods(component, container, target string, selector *metav1.LabelSelector, kind string, uid types.UID, desired int32, status *model.ComponentStatus, currentHealth ...bool) (bool, string, bool, error) {
 	if selector == nil || uid == "" {
 		return false, "Workload selector or identity is unavailable", false, nil
 	}
@@ -270,7 +281,7 @@ func (c *clusterAction) verifyUpgradePods(component, container, target string, s
 			continue
 		}
 		active++
-		podReady, podMessage, failed, evidence := upgradePodImage(pod, container, target)
+		podReady, podMessage, failed, evidence := upgradePodImage(pod, container, target, currentHealth...)
 		status.PodImages = append(status.PodImages, evidence)
 		if failed {
 			return false, podMessage, true, nil
@@ -309,7 +320,7 @@ func (c *clusterAction) upgradePodOwnedBy(pod corev1.Pod, kind, name string, uid
 	return rs.Namespace == c.namespace && rs.UID == owner.UID && controller != nil && controller.Name == name && controller.UID == uid, nil
 }
 
-func upgradePodImage(pod corev1.Pod, container, target string) (bool, string, bool, model.UpgradePodImage) {
+func upgradePodImage(pod corev1.Pod, container, target string, currentHealth ...bool) (bool, string, bool, model.UpgradePodImage) {
 	evidence := model.UpgradePodImage{PodName: pod.Name, ContainerName: container}
 	for _, spec := range pod.Spec.Containers {
 		if spec.Name == container {
@@ -317,8 +328,11 @@ func upgradePodImage(pod corev1.Pod, container, target string) (bool, string, bo
 			break
 		}
 	}
-	for _, cs := range pod.Status.ContainerStatuses {
+	var selected *corev1.ContainerStatus
+	for i := range pod.Status.ContainerStatuses {
+		cs := &pod.Status.ContainerStatuses[i]
 		if cs.Name == container {
+			selected = cs
 			evidence.RuntimeImage = cs.Image
 			evidence.ImageID = cs.ImageID
 			evidence.Ready = cs.Ready
@@ -338,17 +352,90 @@ func upgradePodImage(pod corev1.Pod, container, target string) (bool, string, bo
 			return false, fmt.Sprintf("Pod %s container %s exited with code %d", pod.Name, cs.Name, cs.State.Terminated.ExitCode), true, evidence
 		}
 	}
-	if !upgradeImagesMatch(evidence.RuntimeImage, target) {
-		return false, fmt.Sprintf("Pod %s is not running the target image", pod.Name), false, evidence
+
+	if !upgradeContainerRunning(selected) {
+		return false, fmt.Sprintf("Pod %s has no verifiable running container identity", pod.Name), false, evidence
 	}
-	// ImageID may be a platform manifest or config digest, even when the target
-	// is a multi-architecture index. RuntimeImage confirms the requested image;
-	// retain ImageID as evidence without equating these different digest kinds.
-	if evidence.ImageID == "" {
-		return false, fmt.Sprintf("Pod %s has no runtime image ID", pod.Name), false, evidence
+	planningHealth := len(currentHealth) > 0 && currentHealth[0]
+	if matched, message := upgradeRuntimeImageEvidence(evidence.RuntimeImage, evidence.ImageID, target, planningHealth); !matched {
+		return false, fmt.Sprintf("Pod %s: %s", pod.Name, message), false, evidence
 	}
 	if pod.DeletionTimestamp != nil || !podReadyForOverview(pod) || !evidence.Ready {
 		return false, fmt.Sprintf("Pod %s is not ready", pod.Name), false, evidence
 	}
 	return true, "", false, evidence
+}
+
+// upgradeContainerRunning requires positive running-state evidence; Ready alone
+// can outlive the status update that removed or replaced a container.
+func upgradeContainerRunning(container *corev1.ContainerStatus) bool {
+	if container == nil || container.State.Running == nil || container.State.Waiting != nil || container.State.Terminated != nil {
+		return false
+	}
+	runtime, id, ok := strings.Cut(container.ContainerID, "://")
+	return ok && runtime != "" && id != "" && !strings.ContainsAny(container.ContainerID, " \t\r\n") && !strings.Contains(id, "://")
+}
+
+// upgradeRuntimeImageID accepts a named pull digest or a recognized content ID.
+// It does not equate an index/manifest digest with a child/config digest.
+func upgradeRuntimeImageID(value string) (reference.Named, bool) {
+	if value == "" || strings.TrimSpace(value) != value {
+		return nil, false
+	}
+	if scheme, identifier, hasScheme := strings.Cut(value, "://"); hasScheme {
+		switch scheme {
+		case "docker-pullable", "docker", "containerd", "cri-o", "crio":
+			value = identifier
+		default:
+			return nil, false
+		}
+	}
+	// Parse a bare digest first: a Docker name parser can interpret sha256:... as
+	// the repository "sha256" and an arbitrary tag instead of an image ID.
+	if _, err := digest.Parse(value); err == nil {
+		return nil, true
+	}
+	named, err := reference.ParseNormalizedNamed(value)
+	if err != nil {
+		return nil, false
+	}
+	resolved, ok := named.(reference.Digested)
+	return named, ok && resolved.Digest().Validate() == nil
+}
+
+func upgradeRuntimeImageEvidence(runtimeImage, imageID, target string, currentHealth bool) (bool, string) {
+	identity, valid := upgradeRuntimeImageID(imageID)
+	if !valid {
+		return false, "has no verifiable runtime image ID"
+	}
+	expected, err := reference.ParseNormalizedNamed(target)
+	if err != nil {
+		return false, "has an invalid target image"
+	}
+	if identity != nil && identity.Name() != expected.Name() {
+		return false, "runtime image ID does not match the target image repository"
+	}
+	if _, err := digest.Parse(runtimeImage); err == nil {
+		// Some CRI implementations expose the config ID as Image when no RepoTag is
+		// available. Only the named ImageID can bind that container to a pull ref.
+		if identity == nil {
+			return false, "bare runtime image has no named image ID binding"
+		}
+		if currentHealth {
+			// Planning asks whether the owned, running current installation is healthy;
+			// it does not certify a future tag or an unresolved index/child mapping.
+			return true, ""
+		}
+		pinned, ok := expected.(reference.Digested)
+		if !ok || pinned.Digest() != identity.(reference.Digested).Digest() {
+			return false, "runtime image ID cannot prove the requested target digest"
+		}
+		return true, ""
+	}
+	if !upgradeImagesMatch(runtimeImage, target) {
+		return false, "is not running the target image"
+	}
+	// A matching named runtime ref identifies the requested image. The associated
+	// valid image ID may still identify an index, child manifest, or config blob.
+	return true, ""
 }
