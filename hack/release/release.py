@@ -128,7 +128,61 @@ def validate_upgrade_versions(entries):
         raise ReleaseError("upgrade-versions.json must be sorted newest first")
 
 
-def upgrade_entry(tag, release_date):
+def producer_upgrade_images(tag, proof):
+    """Select fixed mirror references from the already verified native producer."""
+    def require(value, reason):
+        if not value:
+            raise ReleaseError(reason)
+
+    def matches(pattern, value):
+        return isinstance(value, str) and re.fullmatch(pattern, value)
+
+    require(isinstance(proof, dict) and proof.get("schema_version") == 2
+            and proof.get("kind") == "rainbond-normal-release-platform-producer"
+            and proof.get("test_only") is False and proof.get("tag") == tag,
+            "upgrade feed requires the actual production producer for this release")
+    sources = proof.get("source_origins", {})
+    require(isinstance(sources, dict), "original producer Git origins required")
+    for owner in ("rainbond", "rainbond-console", "rainbond-ui", "rainbond-operator", "rainbond-chart"):
+        source = sources.get(owner, {})
+        require(isinstance(source, dict) and source.get("kind") == "git"
+                and source.get("repository") == "https://github.com/goodrain/" + owner
+                and matches(r"[a-f0-9]{40}", source.get("commit")),
+                "upgrade feed producer has an invalid original Git source")
+    producer = proof.get("producer", {})
+    require(isinstance(producer, dict) and producer.get("repository") == "goodrain/rainbond"
+            and producer.get("workflow_path") == ".github/workflows/release.yml"
+            and type(producer.get("run_id")) is int and producer["run_id"] > 0
+            and type(producer.get("attempt")) is int and producer["attempt"] > 0
+            and matches(r"[a-f0-9]{40}", producer.get("source_sha")),
+            "upgrade feed requires the original normal release workflow producer")
+    references = proof.get("registry_refs", [])
+    images = proof.get("images", {})
+    require(isinstance(references, list) and all(isinstance(row, dict) for row in references)
+            and isinstance(images, dict), "original producer image references required")
+    result = {}
+    for component, role in sorted(UPGRADE_COMPONENTS.items()):
+        image = images.get(role, {})
+        primary = image.get("image", "") if isinstance(image, dict) else ""
+        owner = "rainbond-console" if role == "rainbond" else "rainbond"
+        require(matches(r"docker\.io/rainbond/" + re.escape(role + ":" + tag)
+                             + r"@sha256:[a-f0-9]{64}", primary)
+                and image.get("source_commit") == sources[owner]["commit"],
+                "upgrade image differs from its original primary producer or source")
+        rows = [row for row in references if row.get("role") == role]
+        primaries = [row for row in rows if row.get("reference") == primary and row.get("alias_of") is None]
+        mirrors = [row for row in rows if row.get("alias_of") == primary]
+        require(len(rows) == 2 and len(primaries) == 1 and len(mirrors) == 1,
+                "one original primary and one bound mirror per upgrade role required")
+        mirror = mirrors[0].get("reference", "")
+        require(matches(re.escape(ALLOWED_IMAGE_PREFIX + role + ":" + tag)
+                             + r"@sha256:[a-f0-9]{64}", mirror),
+                "upgrade mirror repository, version or digest differs from the producer")
+        result[component] = mirror
+    return result
+
+
+def upgrade_entry(tag, release_date, proof=None):
     parse_tag(tag)
     datetime.date.fromisoformat(release_date)
     url = f"https://github.com/goodrain/rainbond/releases/tag/{tag}"
@@ -140,17 +194,17 @@ def upgrade_entry(tag, release_date):
             "tag_name": tag,
             "body": f"For update details, reference: {url}.",
         },
-        "images": {
+        "images": producer_upgrade_images(tag, proof) if proof is not None else {
             name: f"{ALLOWED_IMAGE_PREFIX}{repo}:{tag}"
             for name, repo in sorted(UPGRADE_COMPONENTS.items())
         },
     }
 
 
-def add_upgrade_version(entries, tag, release_date):
+def add_upgrade_version(entries, tag, release_date, proof=None):
     """Return entries with tag added; re-running for the same tag is a no-op
     as long as the existing entry is identical."""
-    new = upgrade_entry(tag, release_date)
+    new = upgrade_entry(tag, release_date, proof)
     for e in entries:
         if e["version"] == tag:
             if e != new:
@@ -373,7 +427,14 @@ def cmd_upgrade_versions(args):
     entries = json.loads(_read(args.file))
     validate_upgrade_versions(entries)
     date = args.date or release_date_from_timestamp(args.published_at)
-    entries, changed = add_upgrade_version(entries, args.tag, date)
+    proof = None
+    if getattr(args, "producer", None):
+        from release_build_proof import load
+        try:
+            proof = load(args.producer)
+        except (OSError, ValueError) as err:
+            raise ReleaseError("invalid bounded producer provenance file") from err
+    entries, changed = add_upgrade_version(entries, args.tag, date, proof)
     _write(args.output or args.file, dump_upgrade_versions(entries))
     print(f"{args.tag} {'added' if changed else 'already present'} ({date})")
 
@@ -468,6 +529,7 @@ def main(argv=None):
     s.add_argument("tag")
     s.add_argument("--file", default="hack/release/upgrade-versions.json")
     s.add_argument("--output")
+    s.add_argument("--producer", help="verified original release-provenance.json; pins upgrade images by digest")
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--date", help="release date, YYYY-MM-DD")
     g.add_argument("--published-at", help="GitHub release published_at (UTC)")

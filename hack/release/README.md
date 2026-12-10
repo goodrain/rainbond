@@ -1,38 +1,16 @@
-# 发版发布（release-publish）
+# 发版与正式放行
 
-rainbond 发布 release 之后，原来要手工做的发布步骤由
-[`.github/workflows/release-publish.yml`](../../.github/workflows/release-publish.yml) 完成。
-本目录是这些步骤的脚本和数据。
+正式发布分为候选构建、真实验收、公开 Release 和入口切换。准确调用顺序、输入与远端发布交接见 [PUBLISHING.md](PUBLISHING.md)。
 
-## 发一个版本
+1. 在受信任默认分支准备同一个目标版本的 CNB intent，固定已审 ROI/E2E 源码；生成锁、清单及 Core/Console 准备 PR。人工合并后，用现有 continuation scan 派发关联全量 E2E；成功且恢复完成后再次 scan，保存原始 E2E 绑定。
+2. `release.yml` 消费该 `continuation_id`。它重新验证 CNB 版本、锁、清单、生成目录与 E2E，按固定来源构建 native16 producer，验证平台安全来源、双架构升级，转换 eStargz，构建并真实安装双架构 `${tag}-k3s`。它只产出候选，不公开 Release 或切换 feed。
+3. 用同一 producer 通过既有离线生产入口生成完整包，使用 `offline-platform-package.yml` 产出经独立公钥验签的四角色升级包、tracked policy 派生的静态 blueprint 及可选旧 6.12 Dockerfile OCI profile，再关联实际验收输入。用同一 producer 和原始离线 continuation-result 执行 `release-613-acceptance.yml` 的断网安装、升级、业务构建及环境冻结/切换验收。缺候选、完整资产或执行环境时失败；工具帮助、数据库专项测试及 `platform_deployed=false` 只属于辅助物证。
+4. `release-publish.yml` 接受 `tag`、`producer_ref_ap`、`acceptance_ref_ap`。先 `dry_run=true` 检查精确产物并预览；正式调用设 `dry_run=false`，经 **release-go** 审批后重新校验，在草稿中附齐清单、锁与原始回执，再公开 Release 并通知下游固定 SHA 打 tag。
+5. 同一发布运行在 **release-publish** 环境等待第二次审批，随后发布固定 Chart、安装脚本和 upgrade feed；`verify` 从公网回读。文档 PR 和可选 ROI 二进制发布保留现有收尾流程。
 
-前提：三个仓库（rainbond、rainbond-console、rainbond-ui）的 main 已经跑过一次全量 E2E
-（rainbond-e2e-tests 的 `prerelease`），而且之后 main 没有新提交。
+`RELEASE_STANDALONE` 不再决定正式发布是否构建/安装单机版。两架构安装或升级失败、跳过、缺失回执均不能放行。eStargz 转换仅接受当前候选的原始 producer，单独旧分支或旧运行无法替代。
 
-1. Actions → **release** → Run workflow，只填版本号（如 `v6.9.12-release`）。它会依次：
-   - **gate**：确认最近一次全量 E2E 是绿的，且测的就是三个仓库当前 main 的 commit；
-   - **build**：按 gate 固定的 commit 调用 `release-v6` 构建双架构镜像；
-   - **images**：确认 15 个镜像都是 amd64 + arm64；
-   - **draft**：创建草稿 release（自动生成说明，需要的话在发布前编辑）；
-   - **go**：等待审批 1。
-2. 在 **go** 处审批（能不能发）。审批后再次确认 main 没有变，然后发布 release，
-   并自动触发 `trigger-downstream-releases`（console / ui / operator 打 tag）和 `release-publish`。
-3. 在 `release-publish` 的 **publish** 处审批 2（对外发布），先看 prepare 摘要里与线上的差异。
-4. **verify** 全绿即发布完成。同时有两个不需要审批的收尾任务，失败都不影响 verify，可以单独重跑：
-   - **docs**：中版本号变化时给 rainbond-docs 提版本表 draft PR（已有同名 PR 就跳过）；
-   - **roi**：`RELEASE_ROI=true` 时触发 goodrain/roi 的 `release-from-rainbond.yml`，构建、上传并回读校验
-     roi 二进制，跟踪到结束（线上 roi 已经是这个版本就跳过）。
-   离线包不在本流程内，由打包机自动处理，见下文。
-
-单机版在发布前由 `release.yml` 完成：`esgz` job 把已构建的镜像转成 eStargz，不重新编译；
-`standalone` job 构建单机版镜像（`RELEASE_STANDALONE=true` 才运行）；`smoke` job 在干净的 amd64 和 arm64
-机器上全新安装，控制台打不开就不会发布。需要单独运行时，手动触发 `release-v6-esgz`、`release-v6-standalone`、`release-v6-smoke`。
-
-只想重新发布 chart / 安装脚本 / upgrade feed（例如回滚），直接运行 `release-publish`，
-`dry_run` 保持勾选可以只看预览。
-
-`release-v6` 仍可手动运行（例如构建 dev 镜像）；它拒绝在 goodrain/rainbond 以外构建
-`-release` 版本，也拒绝单架构构建 `-release` 版本。
+`release-v6` 可手动构建开发镜像；正式 tag 必须携带经过 CNB/source/security 门禁的 producer context。正式 Release 事件若没有原始 producer 与验收引用，入口切换会拒绝执行。重新发布既有版本也必须使用其原始回执，不接受裸 tag。
 
 ## 它替代了哪些手工步骤
 
@@ -41,12 +19,11 @@ rainbond 发布 release 之后，原来要手工做的发布步骤由
 | x86、arm64 所有镜像打包完成 | prepare 匿名检查 Docker Hub 与阿里云共 15 个镜像的 manifest |
 | rainbond-chart 改版本号 | prepare 改 `Chart.yaml` / `values.yaml`，publish 提交后再触发 chart 打 tag |
 | 更新 helm 仓库包 | publish 上传到 chart.rainbond.com；已存在的版本跳过，从不覆盖、不删除 |
-| 快速安装脚本的版本 | 取 rainbond-console 对应 tag 的 `script/install-rainbond.sh`，只替换 `RAINBOND_VERSION` 默认值 |
+| 快速安装脚本的版本 | 取 producer 固定 Console SHA 的 `script/install-rainbond.sh`，只替换 `RAINBOND_VERSION` 默认值 |
 | versions.json | 即 `upgrade-versions.json`，控制台「版本升级」读取。由本目录的同名文件加上新版本生成 |
 | 文档版本号 | 中版本号变化（如 6.9→6.10）时给 rainbond-docs 提 draft PR；补丁版本不改 |
 
-离线包不在本流程内：火山云打包机每 30 分钟检查一次最新 release，自动打包上传，
-见 goodrain/roi 的 `package-scripts/systemd/README.md`。
+正式放行前必须取得当前 producer 的完整离线包及真实断网验收回执。打包机定时检查公开 Release 的历史机制不能替代发布前验收；候选包必须先通过既有离线生产流程生成。
 
 ## 文件
 
@@ -113,9 +90,9 @@ publish 开始时会先检查上面这些配置是否齐全（只列名称，不
 release 流程会把 gate 固定的 commit 传过去，tag 精确打在测过的 commit 上。**这些下游改动必须先于本仓库合并**，
 否则带 `target` 的触发会被下游拒绝。
 
-## 发布目标（默认即生产，fork 演练时覆盖）
+## 发布目标
 
-以下是**仓库级** Variables，生产环境不需要设置：
+以下是历史兼容的仓库级变量。正式发布固定使用 goodrain Core/Console/Chart 来源，要求 Chart 上传开启；fork 演练只适用于独立开发构建，不能进入正式 promotion：
 
 | 名称 | 默认值 |
 |---|---|
@@ -124,7 +101,7 @@ release 流程会把 gate 固定的 commit 传过去，tag 精确打在测过的
 | `RELEASE_CHART_REPO` | `goodrain/rainbond-chart` |
 | `RELEASE_DOCS_REPO` | `goodrain/rainbond-docs` |
 | `RELEASE_ROI` | 不设即关闭；roi 仓库的发版工作流配置好后设为 `true` |
-| `RELEASE_STANDALONE` | 不设即关闭；设为 `true` 后每次发版构建并测试单机版镜像 |
+| `RELEASE_STANDALONE` | 兼容遗留配置；正式候选始终构建并验收单机双架构 |
 | `RELEASE_ROI_REPO` | `goodrain/roi` |
 | `RELEASE_ROI_PUBLIC_URL` | `https://get.rainbond.com/roi/roi-amd64`（用来判断线上 roi 是否已是本版本） |
 | `RELEASE_CHART_REPO_URL` | `https://chart.rainbond.com` |
@@ -136,19 +113,16 @@ release 流程会把 gate 固定的 commit 传过去，tag 精确打在测过的
 | `RELEASE_E2E_GATE` | `required`；`skip` 只允许在 fork 上使用 |
 | `RELEASE_REUSE_IMAGES` | `false`；`true` 时不构建、只校验已发布镜像，只允许在 fork 上使用 |
 
-在 fork 上演练时，把 chart / docs 指向自己的 fork、TOS 指向测试桶、两个公开地址指向测试桶
-的公开访问地址，并先把线上两个文件的当前版本放进测试桶，即可端到端演练而不碰生产。
+正式门禁拒绝替换 Core/Console/Chart 发布仓库及关闭 Chart 上传。开发镜像演练使用独立 dev 工作流，不复用正式 promotion。
 
-## 回滚
+## 回退与恢复
 
-upgrade feed 和安装脚本都来自仓库：回退 `hack/release/upgrade-versions.json` 的提交，
-再用上一个版本号手动运行 release-publish（`dry_run` 取消勾选），控制台的升级提示和
-安装脚本的默认版本就会回到上一版。版本号比当前旧时，chart 和文档保持不动，
-已存在的 chart 包也会跳过。已发布的镜像和 chart 不覆盖，问题版本请发补丁版本修复。
+撤回 feed 或安装脚本只改变后续用户入口，不恢复已经升级的集群、数据库和应用数据。使用已验收旧版本的原始 producer/acceptance 引用重新预览入口变更，执行既有仓库回退及人工审批；固定 Chart 已有版本不覆盖。集群恢复必须按同候选验收物证中的备份/恢复或前滚步骤执行，不能声称仅切回镜像即可降级 schema。
 
-## 紧急发版
+## 紧急发布
 
-E2E 门禁在 goodrain/rainbond 上不能跳过。确实需要紧急发版、而 E2E 环境不可用时，
-按原来的手工发版清单（飞书「发版流程」文档）操作，由发版审批人决定并在发版群里说明原因。
-事后补跑一次 prerelease，并用 release-publish 的 dry run 核对 upgrade feed、安装脚本和
-chart 与仓库一致；不一致时按上面「回滚」的方式用 release-publish 重新发布一次。
+正式门禁不提供跳过选项。E2E、签名来源、实际安装/升级或断网验收未完成时保留候选和失败物证，修复后对受影响项重跑；不能用历史绿色或测试回执替代。
+
+升级 feed 只更新 API、Console、Chaos、Worker 四角色；每个区域保留原 MQ。完整新装、原生构建和安全清单仍含新 MQ。升级回执必须记录原 MQ 的 CR/spec、Deployment/template、Pod 和容器进程身份前后完全不变，同镜像重启不能算保留。
+
+首次从旧 6.12 控制台发起时，旧回调语义不会被新代码自动改成 Accepted/pending；旧页面显示完成不作为放行物证。应等待实际目标 Pod/镜像完成 rollout，然后重新加载新控制台核对；新页面再按 pending/status/持久 targets 协议跟踪。该限制不引入两阶段升级架构，也不宣称旧队列获得新冻结语义或 MQ 已升级到候选。

@@ -1,0 +1,528 @@
+name: offline-platform-package
+
+# Standalone signed candidate packaging only. Public trust and signing authority
+# are independently provisioned; this workflow never creates or registers keys.
+on:
+  workflow_dispatch:
+    inputs:
+      producer_ref_ap:
+        description: Original completed production platform producer reference
+        required: true
+        type: string
+      offline_set_ref_ap:
+        description: Original completed offline delivery typed reference
+        required: true
+        type: string
+      public_trust_ref_ap:
+        description: Independently provisioned public trust typed reference
+        required: true
+        type: string
+      key_id:
+        description: Existing key ID already present in the independent public trust
+        required: true
+        type: string
+      platform_range:
+        description: Explicit supported platform version range
+        required: true
+        type: string
+      architectures:
+        description: Supported native architectures to include
+        required: true
+        type: choice
+        default: both
+        options: [both, amd64, arm64]
+
+      bootstrap_policy_path:
+        description: Reviewed non-secret bootstrap policy path in this candidate Core commit
+        required: true
+        type: string
+      bootstrap_policy_sha256:
+        description: Original tracked bootstrap policy SHA256
+        required: true
+        type: string
+      baseline_policy_path:
+        description: Optional reviewed old612 Dockerfile materials policy path
+        required: false
+        type: string
+        default: ''
+      baseline_policy_sha256:
+        description: Original tracked old612 policy SHA256; required together with its path
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: offline-platform-package
+  cancel-in-progress: false
+
+jobs:
+  signed-offline-bundle:
+    name: signed-offline-bundle
+    runs-on: ubuntu-24.04
+    environment: cnb-release
+    timeout-minutes: 360
+    outputs:
+      platform_input_ap: ${{ steps.refs.outputs.platform_input_ap }}
+      bundle_ref: ${{ steps.refs.outputs.bundle_ref }}
+      source_receipt_ref: ${{ steps.refs.outputs.source_receipt_ref }}
+      archive_receipt_ref: ${{ steps.refs.outputs.archive_receipt_ref }}
+      bootstrap_blueprint_ref: ${{ steps.blueprint-ref.outputs.bootstrap_blueprint_ref }}
+      bootstrap_input_ap: ${{ steps.blueprint-ref.outputs.bootstrap_input_ap }}
+      baseline_sourcebuild_amd64_ref_ap: ${{ steps.baseline-amd64-ref.outputs.baseline_sourcebuild_ref_ap }}
+      baseline_sourcebuild_arm64_ref_ap: ${{ steps.baseline-arm64-ref.outputs.baseline_sourcebuild_ref_ap }}
+    env:
+      OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256: ${{ vars.OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256 }}
+      OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS }}
+      PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+      OFFLINE_SET_REF_AP: ${{ inputs.offline_set_ref_ap }}
+      PUBLIC_TRUST_REF_AP: ${{ inputs.public_trust_ref_ap }}
+      KEY_ID: ${{ inputs.key_id }}
+      PLATFORM_RANGE: ${{ inputs.platform_range }}
+      ARCHITECTURES: ${{ inputs.architectures }}
+      PACKAGE_WORK_DIR: offline-platform-package-work
+      BOOTSTRAP_POLICY_PATH: ${{ inputs.bootstrap_policy_path }}
+      BOOTSTRAP_POLICY_SHA256: ${{ inputs.bootstrap_policy_sha256 }}
+      BASELINE_POLICY_PATH: ${{ inputs.baseline_policy_path }}
+      BASELINE_POLICY_SHA256: ${{ inputs.baseline_policy_sha256 }}
+      BLUEPRINT_WORK_DIR: ${{ github.workspace }}/offline-bootstrap-blueprint-work
+      BASELINE_WORK_DIR: ${{ github.workspace }}/official612-sourcebuild-work
+      OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS }}
+    steps:
+      - name: Require the approved main signing context and existing configuration
+        id: guard
+        shell: python3 {0}
+        env:
+          # Only presence is exposed here; the key value is scoped to pack.
+          HAS_SIGNING_KEY: ${{ secrets.offline_signing_key_base64 != '' }}
+        run: |
+          import os, re
+          from pathlib import PurePosixPath
+          caller = '.github/workflows/offline-platform-package.yml'
+          expected_ref = 'goodrain/rainbond/' + caller + '@refs/heads/main'
+          valid = (os.environ.get('GITHUB_REPOSITORY') == 'goodrain/rainbond'
+              and os.environ.get('GITHUB_REF') == 'refs/heads/main'
+              and os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch'
+              and re.fullmatch('[a-f0-9]{40}', os.environ.get('GITHUB_SHA', ''))
+              and os.environ.get('GITHUB_WORKFLOW_SHA') == os.environ.get('GITHUB_SHA')
+              and os.environ.get('GITHUB_WORKFLOW_REF') == expected_ref
+              and os.environ.get('GITHUB_JOB') == 'signed-offline-bundle'
+              and re.fullmatch('[1-9][0-9]*', os.environ.get('GITHUB_RUN_ID', ''))
+              and re.fullmatch('[1-9][0-9]*', os.environ.get('GITHUB_RUN_ATTEMPT', ''))
+              and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
+              and bool(os.environ.get('RUNNER_NAME')))
+          if not valid:
+              raise SystemExit('official main signing dispatch on the hosted job is required')
+          missing = []
+          if os.environ.get('HAS_SIGNING_KEY') != 'true':
+              missing.append('secret offline_signing_key_base64')
+          trust_sha = os.environ.get('OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256', '')
+          if not re.fullmatch('[a-f0-9]{64}', trust_sha):
+              missing.append('var OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256')
+          allowed = {value.strip() for value in os.environ.get('OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS', '').split(',') if value.strip()}
+          if caller not in allowed:
+              missing.append('var OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS')
+          if missing:
+              raise SystemExit('missing or invalid configuration: ' + ', '.join(missing))
+          for name in ('PRODUCER_REF_AP', 'OFFLINE_SET_REF_AP', 'PUBLIC_TRUST_REF_AP'):
+              value = os.environ.get(name, '')
+              if not re.fullmatch('[A-P]+', value) or len(value) > 131072:
+                  raise SystemExit('invalid input: ' + name)
+          if not re.fullmatch('[A-Za-z0-9][A-Za-z0-9._-]{0,127}', os.environ.get('KEY_ID', '')):
+              raise SystemExit('invalid input: KEY_ID')
+          platform_range = os.environ.get('PLATFORM_RANGE', '')
+          if not 0 < len(platform_range) <= 256 or platform_range.strip() != platform_range or any(ord(c) < 32 for c in platform_range):
+              raise SystemExit('invalid input: PLATFORM_RANGE')
+          if os.environ.get('ARCHITECTURES') not in ('both', 'amd64', 'arm64'):
+              raise SystemExit('invalid input: ARCHITECTURES')
+
+          for prefix, required in (('BOOTSTRAP', True), ('BASELINE', False)):
+              path = os.environ.get(prefix + '_POLICY_PATH', '')
+              checksum = os.environ.get(prefix + '_POLICY_SHA256', '')
+              if not required and not path and not checksum:
+                  continue
+              relative = PurePosixPath(path)
+              if (not path or not re.fullmatch('[A-Za-z0-9_./-]+', path)
+                  or relative.is_absolute() or str(relative) != path
+                  or any(part in ('.', '..') or part.startswith('.') for part in relative.parts)
+                  or not re.fullmatch('[a-f0-9]{64}', checksum)):
+                  raise SystemExit('invalid tracked policy path/hash pair: ' + prefix)
+          if os.environ.get('BASELINE_POLICY_PATH'):
+              baseline_allowed = {value.strip() for value in os.environ.get('OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS', '').split(',') if value.strip()}
+              if caller not in baseline_allowed:
+                  raise SystemExit('missing or invalid var OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS')
+
+      - name: Checkout the actual workflow source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require committed publisher and verifier sources
+        id: sources
+        shell: python3 {0}
+        run: |
+          from pathlib import Path
+          # These are real owned source targets. Until their dependency PRs are
+          # integrated, fail here; no substitute binary or key is materialized.
+          required = ('go.mod', 'cmd/offline-package/main.go',
+              'hack/release/platform_package_verify.go',
+              'hack/release/platform_package_producer.py',
+              'hack/cnb-release/offline_bundle.py',
+              'hack/release/reviewed_policy.py',
+              'hack/release/bootstrap_blueprint_producer.py',
+              'hack/release/baseline_sourcebuild_producer.py',
+              'hack/offline-acceptance-assets/bootstrap_blueprint.py',
+              'hack/offline-acceptance-assets/artifact_metadata.py',
+              'hack/upgrade-validation/acceptance_receipt.py',
+              'hack/upgrade-validation/fixtures/controlled-612.Dockerfile.in')
+          missing = [name for name in required if not Path(name).is_file() or Path(name).is_symlink()]
+          if missing:
+              raise SystemExit('missing required source: ' + ', '.join(missing))
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Free only unused SDKs on the disposable official host
+        run: |
+          set -euo pipefail
+          [ "$RUNNER_ENVIRONMENT" = github-hosted ]
+          bash hack/cnb-release/free-space.sh
+
+      - name: Prepare the system decompressor and pinned OCI metadata reader
+        run: |
+          set -euo pipefail
+          # zstd is the Ubuntu 24.04 system decompressor; crane is pinned.
+          if ! command -v zstd >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends zstd
+          fi
+          go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+          python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+
+      - name: Compile both real tools before loading the existing signing key
+        id: compile
+        run: |
+          set -euo pipefail
+          go build -mod=readonly -p=1 -o "$RUNNER_TEMP/offline-package" ./cmd/offline-package
+          go build -mod=readonly -p=1 -o "$RUNNER_TEMP/platform-package-verify" ./hack/release/platform_package_verify.go
+
+      - name: Prepare only the original platform sources and independent trust
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCKER_CONFIG: ${{ runner.temp }}/platform-package-anonymous-registry
+        run: |
+          set -euo pipefail
+          mkdir -p "$DOCKER_CONFIG"
+          printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
+          case "$ARCHITECTURES" in
+            both) selected=amd64,arm64 ;;
+            amd64|arm64) selected="$ARCHITECTURES" ;;
+            *) exit 1 ;;
+          esac
+          python3 hack/release/platform_package_producer.py prepare \
+            --producer-ref-ap "$PRODUCER_REF_AP" --offline-set-ref-ap "$OFFLINE_SET_REF_AP" \
+            --public-trust-ref-ap "$PUBLIC_TRUST_REF_AP" --key-id "$KEY_ID" \
+            --platform-range "$PLATFORM_RANGE" --architectures "$selected" \
+            --caller-workflow-path .github/workflows/offline-platform-package.yml \
+            --work-dir "$PACKAGE_WORK_DIR"
+
+      - name: Derive the static blueprint from tracked policy and original entrypoints
+        id: blueprint-prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/bootstrap_blueprint_producer.py prepare \
+            --producer-ref-ap "$PRODUCER_REF_AP" --policy-path "$BOOTSTRAP_POLICY_PATH" \
+            --policy-sha256 "$BOOTSTRAP_POLICY_SHA256" --work-dir "$BLUEPRINT_WORK_DIR"
+
+      - name: Capture reviewed old612 Dockerfile sources before loading the signing key
+        id: baseline-capture
+        if: inputs.baseline_policy_path != ''
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            python3 hack/release/baseline_sourcebuild_producer.py capture \
+              --policy-path "$BASELINE_POLICY_PATH" --policy-sha256 "$BASELINE_POLICY_SHA256" \
+              --architecture "$arch" --crane "$(command -v crane)" \
+              --work-dir "$BASELINE_WORK_DIR/$arch"
+          done
+
+      - name: Package with the existing key and independent compiled verifier
+        id: pack
+        shell: python3 {0}
+        env:
+          OFFLINE_SIGNING_KEY_BASE64: ${{ secrets.offline_signing_key_base64 }}
+        run: |
+          import base64, os, signal, subprocess, sys, tempfile
+          from pathlib import Path
+          encoded = os.environ.pop('OFFLINE_SIGNING_KEY_BASE64', '')
+          key_path = None
+          key_fd = None
+          process = None
+          data = b''
+          def stop(signum, frame):
+              raise SystemExit(128 + signum)
+          for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+              signal.signal(signum, stop)
+          try:
+              if not encoded or len(encoded) > 16384:
+                  raise SystemExit('missing or invalid secret offline_signing_key_base64')
+              try:
+                  data = base64.b64decode(''.join(encoded.split()), validate=True)
+              except ValueError:
+                  raise SystemExit('invalid secret offline_signing_key_base64') from None
+              encoded = ''
+              if not 0 < len(data) <= 8192:
+                  raise SystemExit('invalid secret offline_signing_key_base64 size')
+              key_fd, name = tempfile.mkstemp(prefix='offline-platform-signing-', dir=os.environ['RUNNER_TEMP'])
+              key_path = Path(name)
+              work = Path(os.environ['PACKAGE_WORK_DIR']).resolve()
+              if key_path.resolve() == work or work in key_path.resolve().parents:
+                  raise SystemExit('signing key must remain outside the preparation directory')
+              os.fchmod(key_fd, 0o600)
+              with os.fdopen(key_fd, 'wb') as output:
+                  key_fd = None
+                  output.write(data)
+              data = b''
+              command = [sys.executable, 'hack/release/platform_package_producer.py', 'pack',
+                  '--work-dir', os.environ['PACKAGE_WORK_DIR'],
+                  '--publisher', str(Path(os.environ['RUNNER_TEMP']) / 'offline-package'),
+                  '--verifier', str(Path(os.environ['RUNNER_TEMP']) / 'platform-package-verify'),
+                  '--key-file', str(key_path)]
+              process = subprocess.Popen(command, env=dict(os.environ), stdin=subprocess.DEVNULL,
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+              if process.wait(timeout=10860) != 0:
+                  raise SystemExit('platform signing or independent verification failed; raw diagnostics withheld')
+          finally:
+              encoded = ''
+              data = b''
+              # Remove the key before waiting for child cleanup. A slow child
+              # must never prevent unlinking the owner-only temporary file.
+              for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                  signal.signal(signum, signal.SIG_IGN)
+              try:
+                  if key_fd is not None:
+                      os.close(key_fd)
+              finally:
+                  try:
+                      if key_path is not None:
+                          key_path.unlink(missing_ok=True)
+                  finally:
+                      if process is not None and process.poll() is None:
+                          try:
+                              os.killpg(process.pid, signal.SIGTERM)
+                              process.wait(timeout=10)
+                          except subprocess.TimeoutExpired:
+                              os.killpg(process.pid, signal.SIGKILL)
+                              process.wait(timeout=10)
+                          except ProcessLookupError:
+                              pass
+
+      - name: Bind the actual still-running signing job without waiting on its parent
+        id: finalize
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/platform_package_producer.py finalize \
+            --work-dir "$PACKAGE_WORK_DIR" --job-name signed-offline-bundle
+
+      - name: Retain the archive and its two original receipts as one artifact
+        id: bundle-upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-platform-package-${{ github.run_id }}.${{ github.run_attempt }}
+          path: |
+            offline-platform-package-work/archive.tar
+            offline-platform-package-work/source-receipt.json
+            offline-platform-package-work/archive-receipt.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind immutable typed references to the actual completed upload
+        id: refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.bundle-upload.outputs.artifact-id }}
+          ARTIFACT_NAME: offline-platform-package-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/platform_package_producer.py artifact-ref \
+            --work-dir "$PACKAGE_WORK_DIR" --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME"
+
+      - name: Retain the public input separately from the artifact it references
+        id: public-input
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-platform-input-${{ github.run_id }}.${{ github.run_attempt }}
+          path: offline-platform-package-work/platform-input.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Retain the static bootstrap blueprint as independent small metadata
+        id: blueprint-upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-bootstrap-blueprint-${{ github.run_id }}.${{ github.run_attempt }}
+          path: offline-bootstrap-blueprint-work/bootstrap-blueprint.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the original uploaded blueprint to the actual platform job
+        id: blueprint-ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.blueprint-upload.outputs.artifact-id }}
+          ARTIFACT_NAME: offline-bootstrap-blueprint-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/bootstrap_blueprint_producer.py bind \
+            --producer-ref-ap "$PRODUCER_REF_AP" --policy-path "$BOOTSTRAP_POLICY_PATH" \
+            --policy-sha256 "$BOOTSTRAP_POLICY_SHA256" --work-dir "$BLUEPRINT_WORK_DIR" \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME"
+
+      - name: Retain original old612 amd64 OCI bytes before writing typed references
+        id: baseline-amd64-upload
+        if: inputs.baseline_policy_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: official612-sourcebuild-oci-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: official612-sourcebuild-work/amd64/official612-sourcebuild-amd64.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the original old612 amd64 archive and actual still-running job
+        id: baseline-amd64-profile
+        if: inputs.baseline_policy_path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.baseline-amd64-upload.outputs.artifact-id }}
+          ARTIFACT_NAME: official612-sourcebuild-oci-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/baseline_sourcebuild_producer.py bind-profile \
+            --work-dir "$BASELINE_WORK_DIR/amd64" --job-name signed-offline-bundle \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output "$BASELINE_WORK_DIR/amd64/profile.json"
+
+      - name: Retain complete old612 amd64 profile in a separate small artifact
+        id: baseline-amd64-metadata
+        if: inputs.baseline_policy_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: official612-sourcebuild-profile-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: official612-sourcebuild-work/amd64/profile.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the uploaded old612 amd64 profile for downstream completed-run validation
+        id: baseline-amd64-ref
+        if: inputs.baseline_policy_path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.baseline-amd64-metadata.outputs.artifact-id }}
+          ARTIFACT_NAME: official612-sourcebuild-profile-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/baseline_sourcebuild_producer.py bind-ref \
+            --work-dir "$BASELINE_WORK_DIR/amd64" \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output-ref "$BASELINE_WORK_DIR/amd64/profile-ref.json"
+
+      - name: Retain original old612 arm64 OCI bytes before writing typed references
+        id: baseline-arm64-upload
+        if: inputs.baseline_policy_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: official612-sourcebuild-oci-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: official612-sourcebuild-work/arm64/official612-sourcebuild-arm64.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the original old612 arm64 archive and actual still-running job
+        id: baseline-arm64-profile
+        if: inputs.baseline_policy_path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.baseline-arm64-upload.outputs.artifact-id }}
+          ARTIFACT_NAME: official612-sourcebuild-oci-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/baseline_sourcebuild_producer.py bind-profile \
+            --work-dir "$BASELINE_WORK_DIR/arm64" --job-name signed-offline-bundle \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output "$BASELINE_WORK_DIR/arm64/profile.json"
+
+      - name: Retain complete old612 arm64 profile in a separate small artifact
+        id: baseline-arm64-metadata
+        if: inputs.baseline_policy_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: official612-sourcebuild-profile-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: official612-sourcebuild-work/arm64/profile.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bind the uploaded old612 arm64 profile for downstream completed-run validation
+        id: baseline-arm64-ref
+        if: inputs.baseline_policy_path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.baseline-arm64-metadata.outputs.artifact-id }}
+          ARTIFACT_NAME: official612-sourcebuild-profile-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 hack/release/baseline_sourcebuild_producer.py bind-ref \
+            --work-dir "$BASELINE_WORK_DIR/arm64" \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output-ref "$BASELINE_WORK_DIR/arm64/profile-ref.json"
+
+      - name: Record public failure stages without signing material or raw logs
+        id: failure-diagnostic
+        if: failure()
+        shell: python3 {0}
+        env:
+          STAGE_GUARD: ${{ steps.guard.outcome }}
+          STAGE_SOURCES: ${{ steps.sources.outcome }}
+          STAGE_COMPILE: ${{ steps.compile.outcome }}
+          STAGE_PREPARE: ${{ steps.prepare.outcome }}
+          STAGE_BLUEPRINT: ${{ steps.blueprint-prepare.outcome }}
+          STAGE_BASELINE: ${{ steps.baseline-capture.outcome }}
+          STAGE_PACK: ${{ steps.pack.outcome }}
+          STAGE_FINALIZE: ${{ steps.finalize.outcome }}
+          STAGE_REFS: ${{ steps.refs.outcome }}
+        run: |
+          import json, os
+          from pathlib import Path
+          names = ('GUARD', 'SOURCES', 'COMPILE', 'PREPARE', 'BLUEPRINT', 'BASELINE', 'PACK', 'FINALIZE', 'REFS')
+          stages = {name.lower(): os.environ.get('STAGE_' + name, '') for name in names}
+          value = {'schema_version': 1, 'kind': 'rainbond-platform-package-diagnostic',
+              'release_ready': False, 'platform_deployed': False, 'stages': stages,
+              'source_sha': os.environ.get('GITHUB_SHA', ''),
+              'run_id': os.environ.get('GITHUB_RUN_ID', ''), 'attempt': os.environ.get('GITHUB_RUN_ATTEMPT', '')}
+          path = Path(os.environ['RUNNER_TEMP']) / 'platform-package-failure.json'
+          path.write_text(json.dumps(value, sort_keys=True) + '\n')
+
+      - name: Retain only the public failure status JSON
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-platform-package-failure-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/platform-package-failure.json
+          if-no-files-found: error
+          retention-days: 7

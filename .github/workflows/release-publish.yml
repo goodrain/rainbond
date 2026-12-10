@@ -1,6 +1,7 @@
 name: release-publish
 
-# 发版后的发布步骤：rainbond 发布 release 后，把 chart、快速安装脚本、
+# 验收后的发布步骤：先验证已完成候选及真实断网验收，经release-go审批公开Release，
+# 再把 chart、快速安装脚本、
 # upgrade-versions.json 和文档版本表一起发出去，替代原来的手工清单。
 #
 #   prepare  （无凭证）校验多架构镜像 → 生成全部产物 → 摘要里展示差异
@@ -20,6 +21,14 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
+      producer_ref_ap:
+        description: Immutable native16 producer reference from the completed release candidate
+        required: true
+        type: string
+      acceptance_ref_ap:
+        description: Immutable real disconnected acceptance receipt (offline_wire encoded typed ref)
+        required: true
+        type: string
       tag:
         description: Release tag, for example v6.9.12-release
         required: true
@@ -32,6 +41,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-publish-${{ github.event.release.tag_name || inputs.tag }}
@@ -57,8 +67,88 @@ env:
   UPGRADE_VERSIONS_URL: ${{ vars.RELEASE_UPGRADE_VERSIONS_URL || 'https://get.rainbond.com/upgrade-versions.json' }}
 
 jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      chart_sha: ${{ steps.verify.outputs.chart_sha }}
+      console_sha: ${{ steps.verify.outputs.console_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Require the official main dispatch
+        run: |
+          [ "$GITHUB_REPOSITORY" = goodrain/rainbond ] && [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || {
+            echo '::error::formal publication requires an official main dispatch with original candidate and acceptance references'; exit 1; }
+          [ "$RAINBOND_REPO" = goodrain/rainbond ] && [ "$CONSOLE_REPO" = goodrain/rainbond-console ] && [ "$CHART_REPO" = goodrain/rainbond-chart ] && [ "$CHART_UPLOAD" = true ] || {
+            echo '::error::formal release repository targets and chart publication cannot be overridden'; exit 1; }
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install pinned anonymous registry reader
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Verify completed candidate, CNB/security, dual-arch installs/upgrades and real disconnected acceptance
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+          ACCEPTANCE_REF_AP: ${{ inputs.acceptance_ref_ap }}
+          DOCKER_CONFIG: ${{ runner.temp }}/anonymous-registry
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
+          python3 hack/release/formal_release_publish.py verify --work dist/approved
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+          path: dist/approved
+          if-no-files-found: warn
+          retention-days: 30
+
+  release-after-acceptance:
+    needs: acceptance
+    if: inputs.dry_run == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release-go
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Recheck immutable evidence after approval and publish the accepted release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+          ACCEPTANCE_REF_AP: ${{ inputs.acceptance_ref_ap }}
+          DOCKER_CONFIG: ${{ runner.temp }}/anonymous-registry
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
+          python3 hack/release/formal_release_publish.py publish --work dist/approved
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-promoted-${{ github.run_id }}.${{ github.run_attempt }}
+          path: dist/approved
+          if-no-files-found: warn
+          retention-days: 30
+
   prepare:
-    if: endsWith(github.event.release.tag_name || inputs.tag, '-release')
+    needs: [acceptance, release-after-acceptance]
+    if: always() && needs.acceptance.result == 'success' && (inputs.dry_run == true || needs.release-after-acceptance.result == 'success') && endsWith(github.event.release.tag_name || inputs.tag, '-release')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -69,7 +159,20 @@ jobs:
       - name: Checkout rainbond default branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_BRANCH }}
+          ref: ${{ github.workflow_sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Install release helper test dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends skopeo
 
       - name: Unit tests for release helpers
         run: python3 -m unittest discover -s hack/release -p '*_test.py'
@@ -81,56 +184,39 @@ jobs:
       - name: Verify release images are multi-arch
         run: python3 hack/release/release.py verify-images "$TAG"
 
-      # trigger-downstream-releases.yml 同时在给 console 打 tag，这里等它出现。
-      - name: Wait for rainbond-console tag
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Download the already verified candidate entry points
+        uses: actions/download-artifact@v4
+        with:
+          name: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+          path: accepted
+      - name: Use the exact accepted files
         run: |
-          for _ in $(seq 1 30); do
-            if gh api "repos/${CONSOLE_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
-              echo "found ${CONSOLE_REPO}@${TAG}"; exit 0
-            fi
-            sleep 20
-          done
-          echo "::error::${CONSOLE_REPO} has no tag ${TAG} after 10 minutes"
-          exit 1
-
-      - name: Build upgrade feed and install script
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
           mkdir -p dist
-          published_at=$(gh release view "$TAG" --repo "$RAINBOND_REPO" --json publishedAt --jq .publishedAt)
-          python3 hack/release/release.py upgrade-versions "$TAG" \
-            --published-at "$published_at" --output dist/upgrade-versions.json
-          curl -fsSL "https://raw.githubusercontent.com/${CONSOLE_REPO}/${TAG}/script/install-rainbond.sh" \
-            -o "$RUNNER_TEMP/install-src.sh"
-          python3 hack/release/release.py install-script "$TAG" \
-            --source "$RUNNER_TEMP/install-src.sh" --output dist/install.sh
+          cp accepted/entrypoints/* dist/
 
-      - name: Checkout chart repository main
+      - name: Checkout the accepted Chart source
         uses: actions/checkout@v4
         with:
           repository: ${{ env.CHART_REPO }}
-          ref: main
+          ref: ${{ needs.acceptance.outputs.chart_sha }}
           path: chart
-
-      - uses: azure/setup-helm@v4
-        with:
-          version: v3.16.4
-
-      # chart-bump never moves the chart backwards, so on a rollback run main_version
-      # stays newer than the tag and publish leaves the chart repository alone.
-      - name: Bump and package chart
+          persist-credentials: false
+      - name: Inspect the approved chart version without repackaging
         id: chart
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTED_CHART_SHA: ${{ needs.acceptance.outputs.chart_sha }}
+          CHART_VERSION: ${{ steps.tag.outputs.chart_version }}
         run: |
           set -euo pipefail
-          python3 hack/release/release.py chart-bump "$TAG" --chart-dir chart
-          echo "main_version=$(awk '/^version:/ {print $2; exit}' chart/Chart.yaml)" >> "$GITHUB_OUTPUT"
-          git -C chart diff > dist/chart.patch
-          helm lint chart
-          helm package chart -d dist
+          if [ -s dist/chart.patch ]; then git -C chart apply "$GITHUB_WORKSPACE/dist/chart.patch"; fi
+          current_sha=$(gh api "repos/${CHART_REPO}/commits/main" --jq .sha)
+          if [ "$current_sha" = "$ACCEPTED_CHART_SHA" ]; then
+            echo "main_version=$CHART_VERSION" >> "$GITHUB_OUTPUT"
+          else
+            version=$(gh api "repos/${CHART_REPO}/contents/Chart.yaml?ref=main" --jq .content | base64 --decode | awk '/^version:/ {print $2; exit}')
+            echo "main_version=$version" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Checkout docs repository main
         uses: actions/checkout@v4
@@ -213,15 +299,21 @@ jobs:
             --link "$RUN_URL" --link-text "去审批"
 
   publish:
-    needs: prepare
+    needs: [acceptance, prepare]
     if: github.event_name == 'release' || inputs.dry_run == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release-publish
     permissions:
       contents: write
+      actions: read
     env:
+      ACCEPTED_CHART_SHA: ${{ needs.acceptance.outputs.chart_sha }}
       CHART_VERSION: ${{ needs.prepare.outputs.chart_version }}
+      GIT_AUTHOR_NAME: github-actions[bot]
+      GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      GIT_COMMITTER_NAME: github-actions[bot]
+      GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       # false on a rollback run (re-publishing an older release): chart stays as is.
       CHART_CURRENT: ${{ needs.prepare.outputs.chart_main_version == needs.prepare.outputs.chart_version }}
       TOS_ENDPOINT: ${{ vars.TOS_ENDPOINT }}
@@ -265,12 +357,31 @@ jobs:
       - name: Checkout rainbond default branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_BRANCH }}
+          ref: ${{ github.workflow_sha }}
 
       - uses: actions/download-artifact@v4
         with:
           name: release-publish-${{ env.TAG }}
           path: dist
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+      - name: Revalidate accepted producer and real receipts before changing public entry points
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+          ACCEPTANCE_REF_AP: ${{ inputs.acceptance_ref_ap }}
+          DOCKER_CONFIG: ${{ runner.temp }}/anonymous-registry
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
+          python3 hack/release/formal_release_publish.py verify --work "$RUNNER_TEMP/final-approval"
+          for file in "$RUNNER_TEMP/final-approval/entrypoints/"*; do
+            cmp -- "$file" "dist/${file##*/}" || { echo '::error::public entry point differs from approved candidate'; exit 1; }
+          done
 
       # main 受规则集保护（必须走 PR、chart 要求签名），GITHUB_TOKEN 和普通令牌都推不上去。
       # 两次推送改用各仓库的部署密钥，规则集里只放行部署密钥；私钥只在本环境（审批 2 之后）可用。
@@ -326,20 +437,13 @@ jobs:
           GH_TOKEN: ${{ secrets.CROSS_REPO_RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -s dist/chart.patch ]; then
-            gh auth setup-git
-            git clone --depth 1 --branch main "https://github.com/${CHART_REPO}.git" "$RUNNER_TEMP/chart"
-            cd "$RUNNER_TEMP/chart"
-            git apply "$GITHUB_WORKSPACE/dist/chart.patch"
-            git -c user.name="github-actions[bot]" \
-                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-                commit -am "chore: release ${TAG}"
-            GIT_SSH_COMMAND="$GIT_SSH_CHART" git push "git@github.com:${CHART_REPO}.git" HEAD:main
-            chart_sha=$(git rev-parse HEAD)
-          else
-            echo "chart already at ${CHART_VERSION}, nothing to commit"
-            chart_sha=$(gh api "repos/${CHART_REPO}/commits/main" --jq .sha)
-          fi
+          gh auth setup-git
+          git clone --depth 1 --branch main "https://github.com/${CHART_REPO}.git" "$RUNNER_TEMP/chart-source"
+          git -C "$RUNNER_TEMP/chart-source" fetch --depth 1 origin "$ACCEPTED_CHART_SHA"
+          chart_sha=$(python3 hack/release/public_repository_updates.py chart \
+            --checkout "$RUNNER_TEMP/chart-source" --accepted-sha "$ACCEPTED_CHART_SHA" \
+            --patch "$GITHUB_WORKSPACE/dist/chart.patch")
+          GIT_SSH_COMMAND="$GIT_SSH_CHART" git -C "$RUNNER_TEMP/chart-source" push "git@github.com:${CHART_REPO}.git" HEAD:main
           # Tag the commit that carries this version, not whatever main is later.
           gh workflow run auto-release-from-rainbond.yml --repo "$CHART_REPO" --ref main \
             -f tag="$TAG" -f rainbond_release_url="https://github.com/${RAINBOND_REPO}/releases/tag/${TAG}" \
@@ -355,7 +459,8 @@ jobs:
           # 先落盘再 grep：`curl | grep -q` 在 grep 提前退出时 curl 会报错（23），pipefail 下会被误判为「不存在」。
           curl -fsSL "${CHART_REPO_URL}/index.yaml" -o "$RUNNER_TEMP/chart-index.yaml"
           if grep -q "charts/rainbond-${CHART_VERSION}.tgz" "$RUNNER_TEMP/chart-index.yaml"; then
-            echo "rainbond-${CHART_VERSION}.tgz is already on ${CHART_REPO_URL}, skip (never overwrite)"
+            python3 hack/release/release.py verify-url "${CHART_REPO_URL}/charts/rainbond-${CHART_VERSION}.tgz" --file "dist/rainbond-${CHART_VERSION}.tgz"
+            echo "existing chart bytes match the accepted candidate"
             exit 0
           fi
           # 凭证经 stdin 传给 curl，不出现在命令行参数里。
@@ -368,14 +473,12 @@ jobs:
       - name: Record upgrade feed in repository
         run: |
           set -euo pipefail
-          cp dist/upgrade-versions.json hack/release/upgrade-versions.json
-          if git diff --quiet; then
-            echo "upgrade-versions.json already recorded"; exit 0
-          fi
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -am "chore: record ${TAG} in upgrade feed"
-          GIT_SSH_COMMAND="$GIT_SSH_RAINBOND" git push "git@github.com:${GITHUB_REPOSITORY}.git" "HEAD:${SOURCE_BRANCH}"
+          git clone --depth 1 --branch "$SOURCE_BRANCH" "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/feed-source"
+          result=$(python3 hack/release/public_repository_updates.py feed \
+            --checkout "$RUNNER_TEMP/feed-source" --target "$GITHUB_WORKSPACE/dist/upgrade-versions.json" \
+            --manifest "$GITHUB_WORKSPACE/dist/entrypoints.json")
+          [ "$result" != unchanged ] || { echo 'approved feed is already recorded'; exit 0; }
+          GIT_SSH_COMMAND="$GIT_SSH_RAINBOND" git -C "$RUNNER_TEMP/feed-source" push "git@github.com:${GITHUB_REPOSITORY}.git" "HEAD:${SOURCE_BRANCH}"
 
       - name: Upload install script and upgrade feed to TOS
         run: |
@@ -392,7 +495,7 @@ jobs:
       - name: Checkout rainbond default branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_BRANCH }}
+          ref: ${{ github.workflow_sha }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -412,6 +515,7 @@ jobs:
         run: |
           curl -fsSL "${CHART_REPO_URL}/index.yaml" -o "$RUNNER_TEMP/chart-index.yaml"
           grep -q "charts/rainbond-${CHART_VERSION}.tgz" "$RUNNER_TEMP/chart-index.yaml"
+          python3 hack/release/release.py verify-url "${CHART_REPO_URL}/charts/rainbond-${CHART_VERSION}.tgz" --file "dist/rainbond-${CHART_VERSION}.tgz"
 
       - name: Notify done
         env:
@@ -473,7 +577,7 @@ jobs:
       - name: Checkout rainbond default branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_BRANCH }}
+          ref: ${{ github.workflow_sha }}
 
       - name: Run the roi release workflow
         id: roi
@@ -514,7 +618,7 @@ jobs:
             --link "$ROI_RUN_URL" --link-text "查看 roi 运行"
 
   notify-failure:
-    needs: [prepare, publish, verify, docs, roi]
+    needs: [acceptance, release-after-acceptance, prepare, publish, verify, docs, roi]
     if: failure()
     runs-on: ubuntu-latest
     steps:

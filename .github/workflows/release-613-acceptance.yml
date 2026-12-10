@@ -1,0 +1,302 @@
+name: release-613-acceptance
+'on':
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        required: true
+        default: v6.13.0-release
+      producer_ref_ap:
+        type: string
+        required: true
+      offline_set_ref_ap:
+        type: string
+        required: true
+      acceptance_inputs_ref_ap:
+        type: string
+        required: false
+      negative_inputs_ref_ap:
+        description: Optional original signed negative-case association; absent evidence cannot pass its checks
+        type: string
+        required: false
+        default: ''
+      baseline_sourcebuild_amd64_ref_ap:
+        description: Optional original amd64 baseline sourcebuild profile wire ref; provide both architectures together
+        type: string
+        required: false
+        default: ''
+      baseline_sourcebuild_arm64_ref_ap:
+        description: Optional original arm64 baseline sourcebuild profile wire ref; provide both architectures together
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: release-613-acceptance
+  cancel-in-progress: false
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  acceptance:
+    name: acceptance (${{ matrix.arch }})
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    env:
+      NATIVE_ARCH: ${{ matrix.arch }}
+      BASELINE_SOURCEBUILD_AMD64_REF_AP: ${{ inputs.baseline_sourcebuild_amd64_ref_ap }}
+      BASELINE_SOURCEBUILD_ARM64_REF_AP: ${{ inputs.baseline_sourcebuild_arm64_ref_ap }}
+      ACCEPTANCE_CONTAINER_BASE_IMAGE: ${{ vars.ACCEPTANCE_CONTAINER_BASE_IMAGE }}
+      ACCEPTANCE_CONTAINER_TOOL_LOCK: ${{ github.workspace }}/hack/upgrade-validation/fixtures/native-tools-lock.json
+      ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256: ${{ vars.ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate paired baseline sourcebuild references before preparation
+        id: baseline-sourcebuild-refs
+        run: |
+          python3 - <<'PYBASELINEREFS'
+          import os, sys, zlib
+          sys.path.insert(0, 'hack/cnb-release')
+          import continuation_contract as c
+          import offline_wire as wire
+          names = ('BASELINE_SOURCEBUILD_AMD64_REF_AP', 'BASELINE_SOURCEBUILD_ARM64_REF_AP')
+          values = [os.environ.get(name, '') for name in names]
+          if bool(values[0]) != bool(values[1]):
+              raise SystemExit('baseline sourcebuild refs must be provided together for amd64 and arm64')
+          # Empty inputs remain optional; this guard emits no observation or
+          # readiness claim. The actual runtime still validates required checks.
+          for name, value in zip(names, values):
+              if not value:
+                  continue
+              if not value.startswith('APGZ:'):
+                  raise SystemExit('invalid original wire baseline reference: ' + name)
+              try:
+                  c.validate_ref(wire.decode_ref(value))
+              except (ValueError, OSError, EOFError, zlib.error):
+                  raise SystemExit('invalid original wire baseline reference: ' + name) from None
+          PYBASELINEREFS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.1
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: hack/upgrade-validation/package.json
+          run_install: false
+      - name: Validate fixed tool lock and complete source before preparation
+        run: |
+          python3 - <<'PYSOURCE'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/upgrade-validation')
+          import isolated_container as c
+          architecture = os.environ['NATIVE_ARCH']
+          c.validate_outer(os.environ, architecture, os.environ['GITHUB_SHA'])
+          c.validate_source(c.SOURCE, os.environ['GITHUB_SHA'])
+          path = c.regular(os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK'], limit=4*1024**2)
+          expected = c.SOURCE/'hack/upgrade-validation/fixtures/native-tools-lock.json'
+          c.require(path == expected.absolute(), 'fixed tracked native tool lock path required')
+          raw = path.read_bytes()
+          c.require(c.SHA.fullmatch(os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256'])
+                    and c.sha(raw) == os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256'],
+                    'independently reviewed original native tool lock bytes required')
+          c.validate_tool_lock(json.loads(raw), os.environ['ACCEPTANCE_CONTAINER_BASE_IMAGE'], architecture)
+          print('Fixed native source and tool lock validated for ' + architecture)
+          PYSOURCE
+      - name: Prepare locked public dependencies without outer credentials or lifecycle scripts
+        run: |
+          python3 - <<'PYPNPM'
+          import os, subprocess
+          public = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LC_ALL', 'CI', 'RUNNER_TEMP', 'PNPM_HOME') if key in os.environ}
+          public.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
+                        NPM_CONFIG_USERCONFIG=os.devnull, NPM_CONFIG_GLOBALCONFIG=os.devnull)
+          subprocess.run(['pnpm', '--dir', 'hack/upgrade-validation', 'install', '--frozen-lockfile', '--ignore-scripts'],
+                         env=public, check=True)
+          PYPNPM
+      - name: Free only unused SDKs on the disposable hosted VM
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          bash hack/cnb-release/free-space.sh
+      - name: Prepare native verifier dependencies before isolation
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+          command -v zstd >/dev/null || sudo apt-get -q -y --no-install-recommends install zstd
+      - name: Cache only the reviewed native base before the isolated runtime
+        run: |
+          python3 - <<'PYBASE'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/upgrade-validation')
+          import isolated_container as c
+          architecture = os.environ['NATIVE_ARCH']
+          c.validate_outer(os.environ, architecture, os.environ['GITHUB_SHA'])
+          path = c.regular(os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK'], limit=4*1024**2)
+          raw = path.read_bytes()
+          c.require(c.sha(raw) == os.environ['ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256'], 'original native tool lock changed')
+          lock = json.loads(raw)
+          c.validate_tool_lock(lock, os.environ['ACCEPTANCE_CONTAINER_BASE_IMAGE'], architecture)
+          endpoint = c.local_endpoint(os.environ)
+          work = Path(os.environ['RUNNER_TEMP'])/'acceptance-base-cache'
+          work.mkdir(mode=0o700)
+          config = work/'docker-config'
+          config.mkdir(mode=0o700)
+          (config/'config.json').write_text('{"auths":{},"proxies":{}}\n')
+          context = {'work': str(work), 'endpoint': endpoint}
+          c.validate_server(json.loads(c.docker(context, ['info', '--format', '{{json .}}'])), architecture)
+          c.docker(context, ['pull', '--platform', 'linux/'+architecture, lock['base_image']], timeout=1800)
+          image = json.loads(c.docker(context, ['image', 'inspect', lock['base_image']]))[0]
+          c.validate_server(image, architecture)
+          c.require(c.SHA.fullmatch(image.get('Id', '').removeprefix('sha256:')), 'full cached native base image identity required')
+          print('Reviewed native base cached for ' + architecture)
+          PYBASE
+      - name: Execute the exact candidate on the native isolated host
+        env:
+          VERSION: ${{ inputs.version }}
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+          OFFLINE_SET_REF_AP: ${{ inputs.offline_set_ref_ap }}
+          ACCEPTANCE_INPUTS_REF_AP: ${{ inputs.acceptance_inputs_ref_ap }}
+          NEGATIVE_INPUTS_REF_AP: ${{ inputs.negative_inputs_ref_ap }}
+          NATIVE_ARCH: ${{ matrix.arch }}
+          OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256: ${{ vars.OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256 }}
+          OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS }}
+          OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS }}
+          E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "$NATIVE_ARCH" in
+            amd64) baseline_ref="$BASELINE_SOURCEBUILD_AMD64_REF_AP" ;;
+            arm64) baseline_ref="$BASELINE_SOURCEBUILD_ARM64_REF_AP" ;;
+            *) echo '::error::unsupported native acceptance architecture'; exit 1 ;;
+          esac
+          python3 hack/upgrade-validation/release_acceptance.py run \
+            --version "$VERSION" --producer-ref-ap "$PRODUCER_REF_AP" \
+            --offline-set-ref-ap "$OFFLINE_SET_REF_AP" \
+            --acceptance-inputs-ref-ap "$ACCEPTANCE_INPUTS_REF_AP" \
+            --negative-inputs-ref-ap "$NEGATIVE_INPUTS_REF_AP" \
+            --baseline-sourcebuild-ref-ap "$baseline_ref" \
+            --architecture "$NATIVE_ARCH" --output "$RUNNER_TEMP/release-acceptance"
+      - uses: actions/upload-artifact@v4
+        id: evidence
+        with:
+          name: release-acceptance-evidence-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release-acceptance/child-draft.json
+            ${{ runner.temp }}/release-acceptance/package-set.json
+            ${{ runner.temp }}/release-acceptance/evidence/**/*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Seal the child against original immutable evidence bytes
+        env:
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+          ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
+          ARTIFACT_NAME: release-acceptance-evidence-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          python3 hack/upgrade-validation/acceptance_receipt.py seal \
+            --producer-ref-ap "$PRODUCER_REF_AP" --directory "$RUNNER_TEMP/release-acceptance" \
+            --artifact-id "$ARTIFACT_ID" --artifact-name "$ARTIFACT_NAME" \
+            --output "$RUNNER_TEMP/release-acceptance-sealed/child.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-acceptance-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-acceptance-sealed/child.json
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: release-acceptance-failure-${{ matrix.arch }}-${{ github.run_id }}.${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release-acceptance/failure.json
+            ${{ runner.temp }}/release-acceptance/runtime-result.json
+            ${{ runner.temp }}/release-acceptance/container-tools/container-preparation.json
+            ${{ runner.temp }}/release-acceptance/container-tools/container-cleanup.json
+            ${{ runner.temp }}/release-acceptance/evidence/**/*.json
+          if-no-files-found: ignore
+          retention-days: 7
+  release-acceptance:
+    name: release-acceptance
+    needs: acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      acceptance_ref_ap: ${{ steps.aggregate-ref.outputs.acceptance_ref_ap }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-acceptance-amd64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/acceptance-parts/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-acceptance-arm64-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/acceptance-parts/arm64
+      - name: Bind original successful architecture artifacts
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'hack/upgrade-validation')
+          import acceptance_receipt as r
+          root = Path(os.environ['RUNNER_TEMP']) / 'acceptance-parts'
+          reader = r.offline_inputs.Resolver(root / 'metadata', os.environ)
+          identity = r.identity(os.environ)
+          artifacts = []
+          for page in range(1, 11):
+              rows = reader.api('/repos/goodrain/rainbond/actions/runs/' + str(identity['run_id']) + '/artifacts?per_page=100&page=' + str(page))['artifacts']
+              artifacts.extend(rows)
+              if len(rows) < 100: break
+          parts = {}
+          for arch in ('amd64', 'arm64'):
+              name = 'release-acceptance-' + arch + '-' + str(identity['run_id']) + '.' + str(identity['attempt'])
+              matches = [row for row in artifacts if row.get('name') == name and row.get('expired') is False]
+              r.c.require(len(matches) == 1, 'one exact original child artifact required')
+              parts[arch] = r.bind(root / arch, matches[0]['id'], name, 'child.json', os.environ, reader)
+          (root / 'parts.json').write_text(json.dumps(parts, sort_keys=True) + '\n')
+          PY
+      - name: Aggregate both original native receipts
+        env:
+          PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+        run: |
+          python3 hack/upgrade-validation/acceptance_receipt.py assemble \
+            --producer-ref-ap "$PRODUCER_REF_AP" --parts "$RUNNER_TEMP/acceptance-parts/parts.json" \
+            --output "$RUNNER_TEMP/acceptance-aggregate/aggregate.json"
+      - uses: actions/upload-artifact@v4
+        id: aggregate
+        with:
+          name: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/acceptance-aggregate/aggregate.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Emit original aggregate typed ref
+        id: aggregate-ref
+        env:
+          ARTIFACT_ID: ${{ steps.aggregate.outputs.artifact-id }}
+          ARTIFACT_NAME: release-acceptance-${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          ref=$(python3 hack/upgrade-validation/acceptance_receipt.py bind \
+            --directory "$RUNNER_TEMP/acceptance-aggregate" --artifact-id "$ARTIFACT_ID" \
+            --artifact-name "$ARTIFACT_NAME" --file aggregate.json \
+            --output-ref "$RUNNER_TEMP/acceptance-aggregate-ref.json")
+          echo "acceptance_ref_ap=$ref" >> "$GITHUB_OUTPUT"

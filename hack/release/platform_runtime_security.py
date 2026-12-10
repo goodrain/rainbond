@@ -80,7 +80,7 @@ def current_producer(encoded,env,reader):
     evidence.require(identity['repository']=='goodrain/rainbond'and reference.get('repository')==identity['repository']
         and reference.get('run_id')==str(identity['run_id'])and reference.get('run_attempt')==identity['attempt']
         and reference.get('workflow_source')==identity['source_sha']and reference.get('version')==version and required(version),'current production producer required')
-    ref=reference.get('file_ref',{});c.validate_ref(ref)
+    ref=reference.get('offline_inputs',{}).get('platform',{}).get('provenance',{});c.validate_ref(ref)
     evidence.require(ref['run_id']==identity['run_id']and ref['attempt']==identity['attempt']and ref['repository']==identity['repository']
         and ref['artifact_id']==reference.get('artifact_id')and ref['name']==reference.get('artifact_name')and ref['file']=='release-provenance.json'
         and ref['sha256']==reference.get('file_sha256'),'original producer file binding differs')

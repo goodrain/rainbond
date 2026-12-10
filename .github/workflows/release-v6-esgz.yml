@@ -1,33 +1,65 @@
 name: "release-v6-esgz"
 
-# 单机版的 chart（rainbond-chart 的 V6-k3s 分支）拉的是 <版本>-esgz 镜像，
-# k3s 用 --snapshotter=stargz 懒加载。这里把已构建好的镜像转成 eStargz，
-# 文件内容和配置都不变，所以不需要重新编译，和普通镜像不会出现代码差异。
+# Convert the exact producer images consumed by the standalone V6-k3s chart.
+# Config bytes (including rootfs diffIDs) must remain identical after compression.
 on:
   workflow_call:
     inputs:
       version:
         type: string
         required: true
+      producer_ref_ap:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       version:
-        description: 'existing image version, for example v6.10.3-release'
+        description: 'Formal conversion is orchestrated by release.yml, not a separate producer'
+        required: true
+      producer_ref_ap:
+        description: 'Original formal producer reference (same release run/attempt is required)'
         required: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   convert:
-    runs-on: ubuntu-latest
+    name: convert (${{ matrix.image }})
+    runs-on: ubuntu-24.04
     environment: release-v6
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         image: [rbd-api, rbd-chaos, rbd-worker, rbd-init-probe, rbd-mq, rainbond-operator, rainbond]
+    env:
+      IMAGE: ${{ matrix.image }}
+      VERSION: ${{ inputs.version }}
+      PRODUCER_REF_AP: ${{ inputs.producer_ref_ap }}
+      EVIDENCE: esgz-evidence
+      ESGZ_FAILURE_DIRECTORY: esgz-evidence
     steps:
+      - name: Checkout producer workflow tools
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve the exact original producer source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 hack/release/esgz_proof.py source --directory "$EVIDENCE"
+
+      - name: Set up the pinned OCI reader runtime
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+
+      - name: Install the pinned public OCI reader
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -44,29 +76,44 @@ jobs:
           username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
           password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
 
-      - name: Convert to eStargz and push
-        env:
-          IMAGE: ${{ matrix.image }}
-          VERSION: ${{ inputs.version }}
+      - name: Convert the digest-pinned source to eStargz
         run: |
-          echo "FROM docker.io/rainbond/${IMAGE}:${VERSION}" > Dockerfile.esgz
-          docker buildx build -f Dockerfile.esgz \
+          set -euo pipefail
+          docker buildx build -f "$EVIDENCE/Dockerfile.esgz" \
             --platform linux/amd64,linux/arm64 \
             --provenance=false \
+            --metadata-file "$EVIDENCE/buildx-metadata.json" \
             --output type=image,push=true,oci-mediatypes=true,compression=estargz,force-compression=true \
             -t "docker.io/rainbond/${IMAGE}:${VERSION}-esgz" \
             -t "registry.cn-hangzhou.aliyuncs.com/goodrain/${IMAGE}:${VERSION}-esgz" \
             .
+
+      - name: Read both public registries anonymously and verify unchanged configs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 hack/release/esgz_proof.py verify --directory "$EVIDENCE"
+
+      - name: Retain the actual conversion metadata even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esgz-${{ matrix.image }}-${{ github.run_attempt }}
+          path: |
+            esgz-evidence/*.json
+            esgz-evidence/Dockerfile.esgz
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 30
 
   verify:
     needs: convert
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout default branch
+      - name: Checkout producer workflow tools
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
 
       - name: Verify eStargz images are multi-arch
         env:

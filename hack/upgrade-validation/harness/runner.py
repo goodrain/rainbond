@@ -9,6 +9,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 
@@ -29,9 +30,123 @@ def save(name, value):
     (OUT / name).write_text(json.dumps(value, sort_keys=True, indent=2) + '\n')
 
 
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+def upgrade_gate():
+    path = str(ROOT.parent / 'release')
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    import upgrade_release_gate
+    return upgrade_release_gate
+
+
+def updated_images(value):
+    require(isinstance(value, dict) and set(value) == set(upgrade_gate().UPGRADE_ROLES),
+            'exactly four updated targets required; the existing MQ is retained')
+    require(all(isinstance(image, str) and re.fullmatch(
+        r'[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9_.-]+@sha256:[a-f0-9]{64}', image)
+        for image in value.values()), 'all updated targets require their original tag and digest')
+    return value
+
+
+def configuration_sha(value):
+    raw = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
+def controlled_by(value, kind, owners):
+    references = value.get('metadata', {}).get('ownerReferences', [])
+    require(isinstance(references, list), 'original controller references required')
+    controllers = [row for row in references if isinstance(row, dict) and row.get('controller') is True]
+    require(len(controllers) <= 1, 'ambiguous original resource ownership')
+    return bool(controllers and controllers[0].get('kind') == kind and controllers[0].get('uid') in owners)
+
+
+def capture_mq(kc):
+    """GET actual owned MQ resources; publish hashes rather than private spec/env."""
+    def read(resource, name=None):
+        arguments = ('get', resource, *((name,) if name else ()), '-o', 'json')
+        raw = kc(*arguments) if resource == 'namespace' else kc('-n', 'rbd-system', *arguments)
+        require(isinstance(raw, (bytes, str)) and 0 < len(raw) <= 8 * 1024**2,
+                'bounded original Kubernetes metadata required')
+        value = json.loads(raw)
+        require(isinstance(value, dict), 'original Kubernetes object required')
+        return value
+    namespace = read('namespace', 'rbd-system')
+    component = read('rbdcomponent', 'rbd-mq')
+    deployment = read('deployment', 'rbd-mq')
+    ns_meta = namespace.get('metadata', {}); cr_meta = component.get('metadata', {})
+    deploy_meta = deployment.get('metadata', {})
+    require(ns_meta.get('name') == 'rbd-system' and cr_meta.get('name') == deploy_meta.get('name') == 'rbd-mq'
+            and not cr_meta.get('deletionTimestamp') and not deploy_meta.get('deletionTimestamp'),
+            'the original MQ resources must exist in the original namespace')
+    spec = component.get('spec'); template = deployment.get('spec', {}).get('template')
+    require(isinstance(spec, dict) and spec and isinstance(spec.get('image'), str)
+            and isinstance(template, dict) and template, 'actual MQ image, spec and workload template required')
+    replicasets = read('replicasets').get('items'); candidates = read('pods').get('items')
+    require(isinstance(replicasets, list) and isinstance(candidates, list), 'actual controller and Pod lists required')
+    owners = {row.get('metadata', {}).get('uid') for row in replicasets
+              if controlled_by(row, 'Deployment', {deploy_meta.get('uid')})}
+    require(owners and None not in owners, 'actual MQ ReplicaSet ownership required')
+    pods = []
+    for pod in candidates:
+        if pod.get('metadata', {}).get('deletionTimestamp') or not controlled_by(pod, 'ReplicaSet', owners):
+            continue
+        metadata = pod.get('metadata', {}); status = pod.get('status', {})
+        require(status.get('phase') == 'Running' and any(
+            row.get('type') == 'Ready' and row.get('status') == 'True' for row in status.get('conditions', [])),
+            'actual retained MQ Pod must be Running and Ready')
+        containers = pod.get('spec', {}).get('containers')
+        require(isinstance(containers, list) and containers and all(isinstance(row, dict) for row in containers),
+                'actual named MQ containers required')
+        require(len({row.get('name') for row in containers}) == len(containers), 'duplicate container names rejected')
+        primary = [row for row in containers if row.get('name') == 'rbd-mq']
+        if not primary:
+            primary = [row for row in containers if row.get('image') == spec['image']]
+        require(len(primary) == 1 and primary[0].get('image') == spec['image'], 'one actual primary MQ image required')
+        states = status.get('containerStatuses')
+        require(isinstance(states, list), 'actual MQ container lifecycle required')
+        matching = [row for row in states if row.get('name') == primary[0].get('name')]
+        require(len(matching) == 1, 'one actual primary MQ container status required')
+        actual = matching[0]; state = actual.get('state')
+        require(isinstance(state, dict) and isinstance(state.get('running'), dict)
+                and not state.get('waiting') and not state.get('terminated'), 'the original MQ process must be running')
+        pods.append({'uid': metadata.get('uid'), 'name': metadata.get('name'),
+            'node_name': pod.get('spec', {}).get('nodeName'), 'container': {
+                'name': primary[0]['name'], 'container_id': actual.get('containerID'), 'image_id': actual.get('imageID'),
+                'running_started_at': state['running'].get('startedAt'),
+                'restart_count': actual.get('restartCount'), 'ready': actual.get('ready')}})
+    snapshot = {'schema_version': 1, 'kind': 'rainbond-mq-retention-snapshot',
+        'scope': {'operation': 'online-upgrade', 'updated_components': sorted(upgrade_gate().UPGRADE_ROLES),
+                  'retained_component': 'rbd-mq', 'policy': 'retain-original-process'},
+        'namespace': {'name': ns_meta.get('name'), 'uid': ns_meta.get('uid')},
+        'component': {'name': cr_meta.get('name'), 'uid': cr_meta.get('uid'), 'generation': cr_meta.get('generation'),
+                      'image': spec['image'], 'spec_sha256': configuration_sha(spec)},
+        'deployment': {'name': deploy_meta.get('name'), 'uid': deploy_meta.get('uid'),
+                       'generation': deploy_meta.get('generation'), 'template_sha256': configuration_sha(template)},
+        'pods': sorted(pods, key=lambda pod: str(pod['uid']))}
+    verify_mq_retention(snapshot, snapshot)
+    return snapshot
+
+
+def verify_mq_retention(before, after):
+    retained = {'rbd-mq': {'before': before, 'after': after}}
+    upgrade_gate().validate_retained_mq(retained)
+    return retained
+
+
+def read_snapshot(path):
+    require(path.is_file() and not path.is_symlink() and 0 < path.stat().st_size <= 4 * 1024**2,
+            'original local MQ evidence required')
+    return json.loads(path.read_bytes())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('phase', choices=['start', 'verify-images', 'diagnose', 'cleanup'])
+    parser.add_argument('phase', choices=['start', 'verify-images', 'capture-mq-before', 'verify-mq-retention', 'diagnose', 'cleanup'])
     args = parser.parse_args()
     if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted' or os.environ.get('GITHUB_REPOSITORY') != 'goodrain/rainbond':
         raise SystemExit('only the disposable official hosted job in the public Go repository is allowed')
@@ -58,8 +173,27 @@ def main():
         except Exception:
             save('diagnostics-unavailable.json', {'container': name, 'error': 'cluster status unavailable'})
         return
+    if args.phase in ('capture-mq-before', 'verify-mq-retention'):
+        baseline = read_snapshot(OUT / 'baseline-install.json')
+        require(baseline.get('standalone') == BASE and baseline.get('architecture') in ('amd64', 'arm64'),
+                'the original official baseline identity is required')
+        before_path = OUT / 'mq-before.json'
+        if args.phase == 'capture-mq-before':
+            require(not before_path.exists() and not before_path.is_symlink(), 'refusing pre-existing MQ evidence')
+            before = capture_mq(kc)
+            require(before['namespace']['uid'] == baseline.get('rbd_system_uid'), 'original baseline namespace differs')
+            save('mq-before.json', before)
+        else:
+            require(not (OUT / 'mq-after.json').exists() and not (OUT / 'retained-components.json').exists(),
+                    'refusing pre-existing final MQ evidence')
+            before = read_snapshot(before_path)
+            require(before.get('namespace', {}).get('uid') == baseline.get('rbd_system_uid'), 'original baseline namespace differs')
+            after = capture_mq(kc)
+            save('mq-after.json', after)
+            save('retained-components.json', verify_mq_retention(before, after))
+        return
     if args.phase == 'verify-images':
-        images = json.loads(os.environ['CANDIDATE_IMAGES'])
+        images = updated_images(json.loads(os.environ['CANDIDATE_IMAGES']))
         architecture = json.loads((OUT / 'baseline-install.json').read_text())['architecture']
         observed = {}
         for role, expected in images.items():

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       candidate_images:
-        description: Exact five-role JSON map of 6.13 candidate image tag@sha256 references
+        description: Exact four-role candidate image tag@sha256 map; the original MQ process is retained
         required: true
         type: string
       include_arm:
@@ -63,7 +63,7 @@ jobs:
       - name: Record status-only access to the two reviewed fixed E2E commits
         env:
           E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
-        run: python3 ../release/private_e2e_access.py --output evidence/private-e2e-access.json
+        run: python3 ../release/private_e2e_access.py --output "$RUNNER_TEMP/upgrade-private-e2e-access.json"
       - name: Read only the pinned private E2E helper allowlist into runner temporary storage
         env:
           E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
@@ -81,6 +81,13 @@ jobs:
           name: isolated-upgrade-${{ matrix.arch }}-${{ github.run_attempt }}
           path: hack/upgrade-validation/evidence/
           if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-upgrade-source-access-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/upgrade-private-e2e-access.json
+          if-no-files-found: warn
           retention-days: 3
       - name: Remove only this disposable test container
         if: always()

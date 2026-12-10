@@ -47,7 +47,7 @@ function gitFixture(name, language, version, hard=false) {
   return {url:'http://'+process.env.SOURCE_HOST+':9080/'+name+'.git',commit,ref:'tag:'+tag};
 }
 
-test.afterEach(async({},info)=>{save('run-status.json',{status:info.status,expected_status:info.expectedStatus,actual_test_body_executed:true,upgrade_request_acknowledged:fs.existsSync(path.join(out,'upgrade-response.json')),candidate_pods_verified:fs.existsSync(path.join(out,'candidate-pods.json'))});});
+test.afterEach(async({},info)=>{save('run-status.json',{status:info.status,expected_status:info.expectedStatus,actual_test_body_executed:true,upgrade_request_acknowledged:fs.existsSync(path.join(out,'upgrade-response.json')),candidate_pods_verified:fs.existsSync(path.join(out,'candidate-pods.json')),mq_retention_verified:fs.existsSync(path.join(out,'retained-components.json'))});});
 
 test('real 6.12 installation preserves build settings through the exact 6.13 candidate upgrade',async({page,request})=>{
   expect(process.env.RUNNER_ENVIRONMENT).toBe('github-hosted');expect(process.env.GITHUB_REPOSITORY).toBe('goodrain/rainbond');
@@ -174,14 +174,19 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   for(const def of definitions)baselineCatalogs.set(def[0],(await api.get(catalogPath,{params:{language:def[1],build_strategy:'cnb'}})).list);
   save('baseline-admin-policy.json',Object.fromEntries(baselineCatalogs));
   save('baseline-components.json',{cases,unsupported:gaps});
-  // This is the existing product upgrade API. Reuse the installation and data.
-  save('progress.json',{phase:'upgrade',operation:'official-console-update-five-roles'});
+  // The old API patches only supplied targets. Observe the original MQ process
+  // before submitting the four-role map; no drain or replacement is claimed.
+  shell(['python3',path.join(root,'harness/runner.py'),'capture-mq-before']);
+  save('progress.json',{phase:'upgrade',operation:'official-console-update-four-roles-retain-mq'});
   const upgrade=await api.post('/console/update',{json:candidate});save('upgrade-response.json',upgrade);
   for(const part of Object.values(upgrade.bean??{})){const errors=Array.isArray(part)?part:part?.bean;if(Array.isArray(errors))expect(errors,'official upgrade API per-region error list').toEqual([]);}
   const deadline=Date.now()+25*60*1000;let upgraded=false;
   while(Date.now()<deadline){try{const r=await request.get(baseURL+'/console/config/info');const value=(await r.json()).data.bean.version.value;if(value.startsWith('v6.13.0')){upgraded=true;break;}}catch{}await new Promise(r=>setTimeout(r,10000));}
   expect(upgraded,'candidate Console must actually serve 6.13').toBeTruthy();await api.login(username,secret);
   shell(['python3',path.join(root,'harness/runner.py'),'verify-images']);
+  // Reload the document after real rollout so hash navigation cannot retain
+  // the old 6.12 UI bundle for the candidate's build-settings assertions.
+  await page.reload({waitUntil:'domcontentloaded'});
   expect(JSON.parse(kc('get','ns','rbd-system','-o','json')).metadata.uid).toBe(install.rbd_system_uid);
   for(const def of definitions){
     const current=(await api.get(catalogPath,{params:{language:def[1],build_strategy:'cnb'}})).list;
@@ -252,6 +257,11 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   expect(required.filter(l=>!builds.includes(l)),'each supported language needs an actual after-upgrade successful build').toEqual([]);
   if(!results.some(r=>r.marker==='default'&&r.expected.kind==='retained'))gaps.push({case:'saved-default-origin-retained',kind:'not_exercised'});
   const complete=gaps.every(g=>g.kind==='unsupported');
-  save('result.json',{actual_upgrade_executed:true,complete,baseline:install.standalone,candidate,architecture,results,coverage_gaps:gaps,notifications_sent:false});
+  shell(['python3',path.join(root,'harness/runner.py'),'verify-images']);
+  shell(['python3',path.join(root,'harness/runner.py'),'verify-mq-retention']);
+  const updated=JSON.parse(fs.readFileSync(path.join(out,'candidate-pods.json')));
+  const retained=JSON.parse(fs.readFileSync(path.join(out,'retained-components.json')));
+  save('result.json',{actual_upgrade_executed:true,complete,baseline:install.standalone,candidate,
+    updated_components:updated,retained_components:retained,architecture,results,coverage_gaps:gaps,notifications_sent:false});
   expect(complete,'unexercised upgrade scenarios remain incomplete').toBeTruthy();
 });

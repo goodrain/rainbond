@@ -556,14 +556,28 @@
 | rainbond.release.console-util78409-exact-source-branch | 78409 条件绑定精确 util 分支及已审维护补丁实物源码 | active | regression | hack/release/platform_console_security.py:util_source_condition | hack/release/platform_util78409_test.py |
 | rainbond.release.dedicated-e2e-automation-credential | E2E观察证明与受控触发统一专用credential并保留其他仓库凭据 | active | regression | release_entry scan/gate; E2E controlled workflow dispatch; continuation environment | hack/cnb-release/e2e_credential_routing_test.py |
 | rainbond.release.dev-producer-workflow | Produce exact development build provenance for strict E2E requests | active | regression | dev-build.yml | hack/release/dev_build_workflow_test.py::DevBuildWorkflowTests |
+| rainbond.release.digest-pinned-upgrade-feed | Pin formal upgrade feed to original producer digest aliases | active | regression | release.upgrade_entry | hack/release/release_test.py |
 | rainbond.release.docker-cli-linux-applicability | Windows限定Docker CLI漏洞绑定实际Linux ELF与同producer编译证据 | active | regression | platform_go_applicability CLI platform condition; physical_binary; platform runtime scan and publication | hack/release/platform_cli_linux_test.py |
+| rainbond.release.esgz-producer-binding | Bind eStargz conversion to original native producer | active | regression | eStargz source output configuration equality | hack/release/esgz_proof_test.py |
+| rainbond.release.fixed-entrypoint-bundle | Preserve exact candidate public entrypoint bytes | active | regression | release_entrypoints.stage/fetch_from_verified | hack/release/release_entrypoints_test.py |
+| rainbond.release.formal-disconnected-acceptance | Require real same-candidate disconnected acceptance | active | regression | formal release immutable acceptance | hack/release/formal_release_gate_test.py |
+| rainbond.release.formal-publication | Publish complete accepted evidence before public release | active | regression | release-publish promotion gate | hack/release/formal_release_publish_test.py |
+| rainbond.release.formal-workflow-order | Require real acceptance before two approval environments | active | regression | release and release-publish job dependency gates | hack/release/release_workflow_gate_test.py |
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
+| rainbond.release.idempotent-public-repository-updates | Retry approved Chart and feed repository updates safely | active | regression | public_repository_updates.chart/feed | hack/release/public_repository_updates_test.py |
+| rainbond.release.legacy-612-feed-forwarding | Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement | active | characterization | 6.12 UI Console feed forwarding to four upgrade targets | hack/release/legacy_upgrade_feed_test.py::LegacyUpgradeFeedTests |
 | rainbond.release.managed-local-go-source-coverage | 受管Go本地模块绑定同producer源码archive与完整编译文件清单 | active | regression | go_info; go_coverage; platform_local_go_sources; platform_runtime_security | hack/release/platform_local_go_sources_test.py |
+| rainbond.release.native-acceptance-workflow | 原生隔离验收绑定已审工具与两阶段原始回执 | active | regression | .github/workflows/release-613-acceptance.yml | hack/release/release_acceptance_workflow_test.py::ReleaseAcceptanceWorkflowTests |
 | rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
+| rainbond.release.native-producer-workflow | Preserve native producer and source evidence | active | regression | release-v6 producer_context contract | hack/release/release_producer_workflow_test.py |
+| rainbond.release.official612-sourcebuild-producer | Capture official 6.12 Dockerfile OCI materials and bind independent completed-run profiles | active | regression | baseline_sourcebuild_producer capture/bind-profile/bind-ref | hack/release/baseline_sourcebuild_producer_test.py::BaselineCaptureTests |
 | rainbond.release.offline-host-path | Offline native install and existing package API execution | active | integration | hack/offline-acceptance-assets/host_path.py install/bootstrap-capability/package/activate | hack/offline-acceptance-assets/host_path_test.py::HostPathTests |
 | rainbond.release.offline-upgrade-parallel-preparation | 离线并行准备保留最终父运行升级及安全发布校验 | active | regression | release offline-handoff; producer preparation-only; offline final publication | hack/release/offline_parallel_test.py |
 | rainbond.release.original-console-native-security-capture | 正常 producer 导出 Console 原始编译产物和最终安全功能收据 | active | regression | hack/release/console_native_export.py:build | hack/release/console_native_export_test.py |
 | rainbond.release.original-rootfs-permission-metadata | 原始rootfs权限属主与链接元数据保留并安全提取host数据 | active | regression | materialize; archive metadata sidecar; optional publication metadata verification | hack/release/platform_archive_metadata_test.py |
+| rainbond.release.platform-candidate-materials-workflow | Keep blueprint and two-stage baseline captures in the approved platform job | active | regression | offline-platform-package tracked materials workflow | hack/release/platform_materials_workflow_test.py::PlatformMaterialsWorkflowTests |
+| rainbond.release.platform-package-producer | 四角色平台升级包绑定原producer与独立公钥验签 | active | regression | platform_package_producer prepare/pack/finalize/artifact-ref | hack/release/platform_package_producer_test.py::PlatformPackageProducerTests |
+| rainbond.release.platform-package-workflow | 平台签名工作流约束受信main与同产物原始回执 | active | regression | .github/workflows/offline-platform-package.yml | hack/release/platform_package_workflow_test.py::PlatformPackageWorkflowTests |
 | rainbond.release.platform-runtime-security | 平台OS语言及Go覆盖绑定实际双架构producer | active | regression | release.yml images; release_build_proof.fetch_reference; platform_runtime_security | hack/release/platform_scan_evidence_test.py<br>hack/release/platform_runtime_security_test.py<br>hack/release/platform_scan_execution_test.py<br>hack/release/platform_scan_tools_test.py |
 | rainbond.release.private-e2e-read-capability | 固定E2E helper复用既有专用只读能力并仅报告仓库与ref状态 | active | regression | fixed private E2E helper preparation and status-only read capability check | hack/release/private_e2e_access_test.py |
 | rainbond.release.private-source-log-boundary | 私有编译与加载诊断不进入公开日志 | active | regression | offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver | hack/release/private_source_command_test.py<br>hack/cnb-release/offline_inputs_test.py |
@@ -574,9 +588,12 @@
 | rainbond.release.registry-sync-ssh-transport | Relay release images through pinned SSH without exposing credentials | active | regression | release-v6.sync-aliyun | hack/release/sync_image_ssh_test.py::SyncImageSSHTest |
 | rainbond.release.registry-upload-timeout | Allow slow registry uploads to outlive the download timeout | active | regression | hack/release/sync-image.sh | hack/release/sync_image_test.py::SyncImageTest.test_slow_upload_can_outlive_the_download_timeout |
 | rainbond.release.remaining-noble-helper-source | Bind remaining Noble helper parents and preserve dependency vectors | active | regression | remaining_helpers.materialize | hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests |
+| rainbond.release.reviewed-bootstrap-blueprint-producer | Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints | active | regression | bootstrap_blueprint_producer prepare/bind | hack/release/bootstrap_blueprint_producer_test.py::BootstrapBlueprintProducerTests |
+| rainbond.release.reviewed-nonsecret-json-policy | Read reviewed non-secret policy from exact candidate Git bytes | active | regression | Candidate tracked JSON path/raw SHA256/git blob | hack/release/baseline_sourcebuild_producer_test.py::ReviewedPolicyTests |
 | rainbond.release.reviewed-parent-source | 将已审构建父镜像变更绑定原生摘要和文件内容 | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py |
-| rainbond.release.reviewed-private-source-pins | 正常入口锁定已审ROI与E2E源码身份并清理临时源码 | active | regression | release entry source capture; reviewed E2E merge; official ROI acceptance cleanup | hack/release/reviewed_private_pins_test.py |
+| rainbond.release.reviewed-private-source-pins | 正常入口锁定已审ROI与E2E源码身份并清理临时源码 | active | regression | release entry source capture; reviewed E2E merge; official ROI acceptance cleanup | hack/release/reviewed_private_pins_test.py<br>hack/release/release_source_assets_test.py |
 | rainbond.release.source-asset-mode-scope | 新编译helper模式如实标记且复用资产来源不变 | active | regression | offline_asset_prepare.metadata; ROI binary source preparation | hack/cnb-release/offline_asset_prepare_test.py |
+| rainbond.release.standalone-install-evidence | Require real native standalone installations | active | regression | standalone source and installation receipts | hack/release/install_smoke_test.py |
 | rainbond.release.strict-dev-producer-consistency | Bind strict development build records to original source and actual UI bytes | active | regression | dev_build_proof.combine | hack/release/dev_build_proof_test.py |
 | rainbond.resource-center.collect-ingress-services | 收集 Ingress 后端服务名 | active | regression | api/handler.collectIngressServiceNames | api/handler/resource_center_test.go::TestCollectIngressServiceNames |
 | rainbond.resource-center.event-summary | 汇总资源事件信息 | active | regression | api/handler.toResourceEventInfo | api/handler/resource_center_test.go::TestToResourceEventInfo |
@@ -677,6 +694,7 @@
 | rainbond.upgrade-validation.frozen-build-execution | Verify accepted source requests retain their actual environment | active | regression | hack/upgrade-validation/freeze_scenarios.py | hack/upgrade-validation/test_freeze_scenarios.py::FrozenExecutionTests<br>hack/upgrade-validation/harness/environment-freeze.test.mjs |
 | rainbond.upgrade-validation.immutable-acceptance-receipt | Seal original source-bound runtime and architecture artifacts | active | regression | hack/upgrade-validation/acceptance_receipt.py | hack/upgrade-validation/test_acceptance_receipt.py::AcceptanceReceiptTests<br>hack/upgrade-validation/test_acceptance_receipt.py::EntrypointHashTests |
 | rainbond.upgrade-validation.independent-scenario-composition | Require original successful independent scope results before a formal runtime result | active | regression | hack/upgrade-validation/scenario_composition.py | hack/upgrade-validation/test_scenario_composition.py |
+| rainbond.upgrade-validation.online-mq-process-retention | Keep the original MQ process while four online targets roll out | active | regression | isolated upgrade capture/verify MQ retention | hack/upgrade-validation/harness/test_runner.py::MQRetentionRunnerTests |
 | rainbond.upgrade-validation.online-negative-cases | Observe non-mutating online upgrade rejection and counterfactual target status | active | regression | hack/upgrade-validation/online_negative_scenarios.py | hack/upgrade-validation/test_online_negative_scenarios.py::OnlineNegativeTests |
 | rainbond.upgrade-validation.original-mq-process-retention | Preserve original MQ configuration and exact running processes | active | regression | hack/upgrade-validation/mq_retention.py | hack/upgrade-validation/test_mq_retention.py::MQRetentionTests |
 | rainbond.upgrade-validation.recovery-fault-boundaries | Limit recovery faults to the disposable bound platform | active | regression | hack/upgrade-validation/recovery_scenarios.py | hack/upgrade-validation/test_recovery_scenarios.py::RecoveryBoundaryTests |
@@ -6557,6 +6575,16 @@
 - 代码路径: `.github/workflows/dev-build.yml`
 - 测试路径: `hack/release/dev_build_workflow_test.py::DevBuildWorkflowTests`
 
+### Pin formal upgrade feed to original producer digest aliases
+
+- Capability ID: `rainbond.release.digest-pinned-upgrade-feed`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release.upgrade_entry`
+- 代码路径: `hack/release/release.py`
+- 测试路径: `hack/release/release_test.py`
+
 ### Windows限定Docker CLI漏洞绑定实际Linux ELF与同producer编译证据
 
 - Capability ID: `rainbond.release.docker-cli-linux-applicability`
@@ -6566,6 +6594,56 @@
 - 业务入口: `platform_go_applicability CLI platform condition; physical_binary; platform runtime scan and publication`
 - 代码路径: `hack/release/platform_go_applicability.py`, `hack/release/platform_scan_evidence.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_cli_linux_test.py`
+
+### Bind eStargz conversion to original native producer
+
+- Capability ID: `rainbond.release.esgz-producer-binding`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `eStargz source output configuration equality`
+- 代码路径: `hack/release/esgz_proof.py`, `.github/workflows/release-v6-esgz.yml`
+- 测试路径: `hack/release/esgz_proof_test.py`
+
+### Preserve exact candidate public entrypoint bytes
+
+- Capability ID: `rainbond.release.fixed-entrypoint-bundle`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release_entrypoints.stage/fetch_from_verified`
+- 代码路径: `hack/release/release_entrypoints.py`
+- 测试路径: `hack/release/release_entrypoints_test.py`
+
+### Require real same-candidate disconnected acceptance
+
+- Capability ID: `rainbond.release.formal-disconnected-acceptance`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `formal release immutable acceptance`
+- 代码路径: `hack/release/formal_release_gate.py`
+- 测试路径: `hack/release/formal_release_gate_test.py`
+
+### Publish complete accepted evidence before public release
+
+- Capability ID: `rainbond.release.formal-publication`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release-publish promotion gate`
+- 代码路径: `hack/release/formal_release_publish.py`, `.github/workflows/release.yml`, `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/formal_release_publish_test.py`
+
+### Require real acceptance before two approval environments
+
+- Capability ID: `rainbond.release.formal-workflow-order`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release and release-publish job dependency gates`
+- 代码路径: `.github/workflows/release.yml`, `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/release_workflow_gate_test.py`
 
 ### 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单
 
@@ -6577,6 +6655,26 @@
 - 代码路径: `hack/release/platform_go_applicability.py`, `hack/release/platform_scan_evidence.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_go_applicability_test.py`
 
+### Retry approved Chart and feed repository updates safely
+
+- Capability ID: `rainbond.release.idempotent-public-repository-updates`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `public_repository_updates.chart/feed`
+- 代码路径: `hack/release/public_repository_updates.py`
+- 测试路径: `hack/release/public_repository_updates_test.py`
+
+### Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement
+
+- Capability ID: `rainbond.release.legacy-612-feed-forwarding`
+- 状态: `active`
+- 测试类型: `characterization`
+- 接口类型: `workflow`
+- 业务入口: `6.12 UI Console feed forwarding to four upgrade targets`
+- 代码路径: `hack/release/release.py`
+- 测试路径: `hack/release/legacy_upgrade_feed_test.py::LegacyUpgradeFeedTests`
+
 ### 受管Go本地模块绑定同producer源码archive与完整编译文件清单
 
 - Capability ID: `rainbond.release.managed-local-go-source-coverage`
@@ -6587,6 +6685,16 @@
 - 代码路径: `hack/release/platform_local_go_sources.py`, `hack/release/platform_scan_evidence.py`, `hack/release/platform_go_applicability.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_local_go_sources_test.py`
 
+### 原生隔离验收绑定已审工具与两阶段原始回执
+
+- Capability ID: `rainbond.release.native-acceptance-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `.github/workflows/release-613-acceptance.yml`
+- 代码路径: `.github/workflows/release-613-acceptance.yml`
+- 测试路径: `hack/release/release_acceptance_workflow_test.py::ReleaseAcceptanceWorkflowTests`
+
 ### Native private memfd with scoped storage architecture guard
 
 - Capability ID: `rainbond.release.native-private-memfd`
@@ -6596,6 +6704,26 @@
 - 业务入口: `remote_storage.MemoryConfig`
 - 代码路径: `hack/cnb-release/remote_storage.py`
 - 测试路径: `hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver`
+
+### Preserve native producer and source evidence
+
+- Capability ID: `rainbond.release.native-producer-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release-v6 producer_context contract`
+- 代码路径: `.github/workflows/release-v6.yml`
+- 测试路径: `hack/release/release_producer_workflow_test.py`
+
+### Capture official 6.12 Dockerfile OCI materials and bind independent completed-run profiles
+
+- Capability ID: `rainbond.release.official612-sourcebuild-producer`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `baseline_sourcebuild_producer capture/bind-profile/bind-ref`
+- 代码路径: `hack/release/baseline_sourcebuild_producer.py`
+- 测试路径: `hack/release/baseline_sourcebuild_producer_test.py::BaselineCaptureTests`
 
 ### Offline native install and existing package API execution
 
@@ -6636,6 +6764,36 @@
 - 业务入口: `materialize; archive metadata sidecar; optional publication metadata verification`
 - 代码路径: `hack/release/platform_scan_evidence.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_archive_metadata_test.py`
+
+### Keep blueprint and two-stage baseline captures in the approved platform job
+
+- Capability ID: `rainbond.release.platform-candidate-materials-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `offline-platform-package tracked materials workflow`
+- 代码路径: `.github/workflows/offline-platform-package.yml`
+- 测试路径: `hack/release/platform_materials_workflow_test.py::PlatformMaterialsWorkflowTests`
+
+### 四角色平台升级包绑定原producer与独立公钥验签
+
+- Capability ID: `rainbond.release.platform-package-producer`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `platform_package_producer prepare/pack/finalize/artifact-ref`
+- 代码路径: `hack/release/platform_package_producer.py`, `hack/release/platform_package_verify.go`
+- 测试路径: `hack/release/platform_package_producer_test.py::PlatformPackageProducerTests`
+
+### 平台签名工作流约束受信main与同产物原始回执
+
+- Capability ID: `rainbond.release.platform-package-workflow`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `.github/workflows/offline-platform-package.yml`
+- 代码路径: `.github/workflows/offline-platform-package.yml`
+- 测试路径: `hack/release/platform_package_workflow_test.py::PlatformPackageWorkflowTests`
 
 ### 平台OS语言及Go覆盖绑定实际双架构producer
 
@@ -6737,6 +6895,26 @@
 - 代码路径: `hack/cnb-release/remaining_helpers.py`, `hack/cnb-release/reviewed-remaining-helpers.json.gz`, `hack/cnb-release/noble_selection.py`, `hack/cnb-release/noble_repair.py`
 - 测试路径: `hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests`
 
+### Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints
+
+- Capability ID: `rainbond.release.reviewed-bootstrap-blueprint-producer`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `bootstrap_blueprint_producer prepare/bind`
+- 代码路径: `hack/release/bootstrap_blueprint_producer.py`
+- 测试路径: `hack/release/bootstrap_blueprint_producer_test.py::BootstrapBlueprintProducerTests`
+
+### Read reviewed non-secret policy from exact candidate Git bytes
+
+- Capability ID: `rainbond.release.reviewed-nonsecret-json-policy`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `Candidate tracked JSON path/raw SHA256/git blob`
+- 代码路径: `hack/release/reviewed_policy.py`
+- 测试路径: `hack/release/baseline_sourcebuild_producer_test.py::ReviewedPolicyTests`
+
 ### 将已审构建父镜像变更绑定原生摘要和文件内容
 
 - Capability ID: `rainbond.release.reviewed-parent-source`
@@ -6754,8 +6932,8 @@
 - 测试类型: `regression`
 - 接口类型: `workflow`
 - 业务入口: `release entry source capture; reviewed E2E merge; official ROI acceptance cleanup`
-- 代码路径: `hack/cnb-release/release_entry.py`, `hack/cnb-release/continuation.py`, `hack/cnb-release/offline_asset_prepare.py`, `hack/release/offline_source_rules.py`, `.github/workflows/release.yml`, `.github/workflows/offline-main-acceptance.yml`
-- 测试路径: `hack/release/reviewed_private_pins_test.py`
+- 代码路径: `.github/workflows/offline-main-acceptance.yml`, `.github/workflows/release.yml`, `hack/cnb-release/continuation.py`, `hack/cnb-release/offline_asset_prepare.py`, `hack/cnb-release/release_entry.py`, `hack/release/offline_source_rules.py`, `hack/release/release_source_assets.py`
+- 测试路径: `hack/release/reviewed_private_pins_test.py`, `hack/release/release_source_assets_test.py`
 
 ### 新编译helper模式如实标记且复用资产来源不变
 
@@ -6766,6 +6944,16 @@
 - 业务入口: `offline_asset_prepare.metadata; ROI binary source preparation`
 - 代码路径: `hack/cnb-release/offline_asset_prepare.py`
 - 测试路径: `hack/cnb-release/offline_asset_prepare_test.py`
+
+### Require real native standalone installations
+
+- Capability ID: `rainbond.release.standalone-install-evidence`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `standalone source and installation receipts`
+- 代码路径: `hack/release/install_smoke.py`, `.github/workflows/release-v6-smoke.yml`, `.github/workflows/release-v6-standalone.yml`
+- 测试路径: `hack/release/install_smoke_test.py`
 
 ### Bind strict development build records to original source and actual UI bytes
 
@@ -7766,6 +7954,16 @@
 - 业务入口: `hack/upgrade-validation/scenario_composition.py`
 - 代码路径: `hack/upgrade-validation/scenario_composition.py`
 - 测试路径: `hack/upgrade-validation/test_scenario_composition.py`
+
+### Keep the original MQ process while four online targets roll out
+
+- Capability ID: `rainbond.upgrade-validation.online-mq-process-retention`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `isolated upgrade capture/verify MQ retention`
+- 代码路径: `hack/upgrade-validation/harness/runner.py`, `hack/upgrade-validation/harness/policy.mjs`, `hack/upgrade-validation/harness/upgrade.spec.mjs`, `hack/release/upgrade_release_gate.py`
+- 测试路径: `hack/upgrade-validation/harness/test_runner.py::MQRetentionRunnerTests`
 
 ### Observe non-mutating online upgrade rejection and counterfactual target status
 
