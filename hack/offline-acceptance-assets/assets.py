@@ -480,7 +480,7 @@ def verify(args, *, reader=None):
         # Same completed continuation binding as the acceptance root, preserving
         # original metadata refs rather than fabricating a new offline descriptor.
         import release_acceptance
-        _, descriptor_ref, descriptor = release_acceptance.resolve_descriptor(
+        _, descriptor_ref, descriptor, _ = release_acceptance.resolve_descriptor(
             args.offline_set_ref_ap, reader, candidate_ref, expected)
         stage = 'current-folder'
         folder = getattr(args, 'current_folder', None)
