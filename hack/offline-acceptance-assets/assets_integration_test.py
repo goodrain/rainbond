@@ -6,6 +6,7 @@ never claim signature validity, public delivery, or real platform installation.
 import base64
 import copy
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -413,8 +414,104 @@ class OriginalAssetIntegrationTests(unittest.TestCase):
         candidate_ref = {'sha256': 'f' * 64}
         services = self._services()
         services.update({'acceptance_receipt': types.SimpleNamespace(load_candidate=lambda *_args: (candidate_ref, {'images': images}, expected)),
-                         'release_acceptance': types.SimpleNamespace(resolve_descriptor=lambda *_args: (None, {}, descriptor))})
+                         'release_acceptance': types.SimpleNamespace(resolve_descriptor=lambda *_args: (None, {}, descriptor, None))})
         return folder, materials, services, reviewed
+
+    def _actual_descriptor_scenario(self, with_fallback):
+        folder, materials, services, reviewed = self._scenario()
+        candidate, proof, expected = services['acceptance_receipt'].load_candidate()
+        expected.update(candidate_producer={**self.reader.producer, 'workflow_path': '.github/workflows/release.yml'},
+                        producer_file_sha256='d' * 64)
+        provenance = self.reader.put({'unit_producer_bytes': True}, 'platform-provenance.json', 25)
+        candidate['offline_inputs'] = {'platform': {'provenance': provenance}}
+        descriptor = {**services['release_acceptance'].resolve_descriptor()[2],
+            'kind': 'rainbond-offline-continuation', 'mode': 'production', 'roi_assets_test_only': False,
+            'release': expected['version'], 'original_online_manifest_sha256': expected['cnb_manifest_sha256'],
+            'original_lock_sha256': expected['lock_sha256'], 'platform_provenance_sha256': 'd' * 64,
+            'original_platform_provenance': provenance}
+        descriptor_ref = self.reader.published(descriptor, 'original-descriptor.json')
+        native = {'repository': 'goodrain/rainbond', 'run_id': 101, 'attempt': 3, 'source_sha': 'a' * 40,
+                  'workflow_path': '.github/workflows/cnb-offline-continuation.yml'}
+        jobs = []
+        result = {'schema_version': 2, 'kind': 'rainbond-offline-continuation-result',
+            'state': 'verified', 'ready': True, 'original_platform_provenance': provenance,
+            'original_platform_producer': expected['candidate_producer'], 'offline_descriptor': descriptor_ref,
+            'native_consumers': {}}
+        for job_id, architecture in enumerate(('amd64', 'arm64'), 201):
+            receipt = {'kind': 'rainbond-offline-native-consumer', 'architecture': architecture,
+                'platform_deployed': False, 'execution_test_only': True, 'fixture_only': False,
+                'offline_continuation_sha256': descriptor_ref['sha256'],
+                'original_online_manifest_sha256': expected['cnb_manifest_sha256'],
+                'original_lock_sha256': expected['lock_sha256'], 'platform_provenance_sha256': 'd' * 64}
+            result['native_consumers'][architecture] = {'producer': native, 'job_id': job_id,
+                'receipt': self.reader.published(receipt, 'native-' + architecture + '.json')}
+            jobs.append({'id': job_id, 'run_id': 101, 'run_attempt': 3, 'status': 'completed',
+                         'conclusion': 'success', 'name': 'offline-consume (' + architecture + ')'})
+        original_records = self.reader.records
+        def records(identity):
+            if identity != native:
+                return original_records(identity)
+            return {'run': {'id': 101, 'run_attempt': 3, 'head_sha': native['source_sha'],
+                'head_branch': 'main', 'event': 'workflow_dispatch', 'status': 'completed', 'conclusion': 'success',
+                'path': native['workflow_path'], 'repository': {'full_name': native['repository']}}, 'jobs': jobs}
+        self.reader.records = records
+        fallback = None
+        if with_fallback:
+            fallback = self.reader.put({'schema_version': 1, **expected, **materials}, 'acceptance-inputs.json', 26)
+            result['acceptance_inputs_ref'] = fallback
+        origin = self.reader.published(result, 'original-continuation-result.json')
+        # Load repository implementations. Only the existing candidate-loader seam
+        # supplies unit proof; descriptor resolution and both native checks run.
+        source = assets.ROOT.parent / 'upgrade-validation'
+        def load(name, filename):
+            spec = importlib.util.spec_from_file_location(name, source / filename)
+            module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+            return module
+        with mock.patch.object(sys, 'path', [str(source), str(assets.ROOT.parent / 'release'), *sys.path]):
+            actual = load('_assets_actual_release_acceptance', 'release_acceptance.py')
+            receipt_module = load('_assets_actual_acceptance_receipt', 'acceptance_receipt.py')
+        receipt_module.load_candidate = services['acceptance_receipt'].load_candidate
+        services.update(acceptance_receipt=receipt_module, release_acceptance=actual)
+        import offline_wire
+        return folder, materials, services, reviewed, offline_wire.encode_ref(origin), fallback
+
+    def test_actual_descriptor_result_drives_auxiliary_closure_with_optional_fallback(self):
+        # Structural fixture only: no signing, native execution or installation
+        # is performed. Real descriptor/native-receipt functions retain 4 outputs.
+        original_root = self.root
+        self.addCleanup(setattr, self, 'root', original_root)
+        with mock.patch.object(sys, 'path', list(sys.path)), \
+                mock.patch.object(sys, 'dont_write_bytecode', sys.dont_write_bytecode), \
+                mock.patch.dict(os.environ):
+            for with_fallback in (False, True):
+                with self.subTest(with_fallback=with_fallback), tempfile.TemporaryDirectory(dir=original_root) as directory:
+                    self.root = Path(directory); self.reader = OriginalArtifacts()
+                    folder, materials, services, reviewed, encoded, fallback = self._actual_descriptor_scenario(with_fallback)
+                    candidate, _, expected = services['acceptance_receipt'].load_candidate()
+                    inputs = self.root / 'inputs.json'
+                    materials_path = self.root / 'materials.json'; materials_path.write_bytes(raw(materials))
+                    with mock.patch.dict(sys.modules, services):
+                        resolved = services['release_acceptance'].resolve_descriptor(encoded, self.reader, candidate, expected)
+                        self.assertEqual(len(resolved), 4)
+                        self.assertEqual(resolved[3], fallback)
+                        assets.associate('producer', encoded, materials_path, inputs, self.reader)
+                    args = types.SimpleNamespace(output=str(self.root / 'verified'), producer_ref_ap='producer',
+                        offline_set_ref_ap=encoded, inputs=str(inputs), architecture='amd64', current_folder=str(folder))
+                    real_decode = base64.b64decode
+                    def structural_decode(value, **kwargs):
+                        return [None] * 64 if value == b'NOT-A-SIGNATURE' else real_decode(value, **kwargs)
+                    with mock.patch.dict(sys.modules, services), \
+                            mock.patch.dict(os.environ, {'OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256': materials['public_trust_ref']['sha256']}), \
+                            mock.patch.object(assets, 'ROOT', reviewed), \
+                            mock.patch('assets.inventory._safe_open', side_effect=self.reader.transport), \
+                            mock.patch('remote_storage_ranges.open_public', side_effect=self.reader.transport), \
+                            mock.patch('assets.base64.b64decode', side_effect=structural_decode):
+                        closure = assets.verify(args, reader=self.reader)
+                    self.assertTrue(closure['complete'])
+                    self.assertTrue(closure['closure_only'])
+                    self.assertTrue(closure['signature_verification_required'])
+                    self.assertFalse(closure['platform_deployed'])
+                    self.assertFalse((Path(args.output) / 'failure.json').exists())
 
     def test_whole_association_and_verify_retain_auxiliary_evidence_flags(self):
         folder, materials, services, reviewed = self._scenario()
