@@ -3,6 +3,8 @@ module github.com/goodrain/rainbond
 go 1.26.0
 
 require (
+	github.com/vbatts/tar-split v0.11.2 // indirect
+	github.com/containerd/stargz-snapshotter/estargz v0.14.3 // indirect
 	cuelang.org/go v0.2.2
 	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/aliyun/aliyun-oss-go-sdk v2.1.5+incompatible

@@ -42,11 +42,11 @@ import (
 	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
+	"github.com/goodrain/rainbond/db/mysql"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/pkg/upgradepreflight"
 	utils "github.com/goodrain/rainbond/util"
 	"github.com/goodrain/rainbond/util/cnbruntime"
-	releaseconstants "github.com/goodrain/rainbond/util/constants"
 	"github.com/jinzhu/gorm"
 	"github.com/sirupsen/logrus"
 	"k8s.io/apimachinery/pkg/types"
@@ -692,15 +692,30 @@ func (c *ClusterController) GetLangVersion(w http.ResponseWriter, r *http.Reques
 	language := r.URL.Query().Get("language")
 	show := r.URL.Query().Get("show")
 	buildStrategy := normalizeLongVersionBuildStrategy(r.URL.Query().Get("build_strategy"))
+	var responseSnapshot *cnbruntime.Snapshot
+	if buildStrategy == dbmodel.LongVersionBuildStrategyCNB {
+		snapshot, loadErr := cnbruntime.CurrentSnapshot()
+		responseSnapshot = snapshot
+		if loadErr != nil {
+			httputil.ReturnError(r, w, 503, "current build environment is unavailable")
+			return
+		}
+		if snapshot != nil {
+			if syncErr := mysql.SyncCNBSnapshot(db.GetManager().DB(), snapshot); syncErr != nil {
+				httputil.ReturnError(r, w, 503, "failed to synchronize current build environment")
+				return
+			}
+		}
+	}
 	// 获取版本列表
 	versions, err := db.GetManager().LongVersionDao().ListVersionByLanguageAndStrategy(language, show, buildStrategy)
 	if err != nil {
 		httputil.ReturnBcodeError(r, w, fmt.Errorf("update lang version failure: %v", err))
 		return
 	}
-	response := languageVersionResponses(versions)
+	response := languageVersionResponsesForSnapshot(versions, responseSnapshot, nil)
 	if buildStrategy == dbmodel.LongVersionBuildStrategyCNB {
-		bindBuilderRuntime(response, loadBuilderRuntime(r.Context()))
+		bindBuilderRuntimeForSnapshot(response, loadBuilderRuntime(r.Context()), responseSnapshot, nil)
 	}
 	httputil.ReturnSuccess(r, w, response)
 }
@@ -715,6 +730,18 @@ type languageVersionResponse struct {
 }
 
 func languageVersionResponses(versions []*dbmodel.EnterpriseLanguageVersion) []*languageVersionResponse {
+	snapshot, err := cnbruntime.CurrentSnapshot()
+	return languageVersionResponsesForSnapshot(versions, snapshot, err)
+}
+
+func languageVersionResponsesForSnapshot(versions []*dbmodel.EnterpriseLanguageVersion, snapshot *cnbruntime.Snapshot, loadErr error) []*languageVersionResponse {
+	catalog := cnbruntime.CompiledCatalog()
+	if snapshot != nil {
+		catalog = snapshot.Catalog()
+	}
+	if loadErr != nil {
+		catalog = map[string]cnbruntime.Language{}
+	}
 	if versions == nil {
 		return nil
 	}
@@ -726,14 +753,14 @@ func languageVersionResponses(versions []*dbmodel.EnterpriseLanguageVersion) []*
 		entry := &languageVersionResponse{EnterpriseLanguageVersion: version}
 		if strings.EqualFold(strings.TrimSpace(version.BuildStrategy), dbmodel.LongVersionBuildStrategyCNB) {
 			available := false
-			for _, runtime := range code.GetCNBVersions(version.Lang) {
+			for _, runtime := range catalog[cnbLanguageKey(version.Lang)].Versions {
 				if runtime.Version == version.Version {
 					available = true
 					break
 				}
 			}
 			entry.IsAvailable = &available
-			architectures := cnbArchitecturesForLanguage(version.Lang)
+			architectures := append([]string{}, catalog[cnbLanguageKey(version.Lang)].SupportedArchitectures...)
 			entry.SupportedArchitectures = &architectures
 		}
 		result[i] = entry
@@ -742,7 +769,7 @@ func languageVersionResponses(versions []*dbmodel.EnterpriseLanguageVersion) []*
 }
 
 func cnbArchitecturesForLanguage(language string) []string {
-	return releaseconstants.CNBArchitectures(cnbLanguageKey(language))
+	return cnbruntime.CatalogArchitectures(cnbLanguageKey(language))
 }
 
 func cnbLanguageKey(language string) string {

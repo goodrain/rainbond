@@ -1,11 +1,14 @@
 package mysql
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/goodrain/rainbond/util/cnbruntime"
 
 	"github.com/DATA-DOG/go-sqlmock"
 
@@ -40,6 +43,9 @@ func TestRequiredSchemaFailureIsRetainedUntilManagerRecreated(t *testing.T) {
 
 // capability_id: rainbond.database.required-language-migration
 func TestRequiredLegacyLanguageMigrationIsReentrant(t *testing.T) {
+	// Kubernetes source registration precedes post-start catalog synchronization.
+	restore := cnbruntime.SetSnapshotSource(func(context.Context) (*cnbruntime.Snapshot, error) { return nil, nil }, nil)
+	defer restore()
 	database, err := gorm.Open("sqlite3", filepath.Join(t.TempDir(), "legacy.db"))
 	if err != nil {
 		t.Fatal(err)

@@ -21,10 +21,11 @@ package discover
 import (
 	"context"
 	"encoding/json"
-	"github.com/goodrain/rainbond/config/configs"
-	"github.com/goodrain/rainbond/pkg/component/mq"
 	"os"
 	"time"
+
+	"github.com/goodrain/rainbond/config/configs"
+	"github.com/goodrain/rainbond/pkg/component/mq"
 
 	"github.com/goodrain/rainbond/builder/exector"
 	"github.com/goodrain/rainbond/mq/api/grpc/pb"
@@ -133,7 +134,19 @@ func (t *TaskManager) Do(errChan chan error) {
 		case <-t.discoverCtx.Done():
 			return
 		default:
-			ctx, cancel := context.WithCancel(t.discoverCtx)
+			paused, pauseErr := offlineConsumerPauseReporter(t.discoverCtx)
+			if paused || pauseErr != nil {
+				if pauseErr != nil {
+					logrus.Warn("cannot confirm consumer maintenance state; dequeue is paused")
+				}
+				select {
+				case <-t.discoverCtx.Done():
+					return
+				case <-time.After(2 * time.Second):
+				}
+				continue
+			}
+			ctx, cancel := context.WithTimeout(t.discoverCtx, 2*time.Second)
 			topic := configs.Default().ChaosConfig.Topic
 			data, err := t.client.Dequeue(ctx, &pb.DequeueRequest{Topic: topic, ClientHost: hostName + "-builder"})
 			cancel()

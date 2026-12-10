@@ -4020,6 +4020,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb-release.offline-install-cli",
+      "title": "Use the ROI offline installer file flag and retain addon configuration",
+      "title_zh": "Use the ROI offline installer file flag and retain addon configuration",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/test-install.sh",
+      "code_paths": [
+        "hack/cnb-release/test-install.sh"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/test_install_test.py",
+          "selector": "OfflineInstallCLITests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb-release.platform-generation",
       "title": "Generate platform language and image catalog from verified release",
       "title_zh": "Generate platform language and image catalog from verified release",
@@ -4035,6 +4053,51 @@
         }
       ],
       "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-release.schema2-offline-consumers",
+      "title": "Bind schema2 offline candidate validation to original lock bytes",
+      "title_zh": "Bind schema2 offline candidate validation to original lock bytes",
+      "interface_type": "workflow",
+      "interface": "offline_inputs.bind_online_validator",
+      "code_paths": [
+        "hack/cnb-release/offline_workflow.py",
+        "hack/cnb-release/offline_continuation.py",
+        "hack/cnb-release/offline_inputs.py",
+        "hack/cnb-release/offline_pipeline.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/offline_schema2_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb-release.signed-offline-source",
+      "title": "Bind completed current CNB delivery to signed bundle publisher",
+      "title_zh": "Bind completed current CNB delivery to signed bundle publisher",
+      "interface_type": "workflow",
+      "interface": "offline_bundle.prepare",
+      "code_paths": [
+        "hack/cnb-release/offline_bundle.py",
+        ".github/workflows/cnb-offline-bundle.yml",
+        "pkg/offlineupgrade/images.go"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/offline_bundle_test.py"
+        },
+        {
+          "path": "pkg/offlinepackager/adapter_integration_test.go"
+        },
+        {
+          "path": "pkg/offlineupgrade/artifact_import_test.go"
+        }
+      ],
+      "test_type": "integration",
       "status": "active"
     },
     {
@@ -4313,6 +4376,40 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.bootstrap-enqueue-admission",
+      "title": "bootstrap enqueue admission",
+      "title_zh": "bootstrap enqueue admission",
+      "interface_type": "workflow",
+      "interface": "api/handler/cnb_bootstrap.go",
+      "code_paths": [
+        "api/handler/cnb_bootstrap.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/cnb_bootstrap_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.bootstrap-worker-admission",
+      "title": "bootstrap worker admission",
+      "title_zh": "bootstrap worker admission",
+      "interface_type": "workflow",
+      "interface": "builder/exector/build_from_sourcecode_run.go",
+      "code_paths": [
+        "builder/exector/build_from_sourcecode_run.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/exector/cnb_bootstrap_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.bp-annotation-priority",
       "title": "Keep explicit CNB annotations over BP passthrough values",
       "title_zh": "\u663e\u5f0f CNB \u6ce8\u89e3\u4f18\u5148\u4e8e BP \u900f\u4f20\u503c",
@@ -4403,6 +4500,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.consistent-inventory-response",
+      "title": "Expose a single consistent environment view per inventory response",
+      "title_zh": "Expose a single consistent environment view per inventory response",
+      "interface_type": "workflow",
+      "interface": "api/controller/cluster.go",
+      "code_paths": [
+        "api/controller/cluster.go",
+        "api/controller/cnb_runtime.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/cnb_inventory_view_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.creator-args",
       "title": "Build CNB creator command arguments",
       "title_zh": "\u751f\u6210 CNB creator \u547d\u4ee4\u53c2\u6570",
@@ -4477,6 +4592,94 @@
         {
           "path": "builder/build/cnb/cnb_test.go",
           "selector": "TestBuildEnvVars"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.frozen-bootstrap-build",
+      "title": "Keep accepted bootstrap builds stable across environment changes",
+      "title_zh": "Keep accepted bootstrap builds stable across environment changes",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb.CaptureBootstrap",
+      "code_paths": [
+        "builder/build/cnb/bootstrap.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/bootstrap_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.frozen-bootstrap-environment",
+      "title": "Retain immutable bootstrap environment configuration",
+      "title_zh": "Retain immutable bootstrap environment configuration",
+      "interface_type": "workflow",
+      "interface": "util/cnbruntime.Bootstrap",
+      "code_paths": [
+        "util/cnbruntime/bootstrap.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbruntime/bootstrap_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.imported-catalog-startup-policy",
+      "title": "imported catalog startup policy",
+      "title_zh": "imported catalog startup policy",
+      "interface_type": "workflow",
+      "interface": "db/mysql/mysql.go",
+      "code_paths": [
+        "db/mysql/mysql.go",
+        "pkg/component/cnb_environment.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/cnb_snapshot_startup_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.imported-environment-build",
+      "title": "Freeze imported environment inputs for source builds",
+      "title_zh": "Freeze imported environment inputs for source builds",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb.applyVersionPolicy",
+      "code_paths": [
+        "builder/build/cnb/imported_environment.go",
+        "builder/build/cnb/version_policy.go",
+        "builder/build/cnb/dependency_mirror.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/imported_environment_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.imported-environment-node-readiness",
+      "title": "imported environment node readiness",
+      "title_zh": "imported environment node readiness",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb/imported_node.go",
+      "code_paths": [
+        "builder/build/cnb/imported_node.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/imported_node_test.go"
         }
       ],
       "test_type": "regression",
@@ -4699,6 +4902,41 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.persistent-bootstrap-baseline",
+      "title": "persistent bootstrap baseline",
+      "title_zh": "persistent bootstrap baseline",
+      "interface_type": "workflow",
+      "interface": "util/cnbruntime/bootstrap_store.go",
+      "code_paths": [
+        "util/cnbruntime/bootstrap_store.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbruntime/bootstrap_store_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.persistent-bootstrap-build",
+      "title": "persistent bootstrap build",
+      "title_zh": "persistent bootstrap build",
+      "interface_type": "workflow",
+      "interface": "builder/build/cnb/bootstrap.go",
+      "code_paths": [
+        "builder/build/cnb/bootstrap.go",
+        "builder/build/cnb/imported_environment.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/bootstrap_baseline_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.phase-timing",
       "title": "Report observed CNB lifecycle phase durations without changing build output",
       "title_zh": "Report observed CNB lifecycle phase durations without changing build output",
@@ -4854,6 +5092,23 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.startup-environment-recovery",
+      "title": "Recover only the persisted initial environment before catalog startup",
+      "title_zh": "Recover only the persisted initial environment before catalog startup",
+      "interface_type": "workflow",
+      "interface": "component.initializeCNBEnvironmentSource",
+      "code_paths": [
+        "pkg/component/cnb_environment.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/component/cnb_environment_test.go"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.static-buildpacks",
       "title": "Select nginx buildpack for pure static source",
       "title_zh": "\u7eaf\u9759\u6001\u6e90\u7801\u4f7f\u7528 nginx buildpack",
@@ -4866,6 +5121,23 @@
         {
           "path": "builder/build/cnb/cnb_test.go",
           "selector": "TestStaticBuildpacks"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.uploaded-environment-snapshot",
+      "title": "Persist and atomically activate imported CNB environments",
+      "title_zh": "Persist and atomically activate imported CNB environments",
+      "interface_type": "workflow",
+      "interface": "util/cnbruntime.SnapshotStore.Activate",
+      "code_paths": [
+        "util/cnbruntime/snapshot.go"
+      ],
+      "tests": [
+        {
+          "path": "util/cnbruntime/snapshot_test.go"
         }
       ],
       "test_type": "regression",
@@ -5446,6 +5718,24 @@
         {
           "path": "builder/parser/code/config_files_test.go",
           "selector": "TestConfigFiles_GetRelevantConfigFile"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.database.language-seed-isolation",
+      "title": "Keep GORM seed identities isolated across database initialization",
+      "title_zh": "Keep GORM seed identities isolated across database initialization",
+      "interface_type": "workflow",
+      "interface": "mysql.Manager.initLanguageVersion/updateLanguageVersions",
+      "code_paths": [
+        "db/mysql/mysql.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/mysql_long_version_test.go",
+          "selector": "TestLanguageSeedsInitializeIndependentDatabasesWithoutReusingIDs"
         }
       ],
       "test_type": "regression",
@@ -8679,6 +8969,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline-package.publish",
+      "title": "Publish content-bound signed offline archives",
+      "title_zh": "Publish content-bound signed offline archives",
+      "interface_type": "workflow",
+      "interface": "pkg/offlinepackager.Build",
+      "code_paths": [
+        "pkg/offlinepackager/pack.go",
+        "cmd/offline-package/main.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlinepackager/pack_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.offline.acceptance-assets",
       "title": "Production offline acceptance input closure",
       "title_zh": "Production offline acceptance input closure",
@@ -8701,6 +9009,197 @@
       "status": "active"
     },
     {
+      "id": "rainbond.offline.api-storage-placement",
+      "title": "api storage placement",
+      "title_zh": "api storage placement",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/placement.go",
+      "code_paths": [
+        "pkg/offlineupgrade/placement.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/placement_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.build-maintenance-admission",
+      "title": "Pause new build admission during platform maintenance",
+      "title_zh": "Pause new build admission during platform maintenance",
+      "interface_type": "workflow",
+      "interface": "api/handler.checkOfflineBuildAdmission",
+      "code_paths": [
+        "api/handler/offline_build_admission.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/offline_build_admission_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.bundle-verification",
+      "title": "Verify signed offline archives and OCI content",
+      "title_zh": "Verify signed offline archives and OCI content",
+      "interface_type": "workflow",
+      "interface": "pkg/offlinebundle.Inspect",
+      "code_paths": [
+        "pkg/offlinebundle/bundle.go",
+        "pkg/offlinebundle/archive.go",
+        "pkg/offlinebundle/oci.go",
+        "pkg/offlinebundle/types.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlinebundle/bundle_test.go"
+        },
+        {
+          "path": "pkg/offlinebundle/integrity_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.consumer-drain",
+      "title": "consumer drain",
+      "title_zh": "consumer drain",
+      "interface_type": "workflow",
+      "interface": "builder/discover/offline_maintenance.go",
+      "code_paths": [
+        "builder/discover/offline_maintenance.go",
+        "builder/exector/offline_activity.go",
+        "pkg/offlineupgrade/runner.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/discover/offline_maintenance_test.go"
+        },
+        {
+          "path": "pkg/offlineupgrade/activity_test.go"
+        },
+        {
+          "path": "builder/exector/offline_activity_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.environment-configuration",
+      "title": "Reject conflicting legacy environment overrides before activation",
+      "title_zh": "Reject conflicting legacy environment overrides before activation",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/configuration.go",
+      "code_paths": [
+        "pkg/offlineupgrade/configuration.go",
+        "pkg/offlineupgrade/service.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/configuration_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.execution-recovery",
+      "title": "execution recovery",
+      "title_zh": "execution recovery",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/operations.go",
+      "code_paths": [
+        "pkg/offlineupgrade/operations.go",
+        "pkg/offlineupgrade/store.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/recovery_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.http-upload",
+      "title": "http upload",
+      "title_zh": "http upload",
+      "interface_type": "workflow",
+      "interface": "api/controller/offline_upgrade.go",
+      "code_paths": [
+        "api/controller/offline_upgrade.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/offline_upgrade_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.immutable-image-import",
+      "title": "immutable image import",
+      "title_zh": "immutable image import",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/images.go",
+      "code_paths": [
+        "pkg/offlineupgrade/images.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/images_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.namespace-authority",
+      "title": "Resolve offline and build environment namespaces from parsed server configuration",
+      "title_zh": "Resolve offline and build environment namespaces from parsed server configuration",
+      "interface_type": "package_function",
+      "interface": "configs.RbdNamespace",
+      "code_paths": [
+        "config/configs/public_config.go"
+      ],
+      "tests": [
+        {
+          "path": "config/configs/public_config_test.go",
+          "selector": "TestRbdNamespaceUsesParsedCLIOverEnvironment"
+        },
+        {
+          "path": "config/configs/public_config_test.go",
+          "selector": "TestRbdNamespacePreservesUninitializedEnvironmentAndDefaultFallback"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.native-verification-protocol",
+      "title": "native verification protocol",
+      "title_zh": "native verification protocol",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/verify.go",
+      "code_paths": [
+        "pkg/offlineupgrade/verify.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/verifier_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.offline.negative-acceptance-assets",
       "title": "Authentic signed inputs for architecture rejection acceptance",
       "title_zh": "Authentic signed inputs for architecture rejection acceptance",
@@ -8713,6 +9212,288 @@
         {
           "path": "hack/offline-acceptance-assets/negative_assets_test.py",
           "selector": "NegativeAssetInputTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.node-command-filesystem",
+      "title": "Atomically stage verified node dependency archives",
+      "title_zh": "Atomically stage verified node dependency archives",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade.runNodeCommand",
+      "code_paths": [
+        "pkg/offlineupgrade/nodes.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/node_command_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.node-dependency-staging",
+      "title": "node dependency staging",
+      "title_zh": "node dependency staging",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/nodes.go",
+      "code_paths": [
+        "pkg/offlineupgrade/nodes.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/nodes_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.operation-admission",
+      "title": "operation admission",
+      "title_zh": "operation admission",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/service.go",
+      "code_paths": [
+        "pkg/offlineupgrade/service.go",
+        "pkg/offlineupgrade/operations.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/execution_test.go"
+        },
+        {
+          "path": "pkg/offlineupgrade/service_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.plan-http-budget",
+      "title": "Keep package plans within HTTP budget and defer resource verification to executors",
+      "title_zh": "Keep package plans within HTTP budget and defer resource verification to executors",
+      "interface_type": "workflow",
+      "interface": "controller.OfflineUpgradeRoutes",
+      "code_paths": [
+        "api/controller/offline_upgrade.go",
+        "pkg/offlineupgrade/service.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/offline_plan_timeout_test.go"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.platform-execution",
+      "title": "platform execution",
+      "title_zh": "platform execution",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/runner.go",
+      "code_paths": [
+        "pkg/offlineupgrade/runner.go",
+        "pkg/offlineupgrade/jobs.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/execution_test.go"
+        },
+        {
+          "path": "pkg/offlineupgrade/jobs_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.poll-recovery",
+      "title": "Resume interrupted package parsing and operation submission through page polling",
+      "title_zh": "Resume interrupted package parsing and operation submission through page polling",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade.Service.ListPackages",
+      "code_paths": [
+        "pkg/offlineupgrade/service.go",
+        "pkg/offlineupgrade/operations.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/poll_recovery_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.registry-coordination",
+      "title": "Reuse mandatory registry coordination checks before offline image changes",
+      "title_zh": "Reuse mandatory registry coordination checks before offline image changes",
+      "interface_type": "workflow",
+      "interface": "offlineupgrade.Service.checkRegistryCoordination",
+      "code_paths": [
+        "pkg/offlineupgrade/coordination.go",
+        "pkg/offlineupgrade/runner.go",
+        "pkg/offlineupgrade/service.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/coordination_test.go"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.registry-routing",
+      "title": "Retain credential and public CA routing for namespaced private registries",
+      "title_zh": "Retain credential and public CA routing for namespaced private registries",
+      "interface_type": "workflow",
+      "interface": "offlineupgrade.Service.registryCredential",
+      "code_paths": [
+        "pkg/offlineupgrade/network.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/network_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.resource-preflight",
+      "title": "Verify native offline images, SDK contents and storage before platform changes",
+      "title_zh": "Verify native offline images, SDK contents and storage before platform changes",
+      "interface_type": "workflow",
+      "interface": "offlineupgrade.Service.checkActiveEnvironmentResources",
+      "code_paths": [
+        "pkg/offlineupgrade/preflight.go",
+        "pkg/offlineupgrade/nodes.go",
+        "pkg/offlineupgrade/service.go",
+        "pkg/offlineupgrade/runner.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/preflight_test.go"
+        },
+        {
+          "path": "pkg/offlineupgrade/node_command_test.go",
+          "selector": "TestNodeCommandVerificationIsReadOnlyAndRejectsDamagedResources"
+        },
+        {
+          "path": "pkg/offlineupgrade/activation_preflight_test.go"
+        },
+        {
+          "path": "pkg/offlineupgrade/retention_test.go"
+        }
+      ],
+      "test_type": "integration",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.runtime-usage-compatibility",
+      "title": "runtime usage compatibility",
+      "title_zh": "runtime usage compatibility",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/usage.go",
+      "code_paths": [
+        "pkg/offlineupgrade/usage.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/usage_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.runtime-usage-plan-admission",
+      "title": "Bind runtime usage and active revision to environment activation plans",
+      "title_zh": "Bind runtime usage and active revision to environment activation plans",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade.Service.CreatePlanWithUsage",
+      "code_paths": [
+        "pkg/offlineupgrade/usage.go",
+        "pkg/offlineupgrade/service.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/usage_plan_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.signed-upload-parse",
+      "title": "Verify signed archive upload parse and preview across API recreation",
+      "title_zh": "Verify signed archive upload parse and preview across API recreation",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade.Service.Complete",
+      "code_paths": [
+        "pkg/offlineupgrade/service.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/upload_parse_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.unverified-image-preview",
+      "title": "Preview Docker and OCI image labels without granting upgrade authority",
+      "title_zh": "Preview Docker and OCI image labels without granting upgrade authority",
+      "interface_type": "workflow",
+      "interface": "pkg/offlinebundle/preview.go",
+      "code_paths": [
+        "pkg/offlinebundle/preview.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlinebundle/preview_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.unverified-package-admission",
+      "title": "Keep bare image archive previews non executable",
+      "title_zh": "Keep bare image archive previews non executable",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/service.go",
+      "code_paths": [
+        "pkg/offlineupgrade/service.go",
+        "pkg/offlineupgrade/types.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/preview_admission_test.go"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.offline.upload-resume",
+      "title": "upload resume",
+      "title_zh": "upload resume",
+      "interface_type": "workflow",
+      "interface": "pkg/offlineupgrade/service.go",
+      "code_paths": [
+        "pkg/offlineupgrade/service.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/offlineupgrade/service_test.go"
         }
       ],
       "test_type": "regression",

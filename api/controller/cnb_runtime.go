@@ -41,6 +41,15 @@ func loadBuilderRuntime(ctx context.Context) *cnbruntime.Capabilities {
 }
 
 func bindBuilderRuntime(rows []*languageVersionResponse, capability *cnbruntime.Capabilities) {
+	snapshot, err := cnbruntime.CurrentSnapshot()
+	bindBuilderRuntimeForSnapshot(rows, capability, snapshot, err)
+}
+
+func bindBuilderRuntimeForSnapshot(rows []*languageVersionResponse, capability *cnbruntime.Capabilities, snapshot *cnbruntime.Snapshot, snapshotErr error) {
+	expectedManifest, expectedLock := constants.CNBReleaseManifestSHA256, constants.CNBReleaseLockSHA256
+	if snapshot != nil {
+		expectedManifest, expectedLock = snapshot.ManifestSHA256, snapshot.LockSHA256
+	}
 	for _, row := range rows {
 		if row == nil || row.IsAvailable == nil {
 			continue
@@ -61,7 +70,7 @@ func bindBuilderRuntime(rows []*languageVersionResponse, capability *cnbruntime.
 					row.IsAvailable = &available
 					architectures := append([]string{}, actual.SupportedArchitectures...)
 					row.SupportedArchitectures = &architectures
-					if capability.ManifestSHA256 != constants.CNBReleaseManifestSHA256 || capability.LockSHA256 != constants.CNBReleaseLockSHA256 {
+					if snapshotErr != nil || capability.ManifestSHA256 != expectedManifest || capability.LockSHA256 != expectedLock {
 						metadata.State = "updating"
 					}
 				}

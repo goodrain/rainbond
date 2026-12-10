@@ -9,5 +9,12 @@ import (
 
 // GetCNBRuntime exposes this chaos process's configured release capability.
 func GetCNBRuntime(w http.ResponseWriter, r *http.Request) {
-	httputil.ReturnSuccess(r, w, cnb.RuntimeCapabilities())
+	capabilities := cnb.RuntimeCapabilities()
+	bootstrap, err := cnb.CaptureBootstrap()
+	if err != nil {
+		httputil.ReturnError(r, w, http.StatusServiceUnavailable, "current CNB environment is unavailable")
+		return
+	}
+	capabilities.Bootstrap = bootstrap
+	httputil.ReturnSuccess(r, w, capabilities)
 }

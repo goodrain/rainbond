@@ -69,10 +69,16 @@ def check_runtime(kit,code_root):
     c.require(kit['schema_version']==1 and kit['kind']=='rainbond-offline-runtime-kit')
     required={n+'.py'for n in offline_transport.MODULES}|{'offline_pipeline.py','offline_workflow.py','offline_consumer.py','offline_reuse.py','offline_inputs.py','offline_wire.py','offline_port.py',
         'offline_locked_source.py','offline_locked_package.py','offline_server_client.py','make_test_chart.py','verify_offline_set.py','verify_cnb.go','render_chart.go','free-space.sh'}
+    verifier_files=offline_inputs.online_verifier_files();required|=verifier_files
     c.require(required<=set(kit['modules']))
     for name,digest in{**kit['modules'],**kit['b_modules']}.items():
-        c.relative(name);c.require(c.digest(digest)and namespace.sha(namespace.regular(Path(code_root)/name,4*1024**2))==digest,'offline extension source bytes changed')
+        c.relative(name);limit=offline_inputs.LOCAL_VERIFIER_FILE_LIMIT if name in verifier_files else 4*1024**2
+        c.require(c.digest(digest)and namespace.sha(namespace.regular(Path(code_root)/name,limit))==digest,'offline extension source bytes changed')
     c.require({n+'.py'for n in artifact_handoff.MODULES}<=set(kit['b_modules']))
+    # A copied module kit is not a worker checkout. Candidate verification must
+    # later compare these original files with the same signed dependency lock.
+    import buildkit_proof
+    buildkit_proof.source_hashes(Path(code_root).resolve().parents[1])
 
 
 def validate(raw,expected_sha,root,code_root,online_validator,environment,*,resolver=None):
@@ -360,7 +366,7 @@ def finalize(root,code_root,environment,action,native_refs,online_validator,*,re
     import offline_continuation as core
     bundle=Bundle(root);state=bundle.load();request=state['request'];environment=require_server(state['tools'],environment)
     resolver=resolver or offline_inputs.Resolver(bundle.root/'final-api',environment)
-    offline_inputs.verify_online_gates(request,resolver,online_validator,fresh=True)
+    online_raw,lock_raw=offline_inputs.verify_online_gates(request,resolver,online_validator,fresh=True)
     parent=wait_original_parent(request,resolver,parent_wait_seconds)
     identity,actual=producer_records(environment,resolver)
     descriptor_ref=metadata_ref(state['server_result']['metadata']['offline-continuation.json']);descriptor_raw=resolver.read(descriptor_ref);descriptor=json.loads(descriptor_raw)
@@ -376,7 +382,7 @@ def finalize(root,code_root,environment,action,native_refs,online_validator,*,re
         receipts[arch]=body;expectations[arch]=dict(native_identity,jobs={arch:job_id});records[arch]=native_records
         native[arch]={'receipt':reference,'producer':native_identity,'job_id':job_id}
     acceptance=core.finalize_acceptance(descriptor_raw,receipts,records,expectations,
-        original_platform_records=parent,original_online_bytes=resolver.read(request['online_manifest']),online_validator=online_validator)
+        original_platform_records=parent,original_online_bytes=online_raw,original_lock_bytes=lock_raw,online_validator=online_validator)
     cnb_ref={'kind':'https',**descriptor['offline_cnb']};view_ref={'kind':'https',**descriptor['platform_view']}
     cnb=bundle.put(resolver.read(cnb_ref));view=bundle.put(resolver.read(view_ref));descriptor_meta=bundle.put(descriptor_raw)
     parent_ref=bundle.put(roi_authority.canonical(parent)+b'\n');publication_ref=bundle.put(roi_authority.canonical(state['server_result'])+b'\n')

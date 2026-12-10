@@ -34,6 +34,7 @@ import (
 	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/pkg/component/storage"
 	utils "github.com/goodrain/rainbond/util"
+	"github.com/goodrain/rainbond/util/cnbruntime"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -56,44 +57,47 @@ import (
 
 // SourceCodeBuildItem SouceCodeBuildItem
 type SourceCodeBuildItem struct {
-	cleanupAdmission *nativeBuildAdmission
-	Namespace        string       `json:"namespace"`
-	TenantName       string       `json:"tenant_name"`
-	GRDataPVCName    string       `json:"gr_data_pvc_name"`
-	CachePVCName     string       `json:"cache_pvc_name"`
-	CacheMode        string       `json:"cache_mode"`
-	CachePath        string       `json:"cache_path"`
-	ServiceAlias     string       `json:"service_alias"`
-	Action           string       `json:"action"`
-	Arch             string       `json:"arch"`
-	DestImage        string       `json:"dest_image"`
-	Logger           event.Logger `json:"logger"`
-	EventID          string       `json:"event_id"`
-	CacheDir         string       `json:"cache_dir"`
-	TGZDir           string       `json:"tgz_dir"`
-	ImageClient      sources.ImageClient
-	BuildKitImage    string
-	BuildKitArgs     []string
-	BuildKitCache    bool
-	KubeClient       kubernetes.Interface
-	RbdNamespace     string
-	RbdRepoName      string
-	TenantID         string
-	ServiceID        string
-	DeployVersion    string
-	Lang             string
-	Runtime          string
-	BuildType        string // cnb or slug
-	BuildStrategy    string // cnb or slug
-	BuildEnvs        map[string]string
-	CNBVersionPolicy *build.CNBVersionPolicy
-	CodeSouceInfo    sources.CodeSourceInfo
-	RepoInfo         *sources.RepostoryBuildInfo
-	commit           Commit
-	Configs          map[string]gjson.Result `json:"configs"`
-	Ctx              context.Context
-	FailCause        string
-	BRVersion        string
+	cleanupAdmission  *nativeBuildAdmission
+	Namespace         string       `json:"namespace"`
+	TenantName        string       `json:"tenant_name"`
+	GRDataPVCName     string       `json:"gr_data_pvc_name"`
+	CachePVCName      string       `json:"cache_pvc_name"`
+	CacheMode         string       `json:"cache_mode"`
+	CachePath         string       `json:"cache_path"`
+	ServiceAlias      string       `json:"service_alias"`
+	Action            string       `json:"action"`
+	Arch              string       `json:"arch"`
+	DestImage         string       `json:"dest_image"`
+	Logger            event.Logger `json:"logger"`
+	EventID           string       `json:"event_id"`
+	CacheDir          string       `json:"cache_dir"`
+	TGZDir            string       `json:"tgz_dir"`
+	ImageClient       sources.ImageClient
+	BuildKitImage     string
+	BuildKitArgs      []string
+	BuildKitCache     bool
+	KubeClient        kubernetes.Interface
+	RbdNamespace      string
+	RbdRepoName       string
+	TenantID          string
+	ServiceID         string
+	DeployVersion     string
+	Lang              string
+	Runtime           string
+	BuildType         string // cnb or slug
+	BuildStrategy     string // cnb or slug
+	BuildEnvs         map[string]string
+	CNBVersionPolicy  *build.CNBVersionPolicy
+	CNBSnapshotID     string
+	CNBBootstrap      *cnbruntime.Bootstrap
+	CNBBootstrapError error
+	CodeSouceInfo     sources.CodeSourceInfo
+	RepoInfo          *sources.RepostoryBuildInfo
+	commit            Commit
+	Configs           map[string]gjson.Result `json:"configs"`
+	Ctx               context.Context
+	FailCause         string
+	BRVersion         string
 }
 
 // Commit code Commit
@@ -153,7 +157,9 @@ func NewSouceCodeBuildItem(in []byte) *SourceCodeBuildItem {
 		Configs:          gjson.GetBytes(in, "configs").Map(),
 		BuildEnvs:        be,
 		CNBVersionPolicy: parseCNBVersionPolicy(in),
+		CNBSnapshotID:    gjson.GetBytes(in, "cnb_snapshot_id").String(),
 	}
+	scb.CNBBootstrap, scb.CNBBootstrapError = parseCNBBootstrap(in)
 	scb.CacheDir = fmt.Sprintf("/cache/build/%s/cache/%s", scb.TenantID, scb.ServiceID)
 	//scb.SourceDir = scb.CodeSouceInfo.GetCodeSourceDir()
 	scb.TGZDir = fmt.Sprintf("/grdata/build/tenant/%s/slug/%s", scb.TenantID, scb.ServiceID)
@@ -212,7 +218,34 @@ func parseCNBVersionPolicy(in []byte) *build.CNBVersionPolicy {
 	return policy
 }
 
+func parseCNBBootstrap(in []byte) (*cnbruntime.Bootstrap, error) {
+	raw := gjson.GetBytes(in, "cnb_bootstrap").Raw
+	if raw == "" || raw == "null" {
+		return nil, nil
+	}
+	if len(raw) > 700*1024 {
+		return nil, fmt.Errorf("frozen CNB environment exceeds metadata limit")
+	}
+	var frozen cnbruntime.Bootstrap
+	if err := ffjson.Unmarshal([]byte(raw), &frozen); err != nil {
+		return nil, fmt.Errorf("invalid frozen CNB environment")
+	}
+	if err := frozen.Validate(); err != nil {
+		return nil, err
+	}
+	return &frozen, nil
+}
+
 func (i *SourceCodeBuildItem) validateCNBVersionPolicy() error {
+	if i.CNBBootstrapError != nil {
+		return i.CNBBootstrapError
+	}
+	if i.CNBSnapshotID == cnbruntime.LegacyRelease && i.CNBBootstrap == nil {
+		return fmt.Errorf("accepted legacy build has no frozen environment; resubmit the build")
+	}
+	if i.CNBBootstrap != nil && i.CNBSnapshotID != cnbruntime.LegacyRelease {
+		return fmt.Errorf("conflicting accepted CNB environment identities")
+	}
 	buildStrategy := strings.TrimSpace(i.BuildStrategy)
 	if buildStrategy == "" {
 		buildStrategy = strings.TrimSpace(i.BuildType)
@@ -492,6 +525,16 @@ func (i *SourceCodeBuildItem) codeBuild() (*build.Response, error) {
 		CachePath:        i.CachePath,
 		Arch:             i.Arch,
 		BRVersion:        i.BRVersion,
+	}
+	if i.CNBSnapshotID == cnbruntime.LegacyRelease {
+		buildReq.CNBLegacySnapshot = true
+		buildReq.CNBBootstrap = i.CNBBootstrap
+	} else if i.CNBSnapshotID != "" {
+		snapshot, loadErr := cnbruntime.SnapshotByID(i.CNBSnapshotID)
+		if loadErr != nil {
+			return nil, fmt.Errorf("load accepted CNB environment: %w", loadErr)
+		}
+		buildReq.CNBSnapshot = snapshot
 	}
 	res, err := codeBuild.Build(buildReq)
 	return res, err

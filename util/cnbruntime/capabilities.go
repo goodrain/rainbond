@@ -15,11 +15,13 @@ import (
 // directly, without a generated release manifest and lock.
 const LegacyRelease = "legacy-bootstrap"
 
+// Images pairs the build and runtime images for a language.
 type Images struct {
 	Builder string `json:"builder"`
 	Run     string `json:"run"`
 }
 
+// Language describes supported runtimes and their verified environment identity.
 type Language struct {
 	State                  string                 `json:"state"`
 	Identity               string                 `json:"identity,omitempty"`
@@ -29,12 +31,14 @@ type Language struct {
 	RunDigest              string                 `json:"run_digest,omitempty"`
 }
 
+// Capabilities reports one process's effective CNB inventory.
 type Capabilities struct {
 	Version        int                 `json:"version"`
 	ReleaseVersion string              `json:"release_version"`
 	ManifestSHA256 string              `json:"manifest_sha256"`
 	LockSHA256     string              `json:"lock_sha256"`
 	Languages      map[string]Language `json:"languages"`
+	Bootstrap      *Bootstrap          `json:"bootstrap,omitempty"`
 }
 
 // New compares the final configured image references with the generated expected
@@ -97,6 +101,7 @@ func digest(image string) string {
 	return "sha256:" + strings.ToLower(parts[1])
 }
 
+// CompiledCatalog returns the built-in inventory used before importing an environment.
 func CompiledCatalog() map[string]Language {
 	result := map[string]Language{}
 	for _, language := range []string{"java", "nodejs", "golang", "python", "dotnet", "php"} {

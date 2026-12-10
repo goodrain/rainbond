@@ -30,6 +30,7 @@ import (
 	"github.com/goodrain/rainbond/builder/parser/code"
 	"github.com/goodrain/rainbond/builder/sources"
 	"github.com/goodrain/rainbond/event"
+	"github.com/goodrain/rainbond/util/cnbruntime"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -120,18 +121,21 @@ type Request struct {
 	BuildStrategy    string
 	CNBVersionPolicy *CNBVersionPolicy
 	// CNBDefaultUsed is recalculated by the worker; never accepted from a request payload.
-	CNBDefaultUsed bool `json:"-"`
-	Commit         Commit
-	Lang           code.Lang
-	BuildEnvs      map[string]string
-	Logger         event.Logger
-	ImageClient    sources.ImageClient
-	KubeClient     kubernetes.Interface
-	ExtraHosts     []string
-	HostAlias      []HostAlias
-	Ctx            context.Context
-	Arch           string
-	BRVersion      string
+	CNBDefaultUsed    bool                  `json:"-"`
+	CNBSnapshot       *cnbruntime.Snapshot  `json:"-"`
+	CNBLegacySnapshot bool                  `json:"-"`
+	CNBBootstrap      *cnbruntime.Bootstrap `json:"-"`
+	Commit            Commit
+	Lang              code.Lang
+	BuildEnvs         map[string]string
+	Logger            event.Logger
+	ImageClient       sources.ImageClient
+	KubeClient        kubernetes.Interface
+	ExtraHosts        []string
+	HostAlias         []HostAlias
+	Ctx               context.Context
+	Arch              string
+	BRVersion         string
 }
 
 // CNBVersionPolicy is the normalized policy snapshot sent by console for CNB builds.

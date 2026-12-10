@@ -8,7 +8,7 @@ import (
 type golangConfig struct{}
 
 func (g *golangConfig) BuildAnnotations(re *build.Request, annotations map[string]string) {
-	applyDependencyMirrorAnnotation(annotations)
+	applyRequestDependencyMirrorAnnotation(re, annotations)
 	if version := firstNonEmptyEnv(re.BuildEnvs, "BP_GO_VERSION", "BUILD_GOVERSION", "GOVERSION"); version != "" {
 		setAnnotationValue(annotations, "cnb-bp-go-version", version)
 	}

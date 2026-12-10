@@ -40,23 +40,53 @@ func applyVersionPolicy(re *build.Request) error {
 		return nil
 	}
 
+	if re.CNBSnapshot == nil && !re.CNBLegacySnapshot {
+		snapshot, err := cnbruntime.CurrentSnapshot()
+		if err != nil {
+			return fmt.Errorf("load current CNB environment: %w", err)
+		}
+		re.CNBSnapshot = snapshot
+	}
 	rule, ok := versionPolicyRules[effectiveVersionPolicyLanguage(re.Lang)]
 	architectureLanguage := rule.policyKey
 	if re.Lang == code.Static {
 		architectureLanguage = "nodejs"
 	}
-	if arch := strings.TrimSpace(re.Arch); arch != "" && architectureLanguage != "" && !constants.SupportsCNBArchitecture(architectureLanguage, arch) {
-		return fmt.Errorf("CNB %s builds do not support target architecture %s in this release (supported: %s)", architectureLanguage, arch, strings.Join(constants.CNBArchitectures(architectureLanguage), ", "))
+	supportedArchitectures := constants.CNBArchitectures(architectureLanguage)
+	if re.CNBSnapshot != nil {
+		supportedArchitectures = re.CNBSnapshot.Architectures[architectureLanguage]
+	}
+	if re.CNBBootstrap != nil {
+		supportedArchitectures = re.CNBBootstrap.Catalog[architectureLanguage].SupportedArchitectures
+	}
+	supportsArchitecture := false
+	for _, candidate := range supportedArchitectures {
+		if candidate == re.Arch {
+			supportsArchitecture = true
+		}
+	}
+	if arch := strings.TrimSpace(re.Arch); arch != "" && architectureLanguage != "" && !supportsArchitecture {
+		return fmt.Errorf("CNB %s builds do not support target architecture %s in this release (supported: %s)", architectureLanguage, arch, strings.Join(supportedArchitectures, ", "))
 	}
 	if !ok {
 		return nil
 	}
-	capability := RuntimeCapabilities().Languages[rule.policyKey]
+	capability := capabilityForRequest(re, rule.policyKey)
+	inventory := constants.CNBVersions(rule.policyKey)
+	if re.CNBSnapshot != nil {
+		inventory = re.CNBSnapshot.Languages[rule.policyKey]
+	}
+	if re.CNBBootstrap != nil {
+		inventory = re.CNBBootstrap.Catalog[rule.policyKey].Versions
+	}
 
-	resolution, err := resolveVersionWithInventory(re, rule, code.GetCNBVersions(rule.policyKey))
+	resolution, err := resolveVersionWithInventory(re, rule, inventory)
 	resolved := resolution.actual
 	if err != nil {
 		return err
+	}
+	if re.CNBSnapshot != nil && re.CNBSnapshot.Bootstrap == nil && resolution.fallback {
+		return fmt.Errorf("CNB %s selection %s is unavailable in environment %s; select a supported runtime before rebuilding", rule.policyKey, resolution.requested, re.CNBSnapshot.Version)
 	}
 	if err := guardRuntimeCapability(re, rule.policyKey, capability, resolution.usesDefault); err != nil {
 		return err

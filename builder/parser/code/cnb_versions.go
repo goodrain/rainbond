@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/goodrain/rainbond/util/constants"
 )
 
@@ -18,17 +19,17 @@ func GetCNBVersions(lang string) []CNBVersion {
 	for _, part := range strings.Split(lower, ",") {
 		switch strings.TrimSpace(part) {
 		case "nodejs", "node", "node.js":
-			return constants.CNBVersions("nodejs")
+			return cnbruntime.CatalogVersions("nodejs")
 		case "java", "openjdk", "java-maven", "java-war", "java-jar", "gradle", "java-gradle", "javagradle":
-			return constants.CNBVersions("java")
+			return cnbruntime.CatalogVersions("java")
 		case "go", "golang":
-			return constants.CNBVersions("golang")
+			return cnbruntime.CatalogVersions("golang")
 		case "python":
-			return constants.CNBVersions("python")
+			return cnbruntime.CatalogVersions("python")
 		case "dotnet", "netcore", ".net", ".netcore":
-			return constants.CNBVersions("dotnet")
+			return cnbruntime.CatalogVersions("dotnet")
 		case "php":
-			return constants.CNBVersions("php")
+			return cnbruntime.CatalogVersions("php")
 		}
 	}
 	return []CNBVersion{}

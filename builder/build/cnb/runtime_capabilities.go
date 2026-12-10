@@ -8,6 +8,30 @@ import (
 
 // RuntimeCapabilities reads the same final configuration used by runCNBBuildJob.
 func RuntimeCapabilities() cnbruntime.Capabilities {
+	snapshot, err := cnbruntime.CurrentSnapshot()
+	if err != nil {
+		return cnbruntime.Capabilities{Version: 1, Languages: map[string]cnbruntime.Language{}}
+	}
+	if snapshot != nil {
+		if snapshot.Bootstrap != nil {
+			actual := map[string]cnbruntime.Images{}
+			for key := range snapshot.Bootstrap.Catalog {
+				actual[key] = snapshotConfiguredImages(snapshot, key)
+			}
+			frozen := snapshot.Bootstrap
+			return cnbruntime.New(frozen.ReleaseVersion, frozen.ManifestSHA256, frozen.LockSHA256, frozen.Catalog, frozen.ExpectedImages, actual)
+		}
+		expected, actual := map[string]cnbruntime.Images{}, map[string]cnbruntime.Images{}
+		for key := range snapshot.Languages {
+			b, r := "builder", "run"
+			if key == "php" {
+				b, r = "php_builder", "php_run"
+			}
+			expected[key] = cnbruntime.Images{Builder: snapshot.Images[b], Run: snapshot.Images[r]}
+			actual[key] = snapshotConfiguredImages(snapshot, key)
+		}
+		return cnbruntime.New(snapshot.Version, snapshot.ManifestSHA256, snapshot.LockSHA256, snapshot.Catalog(), expected, actual)
+	}
 	expected, actual := map[string]cnbruntime.Images{}, map[string]cnbruntime.Images{}
 	for key := range cnbruntime.CompiledCatalog() {
 		lang := code.Nodejs
@@ -15,7 +39,8 @@ func RuntimeCapabilities() cnbruntime.Capabilities {
 			lang = code.PHP
 		}
 		expected[key] = expectedImages(key)
-		actual[key] = cnbruntime.Images{Builder: GetCNBBuilderImageForLanguage(lang), Run: GetCNBRunImageForLanguage(lang)}
+		builderImage, runImage := legacyConfiguredImagesForLanguage(lang)
+		actual[key] = cnbruntime.Images{Builder: builderImage, Run: runImage}
 	}
 	return cnbruntime.New(constants.CNBReleaseVersion, constants.CNBReleaseManifestSHA256, constants.CNBReleaseLockSHA256, cnbruntime.CompiledCatalog(), expected, actual)
 }

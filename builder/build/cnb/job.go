@@ -38,10 +38,9 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 	name := fmt.Sprintf("%s-%s", re.ServiceID, re.DeployVersion)
 	namespace := re.RbdNamespace
 
-	cnbBuilderImage := GetCNBBuilderImageForLanguage(re.Lang)
-	cnbRunImage := GetCNBRunImageForLanguage(re.Lang)
+	cnbBuilderImage, cnbRunImage := imagesForRequest(re)
 	if rule, ok := versionPolicyRules[effectiveVersionPolicyLanguage(re.Lang)]; ok {
-		if err := guardRuntimeCapability(re, rule.policyKey, runtimeCapabilityForImages(rule.policyKey, cnbBuilderImage, cnbRunImage), re.CNBDefaultUsed); err != nil {
+		if err := guardRuntimeCapability(re, rule.policyKey, capabilityForRequest(re, rule.policyKey), re.CNBDefaultUsed); err != nil {
 			return err
 		}
 	}
@@ -195,7 +194,11 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 // buildCreatorArgs builds the lifecycle creator arguments
 func (b *Builder) buildCreatorArgs(re *build.Request, buildImageName, runImage string) []string {
 	registryHost, _ := sources.GetImageFirstPart(builder.REGISTRYDOMAIN)
-	latestImage := stableImageTag(buildImageName, "latest")
+	cacheSuffix := ""
+	if re.CNBSnapshot != nil {
+		cacheSuffix = "-" + re.CNBSnapshot.ID[:16]
+	}
+	latestImage := stableImageTag(buildImageName, "latest"+cacheSuffix)
 
 	logLevel := "info"
 	if v := re.BuildEnvs["CNB_LOG_LEVEL"]; v != "" {
@@ -219,7 +222,7 @@ func (b *Builder) buildCreatorArgs(re *build.Request, buildImageName, runImage s
 	} else {
 		args = append(args, "-previous-image="+latestImage)
 		if policy.registryCache {
-			args = append(args, "-cache-image="+stableImageTag(buildImageName, "cnb-cache"), "-parallel")
+			args = append(args, "-cache-image="+stableImageTag(buildImageName, "cnb-cache"+cacheSuffix), "-parallel")
 		}
 	}
 
@@ -411,6 +414,23 @@ func (b *Builder) createVolumeAndMount(re *build.Request, secretName string) ([]
 		{Name: "layers", MountPath: "/layers"},
 		{Name: "grdata", MountPath: "/grdata"},
 		{Name: "docker-config", MountPath: "/home/cnb/.docker"},
+	}
+	if re.CNBSnapshot != nil && re.CNBSnapshot.Bootstrap == nil {
+		// Imported resources stay immutable to application build scripts. The
+		// workspace has its own mount; no other shared data is needed here.
+		relative := filepath.Join("cnb", "releases", re.CNBSnapshot.ID, re.Arch)
+		for i := range volumes {
+			if volumes[i].Name == "grdata" {
+				volumes[i].HostPath.Path = filepath.Join("/opt/rainbond/grdata", relative)
+				volumes[i].HostPath.Type = &hostPathDirectoryType
+			}
+		}
+		for i := range volumeMounts {
+			if volumeMounts[i].Name == "grdata" {
+				volumeMounts[i].MountPath = filepath.Join("/grdata", relative)
+				volumeMounts[i].ReadOnly = true
+			}
+		}
 	}
 
 	return volumes, volumeMounts
