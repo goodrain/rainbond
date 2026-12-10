@@ -550,6 +550,9 @@
 | rainbond.release.cnb-restore-intent-lock | Reject mismatched or finalized intents before restoring preparation locks | active | regression | hack/cnb-release/release_entry.py:main.restore-lock | hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests |
 | rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
 | rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
+| rainbond.release.cnb-standard-run-pair | Read the selected Builder standard Run metadata without registry selection | active | regression | cnb_standard_pair.run_reference | hack/release/cnb_standard_pair_test.py::StandardRunPairTests |
+| rainbond.release.cnb-version-pair-selection | Freeze a qualified versioned Builder and its original Run pair | active | regression | cnb_version_pair.select | hack/release/cnb_version_pair_test.py::VersionPairTests |
+| rainbond.release.cnb-version-tag-ordering | Order stable CNB version tags numerically and preserve content aliases | active | regression | cnb_version_tags.ordered_versions | hack/release/cnb_version_tags_test.py::VersionTagTests |
 | rainbond.release.console-curl-signed-package-evidence | 对两项 Curl Debian open 记录要求独立签名固定包实物证据 | active | regression | hack/release/console_curl_evidence.py:validate | hack/release/console_curl_evidence_test.py |
 | rainbond.release.console-native-bounded-carrier-inspection | 按魔数有限递归检查嵌套载体并解析 alternatives 文本状态 | active | regression | hack/release/platform_console_scope.py:payload_members | hack/release/platform_console_carrier_test.py |
 | rainbond.release.console-os-native-evidence-boundaries | 绑定 Console 已审源码、原生构建收据及最终实物证据 | active | regression | hack/release/platform_console_security.py:inspect_candidate | hack/release/platform_console_security_test.py |
@@ -6518,6 +6521,36 @@
 - 业务入口: `hack/cnb-release/release.py`
 - 代码路径: `hack/cnb-release/release.py`
 - 测试路径: `hack/cnb-release/release_test.py::SnapshotTests`
+
+### Read the selected Builder standard Run metadata without registry selection
+
+- Capability ID: `rainbond.release.cnb-standard-run-pair`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `cnb_standard_pair.run_reference`
+- 代码路径: `hack/release/cnb_standard_pair.py`
+- 测试路径: `hack/release/cnb_standard_pair_test.py::StandardRunPairTests`
+
+### Freeze a qualified versioned Builder and its original Run pair
+
+- Capability ID: `rainbond.release.cnb-version-pair-selection`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `cnb_version_pair.select`
+- 代码路径: `hack/release/cnb_version_pair.py`
+- 测试路径: `hack/release/cnb_version_pair_test.py::VersionPairTests`
+
+### Order stable CNB version tags numerically and preserve content aliases
+
+- Capability ID: `rainbond.release.cnb-version-tag-ordering`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `cnb_version_tags.ordered_versions`
+- 代码路径: `hack/release/cnb_version_tags.py`
+- 测试路径: `hack/release/cnb_version_tags_test.py::VersionTagTests`
 
 ### 对两项 Curl Debian open 记录要求独立签名固定包实物证据
 

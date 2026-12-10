@@ -10852,6 +10852,60 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-standard-run-pair",
+      "title": "Read the selected Builder standard Run metadata without registry selection",
+      "title_zh": "Read the selected Builder standard Run metadata without registry selection",
+      "interface_type": "workflow",
+      "interface": "cnb_standard_pair.run_reference",
+      "code_paths": [
+        "hack/release/cnb_standard_pair.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/cnb_standard_pair_test.py",
+          "selector": "StandardRunPairTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-version-pair-selection",
+      "title": "Freeze a qualified versioned Builder and its original Run pair",
+      "title_zh": "Freeze a qualified versioned Builder and its original Run pair",
+      "interface_type": "workflow",
+      "interface": "cnb_version_pair.select",
+      "code_paths": [
+        "hack/release/cnb_version_pair.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/cnb_version_pair_test.py",
+          "selector": "VersionPairTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-version-tag-ordering",
+      "title": "Order stable CNB version tags numerically and preserve content aliases",
+      "title_zh": "Order stable CNB version tags numerically and preserve content aliases",
+      "interface_type": "workflow",
+      "interface": "cnb_version_tags.ordered_versions",
+      "code_paths": [
+        "hack/release/cnb_version_tags.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/cnb_version_tags_test.py",
+          "selector": "VersionTagTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.console-curl-signed-package-evidence",
       "title": "Require independent signed fixed Curl package bytes for exactly two Debian open rows",
       "title_zh": "\u5bf9\u4e24\u9879 Curl Debian open \u8bb0\u5f55\u8981\u6c42\u72ec\u7acb\u7b7e\u540d\u56fa\u5b9a\u5305\u5b9e\u7269\u8bc1\u636e",
