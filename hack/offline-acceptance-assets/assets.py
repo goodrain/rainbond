@@ -97,6 +97,29 @@ def read_json(reader, reference):
     return decode(metadata_bytes(reader, reference))
 
 
+def bootstrap_reference_keys(value):
+    keys = {'bootstrap_values_ref', 'bootstrap_blueprint_ref'} & set(value)
+    require(keys, 'a reviewed bootstrap blueprint or legacy values reference is required')
+    return keys
+
+
+def materialize_bootstrap_blueprint(reader, reference, expected, proof, trust_sha256, work):
+    import bootstrap_blueprint
+    class BoundedReader:
+        def read(self, ref):
+            return metadata_bytes(reader, ref)
+        def api(self, path):
+            return reader.api(path)
+    bootstrap_blueprint.load(BoundedReader(), reference, expected, proof,
+                             public_trust_sha256=trust_sha256)
+    raw = metadata_bytes(reader, reference)
+    destination = Path(work) / 'bootstrap-blueprint.json'
+    require(not destination.exists(), 'bootstrap blueprint destination already exists')
+    destination.write_bytes(raw)
+    return {'bootstrap_blueprint': str(destination),
+            'bootstrap_blueprint_sha256': reference['sha256']}
+
+
 def binary_ref(reference):
     c.validate_ref(reference, max_bytes=MAX_BINARY)
     require(reference['kind'] == 'github_artifact' and reference['repository'] == 'goodrain/rainbond',
@@ -292,9 +315,10 @@ def associate(producer_ref_ap, offline_set_ref_ap, materials, output, reader):
     reference, _, expected = acceptance_receipt.load_candidate(producer_ref_ap, reader)
     release_acceptance.resolve_descriptor(offline_set_ref_ap, reader, reference, expected)
     materials = decode(regular(materials).read_bytes())
-    c.exact(materials, ('baseline_lock_ref', 'public_trust_ref', 'bootstrap_values_ref', 'platform',
-                       'environment_a', 'environment_b', 'fixtures'))
-    for key in ('baseline_lock_ref', 'public_trust_ref', 'bootstrap_values_ref'):
+    bootstrap = bootstrap_reference_keys(materials)
+    c.exact(materials, {'baseline_lock_ref', 'public_trust_ref', 'platform',
+                       'environment_a', 'environment_b', 'fixtures', *bootstrap})
+    for key in ('baseline_lock_ref', 'public_trust_ref', *bootstrap):
         read_json(reader, materials[key])
     for key in ('platform', 'environment_a', 'environment_b'):
         signed_job(materials[key], reader)
@@ -416,8 +440,12 @@ def materialize_baseline(lock, architecture, work):
     return folder
 
 
-def validate_bootstrap_values(value, version, runner_image):
-    """A minimal reviewed overlay; the original Helm values remain the first input."""
+def validate_bootstrap_values(value, version, runner_image, *, proof=None):
+    """Keep the cold overlay compatible and delegate the canonical static format."""
+    legacy = isinstance(value, dict) and set(value) == {'Cluster', 'offlineUpgrade'}
+    if not legacy:
+        from bootstrap_blueprint import validate_values
+        return validate_values(value, version, runner_image, proof=proof)
     c.exact(value, ('Cluster', 'offlineUpgrade'))
     c.exact(value['Cluster'], ('installVersion',))
     c.exact(value['offlineUpgrade'], ('enabled', 'existingClaim', 'runnerImage'))
@@ -443,8 +471,9 @@ def verify(args, *, reader=None):
         candidate_ref, proof, expected = acceptance_receipt.load_candidate(args.producer_ref_ap, reader)
         inputs = decode(regular(args.inputs).read_bytes())
         require(inputs.get('schema_version') == 1)
-        c.exact(inputs, {'schema_version', *expected.keys(), 'baseline_lock_ref', 'public_trust_ref', 'bootstrap_values_ref',
-                         'environment_a', 'environment_b', 'platform', 'fixtures'})
+        bootstrap = bootstrap_reference_keys(inputs)
+        c.exact(inputs, {'schema_version', *expected.keys(), 'baseline_lock_ref', 'public_trust_ref',
+                         'environment_a', 'environment_b', 'platform', 'fixtures', *bootstrap})
         for key, value in expected.items():
             require(inputs.get(key) == value, 'acceptance input candidate differs: ' + key)
         stage = 'original-continuation'
@@ -478,20 +507,27 @@ def verify(args, *, reader=None):
         require(trust and all(isinstance(k, str) and len(base64.b64decode(v, validate=True)) == 32
                               for k, v in trust.items()), 'pre-provisioned public verification keys required')
         trust_path = work / 'public-trust.json'; trust_path.write_bytes(trust_raw)
-        stage = 'reviewed-bootstrap-values'
-        values_ref = inputs['bootstrap_values_ref']; c.validate_ref(values_ref)
-        require(values_ref['kind'] == 'github_artifact' and values_ref['repository'] == 'goodrain/rainbond')
-        values_run = reader.api('/repos/goodrain/rainbond/actions/runs/' + str(values_ref['run_id'])
-                                + '/attempts/' + str(values_ref['attempt']))
-        require(values_run.get('head_sha') == expected['source_commits']['rainbond']
-                and values_run.get('id') == values_ref['run_id']
-                and values_run.get('run_attempt') == values_ref['attempt']
-                and values_run.get('head_branch') == 'main' and values_run.get('conclusion') == 'success',
-                'bootstrap values must come from the reviewed successful candidate source')
-        values_raw = metadata_bytes(reader, values_ref)
-        require(hashlib.sha256(values_raw).hexdigest() == values_ref['sha256'] and len(values_raw) == values_ref['size'])
-        validate_bootstrap_values(decode(values_raw), expected['version'], proof['images']['rbd-api']['image'])
-        values_path = work / 'bootstrap-values.json'; values_path.write_bytes(values_raw)
+        bootstrap_materials = {}
+        if 'bootstrap_blueprint_ref' in bootstrap:
+            stage = 'reviewed-bootstrap-blueprint'
+            bootstrap_materials = materialize_bootstrap_blueprint(
+                reader, inputs['bootstrap_blueprint_ref'], expected, proof,
+                inputs['public_trust_ref']['sha256'], work)
+        if 'bootstrap_values_ref' in bootstrap:
+            stage = 'reviewed-bootstrap-values'
+            values_ref = inputs['bootstrap_values_ref']; c.validate_ref(values_ref)
+            require(values_ref['kind'] == 'github_artifact' and values_ref['repository'] == 'goodrain/rainbond')
+            values_run = reader.api('/repos/goodrain/rainbond/actions/runs/' + str(values_ref['run_id'])
+                                    + '/attempts/' + str(values_ref['attempt']))
+            require(values_run.get('head_sha') == expected['source_commits']['rainbond']
+                    and values_run.get('id') == values_ref['run_id']
+                    and values_run.get('run_attempt') == values_ref['attempt']
+                    and values_run.get('head_branch') == 'main' and values_run.get('conclusion') == 'success',
+                    'bootstrap values must come from the reviewed successful candidate source')
+            values_raw = metadata_bytes(reader, values_ref)
+            validate_bootstrap_values(decode(values_raw), expected['version'], proof['images']['rbd-api']['image'], proof=proof)
+            values_path = work / 'bootstrap-values.json'; values_path.write_bytes(values_raw)
+            bootstrap_materials.update(candidate_values=str(values_path), candidate_values_sha256=values_ref['sha256'])
         stage = 'signed-environments'
         env_expected = {**expected, 'trusted_public_keys': trust}
         a = environment_input(inputs['environment_a'], 'a', args.architecture, work, reader, env_expected)
@@ -535,7 +571,7 @@ def verify(args, *, reader=None):
                                    'current_sums_sha256': file_sha(folder / 'SHA256SUMS'),
                                    'baseline_sums_sha256': file_sha(baseline_folder / 'SHA256SUMS'),
                                    'platform': str(platform_path), 'public_trust': str(trust_path),
-                                   'candidate_values': str(values_path), 'candidate_values_sha256': values_ref['sha256'],
+                                   **bootstrap_materials,
                                    'environment_a': a, 'environment_b': b, 'fixture_root': str(fixture_root),
                                    'mirror_sources': {name: name + '/' for name in fixture_server.LANGUAGES}}}
         (work / 'assets.json').write_text(json.dumps(result, sort_keys=True, indent=2) + '\n')

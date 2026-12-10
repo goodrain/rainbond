@@ -129,11 +129,114 @@ class AssetTests(unittest.TestCase):
             assets.unpack_fixture(root / 'fixtures.tar.gz', root / 'unpacked', lock)
             self.assertEqual(fixture_server.verify(root / 'unpacked'), lock)
 
+    def _controlled_blueprint(self):
+        """Pure validator fixture; it is not an authentic candidate or signed asset."""
+        roles = ('rbd-api', 'rbd-worker', 'rbd-chaos', 'rbd-init-probe', 'rbd-mq',
+                 'rainbond-operator', 'rainbond-ui', 'rainbond')
+        images = {role: {'image': 'docker.io/rainbond/' + role + ':v6.13.0-release@sha256:'
+                         + hashlib.sha256(role.encode()).hexdigest()} for role in roles}
+        refs = [{'role': role, 'reference': value['image'], 'alias_of': None} for role, value in images.items()]
+        refs.extend({'role': role, 'reference': 'registry.mirror.example/goodrain/' + role
+                     + ':v6.13.0-release@sha256:' + hashlib.sha256((role + '-mirror-index').encode()).hexdigest(),
+                     'alias_of': images[role]['image']} for role in roles if role != 'rainbond-ui')
+        proof = {'images': images, 'registry_refs': refs}
+        component_roles = {'rbd_api': 'rbd-api', 'rbd_worker': 'rbd-worker',
+                           'rbd_chaos': 'rbd-chaos', 'rbd_app_ui': 'rainbond'}
+        value = {'Cluster': {'installVersion': 'v6.13.0-release'},
+                 'offlineUpgrade': {'enabled': True, 'existingClaim': 'acceptance-offline',
+                                    'runnerImage': images['rbd-api']['image'], 'storageGi': 20, 'storageClass': ''},
+                 'operator': {'image': images['rainbond-operator']['image']},
+                 'Component': {key: {'image': images[role]['image']} for key, role in component_roles.items()},
+                 'mqRetention': {'enabled': True}}
+        return value, proof
+
+    def test_controlled_blueprint_accepts_exact_four_components_and_operator(self):
+        value, proof = self._controlled_blueprint()
+        assets.validate_bootstrap_values(value, 'v6.13.0-release', proof['images']['rbd-api']['image'], proof=proof)
+        self.assertIn('rbd-mq', proof['images'])
+        self.assertNotIn('rbd_mq', value['Component'])
+
+    def test_controlled_blueprint_accepts_exact_approved_mirror_with_different_index(self):
+        value, proof = self._controlled_blueprint()
+        roles = {'rbd_api': 'rbd-api', 'rbd_worker': 'rbd-worker', 'rbd_chaos': 'rbd-chaos', 'rbd_app_ui': 'rainbond'}
+        mirrors = {row['role']: row['reference'] for row in proof['registry_refs'] if row['alias_of'] is not None}
+        for role, reference in mirrors.items():
+            self.assertNotEqual(reference.rsplit('@', 1)[1], proof['images'][role]['image'].rsplit('@', 1)[1])
+        for key, role in roles.items():
+            value['Component'][key]['image'] = mirrors[role]
+        assets.validate_bootstrap_values(value, 'v6.13.0-release', proof['images']['rbd-api']['image'], proof=proof)
+
+    def test_controlled_blueprint_requires_the_original_proof(self):
+        value, proof = self._controlled_blueprint()
+        for supplied in (None, {}, [], {'images': []}, {**proof, 'registry_refs': 'wrong'}):
+            with self.subTest(proof_type=type(supplied).__name__), self.assertRaises(ValueError):
+                assets.validate_bootstrap_values(value, 'v6.13.0-release', proof['images']['rbd-api']['image'], proof=supplied)
+
+    def test_controlled_blueprint_rejects_foreign_role_unknown_mirror_and_bad_alias_binding(self):
+        value, proof = self._controlled_blueprint()
+        primary = proof['images']['rbd-api']['image']
+        cases = [proof['images']['rbd-worker']['image'],
+                 primary.replace('docker.io/', 'unlisted.example/'),
+                 'rbd-api@sha256:' + 'a' * 64, 'docker.io/rainbond/rbd-api:latest']
+        for reference in cases:
+            changed = copy.deepcopy(value); changed['Component']['rbd_api']['image'] = reference
+            with self.subTest(reference=reference), self.assertRaises(ValueError):
+                assets.validate_bootstrap_values(changed, 'v6.13.0-release', primary, proof=proof)
+        for key, wrong in (('alias_of', proof['images']['rbd-worker']['image']), ('role', 'rbd-worker')):
+            altered = copy.deepcopy(proof)
+            alias = next(row for row in altered['registry_refs'] if row['role'] == 'rbd-api' and row['alias_of'] is not None)
+            value['Component']['rbd_api']['image'] = alias['reference']
+            alias[key] = wrong
+            with self.subTest(alias_field=key), self.assertRaises(ValueError):
+                assets.validate_bootstrap_values(value, 'v6.13.0-release', primary, proof=altered)
+
+    def test_controlled_blueprint_has_no_mq_image_or_runtime_uid_fields(self):
+        value, proof = self._controlled_blueprint()
+        changed = copy.deepcopy(value)
+        changed['Component']['rbd_mq'] = {'image': proof['images']['rbd-mq']['image']}
+        cases = [changed]
+        for field in ('namespace_uid', 'deployment_uid', 'spec', 'metadata', 'pod_uids'):
+            changed = copy.deepcopy(value); changed['mqRetention'][field] = 'future-runtime-value'
+            cases.append(changed)
+        changed = copy.deepcopy(value); changed['operator']['uid'] = 'future-operator'; cases.append(changed)
+        changed = copy.deepcopy(value); changed['Component']['rbd_api']['replicas'] = 1; cases.append(changed)
+        changed = copy.deepcopy(value); changed['future_uid'] = 'not-a-static-blueprint'; cases.append(changed)
+        for changed in cases:
+            with self.subTest(keys=sorted(changed['mqRetention'])), self.assertRaises(ValueError):
+                assets.validate_bootstrap_values(changed, 'v6.13.0-release', proof['images']['rbd-api']['image'], proof=proof)
+
+    def test_controlled_blueprint_keeps_existing_version_claim_and_runner_requirements(self):
+        value, proof = self._controlled_blueprint()
+        cases = []
+        changed = copy.deepcopy(value); changed['Cluster']['installVersion'] = 'v6.12.0-release'; cases.append(changed)
+        changed = copy.deepcopy(value); changed['offlineUpgrade']['existingClaim'] = ''; cases.append(changed)
+        changed = copy.deepcopy(value); changed['offlineUpgrade']['runnerImage'] = proof['images']['rbd-worker']['image']; cases.append(changed)
+        changed = copy.deepcopy(value); changed['mqRetention']['enabled'] = False; cases.append(changed)
+        changed = copy.deepcopy(value); changed['mqRetention']['enabled'] = 1; cases.append(changed)
+        for changed in cases:
+            with self.subTest(value=changed['Cluster']), self.assertRaises(ValueError):
+                assets.validate_bootstrap_values(changed, 'v6.13.0-release', proof['images']['rbd-api']['image'], proof=proof)
+
+    def test_controlled_blueprint_rejects_malformed_primary_role_and_missing_component(self):
+        value, proof = self._controlled_blueprint()
+        changed = copy.deepcopy(proof); changed['images'].pop('rainbond-operator')
+        with self.assertRaises(ValueError):
+            assets.validate_bootstrap_values(value, 'v6.13.0-release', proof['images']['rbd-api']['image'], proof=changed)
+        changed = copy.deepcopy(proof); changed['images']['rainbond-operator']['image'] = 'rainbond-operator:latest'
+        changed_value = copy.deepcopy(value); changed_value['operator']['image'] = 'rainbond-operator:latest'
+        with self.assertRaises(ValueError):
+            assets.validate_bootstrap_values(changed_value, 'v6.13.0-release', proof['images']['rbd-api']['image'], proof=changed)
+        changed_value = copy.deepcopy(value); changed_value['Component'].pop('rbd_app_ui')
+        with self.assertRaises(ValueError):
+            assets.validate_bootstrap_values(changed_value, 'v6.13.0-release', proof['images']['rbd-api']['image'], proof=proof)
+
     def test_bootstrap_overlay_preserves_original_customization_and_requires_explicit_claim(self):
         runner = 'internal.example/rbd-api@sha256:' + 'a' * 64
         value = {'Cluster': {'installVersion': 'v6.13.0-release'},
                  'offlineUpgrade': {'enabled': True, 'existingClaim': 'acceptance-offline', 'runnerImage': runner}}
         assets.validate_bootstrap_values(value, 'v6.13.0-release', runner)
+        with mock.patch.object(assets, 'platform_upgrade_components', side_effect=AssertionError('legacy does not load controlled policy')):
+            assets.validate_bootstrap_values(value, 'v6.13.0-release', runner, proof={'unused': True})
         value['Cluster']['rainbondImageRepository'] = 'override-original'
         with self.assertRaises(ValueError):
             assets.validate_bootstrap_values(value, 'v6.13.0-release', runner)

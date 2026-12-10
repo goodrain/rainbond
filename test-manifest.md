@@ -483,6 +483,7 @@
 | rainbond.offline.registry-coordination | Reuse mandatory registry coordination checks before offline image changes | active | integration | offlineupgrade.Service.checkRegistryCoordination | pkg/offlineupgrade/coordination_test.go |
 | rainbond.offline.registry-routing | Retain credential and public CA routing for namespaced private registries | active | regression | offlineupgrade.Service.registryCredential | pkg/offlineupgrade/network_test.go |
 | rainbond.offline.resource-preflight | Verify native offline images, SDK contents and storage before platform changes | active | integration | offlineupgrade.Service.checkActiveEnvironmentResources | pkg/offlineupgrade/preflight_test.go<br>pkg/offlineupgrade/node_command_test.go::TestNodeCommandVerificationIsReadOnlyAndRejectsDamagedResources<br>pkg/offlineupgrade/activation_preflight_test.go<br>pkg/offlineupgrade/retention_test.go |
+| rainbond.offline.retained-mq-host | Bounded retained-MQ capability configuration | active | regression | hack/offline-acceptance-assets/host_path.py configure_retained_capability/derive_retained_mq_values | hack/offline-acceptance-assets/retained_mq_host_test.py::RetainedMQHostTests |
 | rainbond.offline.runtime-usage-compatibility | runtime usage compatibility | active | regression | pkg/offlineupgrade/usage.go | pkg/offlineupgrade/usage_test.go |
 | rainbond.offline.runtime-usage-plan-admission | Bind runtime usage and active revision to environment activation plans | active | regression | pkg/offlineupgrade.Service.CreatePlanWithUsage | pkg/offlineupgrade/usage_plan_test.go |
 | rainbond.offline.signed-upload-parse | Verify signed archive upload parse and preview across API recreation | active | regression | pkg/offlineupgrade.Service.Complete | pkg/offlineupgrade/upload_parse_test.go |
@@ -5800,6 +5801,16 @@
 - 业务入口: `offlineupgrade.Service.checkActiveEnvironmentResources`
 - 代码路径: `pkg/offlineupgrade/preflight.go`, `pkg/offlineupgrade/nodes.go`, `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/runner.go`
 - 测试路径: `pkg/offlineupgrade/preflight_test.go`, `pkg/offlineupgrade/node_command_test.go::TestNodeCommandVerificationIsReadOnlyAndRejectsDamagedResources`, `pkg/offlineupgrade/activation_preflight_test.go`, `pkg/offlineupgrade/retention_test.go`
+
+### Bounded retained-MQ capability configuration
+
+- Capability ID: `rainbond.offline.retained-mq-host`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `hack/offline-acceptance-assets/host_path.py configure_retained_capability/derive_retained_mq_values`
+- 代码路径: `hack/offline-acceptance-assets/host_path.py`
+- 测试路径: `hack/offline-acceptance-assets/retained_mq_host_test.py::RetainedMQHostTests`
 
 ### runtime usage compatibility
 
