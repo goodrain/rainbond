@@ -747,6 +747,11 @@ def resolve(args):
     if policy.get('php_builder_mode') != 'shared-noble' or 'php' not in lock['buildpacks']:
         raise ValueError('new preparations require PHP in the shared Noble recipe')
     lock['php'] = {'mode': 'shared-noble'}
+    upstream_builder_repo = policy.get('upstream_builder_repository', 'paketo-buildpacks/ubuntu-noble-builder')
+    lock['upstream_builder'] = {
+        'repository': upstream_builder_repo,
+        'version': stable_release(upstream_builder_repo).removeprefix('v'),
+    }
     lock['lifecycle'] = {'version': stable_release('buildpacks/lifecycle').removeprefix('v')}
     # Pin the lifecycle image digest too; builder create receives this fixed image through its cache.
     lock['lifecycle']['image'] = pin_image('docker.io/buildpacksio/lifecycle:' + lock['lifecycle']['version'])

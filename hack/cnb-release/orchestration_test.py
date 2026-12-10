@@ -176,6 +176,7 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(lock['buildpacks']['java']['version'], '2.0.1')
             self.assertEqual(lock['buildpacks']['php']['version'], '2.0.1')
             self.assertEqual(lock['php'], {'mode':'shared-noble'})
+            self.assertEqual(lock['upstream_builder'], {'repository': 'paketo-buildpacks/ubuntu-noble-builder', 'version': '2.0.1'})
             self.assertIn(':0.0.73@sha256:', lock['base']['build'])
             self.assertIn(':0.0.73@sha256:', lock['base']['run'])
             self.assertEqual(lock['policy']['defaults']['nodejs'], '22')
