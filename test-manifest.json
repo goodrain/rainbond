@@ -4972,6 +4972,63 @@
       "status": "active"
     },
     {
+      "id": "rainbond.cnb.php-composer-and-startup",
+      "title": "PHP Composer defaults and supported startup modes",
+      "title_zh": "PHP Composer defaults and supported startup modes",
+      "interface_type": "workflow",
+      "interface": "cnb.validateSupportedBuildParams",
+      "code_paths": [
+        "builder/build/cnb/build_params.go",
+        "builder/build/cnb/lang_php.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/build_params_test.go",
+          "selector": "TestValidateSupportedBuildParamsDefaultsPHPServerWithoutComposerPin"
+        },
+        {
+          "path": "builder/build/cnb/build_params_test.go",
+          "selector": "TestValidateSupportedBuildParamsPreservesExplicitComposerVersion"
+        },
+        {
+          "path": "builder/build/cnb/lang_php_test.go",
+          "selector": "TestPHPBuildpackServerModes"
+        },
+        {
+          "path": "builder/build/cnb/lang_php_test.go",
+          "selector": "TestPHPProcfileRouting"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.cnb.php-noble-defaults",
+      "title": "PHP defaults share Noble images without inheriting stale Jammy evidence",
+      "title_zh": "PHP defaults share Noble images without inheriting stale Jammy evidence",
+      "interface_type": "workflow",
+      "interface": "cnb.GetCNBBuilderImageForLanguage",
+      "code_paths": [
+        "builder/build/cnb/config.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/build/cnb/php_noble_defaults_test.go",
+          "selector": "TestPHPBuilderRouting"
+        },
+        {
+          "path": "builder/build/cnb/php_noble_defaults_test.go",
+          "selector": "TestPHPBuilderRoutingKeepsImportedRolesAndExplicitOverrides"
+        },
+        {
+          "path": "builder/build/cnb/automatic_default_test.go",
+          "selector": "TestGeneratedRuntimeCapabilitiesDriveActualAutomaticSelection"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.cnb.platform-annotations",
       "title": "Build CNB platform annotations from build envs",
       "title_zh": "\u6839\u636e\u6784\u5efa\u73af\u5883\u751f\u6210 CNB \u5e73\u53f0\u6ce8\u89e3",
@@ -10854,6 +10911,64 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-php-noble-archive",
+      "title": "Shared Noble PHP role aliases preserve OCI archive verification",
+      "title_zh": "Shared Noble PHP role aliases preserve OCI archive verification",
+      "interface_type": "workflow",
+      "interface": "oci_archive.read_manifest",
+      "code_paths": [
+        "hack/cnb-release/oci_archive.py",
+        "hack/cnb-release/server_fixed_archive.py",
+        "hack/cnb-release/server_oci.py",
+        "hack/cnb-release/offline_bundle.py",
+        "hack/cnb-release/platform_test_bundle.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/php_noble_archive_test.py",
+          "selector": "SharedNobleArchiveTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-php-noble-inventory",
+      "title": "PHP inventory from actual Noble primary order and target metadata",
+      "title_zh": "PHP inventory from actual Noble primary order and target metadata",
+      "interface_type": "workflow",
+      "interface": "inventory.inspect_roots",
+      "code_paths": [
+        "hack/cnb-release/inventory.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/php_noble_inventory_test.py",
+          "selector": "NoblePHPInventoryTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-php-noble-reuse",
+      "title": "Historical PHP archive evidence stays bound to its original helper and legacy graph",
+      "title_zh": "Historical PHP archive evidence stays bound to its original helper and legacy graph",
+      "interface_type": "workflow",
+      "interface": "server_image_reuse.associate",
+      "code_paths": [
+        "hack/cnb-release/server_image_reuse.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/server_image_reuse_test.py",
+          "selector": "ReuseTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-restore-intent-lock",
       "title": "Reject mismatched or finalized intents before restoring preparation locks",
       "title_zh": "Reject mismatched or finalized intents before restoring preparation locks",
@@ -11452,6 +11567,66 @@
       "tests": [
         {
           "path": "hack/release/platform_archive_metadata_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.php-noble-producer",
+      "title": "Prepare and label one actual Noble PHP and language image pair",
+      "title_zh": "Prepare and label one actual Noble PHP and language image pair",
+      "interface_type": "workflow",
+      "interface": "release.build",
+      "code_paths": [
+        "hack/cnb-release/release.py",
+        "hack/cnb-release/capabilities.py",
+        "hack/cnb-release/online.py",
+        "hack/cnb-release/policy.json"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/php_noble_release_test.py",
+          "selector": "NoblePHPProducerTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.php-noble-startup-matrix",
+      "title": "Shared Noble PHP native matrix requires all supported server and Procfile modes",
+      "title_zh": "Shared Noble PHP native matrix requires all supported server and Procfile modes",
+      "interface_type": "workflow",
+      "interface": "selectable_smoke.matrix",
+      "code_paths": [
+        "hack/cnb-release/selectable_smoke.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/php_noble_modes_test.py",
+          "selector": "PHPStartupModesTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.php-noble-strict-scanning",
+      "title": "Noble PHP native scans keep strict OS and raw finding validation",
+      "title_zh": "Noble PHP native scans keep strict OS and raw finding validation",
+      "interface_type": "workflow",
+      "interface": "php_smoke_scan.scan_noble_image",
+      "code_paths": [
+        "hack/cnb-release/php_smoke_scan.py",
+        "hack/cnb-release/smoke.py",
+        "hack/cnb-release/selectable_smoke.py",
+        ".github/workflows/cnb-smoke.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/php_noble_scan_test.py",
+          "selector": "NobleScanTests"
         }
       ],
       "test_type": "regression",

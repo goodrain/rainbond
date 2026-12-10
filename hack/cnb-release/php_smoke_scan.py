@@ -12,6 +12,7 @@ import time
 import urllib.request
 
 import php_header_vex
+import upstream_acceptance as upstream
 
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 LOCAL_IMAGE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_./:@-]*')
@@ -70,7 +71,52 @@ def _stop_registry(process):
         process.wait(timeout=5)
 
 
-def scan_application(scanner, image, architecture, output_dir):
+def shared_noble(manifest):
+    """Both legacy role aliases must identify the complete ordinary pair."""
+    images = manifest.get('images', {})
+    return (isinstance(images, dict) and all(isinstance(images.get(role), str) and images[role]
+            for role in ('builder', 'run', 'php_builder', 'php_run'))
+            and images['builder'] == images['php_builder'] and images['run'] == images['php_run'])
+
+
+def scan_noble_image(scanner, image, architecture, output_dir):
+    """Bind a fresh strict raw scan to a Noble child; inherit no VEX decisions."""
+    if (not isinstance(scanner, str) or not upstream.PIN.fullmatch(scanner)
+            or not isinstance(image, str) or not upstream.PIN.fullmatch(image)):
+        raise ValueError('strict Noble scanner and image must be digest-pinned')
+    if architecture not in ('amd64', 'arm64') or architecture != native_architecture():
+        raise ValueError('Noble scan architecture must match the native Linux runner')
+    work = upstream.evidence.no_links(output_dir)
+    if work.exists() and (not work.is_dir() or any(work.iterdir())):
+        raise ValueError('Noble scan evidence directory must be fresh and empty')
+    work.mkdir(parents=True, exist_ok=True, mode=0o700)
+    auth = work / 'auth'; auth.mkdir(mode=0o700); (auth / 'config.json').write_text('{"auths":{}}\n')
+    environment = {**{key: os.environ[key] for key in ('PATH', 'LANG', 'LC_ALL') if key in os.environ},
+                   'DOCKER_CONFIG': str(auth)}
+    try:
+        digest, child, config = upstream.remote_identity(image, architecture, environment)
+        code, raw = upstream.scan_raw(scanner, child, architecture, work / 'trivy-raw.json',
+                                      environment=environment, remote=True)
+        report, blocking = upstream.raw_findings(raw, config, architecture, references=(image, child), remote=True)
+        repos = report['Metadata'].get('RepoDigests')
+        canonical = upstream.noble_header_vex.canonical_reference
+        if (not isinstance(repos, list) or not any(canonical(ref) in (canonical(image), child) for ref in repos)
+                or report['Metadata'].get('OS', {}).get('Family') != 'ubuntu'
+                or report['Metadata'].get('OS', {}).get('Name') != '24.04'):
+            raise ValueError('strict Noble scan image/OS/child binding differs')
+        result = {'schema_version': 1, 'image': image, 'child_digest': digest, 'config_digest': config,
+                  'architecture': architecture, 'strict_clean': code == 0 and not blocking,
+                  'raw_file_sha256': upstream.sha(raw), 'dispositions': [], 'blocking': blocking,
+                  'vex': {'statements': []}}
+        (work / 'classification.json').write_bytes(upstream.canonical(result) + b'\n')
+        if code != 0 or blocking:
+            raise ValueError('shared Noble image has unclassified HIGH/CRITICAL findings')
+        return result
+    finally:
+        shutil.rmtree(auth, ignore_errors=True)
+
+
+def scan_application(scanner, image, architecture, output_dir, *, noble=False):
     if not isinstance(scanner, str) or not php_header_vex.PINNED.fullmatch(scanner):
         raise ValueError('application scanner must be digest-pinned')
     if not isinstance(image, str) or not LOCAL_IMAGE.fullmatch(image):
@@ -113,7 +159,12 @@ def scan_application(scanner, image, architecture, output_dir):
             manifest = json.loads(checked(['crane', 'manifest', '--platform', 'linux/' + architecture, pinned], env=environment))
             if manifest.get('config', {}).get('digest') != original:
                 raise ValueError('temporary registry image differs from the original local PHP config identity')
-            result = php_header_vex.scan_image(scanner, pinned, architecture, work / 'scan', allow_derived=True)
+            if noble:
+                result = scan_noble_image(scanner, pinned, architecture, work / 'scan')
+                if result['config_digest'] != original:
+                    raise ValueError('strict PHP scan differs from the original local config identity')
+            else:
+                result = php_header_vex.scan_image(scanner, pinned, architecture, work / 'scan', allow_derived=True)
             result['application_binding'] = {'local_image': image, 'local_config_digest': original,
                                            'registry_image': pinned, 'architecture': architecture}
             (work / 'application-binding.json').write_text(json.dumps(result['application_binding'], indent=2) + '\n')

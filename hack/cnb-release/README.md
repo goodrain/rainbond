@@ -510,3 +510,121 @@ requirement to parse it to select a Run. Existing generated Go/Console catalogs
 and OCI archives remain compatibility outputs referring to accepted candidate
 identities. SDK node completeness and the consumer-side online flow are separate
 work; this PR does not establish them.
+
+## Shared Noble PHP architecture and manual acceptance
+
+> **Supersedes the legacy separate Jammy PHP Builder and `publish-latest` notes above for new preparations.** Historical Jammy fixtures and Schema 1/2 capability labels remain readable for backward compatibility.
+
+### Architecture and contract
+
+- **Single shared Noble Builder/Run pair**: `policy.json` sets `"php_builder_mode": "shared-noble"` and includes `"php"` in `builder_buildpacks`; newly resolved locks record `"php": {"mode": "shared-noble"}`. Preparation no longer resolves or builds a separate `builder-jammy-full` / `run-jammy-full` pair by default (`php_candidate.py` is not invoked by `prepare-cnb-release.yml`). The locked `paketo-buildpacks/php` composite is added to the Noble `builder.toml` with an independent optional-Apt + PHP order group ahead of the generic `Procfile` fallback without changing other language groups.
+- **Schema 3 `io.rainbond.cnb.capabilities`**: Each real Linux child (`amd64`, `arm64`) of the shared Noble Builder receives one compact JSON Schema 3 label with exact keys `{"schema_version": 3, "snapshot", "architecture", "languages"}`, where `php` coexists with `java`, `nodejs`, `python`, `golang`, and `dotnet`. Legacy `release`, `image_role`, `upstream`, and `paired_run` fields are omitted in Schema 3; Run pairing comes from CNB-standard `io.buildpacks.builder.metadata` (`images[0].image`) and `publication.json`. Schema 1 and Schema 2 readers remain supported for historical proofs.
+- **Logical role aliases and physical deduplication**: Manifests and OCI archives retain the five logical roles (`builder`, `run`, `php_builder`, `php_run`, `buildkit`) while storing only three physical images (`php_builder == builder` and `php_run == run` with identical digests and architectures, plus `buildkit`). PHP language architecture support is derived strictly from actual `paketo-buildpacks/php` composite targets and `paketo-buildpacks/php-dist` metadata—never inferred from Run architectures. `sdk_binding.py` deduplicates `builder` and `php_builder` into a single `images/sha256/<builder-digest>/sdk.json` index (`roles: ["builder", "php_builder"]`).
+- **Final formal publication and strict scanning**: After native builds, all-selectable startup-mode smoke tests, and strict Ubuntu 24.04 raw Trivy scans pass (without inheriting Jammy VEX dispositions), `publish-formal` (`formal_publish.py publish`) publishes only upstream-versioned `ubuntu-noble-builder:<version>` and pristine `ubuntu-noble-run:<version>` plus content-addressed `cnb-release.json`, `sdk.json`, and `publication.json`. Composer is no longer forced to `2.7.9`: explicit user settings are honored, and unset values use the buildpack default.
+
+### User manual acceptance (required before production rollout)
+
+> **Important**: Automated Python/Go unit tests in this repository use local metadata and mock fixtures. They do **not** prove real native PHP builds, SDK downloads, Composer execution, or dynamic library closure on the unmodified `ubuntu-noble-run` image. Execute the native acceptance steps below on real `amd64` and `arm64` hosts against a freshly produced shared Noble Builder/Run candidate before treating PHP Noble as production-ready.
+
+#### 1. Verify Schema 3 capability label and standard Run metadata
+
+```sh
+export BUILDER_REF="<registry>/ubuntu-noble-builder:<tag>@sha256:<digest>"
+export RUN_REF="<registry>/ubuntu-noble-run:<tag>@sha256:<digest>"
+export DEP_MIRROR="https://<public-base>/releases/<snapshot>/dependencies"
+
+for ARCH in amd64 arm64; do
+  crane config --platform "linux/${ARCH}" "$BUILDER_REF" \
+    | jq -r '.config.Labels["io.rainbond.cnb.capabilities"] | fromjson'
+  crane config --platform "linux/${ARCH}" "$BUILDER_REF" \
+    | jq -r '.config.Labels["io.buildpacks.builder.metadata"] | fromjson | .images[0].image'
+done
+```
+
+Confirm each child reports `schema_version == 3`, the exact 4 top-level keys (`schema_version`, `snapshot`, `architecture`, `languages`), expected `php` versions/default alongside the other languages, and consistent `io.buildpacks.builder.metadata` Run references.
+
+#### 2. Prepare a minimal PHP + Composer fixture
+
+Create a fresh directory per mode (or reuse a clean base fixture):
+
+```sh
+mkdir -p /tmp/php-noble-fixture
+cat > /tmp/php-noble-fixture/index.php <<'PHP'
+<?php
+echo "cnb-smoke\n";
+echo "cnb-smoke-runtime:" . json_encode([
+    "version" => PHP_VERSION,
+    "architecture" => php_uname("m"),
+]) . "\n";
+PHP
+
+cat > /tmp/php-noble-fixture/composer.json <<'JSON'
+{
+  "name": "rainbond/php-noble-smoke",
+  "require": {}
+}
+JSON
+
+cat > /tmp/php-noble-fixture/composer.lock <<'JSON'
+{
+  "content-hash": "00000000000000000000000000000000",
+  "packages": [],
+  "packages-dev": [],
+  "aliases": [],
+  "minimum-stability": "stable",
+  "stability-flags": {},
+  "prefer-stable": false,
+  "prefer-lowest": false,
+  "platform": {},
+  "platform-dev": {},
+  "plugin-api-version": "2.6.0"
+}
+JSON
+```
+
+#### 3. Build and run all 4 startup modes on native `amd64` and `arm64` hosts
+
+Run on an `amd64` host and repeat on an `arm64` host for each published PHP minor version (e.g. `PHP_VER=8.3`):
+
+```sh
+export PHP_VER="8.3"
+
+# Modes 1-3: web server startup modes (nginx, httpd, php-server)
+for MODE in nginx httpd php-server; do
+  IMG="cnb-accept-php-${MODE}:${PHP_VER}"
+  pack build "$IMG" \
+    --path /tmp/php-noble-fixture \
+    --builder "$BUILDER_REF" \
+    --run-image "$RUN_REF" \
+    --env "BP_PHP_VERSION=${PHP_VER}.*" \
+    --env "BP_PHP_SERVER=${MODE}" \
+    --env "BP_DEPENDENCY_MIRROR=${DEP_MIRROR}" \
+    --pull-policy if-not-present
+
+  CID=$(docker run -d -p 127.0.0.1::8080 -e PORT=8080 "$IMG")
+  PORT_HOST=$(docker port "$CID" 8080/tcp | head -n1)
+  sleep 2
+  curl --fail --silent --show-error "http://${PORT_HOST}/"
+  docker rm -f "$CID" >/dev/null
+done
+
+# Mode 4: custom Procfile startup mode
+cp -r /tmp/php-noble-fixture /tmp/php-noble-procfile
+printf 'web: php index.php\n' > /tmp/php-noble-procfile/Procfile
+
+pack build "cnb-accept-php-procfile:${PHP_VER}" \
+  --path /tmp/php-noble-procfile \
+  --builder "$BUILDER_REF" \
+  --run-image "$RUN_REF" \
+  --env "BP_PHP_VERSION=${PHP_VER}.*" \
+  --env "BP_PHP_SERVER=php-server" \
+  --env "BP_DEPENDENCY_MIRROR=${DEP_MIRROR}" \
+  --pull-policy if-not-present
+
+docker run --rm "cnb-accept-php-procfile:${PHP_VER}"
+```
+
+Confirm on **both** `amd64` and `arm64`:
+1. Each build downloads PHP/Composer/server dependencies from `BP_DEPENDENCY_MIRROR` without missing-checksum or missing-library errors.
+2. `nginx`, `httpd`, and `php-server` respond over HTTP with the expected `PHP_VERSION` and native architecture marker, and `Procfile` executes cleanly via launch runtime without dynamic linker (`lib*.so`) failures against the unmodified `ubuntu-noble-run` base.
+3. Optional Trivy strict scan (`trivy image --severity HIGH,CRITICAL --exit-code 1 <app-image>`) passes on each built application image.

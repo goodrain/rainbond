@@ -91,19 +91,29 @@ jobs:
           from pathlib import Path
           sys.path.insert(0, 'hack/cnb-release')
           from smoke import scan_image
+          import php_smoke_scan
           lock = json.loads(Path(os.environ['RUNNER_TEMP'], 'lock.json').read_text())
           manifest = json.loads(Path(os.environ['RUNNER_TEMP'], 'manifest.json').read_text())
           architectures = manifest['image_architectures']
           if set(architectures) != set(manifest['images']):
               raise SystemExit('every scanned image needs actual architecture inventory')
+          shared_php = php_smoke_scan.shared_noble(manifest)
+          if shared_php and any(architectures[alias] != architectures[role]
+                                for alias, role in (('php_builder', 'builder'), ('php_run', 'run'))):
+              raise SystemExit('shared PHP aliases must retain the canonical architecture inventory')
           for role, image in manifest['images'].items():
+              if shared_php and role in ('php_builder', 'php_run'):
+                  continue  # Exact aliases were already scanned as the canonical pair.
               if os.environ['ARCHITECTURE'] not in architectures[role]:
                   message = role + ' image scan skipped on ' + os.environ['ARCHITECTURE'] + ': this release image supports only ' + ', '.join(architectures[role])
                   print(message)
                   with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
                       summary.write(message + '\n')
                   continue
-              if role == 'builder':
+              if shared_php and role in ('builder', 'run'):
+                  php_smoke_scan.scan_noble_image(lock['scanner'], image, os.environ['ARCHITECTURE'],
+                                                 Path(os.environ['CNB_SCAN_EVIDENCE_DIR']) / ('environment-' + role + '-' + os.environ['ARCHITECTURE']))
+              elif role == 'builder':
                   scan_image(lock['scanner'], image, os.environ['ARCHITECTURE'], header_profile='noble',
                              header_evidence_dir=Path(os.environ['CNB_SCAN_EVIDENCE_DIR']) / ('environment-builder-' + os.environ['ARCHITECTURE']))
               elif role in ('php_builder', 'php_run'):

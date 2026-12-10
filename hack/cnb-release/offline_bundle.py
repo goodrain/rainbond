@@ -93,12 +93,7 @@ def accepted(result_ref, release, online_sha256, lock_sha256, resolver, online_v
     require(cnb['offline_continuation'].get('input_contract_mode') == 'production'
             and cnb.get('fixture_only') is not True and cnb.get('test_only') is not True,
             'test-only inputs cannot produce a release package')
-    require(set(cnb['images']) == set(oci_archive.ROLES)
-            and set(cnb['image_architectures']) == set(oci_archive.ROLES), 'all five current image roles are required')
-    for role in oci_archive.ROLES:
-        require(oci_archive.IMAGE.fullmatch(cnb['images'][role]) is not None)
-        require(cnb['image_architectures'][role] == (['amd64'] if role == 'php_builder' else list(oci_archive.ARCHES)),
-                'current complete image architectures differ')
+    oci_archive.validate_image_inventory(cnb.get('images'), cnb.get('image_architectures'))
     descriptor_raw = read(resolver, result['offline_descriptor']); descriptor = decode(descriptor_raw)
     require(descriptor.get('original_online_manifest_sha256') == online_sha256
             and descriptor.get('original_lock_sha256') == lock_sha256

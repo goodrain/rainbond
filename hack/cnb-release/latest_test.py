@@ -292,8 +292,11 @@ class LatestTests(unittest.TestCase):
         workflow=yaml.safe_load((Path(__file__).resolve().parents[2]/'.github/workflows/prepare-cnb-release.yml').read_text());jobs=workflow['jobs']
         self.assertNotIn('publish-latest',jobs)
         self.assertIn('publish-formal',jobs)
-        php=next(s for s in jobs['images']['steps']if 'php_candidate.py prepare'in s.get('run',''))
-        self.assertEqual(php['env']['BUILD_ID'],'${{ github.run_id }}.${{ github.run_attempt }}');self.assertIn('--build-id',php['run'])
+        steps=jobs['images']['steps']
+        self.assertFalse(any('php_candidate.py' in s.get('run','') for s in steps))
+        build=next(s for s in steps if 'release.py build' in s.get('run',''))
+        self.assertEqual(build['env']['BUILD_ID'],'${{ github.run_id }}.${{ github.run_attempt }}')
+        self.assertNotIn('--php-builder-result',build['run'])
 
 
 if __name__=='__main__':unittest.main()

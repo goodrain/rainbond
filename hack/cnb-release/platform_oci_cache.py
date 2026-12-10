@@ -20,7 +20,7 @@ import time
 
 import platform_test_bundle as legacy
 
-LEGACY_SHA = '487e2f3efd7de2d705e189b4c8bf52298a6a044bb61d0e7b1060a0372ea60d77'
+LEGACY_SHA = 'a7826e74e709a56c5317889733a823917c803e716f0bc496f1c991a74c20839c'
 NAME = 'rainbond-platform-images-all.tar.zst'
 PREFIX = 'https://buildpack.rainbond.com/cnb/releases/6d76cd1fd77dcac7/packages'
 

@@ -133,6 +133,7 @@ func assertUnknownDefaultRejected(t *testing.T, request *build.Request, err erro
 	return true
 }
 
+// capability_id: rainbond.cnb.php-noble-defaults
 func TestGeneratedRuntimeCapabilitiesDriveActualAutomaticSelection(t *testing.T) {
 	t.Setenv("CNB_BUILDER_IMAGE", "")
 	t.Setenv("CNB_RUN_IMAGE", "")
@@ -140,11 +141,23 @@ func TestGeneratedRuntimeCapabilitiesDriveActualAutomaticSelection(t *testing.T)
 	for _, lang := range []code.Lang{code.JavaMaven, code.Nodejs, code.Python, code.Golang, code.NetCore, code.PHP} {
 		rule := versionPolicyRules[lang]
 		capability := capabilities.Languages[rule.policyKey]
+		current := constants.DefaultCNBVersion(rule.policyKey)
+		request := &build.Request{Lang: lang, BuildStrategy: "cnb", Arch: "amd64", SourceDir: t.TempDir(), BuildEnvs: map[string]string{rule.explicitKeys[0]: "0.0.1", "CNB_RUNTIME_VERSION_SOURCE": "default"}, CNBVersionPolicy: &build.CNBVersionPolicy{Languages: map[string]build.CNBLanguagePolicy{rule.policyKey: {AllowedVersions: []string{current}, DefaultVersion: current, RuntimeIdentity: capability.Identity}}}}
+		if lang == code.PHP && (constants.PHPCNBBuilderImage != DefaultPHPCNBBuilder || constants.PHPCNBRunImage != DefaultPHPCNBRunImage) {
+			// The checked-in pre-migration catalog describes a Jammy pair. Until
+			// real Noble output regenerates it, those SDK claims must not be
+			// promoted to verified capability for the new shared default.
+			if capability.State != "unknown" || capability.Identity != "" {
+				t.Fatalf("new PHP default inherited stale generated capability: %+v", capability)
+			}
+			if !assertUnknownDefaultRejected(t, request, applyVersionPolicy(request)) {
+				t.Fatal("stale PHP inventory allowed automatic Noble selection")
+			}
+			continue
+		}
 		if capability.State != "verified" || capability.Identity == "" {
 			t.Fatalf("generated release %s not bound to final chaos configuration: %+v", rule.policyKey, capability)
 		}
-		current := constants.DefaultCNBVersion(rule.policyKey)
-		request := &build.Request{Lang: lang, BuildStrategy: "cnb", Arch: "amd64", SourceDir: t.TempDir(), BuildEnvs: map[string]string{rule.explicitKeys[0]: "0.0.1", "CNB_RUNTIME_VERSION_SOURCE": "default"}, CNBVersionPolicy: &build.CNBVersionPolicy{Languages: map[string]build.CNBLanguagePolicy{rule.policyKey: {AllowedVersions: []string{current}, DefaultVersion: current, RuntimeIdentity: capability.Identity}}}}
 		if err := applyVersionPolicy(request); err != nil || request.Runtime != current || request.BuildEnvs["CNB_RUNTIME_REQUESTED"] != "0.0.1" || !request.CNBDefaultUsed {
 			t.Fatalf("actual %s automatic selection: %+v %v", lang, request, err)
 		}

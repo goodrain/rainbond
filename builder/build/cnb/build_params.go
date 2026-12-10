@@ -13,7 +13,6 @@ import (
 
 const (
 	defaultCNBMavenVersion     = "3.10.0"
-	defaultCNBComposerVersion  = "2.7.9"
 	pythonPackageManagerPip    = "pip"
 	pythonPackageManagerPipenv = "pipenv"
 	pythonPackageManagerPoetry = "poetry"
@@ -115,8 +114,10 @@ func validateSupportedBuildParams(re *build.Request) error {
 		} else if normalized != "" {
 			re.BuildEnvs["BUILD_RUNTIMES_SERVER"] = normalized
 		}
-		re.BuildEnvs["BP_COMPOSER_VERSION"] = defaultCNBComposerVersion
-		re.BuildEnvs["BUILD_COMPOSER_VERSION"] = defaultCNBComposerVersion
+		if version := firstNonEmptyEnv(re.BuildEnvs, "BP_COMPOSER_VERSION", "BUILD_COMPOSER_VERSION"); version != "" {
+			re.BuildEnvs["BP_COMPOSER_VERSION"] = version
+			re.BuildEnvs["BUILD_COMPOSER_VERSION"] = version
+		}
 		if options := firstNonEmptyEnv(re.BuildEnvs, "BP_COMPOSER_INSTALL_OPTIONS", "BUILD_COMPOSER_INSTALL_OPTIONS"); options != "" {
 			re.BuildEnvs["BP_COMPOSER_INSTALL_OPTIONS"] = options
 			re.BuildEnvs["BUILD_COMPOSER_INSTALL_OPTIONS"] = options
