@@ -18,7 +18,7 @@ import cnb_image_publish as publish
 class PublicationTransportTests(unittest.TestCase):
     # capability_id: rainbond.release.cnb-pair-publication-transport
     def setUp(self):
-        self.temporary=tempfile.TemporaryDirectory(dir='/private/tmp')
+        self.temporary=tempfile.TemporaryDirectory(dir=Path(tempfile.gettempdir()).resolve())
         self.addCleanup(self.temporary.cleanup)
         self.root=Path(self.temporary.name).resolve();self.bin=self.root/'bin';self.bin.mkdir()
         self.log=self.root/'calls.jsonl'
@@ -79,6 +79,15 @@ print('{"schemaVersion":2,"fixture":true}')
                 authenticate();calls.append(('authenticated',True));copier('registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-builder@sha256:'+'a'*64,'registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-builder:v6.13.0-release')
             return {'schema_version':1,'kind':'unit-publication','verified':True,'platform_deployed':False}
         return SimpleNamespace(capture=capture,validate=validate,publish=commit),calls
+
+    def test_fixture_uses_the_real_configured_system_temporary_root(self):
+        with patch.object(tempfile,'gettempdir',return_value=str(self.root)):
+            other=PublicationTransportTests()
+            try:
+                other.setUp()
+                self.assertEqual(other.root.parent,self.root)
+            finally:
+                other.doCleanups()
 
     def test_reader_uses_anonymous_private_profile_and_cleans_it(self):
         with publish.RegistryReader(self.env)as reader:
