@@ -422,18 +422,22 @@ def label_builder_images(manifest, roots, work, *, lock):
         children = {}
         for arch in manifest['image_architectures'][role]:
             key = arch + '-php' if role == 'php_builder' else arch
-            value = capabilities.generate(key, roots[key], manifest, defaults,
-                                          provenance=capabilities.image_provenance(lock, role),
-                                          paired_run=manifest['images']['php_run' if role == 'php_builder' else 'run'])
             child = platform_image(source, arch)
             if role == 'php_builder' and manifest.get('php_repair') is not None:
                 # The repaired PHP image was labeled before its strict scan.
                 # Changing it here would invalidate that earlier native proof.
                 actual = capabilities.read_config(json.loads(run(['crane', 'config', child])), identity=manifest, architecture=arch)
+                if actual['schema_version'] == 2:
+                    value = capabilities.generate(key, roots[key], manifest, defaults, schema_version=2,
+                                                  provenance=capabilities.image_provenance(lock, role),
+                                                  paired_run=manifest['images']['php_run'])
+                else:
+                    value = capabilities.generate(key, roots[key], manifest, defaults)
                 if actual != value or manifest['php_repair'].get('image') != source:
                     raise ValueError('scanned PHP capability label differs from the completed inventory')
                 children[arch] = child
             else:
+                value = capabilities.generate(key, roots[key], manifest, defaults)
                 child_target = target if len(manifest['image_architectures'][role]) == 1 else target + '-' + arch
                 children[arch] = write_builder_capabilities(child, child_target, value, Path(work) / (role + '-' + arch))
         if role == 'php_builder' and manifest.get('php_repair') is not None:

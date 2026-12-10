@@ -257,21 +257,20 @@ class LatestTests(unittest.TestCase):
         for failure in (OSError('unavailable'),subprocess.TimeoutExpired(['crane'],3600)):
             with patch.object(latest.subprocess,'run',side_effect=failure),self.assertRaises(ValueError):latest.command(['crane','copy','source','target'])
 
-    def test_latest_inputs_stay_frozen_when_create_pull_request_restores_working_base(self):
+    def test_formal_inputs_stay_frozen_when_create_pull_request_restores_working_base(self):
         import os
         import subprocess
         workflow=yaml.safe_load((Path(__file__).resolve().parents[2]/'.github/workflows/prepare-cnb-release.yml').read_text())
         finalize=workflow['jobs']['finalize'];steps=finalize['steps']
-        freeze=next(step for step in steps if step.get('id')=='freeze-latest-inputs')
+        freeze=next(step for step in steps if step.get('id')=='freeze-formal-inputs')
         verify=next(index for index,step in enumerate(steps)if 'before creating PRs'in step.get('name',''))
         self.assertEqual(steps.index(freeze),verify+1)
         self.assertLess(steps.index(freeze),min(index for index,step in enumerate(steps)if step.get('uses','').startswith('peter-evans/create-pull-request@')))
-        self.assertEqual(finalize['outputs']['latest_manifest_sha256_ap'],'${{ steps.freeze-latest-inputs.outputs.sha256_ap }}')
-        # The existing readiness reference continues to describe its own flow.
+        self.assertEqual(finalize['outputs']['formal_manifest_sha256_ap'],'${{ steps.freeze-formal-inputs.outputs.sha256_ap }}')
         self.assertEqual(finalize['outputs']['manifest_sha256_ap'],'${{ steps.ready-output.outputs.sha256_ap }}')
-        upload=next(step for step in steps if step.get('with',{}).get('name')=='cnb-latest-inputs-${{ github.run_id }}-${{ github.run_attempt }}')
+        upload=next(step for step in steps if step.get('with',{}).get('name')=='cnb-formal-inputs-${{ github.run_id }}-${{ github.run_attempt }}')
         self.assertEqual(set(upload['with']['path'].splitlines()),{
-            '${{ runner.temp }}/cnb-latest-inputs/cnb-release.json','${{ runner.temp }}/cnb-latest-inputs/lock.json'})
+            '${{ runner.temp }}/cnb-formal-inputs/cnb-release.json','${{ runner.temp }}/cnb-formal-inputs/lock.json'})
         with tempfile.TemporaryDirectory()as directory:
             root=Path(directory);source=root/'rainbond/hack/cnb-release';source.mkdir(parents=True);temporary=root/'tmp';temporary.mkdir()
             manifest=b'{"candidate":"fully verified current run"}\n';lock=b'{"candidate":"original immutable lock"}\n'
@@ -279,10 +278,8 @@ class LatestTests(unittest.TestCase):
             environment=dict(os.environ,RUNNER_TEMP=str(temporary),GITHUB_OUTPUT=str(root/'outputs'))
             result=subprocess.run(['bash','-e','-c',freeze['run']],cwd=root/'rainbond',env=environment,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
-            # create-pull-request v7 restores the working base; later steps must
-            # upload and hash the independent verified bytes instead of these.
             (source/'cnb-release.json').write_bytes(b'old main manifest');(source/'lock.json').write_bytes(b'old main lock')
-            frozen=temporary/'cnb-latest-inputs'
+            frozen=temporary/'cnb-formal-inputs'
             self.assertEqual((frozen/'cnb-release.json').read_bytes(),manifest)
             self.assertEqual((frozen/'lock.json').read_bytes(),lock)
             ap=sha(manifest).translate(str.maketrans('0123456789abcdef','ABCDEFGHIJKLMNOP'))
@@ -291,23 +288,10 @@ class LatestTests(unittest.TestCase):
             self.assertNotEqual(retry.returncode,0)
             self.assertEqual((frozen/'cnb-release.json').read_bytes(),manifest)
 
-    def test_workflow_uses_current_run_finalized_artifact_and_existing_release_v6_credentials(self):
-        workflow=yaml.safe_load((Path(__file__).resolve().parents[2]/'.github/workflows/prepare-cnb-release.yml').read_text());jobs=workflow['jobs'];job=jobs['publish-latest']
-        self.assertEqual(job['needs'],['lock','finalize']);self.assertEqual(job['environment'],'release-v6')
-        self.assertIn("github.repository == 'goodrain/rainbond'",job['if']);self.assertIn("github.ref == 'refs/heads/main'",job['if'])
-        self.assertFalse(job['concurrency']['cancel-in-progress']);self.assertIn('cnb-daily-latest',job['concurrency']['group'])
-        download=next(s for s in job['steps']if s.get('uses','').startswith('actions/download-artifact@'))
-        self.assertEqual(download['with']['name'],'cnb-latest-inputs-${{ github.run_id }}-${{ github.run_attempt }}')
-        uploads=[s for s in jobs['finalize']['steps']if s.get('uses','').startswith('actions/upload-artifact@')and s.get('with',{}).get('name')==download['with']['name']]
-        self.assertEqual(len(uploads),1);self.assertNotIn('if',uploads[0]);self.assertIn('lock.json',uploads[0]['with']['path']);self.assertIn('cnb-release.json',uploads[0]['with']['path'])
-        steps=jobs['finalize']['steps'];self.assertLess(next(i for i,s in enumerate(steps)if 'before creating PRs'in s.get('name','')),steps.index(uploads[0]))
-        step=next(s for s in job['steps']if 'latest.py'in s.get('run',''))
-        self.assertEqual(step['env']['EXPECTED_MANIFEST_SHA256_AP'],'${{ needs.finalize.outputs.latest_manifest_sha256_ap }}')
-        self.assertEqual(step['env']['BUILD_ID'],'${{ github.run_id }}.${{ github.run_attempt }}')
-        self.assertIn('trap ',step['run']);self.assertIn('--expected-sha256-ap',step['run']);self.assertIn('--build-id',step['run'])
-        self.assertEqual(job['timeout-minutes'],180)
-        for name in ('DOMESTIC_DOCKER_USERNAME','DOMESTIC_DOCKER_PASSWORD'):self.assertEqual(step['env'][name],'${{ secrets.'+name+' }}')
-        self.assertTrue({'DOCKER_USERNAME','DOCKER_PASSWORD','CNB_REGISTRY_USERNAME','CNB_REGISTRY_PASSWORD'}.isdisjoint(step['env']))
+    def test_workflow_withdrew_publish_latest_in_favor_of_publish_formal(self):
+        workflow=yaml.safe_load((Path(__file__).resolve().parents[2]/'.github/workflows/prepare-cnb-release.yml').read_text());jobs=workflow['jobs']
+        self.assertNotIn('publish-latest',jobs)
+        self.assertIn('publish-formal',jobs)
         steps=jobs['images']['steps']
         self.assertFalse(any('php_candidate.py' in s.get('run','') for s in steps))
         build=next(s for s in steps if 'release.py build' in s.get('run',''))

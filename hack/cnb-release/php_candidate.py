@@ -178,7 +178,7 @@ def label_candidate(lock,work,evidence,environment,build_id):
     languages=release.apply_defaults(manifest['languages'],{'php':preferred},declared=declared,
         architectures=manifest['language_architectures'],eligible=lock['policy'].get('default_eligibility'))
     defaults={'php':next(entry['version'] for entry in languages['php'] if entry['default'])}
-    value=capabilities.generate('amd64-php',root,lock,defaults,provenance=provenance,paired_run=paired_run)
+    value=capabilities.generate('amd64-php',root,lock,defaults,schema_version=2,provenance=provenance,paired_run=paired_run)
     digest=capabilities.label_layout(_layout(work),value)
     target=evidence['image'].split('@',1)[0]
     checked(['crane','push',_layout(work),target],environment=environment)
