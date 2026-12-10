@@ -382,3 +382,51 @@ Phase summaries record UTC start/end epoch milliseconds, monotonic durations,
 byte counts and fixed runner/architecture labels. Concurrent workers and nested
 TOS phases overlap, so use outer wall time rather than summing every row. A final
 read-only timing job also lists all numbered Actions steps, including failures.
+
+### Builder capability image config label
+
+Newly prepared Builders carry `io.rainbond.cnb.capabilities` in each supported
+Linux child image's `config.Labels`. An index has no shared image config. Select
+the actual architecture's child manifest, then read its config; no container or
+filesystem layer is needed to read this label. Registry names are not part of the
+contract and a digest-preserving copy retains it.
+
+Schema 1 uses compact JSON with sorted keys and this exact field set:
+
+```json
+{"architecture":"amd64","languages":{"php":[{"default":true,"version":"8.3"}]},"release":"v6.13.0-release","schema_version":1,"snapshot":"0123456789abcdef"}
+```
+
+This is an illustrative shape, not a published image or a support-version table.
+`release` and the 16-character hexadecimal `snapshot` reuse the dependency lock
+identity. `architecture` is `amd64` or `arm64` and must match the Linux image
+config. `languages` maps the existing language names (`java`, `nodejs`, `python`,
+`golang`, `dotnet`, `php`) to nonempty arrays of `{version, default}` records,
+ordered numerically with exactly one default per language. Versions keep the
+existing inventory normalization: Java major, full Node.js version, and
+major.minor for the other languages. The ordinary Builder describes its available
+non-PHP languages; the separate PHP Builder describes only PHP. An absent
+language is unsupported by that image. PHP architecture scope comes from the
+actual PHP Builder, independently of the Run image.
+
+Generation inspects each completed Builder's Buildpack metadata, root order and
+SDK dependency inventory. Each child retains its actual versions, including any
+versions outside the cross-architecture intersection used by the compatibility
+catalog. Defaults use the existing release policy and verified declared-default
+fallback. No Buildpack revision is substituted for a language runtime version.
+
+The label contains neither an image digest nor the full release manifest. The
+snapshot identifies the independent dependency lock, avoiding a self-referencing
+digest. Labeling preserves every other config field and all layer descriptors.
+The repaired PHP candidate is labeled before its strict scan; publication and
+later assembly verify that exact label without mutating its scanned image.
+Other Builder children are labeled through a metadata-only OCI layout pushed to
+the same repository (existing layer blobs must already be there). Only after
+labeling are final child and index identities written into the base manifest.
+The hosted and server packaging paths, native checks, scans, copies and OCI
+archives consume those final references. Old locks must be explicitly refreshed
+because the capability producer is included in `preparer_sha256`.
+
+The generated Go catalog remains as a compatibility output. This producer change
+does not implement runtime discovery, API/CM synchronization, SDK node readiness,
+ROI consumption, or automatic page refresh.

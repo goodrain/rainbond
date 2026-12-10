@@ -18,6 +18,7 @@ import urllib.request
 from pathlib import Path, PurePosixPath
 
 import buildkit_proof
+import capabilities
 import buildkit_repair
 import php_repair
 import noble_repair
@@ -28,7 +29,7 @@ import runtime_roles
 import console_os_metadata
 
 HERE = Path(__file__).resolve().parent
-PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release_entry.py', 'release_intent.py', 'continuation.py', 'release.py', 'inventory.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
+PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release_entry.py', 'release_intent.py', 'continuation.py', 'release.py', 'inventory.py', 'capabilities.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
@@ -86,12 +87,12 @@ def snapshot_id(value):
     return hashlib.sha256(canonical(value)).hexdigest()[:16]
 
 
-def run(args, cwd=None, env=None):
+def run(args, cwd=None, env=None, *, raw=False):
     # No shell interpolation. Never log env or credential-bearing command lines.
-    result = subprocess.run([str(x) for x in args], cwd=cwd, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    result = subprocess.run([str(x) for x in args], cwd=cwd, env=env, text=not raw, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode:
         raise subprocess.CalledProcessError(result.returncode, [str(x) for x in args], output=result.stdout, stderr=result.stderr)
-    return result.stdout.strip()
+    return result.stdout if raw else result.stdout.strip()
 
 
 def request_json(url, *, github_auth=True):
@@ -333,16 +334,107 @@ def create_builder_images(config, builder, target, lifecycle):
              '--target', 'linux/' + architecture, '--publish'])
         fixed = pin_image(child_target, required_architectures=(architecture,))
         children[architecture] = platform_image(fixed, architecture)
-    run(['crane', 'index', 'append', '--manifest', children['amd64'], '--manifest', children['arm64'], '--tag', target])
-    fixed = pin_image(target, required_architectures=('amd64', 'arm64'))
+    return builder_index(children, target)
+
+
+def builder_index(children, target):
+    """Fix an index only after each actual child has its final config."""
+    if not children or not set(children) <= {'amd64', 'arm64'}:
+        raise ValueError('builder index requires actual supported child architectures')
+    if len(children) == 1:
+        image = next(iter(children.values()))
+        return copy_image(image, target, required_architectures=tuple(children))
+    command = ['crane', 'index', 'append']
+    for arch in sorted(children):
+        command += ['--manifest', children[arch]]
+    run([*command, '--tag', target])
+    fixed = pin_image(target, required_architectures=tuple(children))
     index = json.loads(run(['crane', 'manifest', fixed]))
     rows = index.get('manifests', []) if isinstance(index, dict) else []
     actual = {(row.get('platform', {}).get('os'), row.get('platform', {}).get('architecture'), row.get('digest'))
               for row in rows if isinstance(row, dict) and isinstance(row.get('platform'), dict)} if isinstance(rows, list) else set()
     expected = {('linux', arch, image.rsplit('@', 1)[1]) for arch, image in children.items()}
-    if not isinstance(rows, list) or len(rows) != 2 or actual != expected:
+    if not isinstance(rows, list) or len(rows) != len(children) or actual != expected:
         raise ValueError('builder index differs from its verified platform images')
     return fixed
+
+
+def write_builder_capabilities(source, target, value, layout):
+    """Push only changed metadata to the same repository; never fetch layers.
+
+    Existing layer blobs must already be present there. A missing registry blob
+    makes crane push fail; this metadata-only layout cannot supply a substitute.
+    """
+    if (not isinstance(source, str) or not oci_archive.IMAGE.fullmatch(source)
+            or not isinstance(target, str) or '@' in target
+            or source.split('@')[0].rsplit(':', 1)[0] != target.rsplit(':', 1)[0]):
+        raise ValueError('capability metadata publication requires the same fixed image repository')
+    require_new_image(target)
+    layout = Path(layout)
+    if layout.exists() or any(parent.is_symlink() for parent in (layout, *layout.parents)):
+        raise ValueError('capability metadata layout must be fresh and unlinked')
+    blobs = layout / 'blobs/sha256'
+    blobs.mkdir(parents=True)
+    body = run(['crane', 'manifest', source], raw=True)
+    if len(body) > 16 * 1024 * 1024 or 'sha256:' + hashlib.sha256(body).hexdigest() != source.rsplit('@', 1)[1]:
+        raise ValueError('Builder manifest bytes differ from the fixed digest')
+    manifest = json.loads(body)
+    if (not isinstance(manifest, dict) or 'manifests' in manifest or manifest.get('schemaVersion') != 2
+            or not isinstance(manifest.get('config'), dict)):
+        raise ValueError('Builder capability mutation requires a single image manifest')
+    descriptor = manifest['config']
+    if (not isinstance(descriptor.get('digest'), str) or not DIGEST.fullmatch(descriptor['digest'])
+            or type(descriptor.get('size')) is not int or not 0 < descriptor['size'] <= 16 * 1024 * 1024):
+        raise ValueError('Builder config descriptor is invalid')
+    config = run(['crane', 'blob', source.split('@')[0].rsplit(':', 1)[0] + '@' + descriptor['digest']], raw=True)
+    if len(config) != descriptor['size'] or 'sha256:' + hashlib.sha256(config).hexdigest() != descriptor['digest']:
+        raise ValueError('Builder config bytes differ from the fixed descriptor')
+    (blobs / source.rsplit('@sha256:', 1)[1]).write_bytes(body)
+    (blobs / descriptor['digest'][7:]).write_bytes(config)
+    write_json(layout / 'oci-layout', {'imageLayoutVersion': '1.0.0'})
+    write_json(layout / 'index.json', {'schemaVersion': 2, 'manifests': [
+        {'mediaType': manifest.get('mediaType', 'application/vnd.docker.distribution.manifest.v2+json'),
+         'digest': source.rsplit('@', 1)[1], 'size': len(body)}]})
+    final_digest = capabilities.label_layout(layout, value)
+    run(['crane', 'push', layout, target])
+    fixed = pin_image(target, required_architectures=(value['architecture'],))
+    if fixed.rsplit('@', 1)[1] != final_digest or platform_image(fixed, value['architecture']) != fixed:
+        raise ValueError('published Builder differs from its final labeled config/manifest digest')
+    return fixed
+
+
+def label_builder_images(manifest, roots, work):
+    """Bind every subsequent candidate, scan and archive to the labeled images."""
+    defaults = {name: next((row['version'] for row in entries if row['default']), '')
+                for name, entries in manifest['languages'].items()}
+    for role in ('builder', 'php_builder'):
+        if role not in manifest['images']:
+            continue
+        source = manifest['images'][role]
+        target = source.split('@')[0].removesuffix('-unlabeled')
+        repaired_php = role == 'php_builder' and manifest.get('php_repair') is not None
+        if not repaired_php:
+            if not source.split('@')[0].endswith('-unlabeled'):
+                raise ValueError('unlabeled Builder must use its intermediate preparation tag')
+            require_new_image(target)
+        children = {}
+        for arch in manifest['image_architectures'][role]:
+            key = arch + '-php' if role == 'php_builder' else arch
+            value = capabilities.generate(key, roots[key], manifest, defaults)
+            child = platform_image(source, arch)
+            if role == 'php_builder' and manifest.get('php_repair') is not None:
+                # The repaired PHP image was labeled before its strict scan.
+                # Changing it here would invalidate that earlier native proof.
+                actual = capabilities.read_config(json.loads(run(['crane', 'config', child])), identity=manifest, architecture=arch)
+                if actual != value or manifest['php_repair'].get('image') != source:
+                    raise ValueError('scanned PHP capability label differs from the completed inventory')
+                children[arch] = child
+            else:
+                child_target = target if len(manifest['image_architectures'][role]) == 1 else target + '-' + arch
+                children[arch] = write_builder_capabilities(child, child_target, value, Path(work) / (role + '-' + arch))
+        if role == 'php_builder' and manifest.get('php_repair') is not None:
+            continue
+        manifest['images'][role] = next(iter(children.values())) if len(children) == 1 else builder_index(children, target)
 
 
 def create_buildkit_image(lock, results_dir, target, build_id):
@@ -1143,7 +1235,7 @@ def build(args):
                                    allowed_dependencies=[item['uri'] for item in package['dependencies']])
     images = {'run': copy_image(lock['base']['run'], registry + '/ubuntu-noble-run:' + tag),
               'php_run': copy_image(lock['php']['run'], registry + '/run-jammy-full:' + tag, required_architectures=lock['php']['architectures']),
-              'php_builder': php_image if php_image is not None else copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag, required_architectures=lock['php']['architectures'])}
+              'php_builder': php_image if php_image is not None else copy_image(lock['php']['builder'], registry + '/builder-jammy-full:' + tag + '-unlabeled', required_architectures=lock['php']['architectures'])}
     images['buildkit'] = buildkit_image
     builder = work / 'builder' / 'builders/builder/builder.toml'
     config = tomllib.loads(builder.read_text())
@@ -1158,9 +1250,8 @@ def build(args):
         for entry in order['group']:
             name = entry['id'].split('/')[-1]
             entry['version'] = version if name == 'nodejs' else pins[name]['version']
-    target = registry + '/ubuntu-noble-builder:' + tag
+    target = registry + '/ubuntu-noble-builder:' + tag + '-unlabeled'
     images['builder'] = create_builder_images(config, builder, target, lock['lifecycle']['image'])
-    require_public_candidates(images)
     actual_image_architectures = {name: image_architectures(image) for name, image in images.items()}
     roots = {}
     for arch in ('amd64', 'arm64'):
@@ -1215,6 +1306,8 @@ def build(args):
         manifest['php_repair'] = php_record
     if noble_record is not None:
         manifest['noble_repair'] = noble_record
+    label_builder_images(manifest, roots, work / 'capabilities')
+    require_public_candidates(images)
     if getattr(args, 'images_only', False):
         write_json(args.output, manifest)
         return
