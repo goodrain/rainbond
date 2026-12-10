@@ -20,6 +20,16 @@ name: release-613-acceptance
         type: string
         required: false
         default: ''
+      baseline_sourcebuild_amd64_ref_ap:
+        description: Optional original amd64 baseline sourcebuild profile wire ref; provide both architectures together
+        type: string
+        required: false
+        default: ''
+      baseline_sourcebuild_arm64_ref_ap:
+        description: Optional original arm64 baseline sourcebuild profile wire ref; provide both architectures together
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -37,6 +47,8 @@ jobs:
     timeout-minutes: 360
     env:
       NATIVE_ARCH: ${{ matrix.arch }}
+      BASELINE_SOURCEBUILD_AMD64_REF_AP: ${{ inputs.baseline_sourcebuild_amd64_ref_ap }}
+      BASELINE_SOURCEBUILD_ARM64_REF_AP: ${{ inputs.baseline_sourcebuild_arm64_ref_ap }}
       ACCEPTANCE_CONTAINER_BASE_IMAGE: ${{ vars.ACCEPTANCE_CONTAINER_BASE_IMAGE }}
       ACCEPTANCE_CONTAINER_TOOL_LOCK: ${{ github.workspace }}/hack/upgrade-validation/fixtures/native-tools-lock.json
       ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256: ${{ vars.ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256 }}
@@ -54,6 +66,30 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Validate paired baseline sourcebuild references before preparation
+        id: baseline-sourcebuild-refs
+        run: |
+          python3 - <<'PYBASELINEREFS'
+          import os, sys, zlib
+          sys.path.insert(0, 'hack/cnb-release')
+          import continuation_contract as c
+          import offline_wire as wire
+          names = ('BASELINE_SOURCEBUILD_AMD64_REF_AP', 'BASELINE_SOURCEBUILD_ARM64_REF_AP')
+          values = [os.environ.get(name, '') for name in names]
+          if bool(values[0]) != bool(values[1]):
+              raise SystemExit('baseline sourcebuild refs must be provided together for amd64 and arm64')
+          # Empty inputs remain optional; this guard emits no observation or
+          # readiness claim. The actual runtime still validates required checks.
+          for name, value in zip(names, values):
+              if not value:
+                  continue
+              if not value.startswith('APGZ:'):
+                  raise SystemExit('invalid original wire baseline reference: ' + name)
+              try:
+                  c.validate_ref(wire.decode_ref(value))
+              except (ValueError, OSError, EOFError, zlib.error):
+                  raise SystemExit('invalid original wire baseline reference: ' + name) from None
+          PYBASELINEREFS
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -140,13 +176,21 @@ jobs:
           NATIVE_ARCH: ${{ matrix.arch }}
           OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256: ${{ vars.OFFLINE_ACCEPTANCE_PUBLIC_TRUST_SHA256 }}
           OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_SIGNING_WORKFLOWS }}
+          OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS: ${{ vars.OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS }}
           E2E_READ_TOKEN: ${{ secrets.E2E_READ_TOKEN }}
         run: |
+          set -euo pipefail
+          case "$NATIVE_ARCH" in
+            amd64) baseline_ref="$BASELINE_SOURCEBUILD_AMD64_REF_AP" ;;
+            arm64) baseline_ref="$BASELINE_SOURCEBUILD_ARM64_REF_AP" ;;
+            *) echo '::error::unsupported native acceptance architecture'; exit 1 ;;
+          esac
           python3 hack/upgrade-validation/release_acceptance.py run \
             --version "$VERSION" --producer-ref-ap "$PRODUCER_REF_AP" \
             --offline-set-ref-ap "$OFFLINE_SET_REF_AP" \
             --acceptance-inputs-ref-ap "$ACCEPTANCE_INPUTS_REF_AP" \
             --negative-inputs-ref-ap "$NEGATIVE_INPUTS_REF_AP" \
+            --baseline-sourcebuild-ref-ap "$baseline_ref" \
             --architecture "$NATIVE_ARCH" --output "$RUNNER_TEMP/release-acceptance"
       - uses: actions/upload-artifact@v4
         id: evidence

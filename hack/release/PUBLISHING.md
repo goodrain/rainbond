@@ -65,7 +65,7 @@ gh workflow run offline-platform-package.yml --repo goodrain/rainbond --ref main
 
 `baseline_policy_path` / `baseline_policy_sha256` 可同时省略；省略时不生成旧版材料，后续旧 6.12 必需验收仍被阻断。提供时必须成对，管理员还须在 `OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS` 显式批准实际 `.github/workflows/offline-platform-package.yml`。该 tracked policy 锁定官方 Core `b75eabebf676b0a7bd5ed3956ba122e199ea2f3c` 的 BuildKit `v0.12.0` 配置及独立 app-base 的原 immutable/native/config；实际 Dockerfile 来自受审 `fixtures/controlled-612.Dockerfile.in`，按原 app-base 引用替换唯一 FROM token并保留原字节 hash。该 capture 证明本次受控 main job 读取的原 OCI 图，不声称 mutable 旧 tag 的历史 digest 或 SDK 来源；Dockerfile 策略的 SDK 字段明确为 null。
 
-每架构先上传 `official612-sourcebuild-<arch>.tar` 原 OCI 字节到 `official612-sourcebuild-oci-<arch>-<run>.<attempt>`，再用实际 upload ID 生成 `profile.json`，上传到独立 `official612-sourcebuild-profile-<arch>-<run>.<attempt>` 小 artifact，最后 bind 得到 job outputs `baseline_sourcebuild_amd64_ref_ap` / `baseline_sourcebuild_arm64_ref_ap`。profile 内档案引用保持同 artifact，profile 自身与档案严格同 producer/run/attempt/source/job且 artifact ID 不同。消费者必须等该父运行和 job 最终成功；不能用当前 acceptance prep job 自等待或把捕获 complete 当部署成功。将对应 native ref 传给已审验收入口的 `baseline_sourcebuild_ref_ap`，若目标入口尚未声明该字段，应先合入其源码 PR 后再调度。
+每架构先上传 `official612-sourcebuild-<arch>.tar` 原 OCI 字节到 `official612-sourcebuild-oci-<arch>-<run>.<attempt>`，再用实际 upload ID 生成 `profile.json`，上传到独立 `official612-sourcebuild-profile-<arch>-<run>.<attempt>` 小 artifact，最后 bind 得到 job outputs `baseline_sourcebuild_amd64_ref_ap` / `baseline_sourcebuild_arm64_ref_ap`。profile 内档案引用保持同 artifact，profile 自身与档案严格同 producer/run/attempt/source/job且 artifact ID 不同。消费者必须等该父运行和 job 最终成功；不能用当前 acceptance prep job 自等待或把捕获 complete 当部署成功。将两项原输出分别传给验收 workflow 的 `baseline_sourcebuild_amd64_ref_ap` / `baseline_sourcebuild_arm64_ref_ap`；每个 native job 用显式架构 case 仅选自身 ref，传入固定 runtime 的单值 `--baseline-sourcebuild-ref-ap`。部分提供或无效 wire ref 在工具/base 准备前拒绝；两项都空不产生通过物证，完整 runtime 仍在实际部署前拒绝必需材料缺失。
 
 该入口的 `signed-offline-bundle` job 从原 producer 的 primary digest 选取 API、Console、Chaos、Worker 四角色，保留其原始 OCI 图，不采用 mirror 引用或新标签解析。源码必须与候选 Core SHA 相同；源码变化则重建候选。`architectures=both` 用于普通双架构包；受控错误架构反例可以选择 `amd64` 或 `arm64`，声明范围在签名前固定，禁止修改已签字节。
 
@@ -77,7 +77,9 @@ gh workflow run offline-platform-package.yml --repo goodrain/rainbond --ref main
 gh workflow run release-613-acceptance.yml --repo goodrain/rainbond --ref main \
   -f version=v6.13.0-release -f producer_ref_ap="$PRODUCER_REF_AP" \
   -f offline_set_ref_ap="$OFFLINE_RESULT_REF_AP" \
-  -f acceptance_inputs_ref_ap="$ACCEPTANCE_INPUTS_REF_AP"
+  -f acceptance_inputs_ref_ap="$ACCEPTANCE_INPUTS_REF_AP" \
+  -f baseline_sourcebuild_amd64_ref_ap="$BASELINE_SOURCEBUILD_AMD64_REF_AP" \
+  -f baseline_sourcebuild_arm64_ref_ap="$BASELINE_SOURCEBUILD_ARM64_REF_AP"
 ```
 
 验收使用原生 hosted AMD64/ARM64 外层控制面与专属内层 systemd 容器。管理员必须配置 `ACCEPTANCE_CONTAINER_BASE_IMAGE` 为已审锁中的完整官方 Ubuntu digest 引用，以及 `ACCEPTANCE_CONTAINER_TOOL_LOCK_SHA256` 为锁原始字节 hash。workflow 将 `ACCEPTANCE_CONTAINER_TOOL_LOCK` 固定到已提交的 `hack/upgrade-validation/fixtures/native-tools-lock.json`；先核对完整 Git 源码与锁的 hash/base/architecture，再用独立匿名 Docker 配置显式缓存该 native base，driver 不会隐式拉取或选默认版本。当前已审锁 SHA 为 `9bdc95abeff1be4ddb6012ce85c11f80a74987225292aa6d03aaecf6212576a3`，base 为 `docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391`；更新工具锁必须重新审查配置并重建相关证明。

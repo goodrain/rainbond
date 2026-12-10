@@ -93,6 +93,10 @@ class ReleaseAcceptanceWorkflowTests(unittest.TestCase):
         events=self.workflow.get('on',self.workflow.get(True));self.assertEqual(set(events),{'workflow_dispatch'})
         inputs=events['workflow_dispatch']['inputs']
         self.assertFalse(inputs['negative_inputs_ref_ap']['required']);self.assertEqual(inputs['negative_inputs_ref_ap']['default'],'')
+        for arch in ('amd64','arm64'):
+            key='baseline_sourcebuild_'+arch+'_ref_ap'
+            self.assertFalse(inputs[key]['required']);self.assertEqual(inputs[key]['default'],'')
+            self.assertEqual(self.jobs['acceptance']['env']['BASELINE_SOURCEBUILD_'+arch.upper()+'_REF_AP'],'${{ inputs.'+key+' }}')
         self.assertEqual(self.workflow['permissions'],{'contents':'read','actions':'read'})
         self.assertEqual(self.workflow['env']['PYTHONDONTWRITEBYTECODE'],'1')
         job=self.jobs['acceptance'];self.assertIn("github.repository == 'goodrain/rainbond'",job['if'])
@@ -106,23 +110,58 @@ class ReleaseAcceptanceWorkflowTests(unittest.TestCase):
         checkout=next(row for row in self.steps if row.get('uses','').startswith('actions/checkout@'))
         self.assertEqual(checkout['with']['ref'],'${{ github.sha }}');self.assertIs(checkout['with']['persist-credentials'],False)
 
+    def baseline_refs(self):
+        path=self.source/'hack/cnb-release/offline_wire.py'
+        module=ModuleType('_original_baseline_wire');exec(compile(path.read_bytes(),str(path),'exec'),module.__dict__)
+        return {arch:module.encode_ref({'kind':'github_artifact','repository':'goodrain/rainbond','run_id':100,
+            'attempt':2,'artifact_id':201+index,'name':'official612-sourcebuild-profile-'+arch+'-100.2',
+            'file':'profile.json','sha256':str(index+1)*64,'size':32})for index,arch in enumerate(('amd64','arm64'))}
+
     def test_original_runtime_cli_receives_optional_negative_ref_without_a_replacement_protocol(self):
         step=self.step('Execute the exact candidate');self.assertEqual(step['env']['NEGATIVE_INPUTS_REF_AP'],'${{ inputs.negative_inputs_ref_ap }}')
-        self.assertNotIn('${{',step['run'])
+        self.assertEqual(step['env'].get('OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS'),'${{ vars.OFFLINE_ACCEPTANCE_BASELINE_SOURCE_WORKFLOWS }}')
+        self.assertNotIn('${{',step['run']);self.assertNotIn('||',step['run'])
+        refs=self.baseline_refs()
         with tempfile.TemporaryDirectory()as directory:
             root=Path(directory).resolve();bindir=root/'bin';bindir.mkdir();capture=root/'argv.json'
             fake=bindir/'python3';fake.write_text('#!'+sys.executable+'\nimport json,os,sys\nfrom pathlib import Path\nPath(os.environ["CAPTURE"]).write_text(json.dumps(sys.argv[1:]))\n');fake.chmod(0o755)
             for arch in ('amd64','arm64'):
                 for negative in ('','OPTIONAL-FIXTURE'):
-                    environment={**os.environ,'PATH':str(bindir)+os.pathsep+os.environ['PATH'],'CAPTURE':str(capture),
-                        'VERSION':'v6.13.0-release','PRODUCER_REF_AP':'producer-fixture','OFFLINE_SET_REF_AP':'offline-fixture',
-                        'ACCEPTANCE_INPUTS_REF_AP':'','NEGATIVE_INPUTS_REF_AP':negative,'NATIVE_ARCH':arch,'RUNNER_TEMP':str(root)}
-                    result=subprocess.run(['bash','-e','-c',step['run']],env=environment,cwd=root,capture_output=True,text=True)
-                    self.assertEqual(result.returncode,0,result.stderr);argv=json.loads(capture.read_bytes())
-                    self.assertEqual(argv[:2],['hack/upgrade-validation/release_acceptance.py','run'])
-                    self.assertEqual(dict(zip(argv[2::2],argv[3::2])),{
-                        '--version':'v6.13.0-release','--producer-ref-ap':'producer-fixture','--offline-set-ref-ap':'offline-fixture',
-                        '--acceptance-inputs-ref-ap':'','--negative-inputs-ref-ap':negative,'--architecture':arch,'--output':str(root/'release-acceptance')})
+                    for supplied in (False,True):
+                        environment={**os.environ,'PATH':str(bindir)+os.pathsep+os.environ['PATH'],'CAPTURE':str(capture),
+                            'VERSION':'v6.13.0-release','PRODUCER_REF_AP':'producer-fixture','OFFLINE_SET_REF_AP':'offline-fixture',
+                            'ACCEPTANCE_INPUTS_REF_AP':'','NEGATIVE_INPUTS_REF_AP':negative,'NATIVE_ARCH':arch,'RUNNER_TEMP':str(root),
+                            'BASELINE_SOURCEBUILD_AMD64_REF_AP':refs['amd64']if supplied else'',
+                            'BASELINE_SOURCEBUILD_ARM64_REF_AP':refs['arm64']if supplied else''}
+                        result=subprocess.run(['bash','-e','-c',step['run']],env=environment,cwd=root,capture_output=True,text=True)
+                        self.assertEqual(result.returncode,0,result.stderr);argv=json.loads(capture.read_bytes())
+                        self.assertEqual(argv[:2],['hack/upgrade-validation/release_acceptance.py','run'])
+                        self.assertEqual(dict(zip(argv[2::2],argv[3::2])),{
+                            '--version':'v6.13.0-release','--producer-ref-ap':'producer-fixture','--offline-set-ref-ap':'offline-fixture',
+                            '--acceptance-inputs-ref-ap':'','--negative-inputs-ref-ap':negative,
+                            '--baseline-sourcebuild-ref-ap':refs[arch]if supplied else'',
+                            '--architecture':arch,'--output':str(root/'release-acceptance')})
+            capture.unlink();environment['NATIVE_ARCH']='other'
+            rejected=subprocess.run(['bash','-e','-c',step['run']],env=environment,cwd=root,capture_output=True,text=True)
+            self.assertNotEqual(rejected.returncode,0);self.assertFalse(capture.exists())
+
+    def test_baseline_refs_are_paired_original_wire_values_before_base_cache_and_runtime(self):
+        guard=self.step('Validate paired baseline sourcebuild references');refs=self.baseline_refs()
+        self.assertLess(self.steps.index(guard),self.steps.index(self.step('Validate fixed tool lock')))
+        self.assertLess(self.steps.index(guard),self.steps.index(self.step('Cache only the reviewed native base')))
+        self.assertLess(self.steps.index(guard),self.steps.index(self.step('Execute the exact candidate')))
+        def check(amd64,arm64):
+            return subprocess.run([sys.executable,'-B','-c',self.python(guard)],cwd=self.source,
+                env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','BASELINE_SOURCEBUILD_AMD64_REF_AP':amd64,
+                     'BASELINE_SOURCEBUILD_ARM64_REF_AP':arm64},capture_output=True,text=True)
+        for values in (('',''),(refs['amd64'],refs['arm64'])):
+            result=check(*values);self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'')  # No ready/passed observation is manufactured.
+        for amd64,arm64 in ((refs['amd64'],''),('',refs['arm64']),('bad',refs['arm64']),
+            ('APGZ:A',refs['arm64']),('APGZ:AA',refs['arm64']),(refs['amd64'],'APGZ:AA')):
+            with self.subTest(amd64_present=bool(amd64),arm64_present=bool(arm64)):
+                result=check(amd64,arm64);self.assertNotEqual(result.returncode,0)
+                self.assertNotIn(refs['amd64'],result.stdout+result.stderr)
 
     def test_source_and_lock_are_checked_before_public_install_base_cache_or_runtime(self):
         guard=self.step('Validate fixed tool lock');deps=self.step('Prepare locked public dependencies')
