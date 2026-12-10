@@ -110,6 +110,14 @@ class PlatformReleaseTest(unittest.TestCase):
             manifest["dependency_mirror"] = mirror
             with self.assertRaises(ValueError):
                 platform.validate_manifest(manifest)
+        snapshot = "0123456789abcdef"
+        manifest = fixture()
+        manifest["snapshot"] = snapshot
+        manifest["dependency_mirror"] = "https://buildpack.example.invalid/cnb/releases/" + snapshot + "/dependencies"
+        platform.validate_manifest(manifest)
+        manifest["dependency_mirror"] = "https://buildpack.example.invalid/cnb/releases/fedcba9876543210/dependencies"
+        with self.assertRaisesRegex(ValueError, "snapshot"):
+            platform.validate_manifest(manifest)
 
     def test_check_detects_drift_without_writing(self):
         with tempfile.TemporaryDirectory() as folder:

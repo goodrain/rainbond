@@ -59,7 +59,7 @@ def timed(name):
 
 
 class Dependencies:
-    """One caller-held COMMON pack lease covers preflight, incoming bytes and upload.
+    """Shared online/offline SDK packaging under one caller-held COMMON pack lease.
 
     The caller keeps this object in the same server Python process while GHA
     downloads/sends only its missing bytes. No archive can bypass that lease.

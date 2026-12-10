@@ -128,7 +128,7 @@ class CandidateTests(unittest.TestCase):
                 if mode=='malformed':config['config']['Labels']['io.rainbond.cnb.capabilities']='{'
                 if mode not in ('missing','malformed'):
                     import capabilities
-                    value=capabilities.generate('amd64-php',php_metadata(Path(folder).resolve()/'metadata'),lock,{'php':'8.3'},provenance=capabilities.image_provenance(lock,'php_builder'),paired_run=capabilities.paired_run_reference(lock,'php_builder','fixture.1'))
+                    value=capabilities.generate('amd64-php',php_metadata(Path(folder).resolve()/'metadata'),lock,{'php':'8.3'},schema_version=2,provenance=capabilities.image_provenance(lock,'php_builder'),paired_run=capabilities.paired_run_reference(lock,'php_builder','fixture.1'))
                     if mode=='default':value['languages']['php']=[{'version':'8.2','default':True},{'version':'8.3','default':False}]
                     if mode=='legacy':
                         value={key:item for key,item in value.items() if key in ('schema_version','release','snapshot','architecture','languages')}
@@ -249,7 +249,7 @@ class CandidateTests(unittest.TestCase):
         if labeled:
             import capabilities
             root=php_metadata(Path(folder).resolve()/'fixture-metadata')
-            digest=capabilities.label_layout(layout,capabilities.generate('amd64-php',root,lock,{'php':'8.3'},provenance=capabilities.image_provenance(lock,'php_builder'),paired_run=capabilities.paired_run_reference(lock,'php_builder','fixture.1')))
+            digest=capabilities.label_layout(layout,capabilities.generate('amd64-php',root,lock,{'php':'8.3'},schema_version=2,provenance=capabilities.image_provenance(lock,'php_builder'),paired_run=capabilities.paired_run_reference(lock,'php_builder','fixture.1')))
             descriptor=json.loads((layout/'index.json').read_text())['manifests'][0]
         evidence.update(image='127.0.0.1:12345/cnb/php:candidate@'+descriptor['digest'],layers={})
         (repair/'provenance.json').write_bytes(candidate.canonical(evidence))

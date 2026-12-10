@@ -104,8 +104,9 @@ class CapabilityPackagingTests(unittest.TestCase):
         events = []; finals = {}
         def generate(key, root, identity, defaults, **kwargs):
             events.append(('generate', key)); self.assertEqual(defaults, {'java': '17', 'php': '8.3'})
-            self.assertEqual(kwargs['paired_run'], images['php_run' if key.endswith('-php') else 'run'])
-            return {'architecture': key.removesuffix('-php'), 'root': key}
+            self.assertEqual(kwargs, {})
+            return {'schema_version': 3, 'snapshot': manifest['snapshot'],
+                    'architecture': key.removesuffix('-php'), 'root': key}
         def write(source, target, value, work):
             events.append(('label', value['root']))
             final = target + '@sha256:' + ('d' if value['architecture'] == 'amd64' else 'e') * 64

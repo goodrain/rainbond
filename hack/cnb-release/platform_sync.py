@@ -111,6 +111,12 @@ def validate_manifest(manifest):
     parsed = urlsplit(mirror)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or not parsed.path.strip("/"):
         raise ValueError("dependency_mirror must be a fixed HTTPS snapshot URL without credentials or query")
+    if "snapshot" in manifest:
+        snapshot = manifest["snapshot"]
+        if not isinstance(snapshot, str) or not re.fullmatch(r"[0-9a-f]{16}", snapshot):
+            raise ValueError("snapshot must be a 16-hex identifier")
+        if not mirror.rstrip("/").endswith("/releases/" + snapshot + "/dependencies"):
+            raise ValueError("dependency_mirror must bind /releases/<snapshot>/dependencies for the selected snapshot")
     if "lock_sha256" in manifest and not re.fullmatch(r"[a-f0-9]{64}", str(manifest["lock_sha256"])):
         raise ValueError("lock_sha256 must be a SHA256 digest")
     return manifest

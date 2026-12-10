@@ -57,11 +57,7 @@ def finalize(manifest_path,repo,console,proof_path,proof_sha256):
  helper_path=repo/'hack/cnb-release/online_delivery.py'
  if helper_path.exists()and helper_path.read_bytes()!=helper:raise ValueError('delivery helper source collision')
  helper_path.write_bytes(helper)
- target=regular(console/'console/utils/cnb_build.py');text=target.read_text()
- for name,role in [('DEFAULT_CNB_BUILDER_IMAGE','builder'),('DEFAULT_PHP_CNB_BUILDER_IMAGE','php_builder')]:
-  text,count=re.subn(r'^'+name+r' = [^\n]+$',name+' = '+json.dumps(mapping[role]),text,flags=re.MULTILINE)
-  if count!=1:raise ValueError('Console per-language builder constant changed')
- target.write_text(text);manifest['console_generated_files']={'console/utils/cnb_build.py':sha(target.read_bytes())}
+ manifest['console_generated_files']={}
  files=generated(manifest,repo)
  for relative,text in files.items():
   target=repo/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(text)
@@ -79,7 +75,7 @@ def verify(manifest,repo,console):
  for relative,text in generated(manifest,repo).items():
   actual=regular(repo/relative).read_bytes()
   if actual!=text.encode()or sha(actual)!=manifest['generated_files'].get(relative):raise ValueError('delivery-generated catalog is stale')
- for relative,expected in manifest['console_generated_files'].items():
+ for relative,expected in manifest.get('console_generated_files',{}).items():
   if sha(regular(console/relative).read_bytes())!=expected:raise ValueError('delivery Console source differs')
  return True
 

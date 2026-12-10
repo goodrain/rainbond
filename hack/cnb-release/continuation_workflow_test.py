@@ -54,7 +54,7 @@ class WorkflowTests(unittest.TestCase):
         steps = workflow('cnb-package.yml')['jobs']['package']['steps']
         action = next(s for s in steps if s.get('uses', '').startswith('actions/github-script@'))
         self.assertIn('--artifact-upload-action', action['with']['script'])
-        self.assertIn("'resources'", action['env']['KIND'])
+        self.assertEqual(action['env']['KIND'],'${{ inputs.kind }}')
         bundle = next(s for s in steps if s.get('with', {}).get('repository') == 'actions/upload-artifact')
         self.assertEqual(bundle['with']['ref'], 'ea165f8d65b6e75b540449e92b4886f43607fa02')
         self.assertFalse(any('hosted.py resources' in s.get('run', '') for s in steps))

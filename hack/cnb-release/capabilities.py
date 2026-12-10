@@ -17,6 +17,8 @@ import inventory
 LABEL = 'io.rainbond.cnb.capabilities'
 FIELDS = {'schema_version', 'release', 'snapshot', 'architecture', 'languages'}
 FIELDS_V2 = FIELDS | {'image_role', 'upstream', 'paired_run'}
+FIELDS_V3 = {'schema_version', 'snapshot', 'architecture', 'languages'}
+DEFAULT_SCHEMA_VERSION = 3
 ROLES = {'builder', 'php_builder'}
 DAILY_REGISTRY = 'registry.cn-hangzhou.aliyuncs.com/goodrain'
 DAILY_REPOSITORIES = {'builder': 'ubuntu-noble-builder', 'run': 'ubuntu-noble-run',
@@ -49,6 +51,13 @@ def canonical(value):
 def _require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def _snapshot(value):
+    _require(isinstance(value, dict), 'capability snapshot identity must be an object')
+    snapshot = value.get('snapshot')
+    _require(isinstance(snapshot, str) and SNAPSHOT.fullmatch(snapshot), 'invalid capability snapshot')
+    return snapshot
 
 
 def _identity(value):
@@ -212,14 +221,20 @@ def _version_key(version):
 
 
 def validate(value, identity=None, architecture=None):
-    """Read schemas 1 and 2, optionally binding release identity and platform."""
+    """Read schemas 1, 2 and 3, optionally binding identity and platform."""
     _require(isinstance(value, dict) and type(value.get('schema_version')) is int
-             and value['schema_version'] in (1, 2), 'unsupported capability schema')
+             and value['schema_version'] in (1, 2, 3), 'unsupported capability schema')
     schema = value['schema_version']
-    _require(set(value) == (FIELDS if schema == 1 else FIELDS_V2), 'invalid capability fields')
-    actual_identity = _identity(value)
-    if identity is not None:
-        _require(actual_identity == _identity(identity), 'capability release identity differs')
+    expected_fields = {1: FIELDS, 2: FIELDS_V2, 3: FIELDS_V3}[schema]
+    _require(set(value) == expected_fields, 'invalid capability fields')
+    if schema in (1, 2):
+        actual_identity = _identity(value)
+        if identity is not None:
+            _require(actual_identity == _identity(identity), 'capability release identity differs')
+    else:
+        actual_snapshot = _snapshot(value)
+        if identity is not None:
+            _require(actual_snapshot == _snapshot(identity), 'capability snapshot identity differs')
     actual_arch = value['architecture']
     _require(isinstance(actual_arch, str) and actual_arch in inventory.ARCHES,
              'invalid capability architecture')
@@ -235,11 +250,12 @@ def validate(value, identity=None, architecture=None):
     _require(isinstance(languages, dict) and set(languages) <= set(inventory.LANGUAGES),
              'invalid capability languages')
     _require(languages, 'empty Builder capability languages')
-    _require('php' not in languages or len(languages) == 1, 'PHP requires its separate Builder capability')
-    if role == 'builder':
-        _require('php' not in languages, 'ordinary Builder cannot declare PHP capabilities')
-    elif role == 'php_builder':
-        _require(set(languages) == {'php'}, 'PHP Builder must declare only actual PHP capabilities')
+    if schema in (1, 2):
+        _require('php' not in languages or len(languages) == 1, 'PHP requires its separate Builder capability')
+        if role == 'builder':
+            _require('php' not in languages, 'ordinary Builder cannot declare PHP capabilities')
+        elif role == 'php_builder':
+            _require(set(languages) == {'php'}, 'PHP Builder must declare only actual PHP capabilities')
     for language, entries in languages.items():
         _require(isinstance(entries, list) and entries and len(entries) <= 2048,
                  'invalid or empty capability language versions')
@@ -272,13 +288,27 @@ def _capability_value(identity, architecture, role, languages, provenance, paire
     return result
 
 
-def generate(root_key, root, identity, defaults, *, provenance, paired_run):
+def _capability_value_v3(identity, architecture, languages):
+    result = {'schema_version': 3, 'snapshot': _snapshot(identity),
+              'architecture': architecture, 'languages': languages}
+    validate(result)
+    return result
+
+
+def generate(root_key, root, identity, defaults, *, schema_version=DEFAULT_SCHEMA_VERSION, provenance=None, paired_run=None):
     """Use one actual child root and the already selected release defaults.
+
+    New Builder images default to Schema 3 (exact 4 keys: schema_version,
+    snapshot, architecture, languages; PHP may coexist on the shared Noble
+    Builder). Pass ``schema_version=2`` with ``provenance`` and ``paired_run``
+    only for legacy Schema 2 compatibility.
 
     The full release inventory intentionally intersects architectures. Inspecting
     each root independently retains additional versions actually supported by
     that child, while applying the same reviewed release default.
     """
+    _require(type(schema_version) is int and schema_version in (2, 3),
+             'unsupported generated capability schema version')
     _require(isinstance(root_key, str), 'invalid Builder root key')
     php = root_key.endswith('-php')
     architecture = root_key[:-4] if php else root_key
@@ -286,6 +316,12 @@ def generate(root_key, root, identity, defaults, *, provenance, paired_run):
     _require(isinstance(defaults, dict) and set(defaults) <= set(inventory.LANGUAGES)
              and all(isinstance(item, str) for item in defaults.values()),
              'invalid selected release defaults')
+    if schema_version == 3:
+        _require(provenance is None and paired_run is None,
+                 'schema 3 capabilities must not include legacy provenance or paired_run fields')
+    else:
+        _require(provenance is not None and paired_run is not None,
+                 'schema 2 capabilities require explicit provenance and paired_run')
     inspected = inventory.inspect_roots({root_key: root})
     languages = {}
     for language, entries in inspected['languages'].items():
@@ -297,6 +333,8 @@ def generate(root_key, root, identity, defaults, *, provenance, paired_run):
         languages[language] = [
             {'version': entry['version'], 'default': entry['version'] == chosen}
             for entry in sorted(entries, key=lambda entry: _version_key(entry['version']))]
+    if schema_version == 3:
+        return _capability_value_v3(identity, architecture, languages)
     return _capability_value(identity, architecture, 'php_builder' if php else 'builder', languages, provenance, paired_run)
 
 

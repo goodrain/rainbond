@@ -282,6 +282,7 @@ def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version
     artifact_paths, pack_rows, language_sets, raw_sets, defaults = {}, set(), {}, {}, {}
     nginx_versions = set()
     language_architectures = {language: set() for language in LANGUAGES}
+    has_php_roots = any(str(k).endswith("-php") for k in roots)
     for root_key, supplied_root in sorted(roots.items()):
         php = str(root_key).endswith("-php")
         arch = str(root_key)[:-4] if str(root_key).endswith("-php") else str(root_key)
@@ -381,7 +382,7 @@ def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version
                 language = "golang"
             elif dep_id in ("dotnet-runtime", "dotnet-core-runtime", "aspnetcore", "dotnet-aspnetcore-runtime", "dotnet-core-aspnet-runtime"):
                 language = "dotnet"
-            elif php and dep_id in ("php", "php-dist"):
+            elif dep_id in ("php", "php-dist") and (php or not has_php_roots):
                 language = "php"
             if language and key in reachable and (not php or language == "php") and not language_paths[language]:
                 raise ValueError(f"{root_key}: primary {language} composite is absent; an auxiliary runtime cannot define language choices")
@@ -404,8 +405,10 @@ def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version
             if not php and key[0] == "paketo-buildpacks/nginx" and key in reachable:
                 nginx_versions.add(key[1])
         # Every provided main architecture participates in the intersection,
-        # including a missing language (empty set). PHP has its own roots.
-        for language in ("php",) if php else LANGUAGES[:-1]:
+        # including a missing language (empty set). When separate -php roots
+        # exist, PHP stays scoped to them; shared Noble roots include PHP too.
+        root_languages = ("php",) if php else (LANGUAGES[:-1] if has_php_roots else LANGUAGES)
+        for language in root_languages:
             language_sets.setdefault(language, []).append(root_versions[language])
             raw_sets.setdefault(language, []).append(root_raw[language])
             if root_versions[language]:

@@ -10607,6 +10607,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-formal-publication",
+      "title": "Final-stage formal upstream-version CNB publication and publication.json receipt",
+      "title_zh": "Final-stage formal upstream-version CNB publication and publication.json receipt",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/formal_publish.py:publish",
+      "code_paths": [
+        "hack/cnb-release/formal_publish.py",
+        ".github/workflows/prepare-cnb-release.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/formal_publish_test.py",
+          "selector": "FormalPublishTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-hosted",
       "title": "Prepare immutable CNB packages on bounded-disk hosted runners",
       "title_zh": "Prepare immutable CNB packages on bounded-disk hosted runners",
@@ -10762,6 +10781,43 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-online-sdk-packages",
+      "title": "Publish verified native SDK archives and raw receipts in online CNB preparation",
+      "title_zh": "Publish verified native SDK archives and raw receipts in online CNB preparation",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/hosted.py:assemble_online",
+      "code_paths": [
+        "hack/cnb-release/hosted.py",
+        "hack/cnb-release/online.py",
+        "hack/cnb-release/server_driver.py",
+        ".github/workflows/cnb-package.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/online_candidate_test.py",
+          "selector": "OnlineCandidateTests.test_normal_online_assembly_requires_two_exact_sdk_package_parts_and_raw_receipts"
+        },
+        {
+          "path": "hack/cnb-release/online_candidate_test.py",
+          "selector": "OnlineCandidateTests.test_online_sdk_catalog_is_anchored_and_legacy_raw_only_readiness_stays_readable"
+        },
+        {
+          "path": "hack/cnb-release/server_driver_test.py",
+          "selector": "VerticalDependenciesTests.test_shared_transaction_publishes_real_native_sdk_archives_and_raw_receipts_for_online_parts"
+        },
+        {
+          "path": "hack/cnb-release/server_driver_test.py",
+          "selector": "VerticalDependenciesTests.test_online_sdk_archive_or_tos_verification_failure_cannot_emit_success_part"
+        },
+        {
+          "path": "hack/cnb-release/online_workflow_test.py",
+          "selector": "EntryWorkflowTest.test_online_sdk_job_uses_the_same_leased_dependency_archive_transaction"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-orchestration",
       "title": "Prepare and publish verified dual architecture CNB dependencies",
       "title_zh": "Prepare and publish verified dual architecture CNB dependencies",
@@ -10816,6 +10872,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-sdk-image-binding",
+      "title": "Plan content-addressed SDK manifest and image-digest sdk.json binding",
+      "title_zh": "Plan content-addressed SDK manifest and image-digest sdk.json binding",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/sdk_binding.py:build",
+      "code_paths": [
+        "hack/cnb-release/sdk_binding.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/sdk_binding_test.py",
+          "selector": "SDKBindingTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-smoke",
       "title": "Require successful candidate language and package manager builds",
       "title_zh": "Require successful candidate language and package manager builds",
@@ -10846,6 +10920,24 @@
         {
           "path": "hack/cnb-release/release_test.py",
           "selector": "SnapshotTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-upstream-release-lock",
+      "title": "Lock official upstream CNB Builder version, recipe, and standard Run metadata",
+      "title_zh": "Lock official upstream CNB Builder version, recipe, and standard Run metadata",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/upstream_builder.py:capture",
+      "code_paths": [
+        "hack/cnb-release/upstream_builder.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/upstream_builder_test.py",
+          "selector": "UpstreamBuilderTests"
         }
       ],
       "test_type": "regression",

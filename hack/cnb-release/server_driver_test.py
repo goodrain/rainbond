@@ -57,6 +57,67 @@ class VerticalDependenciesTests(unittest.TestCase):
             self.assertFalse((tx.cache/'blobs/sha256'/hashlib.sha256(second).hexdigest()).exists(),'only newly received verified-published unreferencedCAS is released')
             self.assertFalse((tx.scope/'cnb-packages-amd64.tar.gz').exists(),'verifieduploaded ownarchive released')
             tx.close();self.assertFalse((tx.root/'.cnb-transfer-reservation.json').exists())
+    # capability_id: rainbond.release.cnb-online-sdk-packages
+    def test_shared_transaction_publishes_real_native_sdk_archives_and_raw_receipts_for_online_parts(self):
+        import tarfile
+        for arch in ('amd64','arm64'):
+            with self.subTest(architecture=arch),tempfile.TemporaryDirectory()as directory:
+                root=Path(directory).resolve();raw,value,first,second,old,objects,puts=self.fixture(root)
+                for item in value['artifacts']:item['architectures']=[arch]
+                raw=json.dumps(value).encode()
+                tx=server_driver.Dependencies(raw,arch,old.context,home=root/'home',opener=old.opener,storage_upload=old.upload)
+                receipt=self.receipt(raw,value['artifacts'][1],second)
+                with server_archive.pack_lock(tx.root):
+                    tx.plan();tx.preflight(receipt)
+                    (tx.cache/'blobs/sha256'/hashlib.sha256(second).hexdigest()).write_bytes(second)
+                    part=tx.complete({'schema_version':1,'tos_config_b64':base64.b64encode(b'public-config').decode(),
+                        'tos_config_sha256':hashlib.sha256(b'public-config').hexdigest(),'client_path':'/public-fixture-client',
+                        'client_sha256':'2'*64,'verified_memfd_client_sha256':'2'*64,'tos_prefix':'tos://public-test/cnb'})
+                    tx.close()
+                self.assertEqual(part['base_manifest_sha256'],hashlib.sha256(raw).hexdigest())
+                package=part['package'];payload=objects[package['url']]
+                self.assertEqual(package['architecture'],arch);self.assertEqual(package['kind'],'dependencies')
+                self.assertEqual((package['sha256'],package['size']),(hashlib.sha256(payload).hexdigest(),len(payload)))
+                with tarfile.open(fileobj=io.BytesIO(payload),mode='r:gz')as archive:
+                    metadata=json.load(archive.extractfile('manifest.json'))
+                    self.assertTrue(all(row['architectures']==[arch]for row in metadata['artifacts']))
+                    self.assertEqual(archive.extractfile('a/1.tgz').read(),first)
+                    self.assertEqual(archive.extractfile('b/2.tgz').read(),second)
+                reference=part['raw_resource_receipt'];catalog_raw=objects[reference['url']];catalog=json.loads(catalog_raw)
+                self.assertEqual((reference['sha256'],reference['size']),(hashlib.sha256(catalog_raw).hexdigest(),len(catalog_raw)))
+                self.assertEqual(catalog['architecture'],arch);self.assertEqual(catalog['base_manifest_sha256'],hashlib.sha256(raw).hexdigest())
+                self.assertEqual(base64.b64decode(catalog['base_manifest_payload']),raw)
+                self.assertEqual(puts,['raw','dependencies','resource_receipt'])
+                self.assertFalse((tx.scope/package['name']).exists())
+                self.assertFalse((tx.root/'.cnb-transfer-reservation.json').exists())
+
+    # capability_id: rainbond.release.cnb-online-sdk-packages
+    def test_online_sdk_archive_or_tos_verification_failure_cannot_emit_success_part(self):
+        for failure in ('missing-tos-source','package-auth','package-public','raw-receipt'):
+            with self.subTest(failure=failure),tempfile.TemporaryDirectory()as directory:
+                root=Path(directory).resolve();raw,value,first,second,tx,objects,puts=self.fixture(root)
+                good=tx.upload;opener=tx.opener
+                def publish(envelope,*args,**kwargs):
+                    if failure=='raw-receipt'and envelope['subject']['kind']=='resource_receipt':raise ValueError('catalog upload unavailable')
+                    proof=good(envelope,*args,**kwargs)
+                    if envelope['subject']['kind']=='dependencies':
+                        if failure=='package-auth':proof['authenticated_whole_object_verified']=False
+                        if failure=='package-public':proof['public_whole_object_verified']=False
+                    return proof
+                def public(request,timeout):
+                    self.assertNotIn(request.full_url,[row['uri']for row in value['artifacts']])
+                    if failure=='missing-tos-source'and request.full_url.endswith('/b/2.tgz'):
+                        raise HTTPError(request.full_url,404,'missing verified TOS object',{},Response(b''))
+                    return opener(request,timeout)
+                tx.upload=publish;tx.opener=public
+                with server_archive.pack_lock(tx.root):
+                    tx.plan();tx.preflight(self.receipt(raw,value['artifacts'][1],second))
+                    (tx.cache/'blobs/sha256'/hashlib.sha256(second).hexdigest()).write_bytes(second)
+                    with self.assertRaises(ValueError):tx.complete({'schema_version':1,'tos_config_b64':base64.b64encode(b'public-config').decode(),
+                        'tos_config_sha256':hashlib.sha256(b'public-config').hexdigest(),'client_path':'/public-fixture-client',
+                        'client_sha256':'2'*64,'verified_memfd_client_sha256':'2'*64,'tos_prefix':'tos://public-test/cnb'})
+                    self.assertFalse((tx.scope/'part.json').exists());tx.close()
+
     def receipt(self,raw,original,body):
         checksum=hashlib.sha256(body).hexdigest()
         return {'complete':True,'current_manifest_sha256':hashlib.sha256(raw).hexdigest(),'resources':[
