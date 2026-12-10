@@ -114,6 +114,53 @@ def verify_layout(work,evidence,contract):
     return descriptor['digest']
 
 
+def _verify_capabilities(config,lock):
+    import capabilities
+    value=capabilities.read_config(config,identity=lock,architecture='amd64')
+    languages=value.get('languages',{})
+    if set(languages)!={'php'} or not languages['php']:
+        raise ValueError('PHP candidate capabilities must describe its actual PHP language')
+    entries=languages['php'];selected=[entry['version'] for entry in entries if entry['default']]
+    policy=lock['policy'];preferred=policy['defaults']['php']
+    if len(selected)!=1 or (preferred in {entry['version'] for entry in entries} and selected[0]!=preferred):
+        raise ValueError('PHP candidate capability default differs from the locked policy')
+    eligible=policy.get('default_eligibility',{}).get('php')
+    if eligible is not None and selected[0] not in eligible:
+        raise ValueError('PHP candidate capability default is not eligible under the locked policy')
+    return value
+
+
+def label_candidate(lock,work,evidence,environment):
+    """Label the repaired local OCI image before its first final-image scan."""
+    import capabilities
+    import inventory
+    import release
+    work=Path(work);archive=work/'capability-rootfs.tar';root=work/'capability-metadata'
+    if archive.exists() or archive.is_symlink() or root.exists() or root.is_symlink():
+        raise ValueError('PHP capability metadata must be freshly exported')
+    try:
+        checked(['crane','export',evidence['image'],archive],environment=environment)
+        release.extract_metadata(archive,root)
+    finally:
+        archive.unlink(missing_ok=True)
+    roots={'amd64-php':root};manifest=inventory.inspect_roots(roots)
+    preferred=lock['policy']['defaults']['php'];declared=None
+    if preferred not in {entry['version'] for entry in manifest['languages']['php']}:
+        declared=release.declared_builder_defaults(roots,manifest)
+    languages=release.apply_defaults(manifest['languages'],{'php':preferred},declared=declared,
+        architectures=manifest['language_architectures'],eligible=lock['policy'].get('default_eligibility'))
+    defaults={'php':next(entry['version'] for entry in languages['php'] if entry['default'])}
+    value=capabilities.generate('amd64-php',root,lock,defaults)
+    digest=capabilities.label_layout(_layout(work),value)
+    target=evidence['image'].split('@',1)[0]
+    checked(['crane','push',_layout(work),target],environment=environment)
+    if checked(['crane','digest',target],environment=environment).strip()!=digest:
+        raise ValueError('labeled PHP candidate differs from its final OCI manifest')
+    evidence['image']=target+'@'+digest
+    (work/'repair/provenance.json').write_bytes(canonical(evidence))
+    return evidence
+
+
 def _scan_result(scan,image_digest):
     if (not isinstance(scan,dict) or scan.get('blocking')!=[] or scan.get('child_digest')!=image_digest
             or scan.get('architecture')!='amd64' or not isinstance(scan.get('image'),str)
@@ -125,6 +172,9 @@ def prepared_record(lock,evidence,work,scan):
     contract=_contract(lock)
     if contract is None:raise ValueError('a no-op PHP dependency cannot create a repair record')
     manifest=verify_layout(Path(work),evidence,contract);_scan_result(scan,manifest)
+    layout=_layout(Path(work));index=json.loads((layout/'index.json').read_text())
+    image=json.loads(_blob(layout,index['manifests'][0]).read_text())
+    _verify_capabilities(json.loads(_blob(layout,image['config']).read_text()),lock)
     return {'schema_version':1,'snapshot':lock['snapshot'],'lock_sha256':_sha(lock),
             'upstream_builder':lock['php']['builder'],'repair_required':True,'repair':contract['repair'],
             'complete':True,'selected_targets':copy.deepcopy(evidence['selected_targets']),'image':evidence['image'],
@@ -157,6 +207,7 @@ def prepare(lock,work_dir):
             if port is None or not 1<=port<=65535:raise ValueError('private PHP candidate registry failed to start')
             address='127.0.0.1:'+str(port);php_smoke_scan._ready(address)
             evidence=php_repair.build(contract['repair']['go_image'],work/'repair',address+'/cnb/php:candidate')
+            label_candidate(lock,work,evidence,environment)
             manifest=verify_layout(work,evidence,contract)
             scan=php_header_vex.scan_image(lock['scanner'],evidence['image'],'amd64',work/'scan',allow_derived=True)
             _scan_result(scan,manifest)

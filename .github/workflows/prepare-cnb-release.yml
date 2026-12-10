@@ -341,6 +341,7 @@ jobs:
         run: |
           CNB_PAYLOAD="$AMD64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/amd64.json"
           CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/arm64.json"
+      # php_candidate labels the final OCI config before producing its strict scan.
       - name: Rebuild and strictly scan the audited PHP source candidate without registry credentials
         run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
       - name: Restore the two exact native Noble source repair results
