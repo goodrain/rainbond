@@ -71,7 +71,7 @@ func TestCNBJobInheritsCancellation(t *testing.T) {
 		}
 		return jobCtx.Err()
 	}}
-	err := newTestBuilder(ctrl).runCNBBuildJob(&build.Request{Ctx: ctx, ServiceID: "svc", DeployVersion: "v1", SourceDir: newNodeDir(t), Lang: code.Nodejs, BuildEnvs: map[string]string{}, Logger: event.GetTestLogger()}, "registry.example/app:v1")
+	err := newTestBuilder(ctrl).runCNBBuildJob(selectedExecution(&build.Request{Ctx: ctx, ServiceID: "svc", DeployVersion: "v1", SourceDir: newNodeDir(t), Lang: code.Nodejs, BuildEnvs: map[string]string{}, Logger: event.GetTestLogger()}), "registry.example/app:v1")
 	if err == nil {
 		t.Fatal("canceled build must not continue")
 	}

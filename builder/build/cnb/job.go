@@ -38,12 +38,10 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 	name := fmt.Sprintf("%s-%s", re.ServiceID, re.DeployVersion)
 	namespace := re.RbdNamespace
 
-	cnbBuilderImage, cnbRunImage := imagesForRequest(re)
-	if rule, ok := versionPolicyRules[effectiveVersionPolicyLanguage(re.Lang)]; ok {
-		if err := guardRuntimeCapability(re, rule.policyKey, capabilityForRequest(re, rule.policyKey), re.CNBDefaultUsed); err != nil {
-			return err
-		}
+	if err := build.ValidateCNBExecution(re); err != nil {
+		return err
 	}
+	cnbBuilderImage, cnbRunImage := re.CNBBuilderImage, re.CNBRunImage
 
 	bindings, err := b.resolvePlatformBindings(re)
 	if err != nil {
@@ -99,6 +97,7 @@ func (b *Builder) runCNBBuildJob(re *build.Request, buildImageName string) error
 		return err
 	}
 	defer b.deleteAuthSecret(re, secret.Name)
+	podSpec.ImagePullSecrets = []corev1.LocalObjectReference{{Name: secret.Name}}
 
 	imageDomain, buildKitTomlCMName := sources.GetImageFirstPart(builder.REGISTRYDOMAIN)
 	err = b.prepareBuildKit(ctx, re.KubeClient, re.RbdNamespace, buildKitTomlCMName, imageDomain)

@@ -1208,7 +1208,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			BuildEnvs:     map[string]string{},
 			Logger:        logger,
 		}
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err == nil || !strings.Contains(err.Error(), "exec failed") {
 			t.Errorf("expected exec failed error, got %v", err)
 		}
@@ -1237,7 +1237,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			BuildEnvs:     map[string]string{},
 			Logger:        logger,
 		}
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err == nil || !strings.Contains(err.Error(), "auth failed") {
 			t.Errorf("expected auth failed error, got %v", err)
 		}
@@ -1265,7 +1265,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			BuildEnvs:     map[string]string{},
 			Logger:        logger,
 		}
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err != nil {
 			t.Errorf("unexpected error: %v", err)
 		}
@@ -1322,7 +1322,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			Logger: logger,
 		}
 
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1416,7 +1416,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			Logger: logger,
 		}
 
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1494,7 +1494,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			BuildEnvs:     map[string]string{"CNB_START_SCRIPT": "start:prod"},
 			Logger:        logger,
 		}
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1566,7 +1566,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			},
 			Logger: logger,
 		}
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1651,7 +1651,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			Logger: logger,
 		}
 
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1759,7 +1759,7 @@ func TestRunCNBBuildJob(t *testing.T) {
 			Logger: logger,
 		}
 
-		err := b.runCNBBuildJob(re, "img:v1")
+		err := b.runCNBBuildJob(selectedExecution(re), "img:v1")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}

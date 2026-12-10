@@ -48,7 +48,7 @@ func TransferImportedReferencesToVersions(tx *gorm.DB) error {
 	if tx.Dialect().GetName() != "sqlite3" {
 		current = tx.Set("gorm:query_option", "FOR UPDATE")
 	}
-	if err := current.Select("image_name, delivered_type, delivered_path").Where("final_status = ?", "success").Limit(20001).Find(&versions).Error; err != nil {
+	if err := current.Select("image_name, delivered_type, delivered_path, cnb_builder_image, cnb_run_image").Where("final_status = ?", "success").Limit(20001).Find(&versions).Error; err != nil {
 		return err
 	}
 	if len(versions) > 20000 {
@@ -57,6 +57,12 @@ func TransferImportedReferencesToVersions(tx *gorm.DB) error {
 	}
 	owned := map[string]bool{}
 	for _, v := range versions {
+		if v.CNBBuilderImage != "" {
+			owned[v.CNBBuilderImage] = true
+		}
+		if v.CNBRunImage != "" {
+			owned[v.CNBRunImage] = true
+		}
 		if v.ImageName != "" {
 			owned[v.ImageName] = true
 		}

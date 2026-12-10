@@ -43,7 +43,6 @@ import (
 	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
-	"github.com/goodrain/rainbond/db/mysql"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/pkg/upgradepreflight"
 	utils "github.com/goodrain/rainbond/util"
@@ -723,19 +722,13 @@ func (c *ClusterController) GetLangVersion(w http.ResponseWriter, r *http.Reques
 	language := r.URL.Query().Get("language")
 	show := r.URL.Query().Get("show")
 	buildStrategy := normalizeLongVersionBuildStrategy(r.URL.Query().Get("build_strategy"))
-	var responseSnapshot *cnbruntime.Snapshot
+	var selection *cnbruntime.Selection
 	if buildStrategy == dbmodel.LongVersionBuildStrategyCNB {
-		snapshot, loadErr := cnbruntime.CurrentSnapshot()
-		responseSnapshot = snapshot
-		if loadErr != nil {
-			httputil.ReturnError(r, w, 503, "current build environment is unavailable")
+		var err error
+		selection, err = cnbruntime.CurrentSelection()
+		if err != nil {
+			httputil.ReturnError(r, w, 503, "build environment is not ready: "+err.Error())
 			return
-		}
-		if snapshot != nil {
-			if syncErr := mysql.SyncCNBSnapshot(db.GetManager().DB(), snapshot); syncErr != nil {
-				httputil.ReturnError(r, w, 503, "failed to synchronize current build environment")
-				return
-			}
 		}
 	}
 	// 获取版本列表
@@ -744,9 +737,18 @@ func (c *ClusterController) GetLangVersion(w http.ResponseWriter, r *http.Reques
 		httputil.ReturnBcodeError(r, w, fmt.Errorf("update lang version failure: %v", err))
 		return
 	}
-	response := languageVersionResponsesForSnapshot(versions, responseSnapshot, nil)
+	var response []*languageVersionResponse
 	if buildStrategy == dbmodel.LongVersionBuildStrategyCNB {
-		bindBuilderRuntimeForSnapshot(response, loadBuilderRuntime(r.Context()), responseSnapshot, nil)
+		response = make([]*languageVersionResponse, len(versions))
+		for i, version := range versions {
+			if version != nil {
+				available := false
+				response[i] = &languageVersionResponse{EnterpriseLanguageVersion: version, IsAvailable: &available}
+			}
+		}
+		bindAPISelection(response, selection, r.URL.Query().Get("architecture"))
+	} else {
+		response = languageVersionResponsesForSnapshot(versions, nil, nil)
 	}
 	httputil.ReturnSuccess(r, w, response)
 }

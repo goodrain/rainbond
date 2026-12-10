@@ -119,6 +119,8 @@ type Request struct {
 	Runtime          string
 	ServerType       string
 	BuildStrategy    string
+	CNBBuilderImage  string
+	CNBRunImage      string
 	CNBVersionPolicy *CNBVersionPolicy
 	// CNBDefaultUsed is recalculated by the worker; never accepted from a request payload.
 	CNBDefaultUsed    bool                  `json:"-"`

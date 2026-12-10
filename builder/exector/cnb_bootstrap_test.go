@@ -10,7 +10,7 @@ import (
 // capability_id: rainbond.cnb.bootstrap-worker-admission
 func TestAcceptedBootstrapTaskRejectsMissingOrMalformedFrozenConfiguration(t *testing.T) {
 	item := &SourceCodeBuildItem{CNBSnapshotID: cnbruntime.LegacyRelease, BuildStrategy: "cnb"}
-	if err := item.validateCNBVersionPolicy(); err == nil || !strings.Contains(err.Error(), "frozen") {
+	if err := item.validateCNBVersionPolicy(); err == nil || !strings.Contains(err.Error(), "resubmit") {
 		t.Fatal("legacy marker without frozen configuration accepted")
 	}
 	if _, err := parseCNBBootstrap([]byte(`{"cnb_bootstrap":{"schema_version":99}}`)); err == nil {

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goodrain/rainbond/builder/build"
 	"github.com/goodrain/rainbond/event"
 )
 
@@ -88,48 +87,41 @@ func TestNewSouceCodeBuildItemParsesCNBVersionPolicy(t *testing.T) {
 	}
 }
 
+// capability_id: rainbond.cnb.api-selected-execution
 func TestSourceCodeBuildItemValidateCNBVersionPolicy(t *testing.T) {
-	previousChecker := hasEnterpriseCNBPlugin
-	defer func() { hasEnterpriseCNBPlugin = previousChecker }()
+	digest := "@sha256:" + strings.Repeat("a", 64)
+	item := &SourceCodeBuildItem{BuildType: "cnb", BuildStrategy: "cnb", Lang: "python", Runtime: "3.15.2", CNBBuilderImage: "registry.example/team/builder:0.1.2" + digest, CNBRunImage: "registry.example/team/run:0.1.1" + digest}
+	if err := item.validateCNBVersionPolicy(); err != nil {
+		t.Fatalf("API-selected build rejected: %v", err)
+	}
+	item.CNBBuilderImage = ""
+	if err := item.validateCNBVersionPolicy(); err == nil {
+		t.Fatal("old payload without API images accepted")
+	}
+	item.BuildType = "slug"
+	item.BuildStrategy = "slug"
+	if err := item.validateCNBVersionPolicy(); err != nil {
+		t.Fatalf("Slug admission changed: %v", err)
+	}
+}
 
-	t.Run("enterprise cnb build requires snapshot", func(t *testing.T) {
-		hasEnterpriseCNBPlugin = func() bool { return true }
-		item := &SourceCodeBuildItem{
-			BuildType:     "cnb",
-			BuildStrategy: "cnb",
-		}
-
-		err := item.validateCNBVersionPolicy()
-		if err == nil {
-			t.Fatal("expected missing cnb_version_policy to fail for enterprise cnb build")
-		}
-		if !strings.Contains(err.Error(), "cnb_version_policy") {
-			t.Fatalf("expected cnb_version_policy error, got %v", err)
-		}
-	})
-
-	t.Run("oss cnb build keeps old payloads valid", func(t *testing.T) {
-		hasEnterpriseCNBPlugin = func() bool { return false }
-		item := &SourceCodeBuildItem{
-			BuildType:     "cnb",
-			BuildStrategy: "cnb",
-		}
-
-		if err := item.validateCNBVersionPolicy(); err != nil {
-			t.Fatalf("expected oss cnb build without snapshot to stay valid, got %v", err)
-		}
-	})
-
-	t.Run("enterprise cnb build accepts snapshot", func(t *testing.T) {
-		hasEnterpriseCNBPlugin = func() bool { return true }
-		item := &SourceCodeBuildItem{
-			BuildType:        "cnb",
-			BuildStrategy:    "cnb",
-			CNBVersionPolicy: &build.CNBVersionPolicy{Version: 1},
-		}
-
-		if err := item.validateCNBVersionPolicy(); err != nil {
-			t.Fatalf("expected enterprise cnb build with snapshot to pass, got %v", err)
-		}
-	})
+// capability_id: rainbond.cnb.api-selected-execution
+func TestSourceBuildParsesAPIImagesAndResolvedRuntime(t *testing.T) {
+	previousManager := event.GetManager()
+	event.NewTestManager(&testEventManager{})
+	defer event.NewTestManager(previousManager)
+	digest := "@sha256:" + strings.Repeat("a", 64)
+	builderImage := "registry.example:5443/team/ubuntu-noble-builder:0.1.2" + digest
+	runImage := "registry.example:5443/team/ubuntu-noble-run:0.1.1" + digest
+	payload := `{"build_type":"cnb","lang":"python","runtime":"3.15.2","envs":"{}","cnb_builder_image":"` + builderImage + `","cnb_run_image":"` + runImage + `","cnb_snapshot_id":"ignored-old-cm","cnb_bootstrap":{"schema_version":99}}`
+	item := NewSouceCodeBuildItem([]byte(payload))
+	if item.Runtime != "3.15.2" || item.CNBBuilderImage != builderImage || item.CNBRunImage != runImage {
+		t.Fatalf("API selection was not parsed: %#v", item)
+	}
+	if err := item.validateCNBVersionPolicy(); err != nil {
+		t.Fatal(err)
+	}
+	if item.CNBSnapshotID != "" || item.CNBBootstrap != nil {
+		t.Fatal("worker still consumes legacy CM bootstrap request fields")
+	}
 }

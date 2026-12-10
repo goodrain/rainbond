@@ -31,6 +31,8 @@ import (
 	client "github.com/goodrain/rainbond/mq/client"
 	guard "github.com/goodrain/rainbond/pkg/cleanup"
 	tutil "github.com/goodrain/rainbond/util"
+	"github.com/goodrain/rainbond/util/cnbruntime"
+	"github.com/goodrain/rainbond/util/constants"
 	"github.com/google/uuid"
 	"github.com/pquerna/ffjson/ffjson"
 	"github.com/sirupsen/logrus"
@@ -38,6 +40,29 @@ import (
 
 // ServiceCheck check service build source
 func (s *ServiceAction) ServiceCheck(scs *apimodel.ServiceCheckStruct) (string, string, *util.APIHandleError) {
+	if scs.Body.SourceType == "sourcecode" || scs.Body.SourceType == "package_build" {
+		var source map[string]json.RawMessage
+		_ = json.Unmarshal([]byte(scs.Body.SourceBody), &source)
+		var strategy string
+		_ = json.Unmarshal(source["build_strategy"], &strategy)
+		if strings.EqualFold(strings.TrimSpace(strategy), "cnb") {
+			selected, err := cnbruntime.CurrentSelection()
+			if err != nil {
+				return "", "", util.CreateAPIHandleError(503, fmt.Errorf("build environment is not ready: %w", err))
+			}
+			inventory := map[string][]constants.CNBVersion{}
+			for key, l := range selected.Catalog() {
+				inventory[key] = l.Versions
+			}
+			source["cnb_inventory"], _ = json.Marshal(inventory)
+			encoded, _ := json.Marshal(source)
+			scs.Body.SourceBody = string(encoded)
+		} else if source != nil {
+			delete(source, "cnb_inventory")
+			encoded, _ := json.Marshal(source)
+			scs.Body.SourceBody = string(encoded)
+		}
+	}
 	checkUUID := uuid.New().String()
 	scs.Body.CheckUUID = checkUUID
 	if scs.Body.EventID == "" {

@@ -79,3 +79,56 @@ func bindBuilderRuntimeForSnapshot(rows []*languageVersionResponse, capability *
 		row.CNBRuntime = &metadata
 	}
 }
+
+// bindAPISelection uses the same atomic view for availability and runtime metadata.
+func bindAPISelection(rows []*languageVersionResponse, selected *cnbruntime.Selection, architectures ...string) {
+	preferredVersions := map[string]string{}
+	for _, row := range rows {
+		if row != nil && row.FirstChoice {
+			preferredVersions[row.Lang] = row.Version
+		}
+	}
+	catalog := selected.Catalog()
+	arch := ""
+	if len(architectures) > 0 {
+		arch = architectures[0]
+	}
+	switch arch {
+	case "x86_64", "x64":
+		arch = "amd64"
+	case "aarch64":
+		arch = "arm64"
+	}
+	for _, row := range rows {
+		if row == nil || row.IsAvailable == nil {
+			continue
+		}
+		key := cnbLanguageKey(row.Lang)
+		metadata := catalog[key]
+		archs := selected.VersionArchitectures(key, row.Version)
+		available := len(archs) > 0
+		row.IsAvailable = &available
+		row.SupportedArchitectures = &archs
+		row.CNBRuntime = &metadata
+		if arch != "" {
+			// Return a response copy; target defaults do not change global admin policy.
+			copied := *row.EnterpriseLanguageVersion
+			row.EnterpriseLanguageVersion = &copied
+			preferred := preferredVersions[row.Lang]
+			supportedPreferred := false
+			for _, v := range selected.Architectures[arch][key] {
+				if v.Version == preferred {
+					supportedPreferred = true
+				}
+			}
+			if preferred != "" && !supportedPreferred {
+				copied.FirstChoice = false
+				for _, v := range selected.Architectures[arch][key] {
+					if v.Version == row.Version && v.Default {
+						copied.FirstChoice = true
+					}
+				}
+			}
+		}
+	}
+}
