@@ -10589,6 +10589,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.cnb-daily-latest",
+      "title": "Publish verified latest Builders with an immutable Run pair",
+      "title_zh": "Publish verified latest Builders with an immutable Run pair",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/latest.py:publish",
+      "code_paths": [
+        "hack/cnb-release/latest.py",
+        ".github/workflows/prepare-cnb-release.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/latest_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.cnb-hosted",
       "title": "Prepare immutable CNB packages on bounded-disk hosted runners",
       "title_zh": "Prepare immutable CNB packages on bounded-disk hosted runners",
@@ -10618,6 +10636,34 @@
         {
           "path": "hack/cnb-release/archive_test.py",
           "selector": "ImageArchiveTests"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.cnb-image-provenance",
+      "title": "Builder provenance and unchanged paired Run identity",
+      "title_zh": "Builder provenance and unchanged paired Run identity",
+      "interface_type": "workflow",
+      "interface": "hack/cnb-release/release.py:build",
+      "code_paths": [
+        "hack/cnb-release/capabilities.py",
+        "hack/cnb-release/release.py",
+        "hack/cnb-release/php_candidate.py"
+      ],
+      "tests": [
+        {
+          "path": "hack/cnb-release/capabilities_test.py"
+        },
+        {
+          "path": "hack/cnb-release/capability_packaging_test.py"
+        },
+        {
+          "path": "hack/cnb-release/php_candidate_test.py"
+        },
+        {
+          "path": "hack/cnb-release/orchestration_test.py"
         }
       ],
       "test_type": "regression",

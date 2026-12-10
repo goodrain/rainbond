@@ -10,7 +10,7 @@ from unittest.mock import patch
 import capabilities
 from inventory_test import base_root, dep, write_order, write_pack
 
-IDENTITY = {'release': 'v6.13.0', 'snapshot': '0123456789abcdef'}
+IDENTITY = {'release': 'v6.13.0-release', 'snapshot': '0123456789abcdef'}
 DEFAULTS = {'java': '17', 'nodejs': '24.13.0'}
 OCI_IMAGE = 'application/vnd.oci.image.manifest.v1+json'
 OCI_CONFIG = 'application/vnd.oci.image.config.v1+json'
@@ -21,6 +21,42 @@ DOCKER_CONFIG = 'application/vnd.docker.container.image.v1+json'
 def value(architecture='amd64'):
     return {'schema_version': 1, **IDENTITY, 'architecture': architecture,
             'languages': {'java': [{'version': '17', 'default': True}]}}
+
+
+def lock_fixture(repair=False):
+    result = {**IDENTITY, 'registry': 'registry.example.invalid/rainbond',
+              'sources': {'builder': {'repository': 'goodrain/ubuntu-noble-builder', 'commit': '1' * 40}},
+              'base': {'build': 'docker.io/paketo/build:0.0.167@sha256:' + 'a' * 64,
+                       'run': 'docker.io/paketo/run:0.0.167@sha256:' + 'b' * 64},
+              'lifecycle': {'image': 'docker.io/buildpacksio/lifecycle:0.21.30@sha256:' + 'c' * 64},
+              'php': {'builder': 'docker.io/paketo/builder-jammy-full:0.3.725@sha256:' + 'd' * 64,
+                      'run': 'index.docker.io/paketo/run-jammy-full:latest@sha256:' + 'e' * 64}}
+    if repair:
+        result['php']['repair'] = {'recipe_version': 'php-jammy-rainbond.3',
+                                   'recipe_sha256': 'f' * 64,
+                                   'go_image': 'docker.io/library/golang:1.27.4@sha256:' + '9' * 64}
+    return result
+
+
+def provenance(role='builder'):
+    return capabilities.image_provenance(lock_fixture(), role)
+
+
+def paired_run(role='builder'):
+    return capabilities.paired_run_reference(lock_fixture(), role, '500.1')
+
+
+def schema2(architecture='amd64', role='builder'):
+    paired = paired_run(role)
+    result = {**value(architecture), 'schema_version': 2, 'image_role': role, 'upstream': provenance(role),
+              'paired_run': {'kind': 'image', 'reference': paired, 'tag': paired.split('@')[0].rsplit(':', 1)[1],
+                             'digest': paired.split('@')[1],
+                             'latest': 'registry.cn-hangzhou.aliyuncs.com/goodrain/'
+                                       + ('run-jammy-full' if role == 'php_builder' else 'ubuntu-noble-run')
+                                       + ':latest@' + paired.split('@')[1]}}
+    if role == 'php_builder':
+        result['languages'] = {'php': [{'version': '8.3', 'default': True}]}
+    return result
 
 
 def image_config(architecture='amd64'):
@@ -63,20 +99,254 @@ def fixture(layout, architecture='amd64', docker=False):
 
 
 # capability_id: rainbond.release.cnb-capability-labels
+# capability_id: rainbond.release.cnb-image-provenance
 class CapabilitiesTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(dir=Path(tempfile.gettempdir()).resolve())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
 
+    def test_source_builder_records_recipe_commit_actual_build_and_paired_run_without_inventing_an_image(self):
+        lock = lock_fixture()
+        before = copy.deepcopy(lock)
+        result = capabilities.image_provenance(lock, 'builder')
+        self.assertEqual(result, {
+            'builder': {'kind': 'source', 'repository': 'goodrain/ubuntu-noble-builder', 'commit': '1' * 40,
+                        'recipe_path': 'builders/builder/builder.toml',
+                        'build_image': {'kind': 'image', 'reference': lock['base']['build'], 'tag': '0.0.167',
+                                        'digest': 'sha256:' + 'a' * 64},
+                        'lifecycle_image': {'kind': 'image', 'reference': lock['lifecycle']['image'], 'tag': '0.21.30',
+                                            'digest': 'sha256:' + 'c' * 64}},
+            'run': {'kind': 'image', 'reference': lock['base']['run'], 'tag': '0.0.167',
+                    'digest': 'sha256:' + 'b' * 64}})
+        self.assertNotIn('reference', result['builder'])
+        with self.assertRaises(ValueError):
+            capabilities.image_provenance(lock, 'run')
+        result['builder']['commit'] = '0' * 40
+        self.assertEqual(lock, before)
+
+    def test_php_origin_preserves_latest_or_untagged_pins_and_locked_repair_identity(self):
+        lock = lock_fixture(repair=True)
+        lock['php']['repair']['unrelated_extra'] = 'excluded from the stable projection'
+        result = capabilities.image_provenance(lock, 'php_builder')
+        self.assertEqual(result['builder']['kind'], 'derived_image')
+        self.assertEqual(result['builder']['source'], {
+            'kind': 'image', 'reference': lock['php']['builder'], 'tag': '0.3.725', 'digest': 'sha256:' + 'd' * 64})
+        self.assertEqual(result['builder']['repair'], {key: lock['php']['repair'][key]
+                                                      for key in ('recipe_version', 'recipe_sha256', 'go_image')})
+        self.assertEqual(result['run']['tag'], 'latest')
+        self.assertEqual(result['run']['reference'], lock['php']['run'])
+        with self.assertRaises(ValueError):
+            capabilities.image_provenance(lock, 'php_run')
+        del lock['php']['repair']
+        lock['php']['builder'] = 'docker.io/paketo/builder-jammy-full@sha256:' + 'd' * 64
+        plain = capabilities.image_provenance(lock, 'php_builder')
+        self.assertEqual(plain['builder']['kind'], 'image')
+        self.assertIsNone(plain['builder']['tag'])
+        self.assertEqual(plain['builder']['digest'], 'sha256:' + 'd' * 64)
+
+    def test_malformed_locked_recipe_base_and_image_pins_fail_closed(self):
+        edits = [lambda x: x['sources']['builder'].update(commit='not-a-commit'),
+                 lambda x: x['sources']['builder'].update(repository='../private/repo'),
+                 lambda x: x['sources'].pop('builder'),
+                 lambda x: x['base'].pop('build'), lambda x: x['base'].update(run='repo:tag'),
+                 lambda x: x['base'].update(build='https://docker.io/paketo/build:tag@sha256:' + 'a' * 64),
+                 lambda x: x['lifecycle'].update(image='repo:tag@sha256:bad')]
+        for edit in edits:
+            lock = lock_fixture()
+            edit(lock)
+            with self.subTest(lock=lock), self.assertRaises(ValueError):
+                capabilities.image_provenance(lock, 'builder')
+        for key, invalid in (('recipe_version', ''), ('recipe_sha256', 'bad'), ('go_image', 'golang:latest')):
+            lock = lock_fixture(repair=True)
+            lock['php']['repair'][key] = invalid
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                capabilities.image_provenance(lock, 'php_builder')
+        with self.assertRaises(ValueError):
+            capabilities.image_provenance(lock_fixture(), 'unknown_role')
+
+    def test_image_identity_handles_registry_ports_without_inventing_tags_and_rejects_unsafe_refs(self):
+        lock = lock_fixture()
+        lock['php']['run'] = 'localhost:5000/team/run@sha256:' + 'b' * 64
+        result = capabilities.image_provenance(lock, 'php_builder')
+        self.assertIsNone(result['run']['tag'])
+        self.assertEqual(result['run']['reference'], lock['php']['run'])
+        invalid_names = ('https://registry.example/run:tag', 'repo:tag?query', 'repo:tag#fragment',
+                         'registry.example//run:tag', 'registry.example/../run:tag', 'repo:bad tag',
+                         'user@registry.example/run:tag', 'localhost:0/run:tag',
+                         'localhost:65536/run:tag', 'registry.example/run:', 'repo\\private:tag')
+        for reference in invalid_names:
+            lock['php']['run'] = reference + '@sha256:' + 'b' * 64
+            with self.subTest(reference=reference), self.assertRaises(ValueError):
+                capabilities.image_provenance(lock, 'php_builder')
+
+    def test_new_generation_copies_provenance_and_rejects_missing_or_wrong_pair_origins(self):
+        root = self.root / 'metadata'
+        base_root(root)
+        supplied = provenance()
+        before = copy.deepcopy(supplied)
+        actual = capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=supplied, paired_run=paired_run())
+        self.assertEqual(actual['schema_version'], 2)
+        self.assertEqual(actual['release'], IDENTITY['release'])
+        self.assertEqual(actual['snapshot'], IDENTITY['snapshot'])
+        self.assertNotIn('platform_version', actual)
+        self.assertEqual(actual['image_role'], 'builder')
+        actual['upstream']['builder']['commit'] = '0' * 40
+        self.assertEqual(supplied, before)
+        for invalid in (None, {}, provenance('php_builder')):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=invalid, paired_run=paired_run())
+        for kind in ('derived_image', 'other'):
+            invalid = schema2(role='php_builder')
+            invalid['upstream']['builder'] = {'kind': kind, 'source': provenance('php_builder')['builder'],
+                                             'repair': {}}
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                capabilities.validate(invalid)
+
+    def test_schema2_requires_builder_role_paired_run_and_consistent_source_identity(self):
+        actual = schema2()
+        self.assertTrue(capabilities.validate(actual, identity=IDENTITY))
+        edits = [lambda x: x.pop('paired_run'), lambda x: x.pop('image_role'), lambda x: x.pop('upstream'),
+                 lambda x: x.update(platform_version='v6.13.0-release'), lambda x: x.update(image_role='unknown'),
+                 lambda x: x['upstream'].pop('run'), lambda x: x['upstream'].update(extra='unknown'),
+                 lambda x: x['upstream']['builder'].update(recipe_path='../builder.toml'),
+                 lambda x: x['upstream']['builder'].update(commit='a' * 39),
+                 lambda x: x['upstream']['builder'].update(repository='https://example.invalid/repo'),
+                 lambda x: x['upstream']['builder'].update(reference='invented image'),
+                 lambda x: x['upstream']['builder']['build_image'].update(tag='different'),
+                 lambda x: x['upstream']['run'].update(digest='sha256:' + '0' * 64),
+                 lambda x: x['upstream']['run'].update(reference='repo:latest'),
+                 lambda x: x['upstream']['run'].update(tag=None),
+                 lambda x: x['upstream']['builder']['lifecycle_image'].update(kind='source')]
+        for edit in edits:
+            invalid = copy.deepcopy(actual)
+            edit(invalid)
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                capabilities.validate(invalid)
+    def test_run_roles_and_platform_claims_are_rejected_without_a_run_label_writer(self):
+        self.assertFalse(hasattr(capabilities, 'run_capabilities'))
+        for role in ('run', 'php_run'):
+            invalid = schema2()
+            invalid['image_role'] = role
+            invalid['languages'] = {}
+            with self.subTest(role=role), self.assertRaises(ValueError):
+                capabilities.validate(invalid)
+        invalid = schema2()
+        invalid['languages'] = {}
+        with self.assertRaises(ValueError):
+            capabilities.validate(invalid)
+        invalid = schema2(role='php_builder')
+        invalid['upstream'] = provenance('builder')
+        with self.assertRaises(ValueError):
+            capabilities.validate(invalid)
+        invalid = schema2(role='php_builder')
+        invalid['languages'] = value()['languages']
+        with self.assertRaises(ValueError):
+            capabilities.validate(invalid)
+
+    def test_paired_run_reference_reuses_unmodified_upstream_digest_and_candidate_producer_identity(self):
+        lock = lock_fixture()
+        for role, repository, origin in (('builder', 'ubuntu-noble-run', lock['base']['run']),
+                                          ('php_builder', 'run-jammy-full', lock['php']['run'])):
+            expected = lock['registry'] + '/' + repository + ':6.13.0-cnb.' + lock['snapshot'] + '.500.1@' + origin.split('@')[1]
+            self.assertEqual(capabilities.paired_run_reference(lock, role, '500.1'), expected)
+            value = schema2(role=role)
+            self.assertEqual(value['paired_run']['reference'], expected)
+            self.assertEqual(value['paired_run']['digest'], value['upstream']['run']['digest'])
+            self.assertNotEqual(value['paired_run']['reference'], value['upstream']['run']['reference'])
+        for role in ('run', 'php_run', 'unknown'):
+            with self.subTest(role=role), self.assertRaises(ValueError):
+                capabilities.paired_run_reference(lock, role, '500.1')
+        for build_id in ('', 'unsafe/input', 'a' * 41):
+            with self.subTest(build_id=build_id), self.assertRaises(ValueError):
+                capabilities.paired_run_reference(lock, 'builder', build_id)
+        for field, invalid in (('registry', '../wrong'), ('snapshot', 'bad'), ('release', 'wrong')):
+            changed = {**lock, field: invalid}
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                capabilities.paired_run_reference(changed, 'builder', '500.1')
+
+    def test_paired_run_distribution_keeps_source_identity_and_points_to_the_actual_daily_run_destination(self):
+        self.assertEqual(capabilities.DAILY_REGISTRY, 'registry.cn-hangzhou.aliyuncs.com/goodrain')
+        self.assertEqual(capabilities.DAILY_REPOSITORIES, {
+            'builder': 'ubuntu-noble-builder', 'run': 'ubuntu-noble-run',
+            'php_builder': 'builder-jammy-full', 'php_run': 'run-jammy-full'})
+        for role, run_repo in (('builder', 'ubuntu-noble-run'), ('php_builder', 'run-jammy-full')):
+            source = paired_run(role)
+            actual = capabilities.paired_run_identity(role, source)
+            self.assertEqual(actual, schema2(role=role)['paired_run'])
+            self.assertEqual(actual['reference'], source)
+            self.assertEqual(actual['latest'], 'registry.cn-hangzhou.aliyuncs.com/goodrain/' + run_repo
+                             + ':latest@' + actual['digest'])
+            self.assertIn('.500.1@', actual['reference'])
+            self.assertNotIn('6.13.0', actual['latest'])
+            value = schema2(role=role)
+            self.assertEqual(value['release'], IDENTITY['release'])
+            self.assertEqual(value['snapshot'], IDENTITY['snapshot'])
+            self.assertNotIn('platform_version', value)
+        for invalid_role in ('run', 'php_run', 'unknown'):
+            with self.subTest(role=invalid_role), self.assertRaises(ValueError):
+                capabilities.paired_run_identity(invalid_role, paired_run())
+
+    def test_wrong_daily_run_namespace_repository_tag_or_digest_is_rejected(self):
+        expected = schema2()['paired_run']['latest']
+        invalid_destinations = (None, 'invalid', expected.replace('/goodrain/', '/other/'),
+                                expected.replace('registry.cn-hangzhou.aliyuncs.com', 'registry.example.invalid'),
+                                expected.replace('ubuntu-noble-run', 'run-jammy-full'),
+                                expected.replace(':latest@', ':v6.13.0-release@'),
+                                expected.replace('sha256:' + 'b' * 64, 'sha256:' + '0' * 64))
+        for destination in invalid_destinations:
+            invalid = schema2()
+            invalid['paired_run']['latest'] = destination
+            with self.subTest(destination=destination), self.assertRaises(ValueError):
+                capabilities.validate(invalid)
+        invalid = schema2()
+        del invalid['paired_run']['latest']
+        with self.assertRaises(ValueError):
+            capabilities.validate(invalid)
+        invalid = schema2()
+        invalid['paired_run']['unexpected'] = 'excluded'
+        with self.assertRaises(ValueError):
+            capabilities.validate(invalid)
+
+    def test_changed_or_mispaired_run_digest_tag_and_snapshot_are_rejected(self):
+        edits = [lambda x: x['paired_run'].update(digest='sha256:' + '0' * 64),
+                 lambda x: x['paired_run'].update(reference=x['paired_run']['reference'].replace('sha256:' + 'b' * 64, 'sha256:' + '0' * 64), digest='sha256:' + '0' * 64),
+                 lambda x: x['paired_run'].update(tag='v6.13.0-release'),
+                 lambda x: x['paired_run'].update(reference=x['paired_run']['reference'].replace('ubuntu-noble-run', 'run-jammy-full')),
+                 lambda x: x.update(snapshot='f' * 16), lambda x: x.update(release='v6.12.0-release')]
+        for edit in edits:
+            invalid = schema2()
+            edit(invalid)
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                capabilities.validate(invalid)
+        root = self.root / 'metadata'
+        base_root(root)
+        with self.assertRaises(TypeError):
+            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance())
+        with self.assertRaises(ValueError):
+            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance(), paired_run='upstream:latest')
+
+    def test_old_schema1_and_new_schema2_labels_both_round_trip_through_config_and_layout(self):
+        for number, actual in enumerate((value(), schema2(), schema2(role='php_builder'))):
+            with self.subTest(number=number):
+                config = capabilities.label_config(image_config(), actual)
+                self.assertEqual(capabilities.read_config(config, identity=IDENTITY), actual)
+                layout = self.root / str(number)
+                fixture(layout)
+                digest = capabilities.label_layout(layout, actual)
+                index = json.loads((layout / 'index.json').read_bytes())
+                self.assertEqual(index['manifests'][0]['digest'], digest)
+        with self.assertRaises(TypeError):
+            capabilities.generate('amd64', self.root, IDENTITY, DEFAULTS)
+
     def test_finished_metadata_generates_deterministic_sdk_versions_and_policy_defaults(self):
         root = self.root / 'metadata'
         base_root(root)
-        first = capabilities.generate('amd64', root, IDENTITY, DEFAULTS)
+        first = capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance(), paired_run=paired_run())
         second = capabilities.generate('amd64', root, dict(reversed(list(IDENTITY.items()))),
-                                       dict(reversed(list(DEFAULTS.items()))))
+                                       dict(reversed(list(DEFAULTS.items()))), provenance=provenance(), paired_run=paired_run())
         self.assertEqual(capabilities.canonical(first), capabilities.canonical(second))
-        self.assertEqual(first, {**value(), 'languages': {
+        self.assertEqual(first, {**schema2(), 'languages': {
             'java': [{'version': '17', 'default': True}],
             'nodejs': [{'version': '22.22.0', 'default': False},
                        {'version': '24.13.0', 'default': True}]}})
@@ -91,8 +361,8 @@ class CapabilitiesTests(unittest.TestCase):
         write_pack(root, 'paketo-buildpacks/nodejs', '10.0.0',
                    children=[('paketo-buildpacks/node-engine', '8.13.0')])
         write_order(root, [('paketo-buildpacks/nodejs', '10.0.0')])
-        x64 = capabilities.generate('amd64', root, IDENTITY, {'nodejs': '24.13.0'})
-        arm = capabilities.generate('arm64', root, IDENTITY, {'nodejs': '24.13.0'})
+        x64 = capabilities.generate('amd64', root, IDENTITY, {'nodejs': '24.13.0'}, provenance=provenance(), paired_run=paired_run())
+        arm = capabilities.generate('arm64', root, IDENTITY, {'nodejs': '24.13.0'}, provenance=provenance(), paired_run=paired_run())
         self.assertEqual([row['version'] for row in x64['languages']['nodejs']], ['24.13.0', '26.0.0'])
         self.assertEqual(arm['languages']['nodejs'], [{'version': '24.13.0', 'default': True}])
         self.assertEqual(arm['architecture'], 'arm64')
@@ -106,30 +376,30 @@ class CapabilitiesTests(unittest.TestCase):
         write_pack(root, 'paketo-buildpacks/php', '1.0.0',
                    children=[('paketo-buildpacks/php-dist', '3.1.0')])
         write_order(root, [('paketo-buildpacks/php', '1.0.0')])
-        actual = capabilities.generate('amd64-php', root, IDENTITY, {'php': '8.3'})
+        actual = capabilities.generate('amd64-php', root, IDENTITY, {'php': '8.3'}, provenance=provenance('php_builder'), paired_run=paired_run('php_builder'))
         self.assertEqual(actual['languages'], {'php': [{'version': '8.3', 'default': True}]})
         with self.assertRaises(ValueError):
-            capabilities.generate('arm64-php', root, IDENTITY, {'php': '8.3'})
+            capabilities.generate('arm64-php', root, IDENTITY, {'php': '8.3'}, provenance=provenance('php_builder'), paired_run=paired_run('php_builder'))
 
     def test_missing_order_and_missing_or_unavailable_defaults_fail_closed(self):
         root = self.root / 'metadata'
         base_root(root)
         for defaults in ({}, {'java': '21', 'nodejs': '24.13.0'}, {'java': '17'}):
             with self.subTest(defaults=defaults), self.assertRaises(ValueError):
-                capabilities.generate('amd64', root, IDENTITY, defaults)
+                capabilities.generate('amd64', root, IDENTITY, defaults, provenance=provenance(), paired_run=paired_run())
         (root / 'cnb/order.toml').unlink()
         with self.assertRaisesRegex(ValueError, 'order'):
-            capabilities.generate('amd64', root, IDENTITY, DEFAULTS)
+            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance(), paired_run=paired_run())
 
     def test_empty_or_auxiliary_metadata_cannot_define_capabilities(self):
         root = self.root / 'metadata'
         root.mkdir()
         with self.assertRaises(ValueError):
-            capabilities.generate('amd64', root, IDENTITY, DEFAULTS)
+            capabilities.generate('amd64', root, IDENTITY, DEFAULTS, provenance=provenance(), paired_run=paired_run())
         write_pack(root, 'paketo-buildpacks/node-engine', '8.13.0', [dep('node', '24.13.0')])
         write_order(root, [('paketo-buildpacks/node-engine', '8.13.0')])
         with self.assertRaises(ValueError):
-            capabilities.generate('amd64', root, IDENTITY, {'nodejs': '24.13.0'})
+            capabilities.generate('amd64', root, IDENTITY, {'nodejs': '24.13.0'}, provenance=provenance(), paired_run=paired_run())
 
     def test_schema_rejects_invalid_identity_versions_defaults_and_architecture(self):
         edits = [lambda x: x.update(schema_version=True), lambda x: x.update(schema_version=2),

@@ -94,14 +94,17 @@ class CapabilityPackagingTests(unittest.TestCase):
 
     def test_each_actual_builder_child_is_labeled_before_index_and_final_manifest(self):
         images = {'builder': 'registry.example.invalid/main:raw-unlabeled@sha256:' + 'b' * 64,
-                  'php_builder': 'registry.example.invalid/php:raw-unlabeled@sha256:' + 'c' * 64}
+                  'php_builder': 'registry.example.invalid/php:raw-unlabeled@sha256:' + 'c' * 64,
+                  'run': 'registry.example.invalid/run:raw@sha256:' + 'a' * 64,
+                  'php_run': 'registry.example.invalid/php-run:raw@sha256:' + 'a' * 64}
         manifest = {'images': copy.deepcopy(images), 'release': 'v6.13.0-release', 'snapshot': 'a' * 16,
                     'image_architectures': {'builder': ['amd64', 'arm64'], 'php_builder': ['amd64']},
                     'languages': {'java': [{'version': '17', 'default': True}], 'php': [{'version': '8.3', 'default': True}]}}
         roots = {k: Path('/fixture') / k for k in ('amd64', 'arm64', 'amd64-php')}
         events = []; finals = {}
-        def generate(key, root, identity, defaults):
+        def generate(key, root, identity, defaults, **kwargs):
             events.append(('generate', key)); self.assertEqual(defaults, {'java': '17', 'php': '8.3'})
+            self.assertEqual(kwargs['paired_run'], images['php_run' if key.endswith('-php') else 'run'])
             return {'architecture': key.removesuffix('-php'), 'root': key}
         def write(source, target, value, work):
             events.append(('label', value['root']))
@@ -113,11 +116,12 @@ class CapabilityPackagingTests(unittest.TestCase):
             self.assertEqual(children, {arch: finals[arch] for arch in ('amd64', 'arm64')})
             return target + '@sha256:' + 'f' * 64
         with tempfile.TemporaryDirectory() as folder, patch.object(release.capabilities, 'generate', generate), \
+                patch.object(release.capabilities, 'image_provenance', return_value={}, create=True), \
                 patch.object(release, 'write_builder_capabilities', write), \
                 patch.object(release, 'require_new_image'), \
                 patch.object(release, 'platform_image', side_effect=lambda image, arch: image), \
                 patch.object(release, 'builder_index', index):
-            release.label_builder_images(manifest, roots, Path(folder))
+            release.label_builder_images(manifest, roots, Path(folder), lock={})
         self.assertNotEqual(manifest['images']['builder'], images['builder'])
         self.assertEqual(manifest['images']['php_builder'], finals['amd64-php'])
         self.assertLess(events.index(('label', 'arm64')), next(i for i, event in enumerate(events) if event[0] == 'index'))
@@ -136,30 +140,49 @@ class CapabilityPackagingTests(unittest.TestCase):
             manifest['images'][role] = tag + '@' + checksum
         roots = {key: Path('/fixture') for key in ('amd64', 'arm64', 'amd64-php')}
         with tempfile.TemporaryDirectory() as folder, \
-                patch.object(release.capabilities, 'generate', side_effect=lambda key, *a: {'architecture': key.removesuffix('-php')}), \
+                patch.object(release.capabilities, 'generate', side_effect=lambda key, *a, **kw: {'architecture': key.removesuffix('-php')}), \
                 patch.object(release, 'platform_image', side_effect=lambda image, arch: image), \
+                patch.object(release.capabilities, 'image_provenance', return_value={}, create=True), \
                 patch.object(release, 'require_new_image'), \
                 patch.object(release, 'write_builder_capabilities', side_effect=lambda source, target, *a: target + '@sha256:' + 'd' * 64), \
                 patch.object(release, 'builder_index', side_effect=lambda children, target: target + '@sha256:' + 'e' * 64):
-            release.label_builder_images(manifest, roots, Path(folder))
+            release.label_builder_images(manifest, roots, Path(folder), lock=lock)
         self.assertEqual(online.candidate_inputs(manifest, lock, lock_hash)['build_id'], build_id)
+
+    # capability_id: rainbond.release.cnb-image-provenance
+    def test_run_copy_preserves_the_upstream_digest_without_mutating_its_config(self):
+        source = 'docker.io/upstream/run:latest@sha256:' + 'a' * 64
+        target = 'registry.example.invalid/rainbond/run:producer.1'
+        calls = []
+        def command(args, **kwargs):
+            calls.append(args)
+            if args[:2] == ['crane', 'digest']:
+                import subprocess
+                raise subprocess.CalledProcessError(1, args, stderr='MANIFEST_UNKNOWN')
+            return ''
+        with patch.object(release, 'run', command), \
+                patch.object(release, 'pin_image', return_value=target + '@sha256:' + 'a' * 64):
+            fixed = release.copy_image(source, target)
+        self.assertEqual(fixed.rsplit('@', 1)[1], source.rsplit('@', 1)[1])
+        self.assertEqual([args[1] for args in calls], ['digest', 'copy'])
 
     def test_repaired_php_is_verified_and_never_mutated_after_its_scan(self):
         _, _, _, _, value = self.fixture(); value['languages'] = {'php': [{'version': '8.3', 'default': True}]}
         image = 'registry.example.invalid/php:raw-unlabeled@sha256:' + 'c' * 64
-        manifest = {'images': {'php_builder': image}, 'image_architectures': {'php_builder': ['amd64']},
+        manifest = {'images': {'php_builder': image, 'php_run': 'registry.example.invalid/php-run:raw@sha256:' + 'a' * 64}, 'image_architectures': {'php_builder': ['amd64']},
                     'languages': value['languages'], 'release': value['release'], 'snapshot': value['snapshot'], 'php_repair': {'image': image}}
         config = {'os': 'linux', 'architecture': 'amd64', 'config': {'Labels': {'io.rainbond.cnb.capabilities': raw(value).decode()}}}
         for invalid in (False, True):
             with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as folder, \
                     patch.object(release.capabilities, 'generate', return_value=value), \
+                    patch.object(release.capabilities, 'image_provenance', return_value={}, create=True), \
                     patch.object(release, 'write_builder_capabilities') as write, \
                     patch.object(release, 'platform_image', return_value=image), \
                     patch.object(release, 'run', return_value=json.dumps({} if invalid else config)):
                 if invalid:
-                    with self.assertRaises(ValueError): release.label_builder_images(manifest, {'amd64-php': Path('/fixture')}, Path(folder))
+                    with self.assertRaises(ValueError): release.label_builder_images(manifest, {'amd64-php': Path('/fixture')}, Path(folder), lock={})
                 else:
-                    release.label_builder_images(manifest, {'amd64-php': Path('/fixture')}, Path(folder))
+                    release.label_builder_images(manifest, {'amd64-php': Path('/fixture')}, Path(folder), lock={})
                     self.assertEqual(manifest['images']['php_builder'], image)
                 write.assert_not_called()
 
