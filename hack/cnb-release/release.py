@@ -29,7 +29,7 @@ import runtime_roles
 import console_os_metadata
 
 HERE = Path(__file__).resolve().parent
-PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release_entry.py', 'release_intent.py', 'continuation.py', 'release.py', 'inventory.py', 'capabilities.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
+PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release_entry.py', 'release_intent.py', 'continuation.py', 'release.py', 'inventory.py', 'capabilities.py', 'latest.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json',
                   'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py',
                   'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py',
                   'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py',
@@ -403,7 +403,7 @@ def write_builder_capabilities(source, target, value, layout):
     return fixed
 
 
-def label_builder_images(manifest, roots, work):
+def label_builder_images(manifest, roots, work, *, lock):
     """Bind every subsequent candidate, scan and archive to the labeled images."""
     defaults = {name: next((row['version'] for row in entries if row['default']), '')
                 for name, entries in manifest['languages'].items()}
@@ -420,7 +420,9 @@ def label_builder_images(manifest, roots, work):
         children = {}
         for arch in manifest['image_architectures'][role]:
             key = arch + '-php' if role == 'php_builder' else arch
-            value = capabilities.generate(key, roots[key], manifest, defaults)
+            value = capabilities.generate(key, roots[key], manifest, defaults,
+                                          provenance=capabilities.image_provenance(lock, role),
+                                          paired_run=manifest['images']['php_run' if role == 'php_builder' else 'run'])
             child = platform_image(source, arch)
             if role == 'php_builder' and manifest.get('php_repair') is not None:
                 # The repaired PHP image was labeled before its strict scan.
@@ -1306,7 +1308,7 @@ def build(args):
         manifest['php_repair'] = php_record
     if noble_record is not None:
         manifest['noble_repair'] = noble_record
-    label_builder_images(manifest, roots, work / 'capabilities')
+    label_builder_images(manifest, roots, work / 'capabilities', lock=lock)
     require_public_candidates(images)
     if getattr(args, 'images_only', False):
         write_json(args.output, manifest)

@@ -16,6 +16,14 @@ import inventory
 
 LABEL = 'io.rainbond.cnb.capabilities'
 FIELDS = {'schema_version', 'release', 'snapshot', 'architecture', 'languages'}
+FIELDS_V2 = FIELDS | {'image_role', 'upstream', 'paired_run'}
+ROLES = {'builder', 'php_builder'}
+DAILY_REGISTRY = 'registry.cn-hangzhou.aliyuncs.com/goodrain'
+DAILY_REPOSITORIES = {'builder': 'ubuntu-noble-builder', 'run': 'ubuntu-noble-run',
+                      'php_builder': 'builder-jammy-full', 'php_run': 'run-jammy-full'}
+RUN_REPOSITORIES = {'builder': DAILY_REPOSITORIES['run'], 'php_builder': DAILY_REPOSITORIES['php_run']}
+BUILD_ID = re.compile(r'[A-Za-z0-9_.-]{1,40}\Z')
+RECIPE_PATH = 'builders/builder/builder.toml'
 IMAGE_TYPES = {'application/vnd.oci.image.manifest.v1+json',
                'application/vnd.docker.distribution.manifest.v2+json'}
 CONFIG_TYPES = {'application/vnd.oci.image.config.v1+json',
@@ -23,6 +31,13 @@ CONFIG_TYPES = {'application/vnd.oci.image.config.v1+json',
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}\Z')
 SNAPSHOT = re.compile(r'[0-9a-f]{16}\Z')
 RELEASE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}\Z')
+PRODUCER_RELEASE = re.compile(r'v\d+\.\d+\.\d+-release\Z')
+COMMIT = re.compile(r'[0-9a-f]{40}\Z')
+SHA256 = re.compile(r'[0-9a-f]{64}\Z')
+SOURCE_REPOSITORY = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\Z')
+IMAGE_TAG = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\Z')
+IMAGE_COMPONENT = re.compile(r'[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*\Z')
+REGISTRY = re.compile(r'(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:]+\])(?::[0-9]{1,5})?\Z')
 MAX_LABEL_BYTES = 64 * 1024
 MAX_METADATA_BYTES = 16 * 1024 * 1024
 
@@ -44,15 +59,164 @@ def _identity(value):
     return {'release': release, 'snapshot': snapshot}
 
 
+def _object(value, label):
+    _require(isinstance(value, dict), label + ' must be an object')
+    return value
+
+
+def _image_record(reference):
+    _require(isinstance(reference, str) and len(reference) <= 1024 and reference.count('@') == 1
+             and not any(character.isspace() or ord(character) < 32 for character in reference),
+             'upstream image requires its complete original SHA256 pin')
+    name, digest = reference.rsplit('@', 1)
+    _require(DIGEST.fullmatch(digest) and name and not any(mark in name for mark in ('://', '?', '#', '\\')),
+             'invalid upstream image reference or digest')
+    components = name.split('/')
+    last = components[-1]
+    tag = None
+    if ':' in last:
+        last, tag = last.rsplit(':', 1)
+        _require(IMAGE_TAG.fullmatch(tag), 'invalid upstream image tag')
+        components[-1] = last
+    has_registry = len(components) > 1 and (components[0] == 'localhost'
+                                           or any(mark in components[0] for mark in ('.', ':', '[')))
+    if has_registry:
+        registry = components.pop(0)
+        _require(REGISTRY.fullmatch(registry), 'invalid upstream image registry')
+        if ':' in registry and not registry.endswith(']'):
+            _require(1 <= int(registry.rsplit(':', 1)[1]) <= 65535, 'invalid upstream registry port')
+    _require(components and all(IMAGE_COMPONENT.fullmatch(item) for item in components),
+             'invalid upstream image repository')
+    return {'kind': 'image', 'reference': reference, 'tag': tag, 'digest': digest}
+
+
+def _validate_image(value):
+    _require(isinstance(value, dict) and set(value) == {'kind', 'reference', 'tag', 'digest'},
+             'invalid upstream image identity fields')
+    _require(value == _image_record(value['reference']), 'upstream image ref, tag or digest differs')
+
+
+def _validate_repair(value):
+    _require(isinstance(value, dict) and set(value) == {'recipe_version', 'recipe_sha256', 'go_image'},
+             'invalid upstream repair identity fields')
+    _require(isinstance(value['recipe_version'], str) and RELEASE.fullmatch(value['recipe_version']),
+             'invalid upstream repair recipe version')
+    _require(isinstance(value['recipe_sha256'], str) and SHA256.fullmatch(value['recipe_sha256']),
+             'invalid upstream repair recipe SHA256')
+    _image_record(value['go_image'])
+
+
+def _validate_upstream(value, role):
+    _require(isinstance(value, dict) and set(value) == {'builder', 'run'},
+             'upstream must identify the actual Builder and Run pair')
+    _validate_image(value['run'])
+    builder = _object(value['builder'], 'upstream Builder identity')
+    if role == 'builder':
+        _require(set(builder) == {'kind', 'repository', 'commit', 'recipe_path', 'build_image', 'lifecycle_image'}
+                 and builder['kind'] == 'source', 'ordinary Builder requires its source recipe identity')
+        _require(isinstance(builder['repository'], str) and SOURCE_REPOSITORY.fullmatch(builder['repository']),
+                 'invalid Builder recipe source repository')
+        _require(isinstance(builder['commit'], str) and COMMIT.fullmatch(builder['commit']),
+                 'invalid Builder recipe source commit')
+        _require(builder['recipe_path'] == RECIPE_PATH, 'invalid Builder recipe path')
+        _validate_image(builder['build_image'])
+        _validate_image(builder['lifecycle_image'])
+    elif builder.get('kind') == 'derived_image':
+        _require(set(builder) == {'kind', 'source', 'repair'}, 'invalid derived Builder identity fields')
+        _validate_image(builder['source'])
+        _validate_repair(builder['repair'])
+    else:
+        _validate_image(builder)
+
+
+def image_provenance(lock, role):
+    """Project only original locked inputs, never a fabricated upstream Builder.
+
+    The Builder records both actual upstream sources. A source recipe is
+    distinct from an image source; repaired PHP retains the real
+    upstream image and its independent locked repair identity.
+    """
+    _require(isinstance(role, str) and role in ROLES, 'invalid capability image role')
+    lock = _object(lock, 'dependency lock')
+    if role == 'builder':
+        source = _object(_object(lock.get('sources'), 'locked sources').get('builder'), 'locked Builder source')
+        base = _object(lock.get('base'), 'locked base images')
+        lifecycle = _object(lock.get('lifecycle'), 'locked lifecycle')
+        builder = {'kind': 'source', 'repository': source.get('repository'), 'commit': source.get('commit'),
+                   'recipe_path': RECIPE_PATH, 'build_image': _image_record(base.get('build')),
+                   'lifecycle_image': _image_record(lifecycle.get('image'))}
+        run = _image_record(base.get('run'))
+    else:
+        php = _object(lock.get('php'), 'locked PHP images')
+        builder = _image_record(php.get('builder'))
+        if 'repair' in php:
+            repair = _object(php['repair'], 'locked PHP repair')
+            builder = {'kind': 'derived_image', 'source': builder,
+                       'repair': {key: copy.deepcopy(repair.get(key))
+                                  for key in ('recipe_version', 'recipe_sha256', 'go_image')}}
+        run = _image_record(php.get('run'))
+    result = {'builder': builder, 'run': run}
+    _validate_upstream(result, role)
+    return result
+
+
+def _paired_tag_prefix(identity):
+    return identity['release'].removeprefix('v').removesuffix('-release') + '-cnb.' + identity['snapshot'] + '.'
+
+
+def paired_run_reference(lock, role, build_id):
+    """Plan the exact Run copy before PHP scanning, without altering the image.
+
+    The candidate tag is only a producer/run identity. It makes no claim that a
+    day-to-day prepared image has been published as a Rainbond platform release.
+    """
+    _require(isinstance(role, str) and role in ROLES, 'paired Run requires a Builder image role')
+    identity = _identity(lock)
+    _require(PRODUCER_RELEASE.fullmatch(identity['release']), 'invalid producer release identity')
+    _require(isinstance(build_id, str) and BUILD_ID.fullmatch(build_id), 'invalid paired Run build id')
+    registry = lock.get('registry')
+    _require(isinstance(registry, str) and re.fullmatch(r'[a-z0-9][a-z0-9.:-]*/[a-z0-9._/-]+', registry)
+             and '..' not in registry, 'invalid paired Run registry namespace')
+    origin = image_provenance(lock, role)['run']
+    reference = (registry + '/' + RUN_REPOSITORIES[role] + ':' + _paired_tag_prefix(identity)
+                 + build_id + '@' + origin['digest'])
+    _image_record(reference)
+    return reference
+
+
+def paired_run_identity(role, reference):
+    """Keep the immutable producer source and its actual daily Run destination."""
+    _require(isinstance(role, str) and role in ROLES, 'paired Run requires a Builder image role')
+    source = _image_record(reference)
+    latest = DAILY_REGISTRY + '/' + RUN_REPOSITORIES[role] + ':latest@' + source['digest']
+    return {**source, 'latest': latest}
+
+
+def _validate_paired_run(value, identity, role, upstream):
+    _require(isinstance(value, dict) and set(value) == {'kind', 'reference', 'tag', 'digest', 'latest'},
+             'invalid paired Run source and distribution fields')
+    _validate_image({key: value[key] for key in ('kind', 'reference', 'tag', 'digest')})
+    _require(value['latest'] == paired_run_identity(role, value['reference'])['latest'],
+             'paired Run latest destination must preserve its digest in the configured daily registry')
+    tag = value['tag']
+    prefix = _paired_tag_prefix(identity)
+    _require(isinstance(tag, str) and tag.startswith(prefix) and BUILD_ID.fullmatch(tag[len(prefix):]),
+             'paired Run tag differs from its immutable producer identity')
+    repository = value['reference'].split('@')[0].rsplit(':', 1)[0]
+    _require(repository.rsplit('/', 1)[-1] == RUN_REPOSITORIES[role], 'paired Run repository differs from Builder role')
+    _require(value['digest'] == upstream['run']['digest'], 'paired Run must preserve the original upstream digest')
+
+
 def _version_key(version):
     return inventory._sort_version(version), version
 
 
 def validate(value, identity=None, architecture=None):
-    """Validate schema 1, optionally binding it to a release and actual platform."""
-    _require(isinstance(value, dict) and set(value) == FIELDS, 'invalid capability fields')
-    _require(type(value['schema_version']) is int and value['schema_version'] == 1,
-             'unsupported capability schema')
+    """Read schemas 1 and 2, optionally binding release identity and platform."""
+    _require(isinstance(value, dict) and type(value.get('schema_version')) is int
+             and value['schema_version'] in (1, 2), 'unsupported capability schema')
+    schema = value['schema_version']
+    _require(set(value) == (FIELDS if schema == 1 else FIELDS_V2), 'invalid capability fields')
     actual_identity = _identity(value)
     if identity is not None:
         _require(actual_identity == _identity(identity), 'capability release identity differs')
@@ -61,10 +225,21 @@ def validate(value, identity=None, architecture=None):
              'invalid capability architecture')
     if architecture is not None:
         _require(actual_arch == architecture, 'capability architecture differs from image config')
+    role = None
+    if schema == 2:
+        role = value['image_role']
+        _require(isinstance(role, str) and role in ROLES, 'invalid capability image role')
+        _validate_upstream(value['upstream'], role)
+        _validate_paired_run(value['paired_run'], actual_identity, role, value['upstream'])
     languages = value['languages']
-    _require(isinstance(languages, dict) and languages and set(languages) <= set(inventory.LANGUAGES),
-             'invalid or empty capability languages')
+    _require(isinstance(languages, dict) and set(languages) <= set(inventory.LANGUAGES),
+             'invalid capability languages')
+    _require(languages, 'empty Builder capability languages')
     _require('php' not in languages or len(languages) == 1, 'PHP requires its separate Builder capability')
+    if role == 'builder':
+        _require('php' not in languages, 'ordinary Builder cannot declare PHP capabilities')
+    elif role == 'php_builder':
+        _require(set(languages) == {'php'}, 'PHP Builder must declare only actual PHP capabilities')
     for language, entries in languages.items():
         _require(isinstance(entries, list) and entries and len(entries) <= 2048,
                  'invalid or empty capability language versions')
@@ -88,7 +263,16 @@ def validate(value, identity=None, architecture=None):
     return True
 
 
-def generate(root_key, root, identity, defaults):
+def _capability_value(identity, architecture, role, languages, provenance, paired_run):
+    identity = _identity(identity)
+    result = {'schema_version': 2, **identity, 'architecture': architecture, 'image_role': role,
+              'languages': languages, 'upstream': copy.deepcopy(provenance),
+              'paired_run': paired_run_identity(role, paired_run)}
+    validate(result)
+    return result
+
+
+def generate(root_key, root, identity, defaults, *, provenance, paired_run):
     """Use one actual child root and the already selected release defaults.
 
     The full release inventory intentionally intersects architectures. Inspecting
@@ -113,10 +297,7 @@ def generate(root_key, root, identity, defaults):
         languages[language] = [
             {'version': entry['version'], 'default': entry['version'] == chosen}
             for entry in sorted(entries, key=lambda entry: _version_key(entry['version']))]
-    result = {'schema_version': 1, **_identity(identity), 'architecture': architecture,
-              'languages': languages}
-    validate(result)
-    return result
+    return _capability_value(identity, architecture, 'php_builder' if php else 'builder', languages, provenance, paired_run)
 
 
 def _actual_architecture(config, architecture=None):

@@ -44,6 +44,8 @@ def _contract(lock):
             or repair.get('recipe_sha256')!=php_repair.file_sha(php_repair.HERE/'php-remediation.json')
             or not isinstance(repair.get('go_image'),str) or not php_repair.COMPILER.fullmatch(repair['go_image'])):
         raise ValueError('PHP candidate differs from the exact audited base/recipe/compiler contract')
+    import capabilities
+    capabilities.image_provenance(lock,'php_builder')
     recipe=php_repair.load_recipe()
     return {'repair':copy.deepcopy(repair),'recipe':recipe}
 
@@ -117,6 +119,10 @@ def verify_layout(work,evidence,contract):
 def _verify_capabilities(config,lock):
     import capabilities
     value=capabilities.read_config(config,identity=lock,architecture='amd64')
+    if (value.get('schema_version')!=2 or value.get('image_role')!='php_builder'
+            or value.get('upstream')!=capabilities.image_provenance(lock,'php_builder')):
+        raise ValueError('PHP candidate capabilities must bind the exact upstream sources')
+    _paired_build_id(value,lock)
     languages=value.get('languages',{})
     if set(languages)!={'php'} or not languages['php']:
         raise ValueError('PHP candidate capabilities must describe its actual PHP language')
@@ -130,11 +136,33 @@ def _verify_capabilities(config,lock):
     return value
 
 
-def label_candidate(lock,work,evidence,environment):
+def _paired_build_id(value,lock):
+    import capabilities
+    paired=value.get('paired_run',{})
+    prefix=lock['release'].removeprefix('v').removesuffix('-release')+'-cnb.'+lock['snapshot']+'.'
+    tag=paired.get('tag') if isinstance(paired,dict) else None
+    if not isinstance(tag,str) or not tag.startswith(prefix):
+        raise ValueError('PHP paired Run must use the exact preparation candidate tag')
+    build_id=tag[len(prefix):]
+    if (not re.fullmatch(r'[a-zA-Z0-9_.-]{1,40}',build_id)
+            or paired.get('reference')!=capabilities.paired_run_reference(lock,'php_builder',build_id)
+            or paired.get('digest')!=lock['php']['run'].rsplit('@',1)[1]):
+        raise ValueError('PHP paired Run must bind its safe build-id and unchanged upstream digest')
+    return build_id
+
+
+def _publication_target(lock,build_id):
+    tag=lock['release'].removeprefix('v').removesuffix('-release')+'-cnb.'+lock['snapshot']+'.'+build_id
+    return lock['registry'].rstrip('/')+'/builder-jammy-full:'+tag
+
+
+def label_candidate(lock,work,evidence,environment,build_id):
     """Label the repaired local OCI image before its first final-image scan."""
     import capabilities
     import inventory
     import release
+    provenance=capabilities.image_provenance(lock,'php_builder')
+    paired_run=capabilities.paired_run_reference(lock,'php_builder',build_id)
     work=Path(work);archive=work/'capability-rootfs.tar';root=work/'capability-metadata'
     if archive.exists() or archive.is_symlink() or root.exists() or root.is_symlink():
         raise ValueError('PHP capability metadata must be freshly exported')
@@ -150,7 +178,7 @@ def label_candidate(lock,work,evidence,environment):
     languages=release.apply_defaults(manifest['languages'],{'php':preferred},declared=declared,
         architectures=manifest['language_architectures'],eligible=lock['policy'].get('default_eligibility'))
     defaults={'php':next(entry['version'] for entry in languages['php'] if entry['default'])}
-    value=capabilities.generate('amd64-php',root,lock,defaults)
+    value=capabilities.generate('amd64-php',root,lock,defaults,provenance=provenance,paired_run=paired_run)
     digest=capabilities.label_layout(_layout(work),value)
     target=evidence['image'].split('@',1)[0]
     checked(['crane','push',_layout(work),target],environment=environment)
@@ -174,8 +202,8 @@ def prepared_record(lock,evidence,work,scan):
     manifest=verify_layout(Path(work),evidence,contract);_scan_result(scan,manifest)
     layout=_layout(Path(work));index=json.loads((layout/'index.json').read_text())
     image=json.loads(_blob(layout,index['manifests'][0]).read_text())
-    _verify_capabilities(json.loads(_blob(layout,image['config']).read_text()),lock)
-    return {'schema_version':1,'snapshot':lock['snapshot'],'lock_sha256':_sha(lock),
+    value=_verify_capabilities(json.loads(_blob(layout,image['config']).read_text()),lock)
+    return {'schema_version':1,'snapshot':lock['snapshot'],'lock_sha256':_sha(lock),'build_id':_paired_build_id(value,lock),
             'upstream_builder':lock['php']['builder'],'repair_required':True,'repair':contract['repair'],
             'complete':True,'selected_targets':copy.deepcopy(evidence['selected_targets']),'image':evidence['image'],
             'evidence_sha256':php_repair.file_sha(Path(work)/'repair/provenance.json'),
@@ -183,9 +211,11 @@ def prepared_record(lock,evidence,work,scan):
             'scan_sha256':php_repair.file_sha(Path(work)/'scan/classification.json')}
 
 
-def prepare(lock,work_dir):
+def prepare(lock,work_dir,build_id):
     contract=_contract(lock)
     if contract is None:return _noop(lock)
+    import capabilities
+    capabilities.paired_run_reference(lock,'php_builder',build_id)
     if php_smoke_scan.native_architecture()!='amd64':raise ValueError('audited PHP candidate must be prepared on native Linux amd64')
     work=Path(work_dir)
     if work.is_symlink() or (work.exists() and (not work.is_dir() or any(work.iterdir()))):
@@ -207,7 +237,7 @@ def prepare(lock,work_dir):
             if port is None or not 1<=port<=65535:raise ValueError('private PHP candidate registry failed to start')
             address='127.0.0.1:'+str(port);php_smoke_scan._ready(address)
             evidence=php_repair.build(contract['repair']['go_image'],work/'repair',address+'/cnb/php:candidate')
-            label_candidate(lock,work,evidence,environment)
+            label_candidate(lock,work,evidence,environment,build_id)
             manifest=verify_layout(work,evidence,contract)
             scan=php_header_vex.scan_image(lock['scanner'],evidence['image'],'amd64',work/'scan',allow_derived=True)
             _scan_result(scan,manifest)
@@ -231,6 +261,8 @@ def publish(lock,work_dir,target):
     evidence=json.loads((work/'repair/provenance.json').read_text())
     scan=json.loads((work/'scan/classification.json').read_text())
     expected=prepared_record(lock,evidence,work,scan)
+    if target!=_publication_target(lock,expected['build_id']):
+        raise ValueError('PHP Builder publication target differs from its paired Run build-id')
     record=json.loads((work/'prepared.json').read_text())
     if record!=expected:raise ValueError('PHP candidate lock/recipe/layout/complete scan evidence changed before publication')
     manifest=expected['scanned_manifest_digest']
@@ -253,8 +285,11 @@ def main():
     parser.add_argument('command',choices=['prepare','publish'])
     for name in ('lock','work-dir','output'):parser.add_argument('--'+name,required=True)
     parser.add_argument('--target')
-    args=parser.parse_args();lock=json.loads(Path(args.lock).read_text())
-    result=prepare(lock,args.work_dir) if args.command=='prepare' else publish(lock,args.work_dir,args.target)
+    parser.add_argument('--build-id',help='the unique preparation run/attempt identifier')
+    args=parser.parse_args()
+    if args.command=='prepare' and args.build_id is None:parser.error('prepare requires --build-id')
+    lock=json.loads(Path(args.lock).read_text())
+    result=prepare(lock,args.work_dir,args.build_id) if args.command=='prepare' else publish(lock,args.work_dir,args.target)
     Path(args.output).parent.mkdir(parents=True,exist_ok=True);Path(args.output).write_bytes(canonical(result))
 
 

@@ -19,7 +19,7 @@ import runtime_vendor
 
 
 FORK_GO_SOURCE = 'package pnpminstall\n// Pinned fork implementation reads the declared metadata contract.\n'
-PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release_entry.py', 'release_intent.py', 'continuation.py', 'release.py', 'inventory.py', 'capabilities.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json', 'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py', 'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py', 'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py', 'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py', 'cpython_runtime.py', 'cpython-runtime/cpython-1.19.1-hook.patch', 'cpython-runtime/cpython-1.19.2-hook.patch', 'cpython-runtime/runtime_cache_test.go.txt', 'cpython-runtime/runtime_pip.go.txt', 'cpython-runtime/runtime_pip_test.go.txt', 'cpython-runtime/runtime_sbom.go.txt', 'cpython-runtime/runtime_sbom_test.go.txt', 'python_smoke_scan.py', 'controlled_profile.py', 'controlled_applicability.py', 'setuptools_applicability.py', 'python_runtime_evidence.py', 'runtime_acceptance.py', 'check_python_runtime.py', 'python-runtime/acceptance-contract.json', 'python-runtime/assessment.json', 'python-runtime/controlled-profile-amd64.json.gz', 'python-runtime/controlled-profile-arm64.json.gz', 'python-runtime/normal-contract.json', 'ssh_auth.py', 'ssh_receiver.py', 'ssh_chunks.py', 'ssh_transfer.py', 'namespace.py', 'raw_plan.py', 'raw_fetch.py', 'server_resources.py', 'server_driver.py', 'remote_storage.py', 'server_archive.py', 'client_config.py', 'relay_server.py', 'relay_transport.py', 'relay.py', 'phase_log.py', 'previous_ready.py', 'server_oci.py', 'registry_metadata.py', 'server_images.py', 'server_metadata.py', 'workflow_timing.py', 'noble_selection.py', 'upstream_acceptance.py', 'check_upstream_python.py', 'upstream-runtime-policy.json', *runtime_vendor.SOURCE_FILES, 'runtime_generation.py', 'runtime_roles.py', 'runtime-vendor/source-templates.json.gz', 'runtime_matrix.py', 'runtime_matrix_check.js', 'offline_port.py', 'offline_pipeline.py', 'offline_asset_prepare.py', 'calico_repair.py', 'sdk_sources.py', 'offline_sdk.py', 'offline_set.py', 'server_offline_continuation.py', 'offline_transport.py', 'continuation_contract.py', 'offline_continuation.py', 'verify_offline_set.py', 'offline_storage.py', 'platform_oci_cache.py', 'platform_test_bundle.py')
+PREPARER_FILES = ('os-metadata-trust/debian-archive-keyring.gpg', 'os-metadata-trust/provenance.json', 'console_os_metadata.py', 'remote_storage_ranges.py', 'server_fixed_archive.py', 'server_staged.py', 'artifact_handoff.py', 'artifact_receive.py', 'artifact_upload.py', 'online.py', 'online_gate.py', 'candidate_receipt.py', 'release_entry.py', 'release_intent.py', 'continuation.py', 'release.py', 'inventory.py', 'capabilities.py', 'latest.py', 'platform_sync.py', 'smoke.py', 'selectable_smoke.py', 'hosted.py', 'policy.json', 'buildkit_proof.py', 'buildkit_smoke.py', 'buildkit_pod_smoke.py', 'buildkit_repair.py', 'buildkit-remediation.json', 'php_header_vex.py', 'php-header-vex.json', 'php_smoke_scan.py', 'php_repair.py', 'php-remediation.json', 'php_candidate.py', 'registry_auth.py', 'noble_repair.py', 'noble-remediation.json', 'noble_header_vex.py', 'noble-header-vex.json', 'oci_archive.py', 'cpython_runtime.py', 'cpython-runtime/cpython-1.19.1-hook.patch', 'cpython-runtime/cpython-1.19.2-hook.patch', 'cpython-runtime/runtime_cache_test.go.txt', 'cpython-runtime/runtime_pip.go.txt', 'cpython-runtime/runtime_pip_test.go.txt', 'cpython-runtime/runtime_sbom.go.txt', 'cpython-runtime/runtime_sbom_test.go.txt', 'python_smoke_scan.py', 'controlled_profile.py', 'controlled_applicability.py', 'setuptools_applicability.py', 'python_runtime_evidence.py', 'runtime_acceptance.py', 'check_python_runtime.py', 'python-runtime/acceptance-contract.json', 'python-runtime/assessment.json', 'python-runtime/controlled-profile-amd64.json.gz', 'python-runtime/controlled-profile-arm64.json.gz', 'python-runtime/normal-contract.json', 'ssh_auth.py', 'ssh_receiver.py', 'ssh_chunks.py', 'ssh_transfer.py', 'namespace.py', 'raw_plan.py', 'raw_fetch.py', 'server_resources.py', 'server_driver.py', 'remote_storage.py', 'server_archive.py', 'client_config.py', 'relay_server.py', 'relay_transport.py', 'relay.py', 'phase_log.py', 'previous_ready.py', 'server_oci.py', 'registry_metadata.py', 'server_images.py', 'server_metadata.py', 'workflow_timing.py', 'noble_selection.py', 'upstream_acceptance.py', 'check_upstream_python.py', 'upstream-runtime-policy.json', *runtime_vendor.SOURCE_FILES, 'runtime_generation.py', 'runtime_roles.py', 'runtime-vendor/source-templates.json.gz', 'runtime_matrix.py', 'runtime_matrix_check.js', 'offline_port.py', 'offline_pipeline.py', 'offline_asset_prepare.py', 'calico_repair.py', 'sdk_sources.py', 'offline_sdk.py', 'offline_set.py', 'server_offline_continuation.py', 'offline_transport.py', 'continuation_contract.py', 'offline_continuation.py', 'verify_offline_set.py', 'offline_storage.py', 'platform_oci_cache.py', 'platform_test_bundle.py')
 KIND_IMAGE = 'docker.io/kindest/node:v1.30.4@sha256:' + 'a' * 64
 
 
@@ -103,6 +103,7 @@ def manifest_fixture(root):
 
 # capability_id: rainbond.release.cnb-orchestration
 # capability_id: rainbond.release.cnb-capability-labels
+# capability_id: rainbond.release.cnb-image-provenance
 class OrchestrationTests(unittest.TestCase):
     @staticmethod
     def _public_response(data):
@@ -306,6 +307,8 @@ class OrchestrationTests(unittest.TestCase):
         def archive(images, output):
             for role in ('builder', 'php_builder'):
                 self.assertTrue(images[role].endswith('@sha256:' + 'd' * 64))
+            for role in ('run', 'php_run'):
+                self.assertTrue(images[role].endswith('@sha256:' + 'a' * 64))
             bundles.append('images/all')
             Path(output).write_bytes(b'all image indexes and blobs')
         def package_buildpack(source, target, version, *, expected_id, allowed_dependencies=()):
@@ -325,7 +328,7 @@ class OrchestrationTests(unittest.TestCase):
                 self.assertEqual(metadata['default-versions']['pnpm'], '10.9.1')
                 self.assertEqual(metadata['dependencies'], [{'id': 'pnpm', 'version': '10.9.1', 'uri': 'https://registry.npmjs.org/pnpm/-/pnpm-10.9.1.tgz', 'checksum': 'sha512:' + 'a' * 128, 'targets': [{'os': 'linux', 'arch': 'amd64'}, {'os': 'linux', 'arch': 'arm64'}]}])
             return pinned(target)
-        def label_images(manifest, roots, work):
+        def label_images(manifest, roots, work, *, lock):
             for role in ('builder', 'php_builder'):
                 manifest['images'][role] = manifest['images'][role].split('@')[0].removesuffix('-unlabeled') + '@sha256:' + 'd' * 64
         stack = [patch.object(release, 'label_builder_images', side_effect=label_images),
@@ -363,6 +366,8 @@ class OrchestrationTests(unittest.TestCase):
             self.assertEqual(result['worker_sha256'], lock['worker_sha256'])
             for role in ('builder', 'php_builder'):
                 self.assertTrue(result['images'][role].endswith('@sha256:' + 'd' * 64))
+            self.assertEqual(result['images']['run'].rsplit('@', 1)[1], lock['base']['run'].rsplit('@', 1)[1])
+            self.assertEqual(result['images']['php_run'].rsplit('@', 1)[1], lock['php']['run'].rsplit('@', 1)[1])
             self.assertEqual(sources, ['1' * 40] * 4)
             self.assertEqual(bundles, ['amd64', 'arm64', 'images/all'])
             self.assertEqual({(p['architecture'], p['kind']) for p in result['packages']},
@@ -387,6 +392,7 @@ class OrchestrationTests(unittest.TestCase):
                 self.assertEqual(command[command.index('--target') + 1], 'linux/' + arch)
                 recipe = tomllib.loads(Path(command[command.index('--config') + 1]).read_text())
                 self.assertEqual(recipe['lifecycle']['uri'], 'docker://' + lock['lifecycle']['image'].split('@')[0] + '@sha256:' + digit * 64)
+                self.assertTrue(recipe['run']['images'][0]['image'].endswith('@sha256:' + 'a' * 64), 'Builder must bind the unchanged copied Run digest')
             self.assertFalse(any(command[0] == 'gofmt' for command in commands))
             self.assertEqual(len([item for item in result['artifacts'] if item['id'] == 'pnpm']), 1)
             isolated = [command for command in commands if command[:2] == ['docker', 'run']]

@@ -383,50 +383,130 @@ byte counts and fixed runner/architecture labels. Concurrent workers and nested
 TOS phases overlap, so use outer wall time rather than summing every row. A final
 read-only timing job also lists all numbered Actions steps, including failures.
 
-### Builder capability image config label
+### Daily Aliyun latest images and the immutable Builder/Run pair
 
-Newly prepared Builders carry `io.rainbond.cnb.capabilities` in each supported
-Linux child image's `config.Labels`. An index has no shared image config. Select
-the actual architecture's child manifest, then read its config; no container or
-filesystem layer is needed to read this label. Registry names are not part of the
-contract and a digest-preserving copy retains it.
+Daily CNB preparation synchronizes the verified image pairs to
+`registry.cn-hangzhou.aliyuncs.com/goodrain`, keeping the existing CNB role
+repository names:
 
-Schema 1 uses compact JSON with sorted keys and this exact field set:
+| Role | Daily destination |
+|---|---|
+| Ordinary Builder | `ubuntu-noble-builder:latest` |
+| Ordinary Run | `ubuntu-noble-run:latest` |
+| PHP Builder | `builder-jammy-full:latest` |
+| PHP Run | `run-jammy-full:latest` |
 
-```json
-{"architecture":"amd64","languages":{"php":[{"default":true,"version":"8.3"}]},"release":"v6.13.0-release","schema_version":1,"snapshot":"0123456789abcdef"}
-```
+Builders also have `latest-<architecture>` aliases for actual supported
+architectures. PHP support comes from its Builder inventory, never from Run
+architectures. The original producer candidate tags are retained as immutable
+Aliyun copies to preserve historical pair pins; they are internal identities,
+not the platform-facing tag convention.
 
-This is an illustrative shape, not a published image or a support-version table.
-`release` and the 16-character hexadecimal `snapshot` reuse the dependency lock
-identity. `architecture` is `amd64` or `arm64` and must match the Linux image
-config. `languages` maps the existing language names (`java`, `nodejs`, `python`,
-`golang`, `dotnet`, `php`) to nonempty arrays of `{version, default}` records,
-ordered numerically with exactly one default per language. Versions keep the
-existing inventory normalization: Java major, full Node.js version, and
-major.minor for the other languages. The ordinary Builder describes its available
-non-PHP languages; the separate PHP Builder describes only PHP. An absent
-language is unsupported by that image. PHP architecture scope comes from the
-actual PHP Builder, independently of the Run image.
+Run images remain unchanged copies of locked upstream images. Config, layers,
+manifest/index and digest are preserved, including extra upstream descriptors.
+The CI does not rebuild or relabel Run images. It verifies the exact Run pinned
+in each Builder, stages and reads back both Runs in Aliyun, then publishes the
+Builders. It never chooses a new Run by independently resolving a mutable tag.
 
-Generation inspects each completed Builder's Buildpack metadata, root order and
-SDK dependency inventory. Each child retains its actual versions, including any
-versions outside the cross-architecture intersection used by the compatibility
-catalog. Defaults use the existing release policy and verified declared-default
-fallback. No Buildpack revision is substituted for a language runtime version.
+This is stage one. Platform packaging separately freezes the validated Aliyun
+latest pair, assigns the full platform version tags and pushes them to Aliyun.
+This change does not edit the formal release pipeline or execute a production
+prepare/publication.
 
-The label contains neither an image digest nor the full release manifest. The
-snapshot identifies the independent dependency lock, avoiding a self-referencing
-digest. Labeling preserves every other config field and all layer descriptors.
-The repaired PHP candidate is labeled before its strict scan; publication and
-later assembly verify that exact label without mutating its scanned image.
-Other Builder children are labeled through a metadata-only OCI layout pushed to
-the same repository (existing layer blobs must already be there). Only after
-labeling are final child and index identities written into the base manifest.
-The hosted and server packaging paths, native checks, scans, copies and OCI
-archives consume those final references. Old locks must be explicitly refreshed
-because the capability producer is included in `preparer_sha256`.
+#### Builder image config label
 
-The generated Go catalog remains as a compatibility output. This producer change
-does not implement runtime discovery, API/CM synchronization, SDK node readiness,
-ROI consumption, or automatic page refresh.
+Every actual Builder child has `io.rainbond.cnb.capabilities` in `config.Labels`.
+An index has no shared config. Select the architecture's child manifest and read
+its config; capability discovery requires no container, filesystem layer or
+external capability website. Digest-preserving copies retain the label.
+
+New producers write schema 2 as compact JSON with sorted keys. Schema 1 remains
+readable in producer tools for existing labeled records. This does not provide
+a fallback or retrofit for an unlabeled Builder in the new consumer path. Daily
+publication requires a fresh schema-2 producer; old manifests and proofs are
+never rewritten to retrofit new data.
+
+| Field | Schema 2 contract |
+|---|---|
+| `schema_version` | Integer `2` |
+| `release` | Existing CNB producer/lock context, not the eventual platform publication version |
+| `snapshot` | Existing 16-character hexadecimal dependency-lock snapshot |
+| `architecture` | Actual Linux child `amd64` or `arm64` |
+| `image_role` | `builder` or `php_builder` |
+| `languages` | Actual SDK language choices and defaults |
+| `upstream` | Original locked Builder and Run source pair |
+| `paired_run` | Immutable CI Run source identity plus its exact Aliyun `latest@digest` destination |
+
+`languages` maps existing language names (`java`, `nodejs`, `python`, `golang`,
+`dotnet`, `php`) to nonempty `{version, default}` arrays, numerically ordered
+with exactly one default per language. Versions retain existing normalization:
+Java major, full Node.js version and major.minor for the others. Ordinary
+Builders describe actual non-PHP languages; PHP describes only PHP. Generation
+uses completed Buildpack metadata, effective order and actual SDK dependencies,
+retaining each child's real versions and existing default policy/fallback.
+Buildpack revisions are not SDK versions.
+
+An upstream image identity is `{kind: "image", reference, tag, digest}`. The
+complete original SHA256 pin and its real tag are retained; absent tags use JSON
+null. An upstream `latest` is recorded as `latest` with its fixed digest, never
+as an invented numeric upstream version.
+
+The ordinary `upstream.builder` is `kind: "source"` with real
+`repository`/`commit`, `recipe_path` (`builders/builder/builder.toml`),
+`build_image` and `lifecycle_image`. No preassembled upstream Builder is
+fabricated. Repaired PHP is `kind: "derived_image"` with its original image
+`source` and locked `repair` (`recipe_version`, `recipe_sha256`, `go_image`);
+unmodified PHP retains its real image identity. `upstream.run` is the original
+locked upstream Run identity.
+
+`paired_run` retains the four image-identity source fields for the exact own CI
+candidate used in validation, and adds `latest`: the complete corresponding
+Aliyun Run `:latest@sha256:...` pin. All three Run digests (upstream, immutable
+CI copy and Aliyun destination) must match. The source tag preserves the
+producer release/snapshot/build ID. PHP can plan this deterministic copy before
+its early Builder scan; the actual copy and native pair checks must match
+before any latest publication. The label contains no Builder self digest or
+complete self-referencing release manifest. Other config fields, standard CNB
+labels, layers, order and lifecycle are preserved.
+
+Run records are source, pairing and distribution information for inspection and
+CI/platform packaging. They do not require API/chaos to parse them to select a
+Run at runtime. Only the Builder language list is intended for future page
+capability display.
+
+#### First-stage CI gates and handoff
+
+The official-main `publish-latest` job consumes only this run's original
+finalized manifest/lock after existing native, strict-scan and final verification
+gates. Inputs are frozen before PR actions can change the workspace, uploaded
+under this run/attempt and bound to a separate finalized SHA output. Source
+producer identity, native receipts, both Builder inventories, pristine Run
+identities and every label are validated before authentication.
+
+Existing `release-v6` domestic registry credentials are routed only to Aliyun;
+Docker Hub credentials are not sent there. Every immutable Aliyun conflict is
+checked before writes. Run immutable copies and latest aliases are synchronized
+and read back before Builder immutable copies, native aliases and latest roots.
+The copy preserves original digests and bytes; cross-registry synchronization
+transfers image blobs, while capability validation reads only metadata. Source
+or readback failures do not emit a successful handoff. Original producer/proof
+bytes remain unchanged.
+
+Successful `latest.json` has producer `release`, `snapshot`, `build_id`,
+`manifest_sha256` and `lock_sha256`; `builders` records source, immutable Aliyun
+`published` pin, Aliyun `latest`, actual `architectures`, `paired_run` and child
+identities. `runs` records corresponding source, immutable Aliyun `published`,
+Aliyun `latest` and child identities. This is daily CI output, not platform
+release acceptance. The second-stage owner freezes these Aliyun pairs and
+chooses the target platform version; source `release` must not be reinterpreted
+as that target version. New preparer hashes require a fresh lock/candidate.
+
+#### Scope
+
+This producer change does not implement API/chaos discovery, customer-registry
+synchronization, runtime source overrides, queue migration, CM/cache/page logic
+or ROI changes. Run label data is provenance/pairing information, not a runtime
+requirement to parse it to select a Run. Existing generated Go/Console catalogs
+and OCI archives remain compatibility outputs referring to accepted candidate
+identities. SDK node completeness and the consumer-side online flow are separate
+work; this PR does not establish them.

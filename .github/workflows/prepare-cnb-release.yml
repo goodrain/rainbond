@@ -343,7 +343,9 @@ jobs:
           CNB_PAYLOAD="$ARM64" python3 hack/cnb-release/payload.py restore --file "$RUNNER_TEMP/buildkit-results/arm64.json"
       # php_candidate labels the final OCI config before producing its strict scan.
       - name: Rebuild and strictly scan the audited PHP source candidate without registry credentials
-        run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
+        env:
+          BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
+        run: python3 hack/cnb-release/php_candidate.py prepare --lock hack/cnb-release/lock.json --build-id "$BUILD_ID" --work-dir "$RUNNER_TEMP/cnb-php-source" --output "$RUNNER_TEMP/php-prepared.json"
       - name: Restore the two exact native Noble source repair results
         env:
           AMD64: ${{ needs.noble-amd64.outputs.payload }}
@@ -488,6 +490,7 @@ jobs:
 
   finalize:
     outputs:
+      latest_manifest_sha256_ap: ${{ steps.freeze-latest-inputs.outputs.sha256_ap }}
       manifest_sha256_ap: ${{ steps.ready-output.outputs.sha256_ap }}
       platform_pr_ap: ${{ steps.ready-output.outputs.platform_pr_ap }}
       console_pr_ap: ${{ steps.ready-output.outputs.console_pr_ap }}
@@ -565,6 +568,34 @@ jobs:
           set -euo pipefail
           python3 scripts/validate_test_manifest.py --repo-root . --manifest test-manifest.json
           python3 hack/cnb-release/release.py verify --manifest hack/cnb-release/cnb-release.json --release "$VERSION" --delivery "$DELIVERY" --console ../console
+      - name: Freeze the strictly verified current-run inputs before PR checkout changes
+        id: freeze-latest-inputs
+        working-directory: rainbond
+        run: |
+          set -euo pipefail
+          frozen="$RUNNER_TEMP/cnb-latest-inputs"
+          [ ! -e "$frozen" ] && [ ! -L "$frozen" ]
+          mkdir -m 700 "$frozen"
+          cp hack/cnb-release/cnb-release.json "$frozen/cnb-release.json"
+          cp hack/cnb-release/lock.json "$frozen/lock.json"
+          chmod 600 "$frozen/cnb-release.json" "$frozen/lock.json"
+          python3 - <<'PYTHON'
+          import hashlib, os
+          from pathlib import Path
+          path = Path(os.environ['RUNNER_TEMP']) / 'cnb-latest-inputs/cnb-release.json'
+          encoded = hashlib.sha256(path.read_bytes()).hexdigest().translate(str.maketrans('0123456789abcdef', 'ABCDEFGHIJKLMNOP'))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('sha256_ap=' + encoded + '\n')
+          PYTHON
+      - name: Preserve this run's exact verified inputs for daily latest publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnb-latest-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/cnb-latest-inputs/cnb-release.json
+            ${{ runner.temp }}/cnb-latest-inputs/lock.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Install checksum-pinned TOS client
         if: inputs.delivery == 'offline'
         env:
@@ -756,9 +787,62 @@ jobs:
         run: rm -f "$RUNNER_TEMP/cnb-final-tos.config"
 
 
+  publish-latest:
+    needs: [lock, finalize]
+    if: github.repository == 'goodrain/rainbond' && github.ref == 'refs/heads/main' && needs.finalize.result == 'success'
+    runs-on: ubuntu-24.04
+    environment: release-v6
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: cnb-daily-latest-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ needs.lock.outputs.go }}
+      - name: Restore only this run's exact finalized manifest and lock
+        uses: actions/download-artifact@v4
+        with:
+          name: cnb-latest-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cnb-latest-inputs
+      - name: Install the original locked registry tool
+        run: python3 hack/cnb-release/release.py install-tools --lock "$RUNNER_TEMP/cnb-latest-inputs/lock.json" --tools crane
+      - name: Publish verified daily Aliyun Builder and pristine Run latest pairs
+        env:
+          EXPECTED_MANIFEST_SHA256_AP: ${{ needs.finalize.outputs.latest_manifest_sha256_ap }}
+          BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
+          DOMESTIC_DOCKER_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          DOMESTIC_DOCKER_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+          DOCKER_CONFIG: ${{ runner.temp }}/cnb-latest-auth
+        run: |
+          set -euo pipefail
+          mkdir -m 700 -p "$DOCKER_CONFIG"
+          trap 'rm -f "$DOCKER_CONFIG/config.json"' EXIT
+          printf '%s\n' '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
+          python3 hack/cnb-release/latest.py --manifest "$RUNNER_TEMP/cnb-latest-inputs/cnb-release.json" \
+            --lock "$RUNNER_TEMP/cnb-latest-inputs/lock.json" --expected-sha256-ap "$EXPECTED_MANIFEST_SHA256_AP" \
+            --build-id "$BUILD_ID" --output "$RUNNER_TEMP/latest.json"
+      - name: Preserve the actual daily latest Builder and Run contract
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnb-daily-latest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/latest.json
+          if-no-files-found: error
+          retention-days: 14
+
   timing-summary:
     if: always()
-    needs: [lock, buildkit-amd64, buildkit-arm64, noble-amd64, noble-arm64, images, dependencies-amd64, dependencies-arm64, image-package, assemble, smoke-amd64, smoke-arm64, finalize]
+    needs: [lock, buildkit-amd64, buildkit-arm64, noble-amd64, noble-arm64, images, dependencies-amd64, dependencies-arm64, image-package, assemble, smoke-amd64, smoke-arm64, finalize, publish-latest]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

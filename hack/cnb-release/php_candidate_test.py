@@ -13,7 +13,7 @@ import php_repair
 
 
 def lock_fixture():
-    lock={'release':'v6.13.0-release','policy':{'defaults':{'php':'8.3'},'default_eligibility':{'php':['8.3']}},'scanner':'docker.io/aquasec/trivy:0.77.0@sha256:'+'f'*64,'php':{'builder':php_repair.BASE_IMAGE,'run':'docker.io/paketobuildpacks/run@sha256:'+'b'*64,'architectures':['amd64'],
+    lock={'registry':'registry.example.invalid/rainbond','release':'v6.13.0-release','policy':{'defaults':{'php':'8.3'},'default_eligibility':{'php':['8.3']}},'scanner':'docker.io/aquasec/trivy:0.77.0@sha256:'+'f'*64,'php':{'builder':php_repair.BASE_IMAGE,'run':'docker.io/paketobuildpacks/run@sha256:'+'b'*64,'architectures':['amd64'],
                  'repair':{'recipe_version':php_repair.RECIPE_VERSION,'recipe_sha256':php_repair.file_sha(php_repair.HERE/'php-remediation.json'),
                            'go_image':'docker.io/library/golang:1.27.4@sha256:'+'c'*64}}}
     lock['snapshot']=hashlib.sha256(candidate.canonical(lock)).hexdigest()[:16]
@@ -32,7 +32,46 @@ def php_metadata(root):
     return root
 
 
+# capability_id: rainbond.release.cnb-image-provenance
 class CandidateTests(unittest.TestCase):
+    # capability_id: rainbond.release.cnb-capability-labels
+    def test_php_capabilities_bind_actual_paired_run_and_exact_locked_sources(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lock,work,_=self._prepared(folder)
+            layout=work/'repair/oci';index=json.loads((layout/'index.json').read_text())
+            image=json.loads(candidate._blob(layout,index['manifests'][0]).read_text())
+            config=json.loads(candidate._blob(layout,image['config']).read_text())
+            value=candidate._verify_capabilities(config,lock)
+            self.assertEqual(value['schema_version'],2)
+            self.assertIn('paired_run',value)
+            self.assertNotIn('platform_version',value)
+            self.assertEqual(value['paired_run']['digest'],lock['php']['run'].rsplit('@',1)[1])
+            self.assertEqual(value['paired_run']['reference'],candidate._publication_target(lock,'fixture.1').replace('/builder-jammy-full:','/run-jammy-full:')+'@'+lock['php']['run'].rsplit('@',1)[1])
+            self.assertEqual(value['image_role'],'php_builder')
+            import capabilities
+            self.assertEqual(value['paired_run']['latest'],capabilities.DAILY_REGISTRY+'/run-jammy-full:latest@'+lock['php']['run'].rsplit('@',1)[1])
+            self.assertEqual(value['upstream'],capabilities.image_provenance(lock,'php_builder'))
+            self.assertEqual(value['upstream']['builder']['source']['reference'],lock['php']['builder'])
+            self.assertEqual(value['upstream']['builder']['repair'],lock['php']['repair'])
+            self.assertEqual(value['upstream']['run']['reference'],lock['php']['run'])
+            self.assertNotIn('images',value)
+            self.assertNotIn('127.0.0.1',candidate.canonical(value).decode())
+
+    # capability_id: rainbond.release.cnb-capability-labels
+    def test_new_php_prepared_image_rejects_legacy_capability_schema(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lock,work,_=self._prepared(folder)
+            layout=work/'repair/oci';index=json.loads((layout/'index.json').read_text())
+            image=json.loads(candidate._blob(layout,index['manifests'][0]).read_text())
+            config=json.loads(candidate._blob(layout,image['config']).read_text())
+            key='io.rainbond.cnb.capabilities';value=json.loads(config['config']['Labels'][key])
+            value={key:item for key,item in value.items() if key in ('schema_version','release','snapshot','architecture','languages')}
+            value['schema_version']=1
+            config['config']['Labels'][key]=candidate.canonical(value).decode()
+            import capabilities
+            self.assertEqual(capabilities.read_config(config,identity=lock,architecture='amd64')['schema_version'],1)
+            with self.assertRaises(ValueError):candidate._verify_capabilities(config,lock)
+
     # capability_id: rainbond.release.cnb-capability-labels
     def test_labeling_rebinds_real_oci_before_scan_and_keeps_existing_provenance(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -48,7 +87,7 @@ class CandidateTests(unittest.TestCase):
                     return json.loads((work/'repair/oci/index.json').read_text())['manifests'][0]['digest']
                 return ''
             with mock.patch.object(candidate,'checked',side_effect=command):
-                candidate.label_candidate(lock,work,evidence,{'DOCKER_CONFIG':'/private/auth'})
+                candidate.label_candidate(lock,work,evidence,{'DOCKER_CONFIG':'/private/auth'},'fixture.1')
             self.assertNotEqual(evidence['image'],original['image'])
             self.assertEqual({k:v for k,v in evidence.items() if k!='image'},{k:v for k,v in original.items() if k!='image'})
             self.assertEqual(json.loads((work/'repair/provenance.json').read_text()),evidence)
@@ -75,22 +114,41 @@ class CandidateTests(unittest.TestCase):
                     if args[:2]==['crane','digest']:return 'sha256:'+'0'*64
                     return ''
                 with mock.patch.object(candidate,'checked',side_effect=command),self.assertRaises(ValueError):
-                    candidate.label_candidate(lock,work,evidence,{})
+                    candidate.label_candidate(lock,work,evidence,{},'fixture.1')
                 self.assertFalse((work/'prepared.json').exists())
 
     # capability_id: rainbond.release.cnb-capability-labels
     def test_prepared_record_rejects_missing_malformed_or_wrong_default_label(self):
-        for mode in ('missing','malformed','default'):
+        for mode in ('missing','malformed','default','legacy','role','run-source','builder-source','repair-source','paired-digest','paired-prefix','paired-registry','paired-build-id','missing-latest','latest-digest','latest-repository'):
             with self.subTest(mode=mode),tempfile.TemporaryDirectory() as folder:
                 lock,work,_=self._prepared(folder,labeled=False)
                 layout=work/'repair/oci';index=json.loads((layout/'index.json').read_text())
                 image=json.loads(candidate._blob(layout,index['manifests'][0]).read_text())
                 config=json.loads(candidate._blob(layout,image['config']).read_text())
                 if mode=='malformed':config['config']['Labels']['io.rainbond.cnb.capabilities']='{'
-                if mode=='default':
+                if mode not in ('missing','malformed'):
                     import capabilities
-                    value=capabilities.generate('amd64-php',php_metadata(Path(folder).resolve()/'metadata'),lock,{'php':'8.3'})
-                    value['languages']['php']=[{'version':'8.2','default':True},{'version':'8.3','default':False}]
+                    value=capabilities.generate('amd64-php',php_metadata(Path(folder).resolve()/'metadata'),lock,{'php':'8.3'},provenance=capabilities.image_provenance(lock,'php_builder'),paired_run=capabilities.paired_run_reference(lock,'php_builder','fixture.1'))
+                    if mode=='default':value['languages']['php']=[{'version':'8.2','default':True},{'version':'8.3','default':False}]
+                    if mode=='legacy':
+                        value={key:item for key,item in value.items() if key in ('schema_version','release','snapshot','architecture','languages')}
+                        value['schema_version']=1
+                    if mode=='role':value['image_role']='builder'
+                    if mode in ('run-source','builder-source','repair-source'):
+                        changed=copy.deepcopy(lock)
+                        if mode=='run-source':changed['php']['run']='docker.io/paketobuildpacks/run:other@sha256:'+'d'*64
+                        if mode=='builder-source':changed['php']['builder']='docker.io/paketobuildpacks/builder-jammy-full:other@sha256:'+'d'*64
+                        if mode=='repair-source':changed['php']['repair']['recipe_sha256']='e'*64
+                        value['upstream']=capabilities.image_provenance(changed,'php_builder')
+                    if mode=='missing-latest':value['paired_run'].pop('latest')
+                    if mode=='latest-digest':value['paired_run']['latest']=value['paired_run']['latest'].split('@')[0]+'@sha256:'+'e'*64
+                    if mode=='latest-repository':value['paired_run']['latest']=value['paired_run']['latest'].replace('/run-jammy-full:','/ubuntu-noble-run:')
+                    if mode=='paired-digest':value['paired_run']['digest']='sha256:'+'e'*64
+                    if mode=='paired-prefix':value['paired_run']['tag']='other.1'
+                    if mode=='paired-registry':value['paired_run']['reference']=value['paired_run']['reference'].replace(lock['registry'],'other.example.invalid/rainbond')
+                    if mode=='paired-build-id':
+                        value['paired_run']['tag']+='/'
+                        value['paired_run']['reference']=value['paired_run']['reference'].replace('@','/@')
                     config['config']['Labels']['io.rainbond.cnb.capabilities']=candidate.canonical(value).decode()
                 def blob(value):
                     raw=candidate.canonical(value);digest='sha256:'+hashlib.sha256(raw).hexdigest()
@@ -104,6 +162,47 @@ class CandidateTests(unittest.TestCase):
                 with self.assertRaises(ValueError):candidate.prepared_record(lock,evidence,work,scan)
 
     # capability_id: rainbond.release.cnb-capability-labels
+    def test_missing_or_unpinned_php_source_fails_before_build_or_metadata_export(self):
+        for mode in ('missing-run','unpinned-run','missing-builder'):
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as folder:
+                lock,work,_=self._prepared(folder,labeled=False)
+                if mode=='missing-run':lock['php'].pop('run')
+                if mode=='unpinned-run':lock['php']['run']='docker.io/paketobuildpacks/run:latest'
+                if mode=='missing-builder':lock['php'].pop('builder')
+                lock.pop('snapshot');lock['snapshot']=hashlib.sha256(candidate.canonical(lock)).hexdigest()[:16]
+                evidence=json.loads((work/'repair/provenance.json').read_text())
+                with mock.patch.object(candidate,'checked') as external,self.assertRaises(ValueError):
+                    candidate.label_candidate(lock,work,evidence,{},'fixture.1')
+                external.assert_not_called()
+                with mock.patch.object(candidate.subprocess,'Popen') as registry,mock.patch.object(candidate.php_repair,'build') as build,mock.patch.object(candidate.php_smoke_scan,'native_architecture',return_value='amd64'),self.assertRaises(ValueError):
+                    candidate.prepare(lock,Path(folder).resolve()/'unbuilt','fixture.1')
+                registry.assert_not_called();build.assert_not_called()
+
+    # capability_id: rainbond.release.cnb-image-provenance
+    def test_invalid_build_id_is_rejected_before_build_or_metadata_export(self):
+        for build_id in ('','invalid/path','x'*41,None):
+            with self.subTest(build_id=build_id),tempfile.TemporaryDirectory() as folder:
+                lock,work,_=self._prepared(folder,labeled=False)
+                evidence=json.loads((work/'repair/provenance.json').read_text())
+                with mock.patch.object(candidate,'checked') as external,self.assertRaises(ValueError):
+                    candidate.label_candidate(lock,work,evidence,{},build_id)
+                external.assert_not_called()
+                with mock.patch.object(candidate.subprocess,'Popen') as registry,mock.patch.object(candidate.php_smoke_scan,'native_architecture',return_value='amd64'),self.assertRaises(ValueError):
+                    candidate.prepare(lock,Path(folder).resolve()/'unbuilt',build_id)
+                registry.assert_not_called()
+
+    # capability_id: rainbond.release.cnb-image-provenance
+    def test_prepare_cli_passes_explicit_build_id_to_labeling_pipeline(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);lock=lock_fixture();path=root/'lock.json';path.write_bytes(candidate.canonical(lock))
+            work=root/'work';output=root/'output.json';result={'fixture_only':True}
+            argv=['php_candidate.py','prepare','--lock',str(path),'--work-dir',str(work),'--output',str(output),'--build-id','fixture.1']
+            with mock.patch('sys.argv',argv),mock.patch.object(candidate,'prepare',return_value=result) as prepare:
+                candidate.main()
+            prepare.assert_called_once_with(lock,str(work),'fixture.1')
+            self.assertEqual(json.loads(output.read_text()),result)
+
+    # capability_id: rainbond.release.cnb-capability-labels
     def test_php_default_can_follow_actual_builder_declaration_when_previous_is_missing(self):
         with tempfile.TemporaryDirectory() as folder:
             lock,work,_=self._prepared(folder,labeled=False)
@@ -115,7 +214,7 @@ class CandidateTests(unittest.TestCase):
                 if args[:2]==['crane','digest']:
                     return json.loads((work/'repair/oci/index.json').read_text())['manifests'][0]['digest']
                 return ''
-            with mock.patch.object(candidate,'checked',side_effect=command):candidate.label_candidate(lock,work,evidence,{})
+            with mock.patch.object(candidate,'checked',side_effect=command):candidate.label_candidate(lock,work,evidence,{},'fixture.1')
             layout=work/'repair/oci';image=json.loads(candidate._blob(layout,json.loads((layout/'index.json').read_text())['manifests'][0]).read_text())
             value=candidate._verify_capabilities(json.loads(candidate._blob(layout,image['config']).read_text()),lock)
             self.assertEqual(value['languages']['php'],[{'version':'8.3','default':True}])
@@ -124,13 +223,13 @@ class CandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder,mock.patch.object(candidate,'checked') as external:
             for key,value in [('recipe_version','unknown'),('recipe_sha256','0'*64),('go_image','golang:latest')]:
                 lock=lock_fixture();lock['php']['repair'][key]=value;lock.pop('snapshot');lock['snapshot']=hashlib.sha256(candidate.canonical(lock)).hexdigest()[:16]
-                with self.assertRaises(ValueError):candidate.prepare(lock,Path(folder).resolve()/'work')
+                with self.assertRaises(ValueError):candidate.prepare(lock,Path(folder).resolve()/'work','fixture.1')
             lock=lock_fixture();lock['php'].pop('repair');lock.pop('snapshot');lock['snapshot']=hashlib.sha256(candidate.canonical(lock)).hexdigest()[:16]
-            with self.assertRaises(ValueError):candidate.prepare(lock,Path(folder).resolve()/'work')
+            with self.assertRaises(ValueError):candidate.prepare(lock,Path(folder).resolve()/'work','fixture.1')
             lock['php']['builder']='docker.io/paketobuildpacks/builder-jammy-full@sha256:'+'d'*64
             lock.pop('snapshot');lock['snapshot']=hashlib.sha256(candidate.canonical(lock)).hexdigest()[:16]
             expected={'schema_version':1,'snapshot':lock['snapshot'],'upstream_builder':lock['php']['builder'],'repair_required':False}
-            self.assertEqual(candidate.prepare(lock,Path(folder).resolve()/'work'),expected)
+            self.assertEqual(candidate.prepare(lock,Path(folder).resolve()/'work','fixture.1'),expected)
             self.assertEqual(candidate.publish(lock,Path(folder).resolve()/'work','unused'),expected)
             external.assert_not_called();self.assertFalse((Path(folder).resolve()/'work').exists())
 
@@ -150,7 +249,7 @@ class CandidateTests(unittest.TestCase):
         if labeled:
             import capabilities
             root=php_metadata(Path(folder).resolve()/'fixture-metadata')
-            digest=capabilities.label_layout(layout,capabilities.generate('amd64-php',root,lock,{'php':'8.3'}))
+            digest=capabilities.label_layout(layout,capabilities.generate('amd64-php',root,lock,{'php':'8.3'},provenance=capabilities.image_provenance(lock,'php_builder'),paired_run=capabilities.paired_run_reference(lock,'php_builder','fixture.1')))
             descriptor=json.loads((layout/'index.json').read_text())['manifests'][0]
         evidence.update(image='127.0.0.1:12345/cnb/php:candidate@'+descriptor['digest'],layers={})
         (repair/'provenance.json').write_bytes(candidate.canonical(evidence))
@@ -170,11 +269,26 @@ class CandidateTests(unittest.TestCase):
                     return record['scanned_manifest_digest']
                 return ''
             with mock.patch.object(candidate,'checked',side_effect=command),mock.patch.object(php_repair,'build') as build:
-                result=candidate.publish(lock,work,'docker.io/rainbond/php:candidate')
+                result=candidate.publish(lock,work,candidate._publication_target(lock,'fixture.1'))
                 build.assert_not_called()
-            self.assertEqual(result['image'],'docker.io/rainbond/php:candidate@'+record['scanned_manifest_digest'])
+            self.assertEqual(result['image'],candidate._publication_target(lock,'fixture.1')+'@'+record['scanned_manifest_digest'])
             self.assertTrue(result['complete']);self.assertEqual(len(result['selected_targets']),37)
-            self.assertIn(['crane','push',str(work/'repair/oci'),'docker.io/rainbond/php:candidate'],commands)
+            self.assertIn(['crane','push',str(work/'repair/oci'),candidate._publication_target(lock,'fixture.1')],commands)
+
+    # capability_id: rainbond.release.cnb-image-provenance
+    def test_publish_rejects_a_different_builder_build_id_before_registry_writes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lock,work,record=self._prepared(folder);commands=[]
+            target=lock['registry']+'/builder-jammy-full:6.13.0-cnb.'+lock['snapshot']+'.other.2'
+            def command(args,**kwargs):
+                commands.append(args)
+                if args[:2]==['crane','digest']:
+                    if len(commands)==1:raise RuntimeError('MANIFEST_UNKNOWN')
+                    return record['scanned_manifest_digest']
+                return ''
+            with mock.patch.object(candidate,'checked',side_effect=command),self.assertRaises(ValueError):
+                candidate.publish(lock,work,target)
+            self.assertEqual(commands,[])
 
     def test_tampered_layout_partial_provenance_or_different_lock_cannot_push(self):
         for mode in ('layout','partial','lock','scan','path'):
@@ -185,14 +299,14 @@ class CandidateTests(unittest.TestCase):
                 if mode=='lock':lock['php']['run']='changed'
                 if mode=='scan':(work/'scan/classification.json').write_text('{"blocking":[]}')
                 if mode=='path':(work/'repair/oci').rename(work/'other');(work/'repair/oci').symlink_to(work/'other',target_is_directory=True)
-                with mock.patch.object(candidate,'checked') as external,self.assertRaises(ValueError):candidate.publish(lock,work,'docker.io/rainbond/php:candidate')
+                with mock.patch.object(candidate,'checked') as external,self.assertRaises(ValueError):candidate.publish(lock,work,candidate._publication_target(lock,'fixture.1'))
                 external.assert_not_called()
 
     def test_wrong_destination_digest_fails_after_push(self):
         with tempfile.TemporaryDirectory() as folder:
             lock,work,record=self._prepared(folder)
             with mock.patch.object(candidate,'checked',side_effect=[RuntimeError('MANIFEST_UNKNOWN'),'', 'sha256:'+'e'*64]),self.assertRaises(ValueError):
-                candidate.publish(lock,work,'docker.io/rainbond/php:candidate')
+                candidate.publish(lock,work,candidate._publication_target(lock,'fixture.1'))
 
 
     # capability_id: rainbond.release.cnb-capability-labels
@@ -224,10 +338,10 @@ class CandidateTests(unittest.TestCase):
                     return ''
                 with mock.patch.object(candidate,'checked',side_effect=command),mock.patch.object(candidate.php_smoke_scan,'native_architecture',return_value='amd64'),mock.patch.object(candidate.php_smoke_scan,'_ready'),mock.patch.object(candidate.subprocess,'Popen',side_effect=start),mock.patch.object(candidate.php_repair,'build',side_effect=build) as compile,mock.patch.object(candidate.php_header_vex,'scan_image',side_effect=scan):
                     if mode!='pass':
-                        with self.assertRaises(ValueError):candidate.prepare(lock,work)
+                        with self.assertRaises(ValueError):candidate.prepare(lock,work,'fixture.1')
                         self.assertFalse((work/'prepared.json').exists())
                     else:
-                        result=candidate.prepare(lock,work);self.assertTrue(result['complete']);self.assertEqual(len(result['selected_targets']),37)
+                        result=candidate.prepare(lock,work,'fixture.1');self.assertTrue(result['complete']);self.assertEqual(len(result['selected_targets']),37)
                         self.assertEqual(json.loads((work/'prepared.json').read_text()),result)
                     compile.assert_called_once();self.assertEqual(len(compile.call_args.args),3)
                 process.terminate.assert_called_once();self.assertFalse((work/'.runtime').exists())
