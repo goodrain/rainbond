@@ -7,10 +7,26 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
+// Normalize converts supported concrete port protocols (and the legacy
+// "stream" alias) into canonical lowercase values. Unknown or empty values
+// return ("", false).
+func Normalize(protocol string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(protocol)) {
+	case "stream":
+		return "tcp", true
+	case "http", "https", "tcp", "udp", "tcp+udp", "grpc", "mysql", "sctp":
+		return strings.ToLower(strings.TrimSpace(protocol)), true
+	default:
+		return "", false
+	}
+}
+
 // Transports expands a component protocol without treating a combined mode as a wire protocol.
 func Transports(protocol string) []corev1.Protocol {
 	switch strings.ToLower(strings.TrimSpace(protocol)) {
-	case "", "http", "https", "grpc", "mysql", "tcp":
+	case "", "http", "https", "grpc", "mysql", "tcp", "stream":
+		// "stream" is retained as a legacy alias for TCP so existing database
+		// records and historical snapshots do not silently drop Service ports.
 		return []corev1.Protocol{corev1.ProtocolTCP}
 	case "udp":
 		return []corev1.Protocol{corev1.ProtocolUDP}
