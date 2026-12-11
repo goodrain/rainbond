@@ -641,12 +641,12 @@ def _with_noble_php(recipe: dict, php_pin: dict) -> dict:
 
 
 def _extract_builder_metadata(image_ref: str, arch: str, dest: Path, platform_api: str):
+    dest.mkdir(parents=True, exist_ok=True)
     archive = dest.parent / f'{arch}-rootfs.tar'
     run_cmd(['crane', 'export', '--platform', 'linux/' + arch, image_ref, str(archive)], timeout=600)
     try:
         machine = {'amd64': 62, 'arm64': 183}[arch]
         found_lc = set()
-        dest.mkdir(parents=True, exist_ok=True)
         with tarfile.open(archive, 'r:*') as stream:
             for member in stream:
                 raw_name = member.name.removeprefix('./').lstrip('/')

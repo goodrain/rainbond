@@ -35,6 +35,7 @@ env:
   CRANE_VERSION: 'v0.20.7'
   GO_VERSION: '1.27.5'
   CNB_FORMAL_REGISTRY: 'registry.cn-hangzhou.aliyuncs.com/goodrain'
+  PYTHONUNBUFFERED: '1'
 
 jobs:
   resolve-and-build:
