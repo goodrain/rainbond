@@ -1340,6 +1340,20 @@ def _verify_http_container(image: str, arch: str, timeout: int = 60):
         subprocess.run(['docker', 'rm', '-f', cid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def _run_with_retry(cmd: list[str], *, label: str, attempts: int = 3, timeout: int = 900, on_retry=None):
+    for attempt in range(1, attempts + 1):
+        try:
+            return run_cmd(cmd, stream=True, timeout=timeout)
+        except RuntimeError as err:
+            if attempt >= attempts:
+                raise
+            delay = attempt * 10
+            print(f'{label} attempt {attempt}/{attempts} failed ({err}); retrying in {delay}s...', flush=True)
+            if on_retry is not None:
+                on_retry()
+            time.sleep(delay)
+
+
 def cmd_smoke(args):
     manifest = json.loads(Path(args.manifest).read_text(encoding='utf-8'))
     arch = args.architecture
@@ -1351,7 +1365,12 @@ def cmd_smoke(args):
     # Pre-pull builder, run, and buildkit once so pack build uses local images cleanly.
     for ref in (builder, run_img, buildkit_img):
         print(f'[smoke:{arch}] pulling {ref}')
-        run_cmd(['docker', 'pull', '--platform', 'linux/' + arch, ref], stream=True, timeout=900)
+        _run_with_retry(
+            ['docker', 'pull', '--platform', 'linux/' + arch, ref],
+            label=f'[smoke:{arch}] pull {ref}',
+            attempts=3,
+            timeout=900,
+        )
 
     # Verify BuildKit binary executes cleanly on native arch.
     bk_ver_out = run_cmd(['docker', 'run', '--rm', '--platform', 'linux/' + arch, buildkit_img, '--version'])
@@ -1383,7 +1402,15 @@ def cmd_smoke(args):
             for k, v in spec['env'].items():
                 cmd.extend(['--env', f'{k}={v}'])
             print(f'[smoke:{arch}] building {name}...')
-            run_cmd(cmd, stream=True, timeout=900)
+            _run_with_retry(
+                cmd,
+                label=f'[smoke:{arch}] pack build {name}',
+                attempts=3,
+                timeout=900,
+                on_retry=lambda img=app_img: subprocess.run(
+                    ['docker', 'rmi', '-f', img], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                ),
+            )
         if spec['mode'] == 'http':
             _verify_http_container(app_img, arch)
         else:
