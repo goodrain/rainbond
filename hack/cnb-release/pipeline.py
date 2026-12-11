@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 import tomllib
 import urllib.error
@@ -938,36 +939,73 @@ def _http_head_ok(url: str, timeout: int = 30) -> bool:
         return False
 
 
-def _download_verified(uri: str, expected_checksum: str, expected_sha256: str, dest: Path, retries: int = 3) -> str:
+_HOST_SEMAPHORES_LOCK = threading.Lock()
+_HOST_SEMAPHORES: dict[str, threading.Semaphore] = {}
+
+
+def _host_semaphore(url: str, limit: int = 2) -> threading.Semaphore:
+    host = (urllib.parse.urlparse(url).hostname or '').lower()
+    with _HOST_SEMAPHORES_LOCK:
+        sem = _HOST_SEMAPHORES.get(host)
+        if sem is None:
+            sem = threading.Semaphore(limit)
+            _HOST_SEMAPHORES[host] = sem
+        return sem
+
+
+def _download_candidates(uri: str) -> list[str]:
+    urls = [uri]
+    maven_prefix = 'https://repo1.maven.org/maven2/'
+    if uri.startswith(maven_prefix):
+        urls.append('https://maven.aliyun.com/repository/central/' + uri[len(maven_prefix):])
+    return urls
+
+
+def _retry_delay(err: Exception, attempt: int) -> float:
+    if isinstance(err, urllib.error.HTTPError) and err.code in (429, 503):
+        raw = err.headers.get('Retry-After') if err.headers else None
+        if raw and raw.strip().isdigit():
+            return float(max(2, min(60, int(raw.strip()))))
+        return float(min(60, 5 * (2 ** (attempt - 1))))
+    return float(min(30, 3 * attempt))
+
+
+def _download_verified(uri: str, expected_checksum: str, expected_sha256: str, dest: Path, retries: int = 6) -> str:
     algo, expected_hex = expected_checksum.split(':', 1)
     require(algo in ('sha256', 'sha512'), f'unsupported checksum algorithm: {expected_checksum}')
+    candidates = _download_candidates(uri)
     last_error = None
     for attempt in range(1, retries + 1):
+        target_uri = candidates[(attempt - 1) % len(candidates)]
         try:
-            req = urllib.request.Request(uri, headers={'User-Agent': 'rainbond-cnb-pipeline/2'})
-            with inventory._safe_open(req, timeout=300) as resp, dest.open('wb') as out:
-                h256 = hashlib.sha256()
-                h512 = hashlib.sha512()
-                while True:
-                    chunk = resp.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    out.write(chunk)
-                    h256.update(chunk)
-                    h512.update(chunk)
+            with _host_semaphore(target_uri):
+                req = urllib.request.Request(target_uri, headers={'User-Agent': 'curl/8.5.0'})
+                with inventory._safe_open(req, timeout=300) as resp, dest.open('wb') as out:
+                    h256 = hashlib.sha256()
+                    h512 = hashlib.sha512()
+                    while True:
+                        chunk = resp.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        h256.update(chunk)
+                        h512.update(chunk)
             got256 = h256.hexdigest()
             got512 = h512.hexdigest()
             actual = got256 if algo == 'sha256' else got512
             if actual != expected_hex:
-                raise ValueError(f'checksum mismatch for {uri}: got {algo}:{actual}, expected {expected_checksum}')
+                raise ValueError(f'checksum mismatch for {target_uri}: got {algo}:{actual}, expected {expected_checksum}')
             if expected_sha256 and got256 != expected_sha256:
-                raise ValueError(f'sha256 mismatch for {uri}: got {got256}, expected {expected_sha256}')
+                raise ValueError(f'sha256 mismatch for {target_uri}: got {got256}, expected {expected_sha256}')
             return got256
         except (urllib.error.URLError, OSError, ValueError) as err:
             last_error = err
             dest.unlink(missing_ok=True)
             if attempt < retries:
-                time.sleep(2 * attempt)
+                next_uri = candidates[attempt % len(candidates)]
+                delay = 1.0 if next_uri != target_uri else _retry_delay(err, attempt)
+                print(f'[download] retry {attempt}/{retries} for {target_uri} ({err}); sleeping {delay:.0f}s -> {next_uri}')
+                time.sleep(delay)
                 continue
             raise RuntimeError(f'failed downloading {uri} after {retries} attempts: {err}') from None
     raise RuntimeError(str(last_error))
@@ -1097,15 +1135,20 @@ def cmd_sync_tos(args):
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
             futures = [pool.submit(sync_one, (i, art)) for i, art in enumerate(artifacts)]
             done = 0
-            for fut in as_completed(futures):
-                idx, verified_sha, status = fut.result()
-                artifacts[idx]['sha256'] = verified_sha
-                counts[status] += 1
-                done += 1
-                if done % 10 == 0 or done == len(artifacts):
-                    elapsed_so_far = round(time.monotonic() - started, 1)
-                    print(f'[sync-tos] {done}/{len(artifacts)} done in {elapsed_so_far}s '
-                          f'(skipped={counts["skipped"]}, server-copy={counts["server-copy"]}, uploaded={counts["uploaded"]})')
+            try:
+                for fut in as_completed(futures):
+                    idx, verified_sha, status = fut.result()
+                    artifacts[idx]['sha256'] = verified_sha
+                    counts[status] += 1
+                    done += 1
+                    if done % 10 == 0 or done == len(artifacts):
+                        elapsed_so_far = round(time.monotonic() - started, 1)
+                        print(f'[sync-tos] {done}/{len(artifacts)} done in {elapsed_so_far}s '
+                              f'(skipped={counts["skipped"]}, server-copy={counts["server-copy"]}, uploaded={counts["uploaded"]})')
+            except Exception:
+                for pending in futures:
+                    pending.cancel()
+                raise
 
         elapsed = round(time.monotonic() - started, 1)
         print(f'[sync-tos] completed {len(artifacts)} artifacts in {elapsed}s: {counts}')
