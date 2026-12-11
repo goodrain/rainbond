@@ -244,6 +244,7 @@ class CleanCNBPipelineTests(unittest.TestCase):
 
             with mock.patch.object(pipeline, 'copy_immutable', side_effect=fake_copy), \
                  mock.patch.object(pipeline, '_upload_json_to_tos', side_effect=fake_upload), \
+                 mock.patch.object(pipeline, '_try_reuse_existing_publication', return_value=None), \
                  mock.patch.object(pipeline, '_make_tos_config', side_effect=fake_make_conf):
                 args = mock.MagicMock(
                     manifest=str(manifest_p),
@@ -375,6 +376,42 @@ class CleanCNBPipelineTests(unittest.TestCase):
             self.assertEqual(dest.read_bytes(), payload)
             self.assertEqual(len(seen), 2)
             self.assertTrue(seen[1].startswith('https://maven.aliyun.com/repository/central/'))
+
+    def test_try_reuse_existing_publication_accepts_same_content_new_run_id(self):
+        import io
+
+        lock = self._sample_lock()
+        manifest = self._sample_manifest(lock, mode='production', run_id='88888')
+        reg = lock['registry']
+        b_digest = 'sha256:' + 'b' * 64
+        r_digest = 'sha256:' + '2' * 64
+        manifest['images']['builder'] = f'{reg}/ubuntu-noble-builder:0.0.238@{b_digest}'
+        manifest['images']['run'] = f'{reg}/ubuntu-noble-run:0.0.167@{r_digest}'
+        manifest_raw = pipeline.canonical_bytes(manifest)
+        _, sdk_raw, _, pub1_raw = pipeline._build_publication_objects(
+            manifest, manifest_raw,
+            source_repository='goodrain/rainbond', source_commit='1' * 40,
+            workflow_run_id='1001', workflow_run_attempt=1,
+        )
+        _, _, pub2, _ = pipeline._build_publication_objects(
+            manifest, manifest_raw,
+            source_repository='goodrain/rainbond', source_commit='2' * 40,
+            workflow_run_id='1002', workflow_run_attempt=1,
+        )
+
+        class _FakeResp(io.BytesIO):
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *args): self.close()
+
+        with mock.patch.object(pipeline.urllib.request, 'urlopen', return_value=_FakeResp(pub1_raw)):
+            reused = pipeline._try_reuse_existing_publication(
+                'https://buildpack.rainbond.com/cnb/images/sha256/' + 'b' * 64 + '/publication.json',
+                pub2, sdk_raw, trusted_source_repo='goodrain/rainbond',
+            )
+        self.assertIsNotNone(reused)
+        self.assertEqual(reused[0]['evidence']['workflow_run_id'], '1001')
+        self.assertEqual(reused[1], pub1_raw)
 
 
 if __name__ == '__main__':
