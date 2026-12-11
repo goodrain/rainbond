@@ -12,6 +12,9 @@ import (
 
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
+	"github.com/google/go-containerregistry/pkg/registry"
+	"github.com/google/go-containerregistry/pkg/v1/random"
+	"github.com/google/go-containerregistry/pkg/v1/remote"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
@@ -125,6 +128,9 @@ func TestCNBRegistryRoutesDefaultGoodrainMeToInClusterHub(t *testing.T) {
 	if gotLoc := resp.Header.Get("Location"); gotLoc != "https://goodrain.me/v2/ubuntu-noble-builder/blobs/uploads/abc?state=1" {
 		t.Fatalf("expected Location rewritten back to https://goodrain.me, got %q", gotLoc)
 	}
+	if resp.Request == nil || resp.Request.URL.Host != "goodrain.me" {
+		t.Fatalf("expected resp.Request.URL.Host=goodrain.me for relative Location resolution, got %v", resp.Request)
+	}
 
 	// Non-default external registry must never be rewritten to rbd-hub.
 	if rewrite, err := resolveInClusterHubURL("harbor.corp.local:5000", hub.URL); err != nil || rewrite != nil {
@@ -133,5 +139,49 @@ func TestCNBRegistryRoutesDefaultGoodrainMeToInClusterHub(t *testing.T) {
 	// goodrain.me with explicit port must also route to in-cluster hub.
 	if rewrite, err := resolveInClusterHubURL("goodrain.me:9443", "rbd-hub:5000"); err != nil || rewrite == nil || rewrite.Scheme != "http" || rewrite.Host != "rbd-hub:5000" {
 		t.Fatalf("expected goodrain.me:9443 to rewrite to http://rbd-hub:5000, got rewrite=%v err=%v", rewrite, err)
+	}
+}
+
+func TestCNBRegistryWriteAndReadThroughGoodrainMeWithBasicAuth(t *testing.T) {
+	inner := registry.New()
+	authHub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u, p, ok := r.BasicAuth()
+		if !ok || u != "admin" || p != "secret-fixture" {
+			w.Header().Set("Www-Authenticate", `Basic realm="Registry Realm"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	}))
+	defer authHub.Close()
+
+	base := http.DefaultTransport.(*http.Transport).Clone()
+	transport, err := cnbRegistryHTTPTransportWithHub(context.Background(), fake.NewSimpleClientset(), "fixture", "goodrain.me", authHub.URL, base)
+	if err != nil {
+		t.Fatalf("unexpected transport error: %v", err)
+	}
+	keychain := &cnbRegistryKeychain{
+		registry: "goodrain.me",
+		auth:     authn.FromConfig(authn.AuthConfig{Username: "admin", Password: "secret-fixture"}),
+	}
+	img, err := random.Image(1024, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tag, err := name.NewTag("goodrain.me/ubuntu-noble-builder:0.0.238", name.StrictValidation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := []remote.Option{remote.WithAuthFromKeychain(keychain), remote.WithTransport(transport)}
+	if err := remote.Write(tag, img, opts...); err != nil {
+		t.Fatalf("remote.Write through goodrain.me -> Basic-Auth in-cluster hub failed: %v", err)
+	}
+	desc, err := remote.Get(tag, opts...)
+	if err != nil {
+		t.Fatalf("remote.Get through goodrain.me -> Basic-Auth in-cluster hub failed: %v", err)
+	}
+	wantDigest, _ := img.Digest()
+	if desc.Digest != wantDigest {
+		t.Fatalf("expected digest %s, got %s", wantDigest, desc.Digest)
 	}
 }
