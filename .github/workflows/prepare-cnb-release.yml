@@ -150,7 +150,8 @@ jobs:
       - name: Upload build state artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cnb-build-state-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-build-state-${{ github.run_id }}
+          overwrite: true
           path: |
             ${{ runner.temp }}/lock.json
             ${{ runner.temp }}/base-manifest.json
@@ -161,7 +162,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cnb-trivy-report-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-trivy-report-${{ github.run_id }}
+          overwrite: true
           path: ${{ runner.temp }}/trivy
           if-no-files-found: ignore
           retention-days: 7
@@ -183,7 +185,7 @@ jobs:
       - name: Download build state artifact
         uses: actions/download-artifact@v4
         with:
-          name: cnb-build-state-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-build-state-${{ github.run_id }}
           path: ${{ runner.temp }}/state
 
       - name: Install checksum-pinned tosutil
@@ -220,7 +222,8 @@ jobs:
       - name: Upload synced state artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cnb-synced-state-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-synced-state-${{ github.run_id }}
+          overwrite: true
           path: |
             ${{ runner.temp }}/state/lock.json
             ${{ runner.temp }}/state/synced-manifest.json
@@ -248,7 +251,7 @@ jobs:
       - name: Download synced state artifact
         uses: actions/download-artifact@v4
         with:
-          name: cnb-synced-state-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-synced-state-${{ github.run_id }}
           path: ${{ runner.temp }}/state
 
       - name: Install checksum-verified pack (amd64)
@@ -292,7 +295,8 @@ jobs:
       - name: Upload amd64 smoke receipt
         uses: actions/upload-artifact@v4
         with:
-          name: cnb-smoke-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-smoke-amd64-${{ github.run_id }}
+          overwrite: true
           path: ${{ runner.temp }}/smoke-amd64.json
           if-no-files-found: error
           retention-days: 7
@@ -318,7 +322,7 @@ jobs:
       - name: Download synced state artifact
         uses: actions/download-artifact@v4
         with:
-          name: cnb-synced-state-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-synced-state-${{ github.run_id }}
           path: ${{ runner.temp }}/state
 
       - name: Install checksum-verified pack (arm64)
@@ -362,7 +366,8 @@ jobs:
       - name: Upload arm64 smoke receipt
         uses: actions/upload-artifact@v4
         with:
-          name: cnb-smoke-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-smoke-arm64-${{ github.run_id }}
+          overwrite: true
           path: ${{ runner.temp }}/smoke-arm64.json
           if-no-files-found: error
           retention-days: 7
@@ -398,21 +403,21 @@ jobs:
       - name: Download synced state artifact
         uses: actions/download-artifact@v4
         with:
-          name: cnb-synced-state-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-synced-state-${{ github.run_id }}
           path: ${{ runner.temp }}/state
 
       - name: Download amd64 smoke receipt
         if: inputs.run_smoke
         uses: actions/download-artifact@v4
         with:
-          name: cnb-smoke-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-smoke-amd64-${{ github.run_id }}
           path: ${{ runner.temp }}/smokes
 
       - name: Download arm64 smoke receipt
         if: inputs.run_smoke
         uses: actions/download-artifact@v4
         with:
-          name: cnb-smoke-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-smoke-arm64-${{ github.run_id }}
           path: ${{ runner.temp }}/smokes
 
       - name: Install crane and checksum-pinned tosutil
@@ -491,7 +496,8 @@ jobs:
       - name: Upload publication receipt artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cnb-publication-${{ inputs.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cnb-publication-${{ inputs.mode }}-${{ github.run_id }}
+          overwrite: true
           path: ${{ runner.temp }}/pub-out
           if-no-files-found: error
           retention-days: 14

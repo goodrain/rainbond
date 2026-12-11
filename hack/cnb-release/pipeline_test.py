@@ -307,6 +307,39 @@ class CleanCNBPipelineTests(unittest.TestCase):
         for retired in ('cnb-buildkit-image.yml', 'cnb-noble-buildpacks.yml', 'cnb-package.yml', 'cnb-smoke.yml'):
             self.assertFalse((ROOT / '.github/workflows' / retired).exists())
 
+        # Artifact names must not include run_attempt so rerun-failed can download prior jobs' artifacts.
+        for job_name, job in wf['jobs'].items():
+            for step in job.get('steps', []):
+                uses = step.get('uses', '')
+                if uses.startswith('actions/upload-artifact@') or uses.startswith('actions/download-artifact@'):
+                    name = step.get('with', {}).get('name', '')
+                    self.assertNotIn('github.run_attempt', name, f'{job_name} artifact {name} breaks rerun-failed')
+                    if uses.startswith('actions/upload-artifact@'):
+                        self.assertIs(step.get('with', {}).get('overwrite'), True, f'{job_name} upload {name} needs overwrite')
+
+    def test_run_with_retry_recovers_from_transient_failure(self):
+        calls = []
+        cleaned = []
+
+        def fake_run(cmd, stream=False, timeout=None):
+            calls.append(cmd)
+            if len(calls) < 2:
+                raise RuntimeError('500 Internal Server Error')
+            return 'ok'
+
+        with mock.patch.object(pipeline, 'run_cmd', side_effect=fake_run), \
+             mock.patch.object(pipeline.time, 'sleep') as sleep_mock:
+            out = pipeline._run_with_retry(
+                ['pack', 'build', 'app'],
+                label='test-pack',
+                attempts=3,
+                on_retry=lambda: cleaned.append(True),
+            )
+        self.assertEqual(out, 'ok')
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(cleaned, [True])
+        sleep_mock.assert_called_once_with(10)
+
     def test_download_verified_falls_back_to_maven_mirror_on_429(self):
         import io
         import urllib.error
