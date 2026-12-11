@@ -195,7 +195,7 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
               'unset GOPRIVATE GONOSUMDB GONOPROXY GOFLAGS']
     if not runtime_contract and not node_contract:
         script += ['test -z "$(git status --porcelain)"']
-    if not runtime_contract and any('replace' not in module for module in modules):
+    if any('replace' not in module for module in modules):
         script += ['cp go.sum /out/pre-xnet.go.sum', 'go list -m -json all > /out/modules-pre-xnet.json']
     for number,patch in enumerate(test_patches):
         patchfile='/out/test-fixture-'+str(number)+'.patch'
