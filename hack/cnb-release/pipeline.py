@@ -455,8 +455,10 @@ def cmd_resolve(args):
         ver = request_json(f'https://proxy.golang.org/{tool["module_root"]}/@latest', github_auth=False)['Version']
         lock['tools'][name] = {**tool, 'version': latest_stable([ver])}
 
-    trivy_ver = stable_release('aquasecurity/trivy').removeprefix('v')
+    trivy_tags = run_cmd(['crane', 'ls', 'docker.io/aquasec/trivy']).splitlines()
+    trivy_ver = latest_stable(trivy_tags).removeprefix('v')
     lock['scanner'] = pin_image(f'docker.io/aquasec/trivy:{trivy_ver}')
+    print(f'  scanner: aquasec/trivy:{trivy_ver}')
     lock['snapshot'] = snapshot_id(lock)
     write_json_pretty(Path(args.output), lock)
     print(f'[resolve] wrote {args.output} (snapshot={lock["snapshot"]})')
