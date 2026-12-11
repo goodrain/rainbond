@@ -306,6 +306,28 @@ def copy_immutable(source_pinned: str, target_tag: str, required_arches=('amd64'
     return pinned
 
 
+def copy_clean_multiarch(source_pinned: str, target_tag: str, local_reg: str, required_arches=('amd64', 'arm64')) -> str:
+    """Assemble a clean linux/amd64+arm64 OCI index (dropping Buildx empty attestations Aliyun ACR rejects)."""
+    require('@' in source_pinned and DIGEST_RE.fullmatch(source_pinned.rsplit('@', 1)[1]),
+            f'source must be digest-pinned: {source_pinned}')
+    repo_tail = target_tag.rsplit('/', 1)[-1].split(':', 1)[0]
+    local_children = []
+    for arch in required_arches:
+        src_child = platform_child(source_pinned, arch)
+        local_child_tag = f'{local_reg}/mirror/{repo_tail}:{arch}'
+        print(f'[mirror-arch] {src_child} ({arch}) -> {local_child_tag}')
+        run_cmd(['crane', 'copy', src_child, local_child_tag], stream=True, timeout=900)
+        local_children.append(pin_image(local_child_tag, required_arches=(arch,)))
+    local_index_tag = f'{local_reg}/mirror/{repo_tail}:index'
+    cmd = ['crane', 'index', 'append']
+    for child in local_children:
+        cmd.extend(['--manifest', child])
+    cmd.extend(['--tag', local_index_tag])
+    run_cmd(cmd, stream=True)
+    local_index_pinned = pin_image(local_index_tag, required_arches=required_arches)
+    return copy_immutable(local_index_pinned, target_tag, required_arches=required_arches)
+
+
 def toml_text(data: dict) -> str:
     lines: list[str] = []
 
@@ -714,14 +736,16 @@ def cmd_build(args):
     work = Path(args.work_dir).resolve()
     work.mkdir(parents=True, exist_ok=True)
 
-    # 1. Mirror pristine Run & BuildKit directly to Aliyun ACR FIRST (P0-1 fix!).
+    # 1. Mirror pristine Run directly to Aliyun ACR FIRST (P0-1 fix!).
     aliyun_run_ref = copy_immutable(lock['base']['run'], f'{registry}/ubuntu-noble-run:{tags["run_tag"]}')
-    aliyun_buildkit_ref = copy_immutable(lock['buildkit']['image'], f'{registry}/buildkit:{tags["buildkit_tag"]}')
     print(f'[build] Aliyun Run:      {aliyun_run_ref}')
-    print(f'[build] Aliyun BuildKit: {aliyun_buildkit_ref}')
 
-    # 2. Build custom pnpm/nodejs buildpacks & multi-arch Noble Builder inside local registry.
+    # 2. Mirror clean 2-arch BuildKit + build custom pnpm/nodejs & multi-arch Noble Builder inside local registry.
     with _LocalRegistry(work / 'local-registry.log') as local_reg:
+        aliyun_buildkit_ref = copy_clean_multiarch(
+            lock['buildkit']['image'], f'{registry}/buildkit:{tags["buildkit_tag"]}', local_reg
+        )
+        print(f'[build] Aliyun BuildKit: {aliyun_buildkit_ref}')
         for name, src in lock['sources'].items():
             _clone_commit(src['repository'], src['commit'], work / 'src' / name)
 
