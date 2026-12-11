@@ -119,6 +119,10 @@ func (t *cnbTargetRegistryTransport) RoundTrip(request *http.Request) (*http.Res
 		if err != nil || resp == nil {
 			return resp, err
 		}
+		// Restore the original logical request so relative Location headers
+		// (e.g. /v2/<repo>/blobs/uploads/<uuid>) resolve against https://goodrain.me
+		// and go-containerregistry's basicTransport keeps sending Basic Auth.
+		resp.Request = request
 		if loc := resp.Header.Get("Location"); loc != "" {
 			if locURL, parseErr := url.Parse(loc); parseErr == nil && locURL.Host == t.rewriteURL.Host {
 				locURL.Scheme = origScheme
