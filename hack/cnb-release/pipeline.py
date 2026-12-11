@@ -594,6 +594,12 @@ def _package_buildpack(source: Path, target: str, version: str):
     return pin_image(target)
 
 
+def _bp_uri(image: str) -> str:
+    """Format buildpack image URI for pack; omit docker:// when registry host has :port."""
+    host = image.split('/', 1)[0]
+    return image if ':' in host else 'docker://' + image
+
+
 def _rewrite_nodejs_composite(source: Path, pins: dict, version: str):
     recipe = tomllib.loads((source / 'buildpack.toml').read_text(encoding='utf-8'))
     pkg = tomllib.loads((source / 'package.toml').read_text(encoding='utf-8'))
@@ -606,7 +612,7 @@ def _rewrite_nodejs_composite(source: Path, pins: dict, version: str):
     for entry in pkg['dependencies']:
         name = entry['uri'].split('/')[-1].split(':')[0]
         require(name in pins, f'nodejs package dependency not locked: {name}')
-        entry['uri'] = 'docker://' + pins[name]['image']
+        entry['uri'] = _bp_uri(pins[name]['image'])
     (source / 'buildpack.toml').write_text(toml_text(recipe), encoding='utf-8')
     (source / 'package.toml').write_text(toml_text(pkg), encoding='utf-8')
 
@@ -779,7 +785,7 @@ def cmd_build(args):
         for entry in recipe['buildpacks']:
             name = entry['uri'].split('/')[-1].split(':')[0]
             pin = {'version': node_ver, 'image': node_image} if name == 'nodejs' else pins[name]
-            entry['uri'] = 'docker://' + pin['image']
+            entry['uri'] = _bp_uri(pin['image'])
             entry['version'] = pin['version']
         for grp in recipe['order']:
             for entry in grp['group']:
