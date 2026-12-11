@@ -2,15 +2,20 @@ package cnbprepare
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -735,4 +740,409 @@ func TestDestinationTagPreservesUpstreamVersionWithoutHardcodedRegistry(t *testi
 	if pinned.String() != want {
 		t.Fatalf("unexpected pinned target reference: got %s, want %s", pinned.String(), want)
 	}
+}
+
+type deadlineObserverTransport struct {
+	base     http.RoundTripper
+	observed atomic.Int64
+}
+
+func (d *deadlineObserverTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if deadline, ok := req.Context().Deadline(); ok {
+		d.observed.CompareAndSwap(0, deadline.UnixNano())
+	}
+	return d.base.RoundTrip(req)
+}
+
+func TestPreparePreservesCallerDeadlineWithoutClamping(t *testing.T) {
+	source, target := testServer(t, nil), testServer(t, nil)
+	builderSource := putImage(t, host(source), "builder:1", testImage(t, "amd64", map[string][]Version{"python": {{Version: "3.12", Default: true}}}))
+	runSource := putImage(t, host(source), "run:1", testImage(t, "amd64", nil))
+
+	t.Run("preserves caller deadline longer than 10m", func(t *testing.T) {
+		observer := &deadlineObserverTransport{base: http.DefaultTransport}
+		wantDeadline := time.Now().Add(25 * time.Minute)
+		ctx, cancel := context.WithDeadline(context.Background(), wantDeadline)
+		defer cancel()
+		_, err := Prepare(ctx, Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: host(target) + "/deadline-keep",
+			Transport:      observer,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := time.Unix(0, observer.observed.Load())
+		if got.IsZero() {
+			t.Fatal("expected request context deadline to be set")
+		}
+		if got.Before(wantDeadline.Add(-time.Second)) || got.After(wantDeadline.Add(time.Second)) {
+			t.Fatalf("caller deadline was clamped or altered: got %s, want ~%s", got, wantDeadline)
+		}
+	})
+
+	t.Run("applies default 30m deadline when caller has none", func(t *testing.T) {
+		observer := &deadlineObserverTransport{base: http.DefaultTransport}
+		before := time.Now()
+		_, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: host(target) + "/deadline-default",
+			Transport:      observer,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := time.Unix(0, observer.observed.Load())
+		remaining := got.Sub(before)
+		if remaining < 29*time.Minute || remaining > 31*time.Minute {
+			t.Fatalf("expected ~30m default deadline, got %s", remaining)
+		}
+	})
+}
+
+func TestPrepareAutoDiscoversSharedArchitecturesAndRejectsDisjoint(t *testing.T) {
+	t.Run("intersects multi-arch builder with single-arch run", func(t *testing.T) {
+		source, target := testServer(t, nil), testServer(t, nil)
+		builderSource := putIndex(t, host(source), "builder:1", testIndex(t, true))
+		runSource := putImage(t, host(source), "run:1", testImage(t, "amd64", nil))
+
+		result, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: host(target) + "/intersect",
+		})
+		if err != nil {
+			t.Fatalf("expected single-arch intersection to succeed, got: %v", err)
+		}
+		if len(result.Architectures) != 1 {
+			t.Fatalf("expected only shared amd64 architecture, got %#v", result.Architectures)
+		}
+		if _, ok := result.Architectures["amd64"]; !ok {
+			t.Fatalf("expected amd64 in result architectures: %#v", result.Architectures)
+		}
+	})
+
+	t.Run("rejects disjoint builder and run architectures", func(t *testing.T) {
+		source, target := testServer(t, nil), testServer(t, nil)
+		builderSource := putImage(t, host(source), "builder:1", testImage(t, "amd64", map[string][]Version{"python": {{Version: "3.12", Default: true}}}))
+		runSource := putImage(t, host(source), "run:1", testImage(t, "arm64", nil))
+
+		_, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: host(target) + "/disjoint",
+		})
+		if err == nil || !strings.Contains(err.Error(), "share no compatible Linux architecture") {
+			t.Fatalf("expected incompatible architecture error, got: %v", err)
+		}
+	})
+}
+
+func testLabeledImage(t *testing.T, arch string, extraLabels map[string]string) v1.Image {
+	t.Helper()
+	cfg, _ := empty.Image.ConfigFile()
+	cfg.OS, cfg.Architecture = "linux", arch
+	labels := map[string]string{}
+	for k, v := range extraLabels {
+		labels[k] = v
+	}
+	cfg.Config.Labels = labels
+	image, err := mutate.ConfigFile(empty.Image, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return image
+}
+
+func TestPrepareValidatesBuilderRunCompatibilityOnOverride(t *testing.T) {
+	caps := `{"schema_version":3,"snapshot":"0123456789abcdef","architecture":"amd64","languages":{"python":[{"version":"3.12","default":true}]}}`
+
+	t.Run("rejects stack id mismatch", func(t *testing.T) {
+		source, target := testServer(t, nil), testServer(t, nil)
+		b := putImage(t, host(source), "builder:1", testLabeledImage(t, "amd64", map[string]string{
+			CapabilityLabel:          caps,
+			"io.buildpacks.stack.id": "io.buildpacks.stacks.jammy",
+		}))
+		r := putImage(t, host(source), "run:1", testLabeledImage(t, "amd64", map[string]string{
+			"io.buildpacks.stack.id": "io.buildpacks.stacks.noble",
+		}))
+		_, err := Prepare(context.Background(), Config{
+			BuilderSource:   b,
+			RunSource:       r,
+			ExplicitBuilder: true,
+			ExplicitRun:     true,
+			RegistryPrefix:  host(target) + "/compat",
+		})
+		if err == nil || !strings.Contains(err.Error(), "incompatible") {
+			t.Fatalf("expected stack mismatch error, got: %v", err)
+		}
+	})
+
+	t.Run("rejects distro version mismatch", func(t *testing.T) {
+		source, target := testServer(t, nil), testServer(t, nil)
+		b := putImage(t, host(source), "builder:1", testLabeledImage(t, "amd64", map[string]string{
+			CapabilityLabel:                     caps,
+			"io.buildpacks.base.distro.name":    "ubuntu",
+			"io.buildpacks.base.distro.version": "22.04",
+		}))
+		r := putImage(t, host(source), "run:1", testLabeledImage(t, "amd64", map[string]string{
+			"io.buildpacks.base.distro.name":    "ubuntu",
+			"io.buildpacks.base.distro.version": "24.04",
+		}))
+		_, err := Prepare(context.Background(), Config{
+			BuilderSource:   b,
+			RunSource:       r,
+			ExplicitBuilder: true,
+			ExplicitRun:     true,
+			RegistryPrefix:  host(target) + "/compat-distro",
+		})
+		if err == nil || !strings.Contains(err.Error(), "incompatible") {
+			t.Fatalf("expected distro mismatch error, got: %v", err)
+		}
+	})
+
+	t.Run("rejects one-sided builder override when builder metadata pins different run digest", func(t *testing.T) {
+		source, target := testServer(t, nil), testServer(t, nil)
+		otherDigest := "sha256:" + strings.Repeat("f", 64)
+		b := putImage(t, host(source), "builder:1", testLabeledImage(t, "amd64", map[string]string{
+			CapabilityLabel:                  caps,
+			"io.buildpacks.builder.metadata": fmt.Sprintf(`{"images":[{"image":"registry.example/ubuntu-noble-run:0.0.2@%s"}]}`, otherDigest),
+		}))
+		r := putImage(t, host(source), "run:1", testLabeledImage(t, "amd64", nil))
+		_, err := Prepare(context.Background(), Config{
+			BuilderSource:   b,
+			RunSource:       r,
+			ExplicitBuilder: true,
+			ExplicitRun:     false,
+			RegistryPrefix:  host(target) + "/compat-pin",
+		})
+		if err == nil || !strings.Contains(err.Error(), "different Run image digest") {
+			t.Fatalf("expected builder metadata run pin mismatch error, got: %v", err)
+		}
+		// Explicitly overriding both Builder and Run with matching stack succeeds.
+		if _, err := Prepare(context.Background(), Config{
+			BuilderSource:   b,
+			RunSource:       r,
+			ExplicitBuilder: true,
+			ExplicitRun:     true,
+			RegistryPrefix:  host(target) + "/compat-both",
+		}); err != nil {
+			t.Fatalf("expected explicit pair override to succeed, got: %v", err)
+		}
+	})
+}
+
+type hostRewriteRoundTripper struct {
+	matchHost  string
+	targetAddr string
+	refuse443  bool
+	base       *http.Transport
+}
+
+func (h *hostRewriteRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Host == h.matchHost {
+		if h.refuse443 && req.URL.Scheme == "https" {
+			return nil, &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+		}
+		clone := req.Clone(req.Context())
+		clone.URL.Host = h.targetAddr
+		clone.Host = h.matchHost
+		return h.base.RoundTrip(clone)
+	}
+	return h.base.RoundTrip(req)
+}
+
+func TestPreparePlainHTTPSchemelessPrivateRegistryFallback(t *testing.T) {
+	source := testServer(t, nil)
+	builderSource := putImage(t, host(source), "builder:1", testImage(t, "amd64", map[string][]Version{"python": {{Version: "3.12", Default: true}}}))
+	runSource := putImage(t, host(source), "run:1", testImage(t, "amd64", nil))
+
+	t.Run("falls back to HTTP for scheme-less private registry with explicit port", func(t *testing.T) {
+		target := testServer(t, nil)
+		rt := &hostRewriteRoundTripper{
+			matchHost:  "private-hub.internal:5000",
+			targetAddr: host(target),
+			base:       http.DefaultTransport.(*http.Transport).Clone(),
+		}
+		result, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: "private-hub.internal:5000/ns",
+			Transport:      rt,
+			Insecure:       false,
+		})
+		if err != nil {
+			t.Fatalf("expected plain HTTP scheme-less registry to succeed, got: %v", err)
+		}
+		if !strings.HasPrefix(result.BuilderImage, "private-hub.internal:5000/ns/ubuntu-noble-builder:1@sha256:") {
+			t.Fatalf("unexpected builder image: %s", result.BuilderImage)
+		}
+	})
+
+	t.Run("falls back to HTTP for scheme-less portless registry when 443 refuses", func(t *testing.T) {
+		target := testServer(t, nil)
+		rt := &hostRewriteRoundTripper{
+			matchHost:  "goodrain.internal",
+			targetAddr: host(target),
+			refuse443:  true,
+			base:       http.DefaultTransport.(*http.Transport).Clone(),
+		}
+		result, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: "goodrain.internal/ns",
+			Transport:      rt,
+			Insecure:       false,
+		})
+		if err != nil {
+			t.Fatalf("expected portless plain HTTP registry to succeed, got: %v", err)
+		}
+		if !strings.HasPrefix(result.BuilderImage, "goodrain.internal/ns/ubuntu-noble-builder:1@sha256:") {
+			t.Fatalf("unexpected builder image: %s", result.BuilderImage)
+		}
+	})
+
+	t.Run("does not downgrade untrusted HTTPS registry to HTTP", func(t *testing.T) {
+		handler := registry.New(registry.Logger(log.New(io.Discard, "", 0)))
+		tlsTarget := httptest.NewTLSServer(handler)
+		defer tlsTarget.Close()
+		parsed, _ := url.Parse(tlsTarget.URL)
+		rt := &hostRewriteRoundTripper{
+			matchHost:  "untrusted-tls.internal:5000",
+			targetAddr: parsed.Host,
+			base:       http.DefaultTransport.(*http.Transport).Clone(),
+		}
+		_, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: "untrusted-tls.internal:5000/ns",
+			Transport:      rt,
+			Insecure:       false,
+		})
+		if err == nil || !strings.Contains(err.Error(), "TLS certificate is not trusted") {
+			t.Fatalf("expected untrusted TLS error without HTTP downgrade, got: %v", err)
+		}
+	})
+
+	t.Run("keeps HTTPS for valid trusted TLS registry", func(t *testing.T) {
+		handler := registry.New(registry.Logger(log.New(io.Discard, "", 0)))
+		tlsTarget := httptest.NewTLSServer(handler)
+		defer tlsTarget.Close()
+		parsed, _ := url.Parse(tlsTarget.URL)
+		roots := x509.NewCertPool()
+		roots.AddCert(tlsTarget.Certificate())
+		base := http.DefaultTransport.(*http.Transport).Clone()
+		base.TLSClientConfig = &tls.Config{RootCAs: roots, ServerName: "127.0.0.1"}
+		rt := &hostRewriteRoundTripper{
+			matchHost:  "trusted-tls.internal:5000",
+			targetAddr: parsed.Host,
+			base:       base,
+		}
+		result, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: "trusted-tls.internal:5000/ns",
+			Transport:      rt,
+			Insecure:       false,
+		})
+		if err != nil {
+			t.Fatalf("expected trusted HTTPS registry to succeed, got: %v", err)
+		}
+		if !strings.HasPrefix(result.BuilderImage, "trusted-tls.internal:5000/ns/ubuntu-noble-builder:1@sha256:") {
+			t.Fatalf("unexpected builder image: %s", result.BuilderImage)
+		}
+	})
+}
+
+func TestPrepareAlignsLocalTagWhenDigestExistsWithoutOrWithStaleTag(t *testing.T) {
+	t.Run("re-tags local digest when target tag is missing without touching source", func(t *testing.T) {
+		var sourceRequests atomic.Int64
+		source := testServer(t, func(*http.Request) { sourceRequests.Add(1) })
+		target := testServer(t, nil)
+
+		builder := testIndex(t, true)
+		run := testIndex(t, false)
+		builderSource := putIndex(t, host(source), "upstream/builder:0.1.2", builder)
+		runSource := putIndex(t, host(source), "upstream/run:0.2.3", run)
+		// Push identical digests into target under DIFFERENT tags so target:0.1.2 and target:0.2.3 do not exist yet.
+		putIndex(t, host(target), "tenant/prefix/ubuntu-noble-builder:imported-other", builder)
+		putIndex(t, host(target), "tenant/prefix/ubuntu-noble-run:imported-other", run)
+
+		sourceRequests.Store(0)
+		result, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: host(target) + "/tenant/prefix",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sourceRequests.Load() != 0 {
+			t.Fatalf("expected 0 upstream requests when local digest exists, got %d", sourceRequests.Load())
+		}
+		wantBuilderDigest, _ := builder.Digest()
+		wantRunDigest, _ := run.Digest()
+		for _, tc := range []struct {
+			tag, wantDigest string
+		}{
+			{host(target) + "/tenant/prefix/ubuntu-noble-builder:0.1.2", wantBuilderDigest.String()},
+			{host(target) + "/tenant/prefix/ubuntu-noble-run:0.2.3", wantRunDigest.String()},
+		} {
+			tagRef, err := name.NewTag(tc.tag)
+			if err != nil {
+				t.Fatal(err)
+			}
+			desc, err := remote.Get(tagRef)
+			if err != nil {
+				t.Fatalf("expected aligned tag %s to exist: %v", tc.tag, err)
+			}
+			if desc.Digest.String() != tc.wantDigest {
+				t.Fatalf("tag %s resolved to %s, want %s", tc.tag, desc.Digest.String(), tc.wantDigest)
+			}
+		}
+		if !strings.HasPrefix(result.BuilderImage, host(target)+"/tenant/prefix/ubuntu-noble-builder:0.1.2@"+wantBuilderDigest.String()) {
+			t.Fatalf("unexpected builder image: %s", result.BuilderImage)
+		}
+	})
+
+	t.Run("re-tags local digest when target tag points to stale digest", func(t *testing.T) {
+		var sourceRequests atomic.Int64
+		source := testServer(t, func(*http.Request) { sourceRequests.Add(1) })
+		target := testServer(t, nil)
+
+		builder := testIndex(t, true)
+		staleBuilder := testImage(t, "amd64", map[string][]Version{"nodejs": {{Version: "18.0.0", Default: true}}})
+		run := testIndex(t, false)
+		builderSource := putIndex(t, host(source), "upstream/builder:0.1.2", builder)
+		runSource := putIndex(t, host(source), "upstream/run:0.2.3", run)
+
+		// Put a STALE image on :0.1.2, and put the real digest on :imported.
+		putImage(t, host(target), "tenant/prefix/ubuntu-noble-builder:0.1.2", staleBuilder)
+		putIndex(t, host(target), "tenant/prefix/ubuntu-noble-builder:imported", builder)
+		putIndex(t, host(target), "tenant/prefix/ubuntu-noble-run:0.2.3", run)
+
+		sourceRequests.Store(0)
+		_, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: host(target) + "/tenant/prefix",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sourceRequests.Load() != 0 {
+			t.Fatalf("expected 0 upstream requests when local digest exists, got %d", sourceRequests.Load())
+		}
+		wantBuilderDigest, _ := builder.Digest()
+		tagRef, _ := name.NewTag(host(target) + "/tenant/prefix/ubuntu-noble-builder:0.1.2")
+		desc, err := remote.Get(tagRef)
+		if err != nil {
+			t.Fatalf("expected updated tag 0.1.2: %v", err)
+		}
+		if desc.Digest.String() != wantBuilderDigest.String() {
+			t.Fatalf("stale tag was not updated: got %s, want %s", desc.Digest.String(), wantBuilderDigest.String())
+		}
+	})
 }
