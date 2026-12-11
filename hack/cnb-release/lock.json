@@ -1,18 +1,13 @@
 {
   "base": {
-    "build": "docker.io/paketobuildpacks/ubuntu-noble-build:0.0.167@sha256:fe6e77d4b50d7306a60d41e0200a499cf519da397a7f244a68432e49d8b9f88e",
-    "run": "docker.io/paketobuildpacks/ubuntu-noble-run:0.0.167@sha256:e8d979ea94859570aa97c067a6227c554e6083909d2f1b466680ce8c17a60a71"
+    "build": "docker.io/paketobuildpacks/ubuntu-noble-build:0.0.170@sha256:465917047ff3f8363527db7d4a558b54198833eeabe89eed0991aa8dd25611c5",
+    "run": "docker.io/paketobuildpacks/ubuntu-noble-run:0.0.170@sha256:e23f85bf5feb233579012754619001617368d805bcb77ef8f1c6d3357282938a",
+    "version": "0.0.170"
   },
   "buildkit": {
-    "image": "docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c",
-    "kind_image": "docker.io/kindest/node:v1.30.4@sha256:976ea815844d5fa93be213437e3ff5754cd599b040946b5cca43ca45c2047114",
-    "latest_available": "v0.35.1",
-    "repair": {
-      "go_image": "docker.io/library/golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280",
-      "recipe_sha256": "0326c5775d1906c9085b4cf4610e9e1237b05dacd3ca2db939e98325bb693e5b",
-      "recipe_version": "0.35.1-rainbond.1"
-    },
-    "version": "0.35.1"
+    "image": "docker.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c",
+    "latest_available": "v0.35.2",
+    "version": "0.35.2"
   },
   "buildpacks": {
     "apt": {
@@ -24,123 +19,97 @@
       "version": "3.14.8"
     },
     "cpython": {
-      "image": "docker.io/paketobuildpacks/cpython:1.19.2@sha256:fe519f3732b517a07c2bb6a17b68497063d407546dc87aacec4b22965acd65a1",
-      "version": "1.19.2"
+      "image": "docker.io/paketobuildpacks/cpython:1.20.0@sha256:0b593943e015846965589bd9e6bad35b3d088869d7e4fce637b72db8d8a4df7b",
+      "version": "1.20.0"
     },
     "dotnet-core": {
-      "image": "docker.io/paketobuildpacks/dotnet-core:4.15.4@sha256:96764565e48a5e170c5044bd6282fc3596746dccdf4f32f80496a0b1ecd90f9d",
-      "version": "4.15.4"
+      "image": "docker.io/paketobuildpacks/dotnet-core:5.1.0@sha256:e124efdee3b4b7f4a1a19250a5dfce693d96437ac28414abb3e4378747d44c8b",
+      "version": "5.1.0"
     },
     "environment-variables": {
       "image": "docker.io/paketobuildpacks/environment-variables:4.12.5@sha256:4695892863a5859b93e1605966f1081f2dfbf7e738a6bac68266739bb0a3b4d8",
       "version": "4.12.5"
     },
     "go": {
-      "image": "docker.io/paketobuildpacks/go:4.23.6@sha256:ab3e428983a1925b6e581babc916018e87db5ae40ca829563c8838962e2b7e2f",
-      "version": "4.23.6"
+      "image": "docker.io/paketobuildpacks/go:4.24.1@sha256:6b8ad5f4f1d4a9a8c93d4395c41e1a8765f1fec97d39c49f8631ceaceba63b92",
+      "version": "4.24.1"
     },
     "image-labels": {
       "image": "docker.io/paketobuildpacks/image-labels:4.14.9@sha256:c5750abc38c36ce43f1c9bb19322fb7f6ce5c87484fe0c564a77a3600011ce0a",
       "version": "4.14.9"
     },
     "java": {
-      "image": "docker.io/paketobuildpacks/java:22.11.0@sha256:8e955ba6cbe34ad99253df7ed3fad9fc29388f22263199fd1c84a199ea21b5f7",
-      "version": "22.11.0"
+      "image": "docker.io/paketobuildpacks/java:22.13.0@sha256:856c27e565655d4575ec134767d8e97cc57faccc7435418096c27f0849cbe6e4",
+      "version": "22.13.0"
     },
     "java-native-image": {
-      "image": "docker.io/paketobuildpacks/java-native-image:14.16.0@sha256:e9c922f3228e71bcc13380af63b63a3c21bcc38815a533521ac6033156faf5bc",
-      "version": "14.16.0"
+      "image": "docker.io/paketobuildpacks/java-native-image:14.17.0@sha256:a05a6217ee4d7b4d66b47a52ecc494c39579a44a16f0265e9c939bcc6e122222",
+      "version": "14.17.0"
     },
     "nginx": {
-      "image": "docker.io/paketobuildpacks/nginx:1.3.10@sha256:b05aa5c46c88d21e4b7fb19ed2159fd5ae34bff8c143ee06e42bd09ab741ef1d",
-      "version": "1.3.10"
+      "image": "docker.io/paketobuildpacks/nginx:1.4.1@sha256:7c58a1352d0d55de2ffed52fbbbaede397d01c7d609feea9cca534a79c7bdef9",
+      "version": "1.4.1"
     },
     "node-engine": {
-      "image": "docker.io/paketobuildpacks/node-engine:8.13.0@sha256:f1fd8c55c704b1265e56d5f5f851e14c9abe23726a79fd17d695f3009ebb4471",
-      "version": "8.13.0"
+      "image": "docker.io/paketobuildpacks/node-engine:8.14.1@sha256:efbd9586884d387484aebf9f1966d0e6466a7af31d73b7899cff37d60db31018",
+      "version": "8.14.1"
     },
     "node-run-script": {
-      "image": "docker.io/paketobuildpacks/node-run-script:2.3.64@sha256:687d28c9c46d8ee196394bdc5ccdc9985f87d3d24969db461ae3c06e2abf626b",
-      "version": "2.3.64"
+      "image": "docker.io/paketobuildpacks/node-run-script:2.3.65@sha256:ed41dcd49cdf30ce6d1d1752b9ca7eeb1f5b7f3ca0eb82c1d0c1e7cf33a3445f",
+      "version": "2.3.65"
     },
     "node-start": {
-      "image": "docker.io/paketobuildpacks/node-start:2.7.17@sha256:ff474d64213132a14debd47b8e8c5c40f6d3f9a084674574d7df305a16330b96",
-      "version": "2.7.17"
+      "image": "docker.io/paketobuildpacks/node-start:2.7.18@sha256:1c0e4c773578aa296c2859bf483d3a0dd38c334b85ea85b8833410839a499baf",
+      "version": "2.7.18"
     },
     "npm-install": {
-      "image": "docker.io/paketobuildpacks/npm-install:2.3.40@sha256:e8bfe2e131d01a31ea5f216c3686b33b701f7fce5c7e8bd6d27fa47311aaaacb",
-      "version": "2.3.40"
+      "image": "docker.io/paketobuildpacks/npm-install:2.3.41@sha256:058b8e0aeb790000a4ebc69897b6140d78c5164a68c35b294febcf43e3530709",
+      "version": "2.3.41"
     },
     "npm-start": {
-      "image": "docker.io/paketobuildpacks/npm-start:2.5.17@sha256:a33e772e5e321ba9044ca4de8bfe3e24da70c72a7a945db02cb45ddc74b2898f",
-      "version": "2.5.17"
+      "image": "docker.io/paketobuildpacks/npm-start:2.5.18@sha256:f67c02d2837fc1733059f84e68f5bada33ab760c57f8b85fa66ebdb7e225da05",
+      "version": "2.5.18"
+    },
+    "php": {
+      "image": "docker.io/paketobuildpacks/php:3.9.0@sha256:366a786503096a89e8497aabab2acd940741c442770509bf6ee5f522216bea59",
+      "version": "3.9.0"
     },
     "procfile": {
       "image": "docker.io/paketobuildpacks/procfile:5.15.10@sha256:432963b85de7b50a4719ecf4e644d31985b20b38d200a6b062b78ab96a69c53e",
       "version": "5.15.10"
     },
     "python": {
-      "image": "docker.io/paketobuildpacks/python:2.70.1@sha256:bc393867f503bf7d6fabdcee91092f89a13c8c5ebfe4512844d6e350ff286c5d",
-      "version": "2.70.1"
+      "image": "docker.io/paketobuildpacks/python:2.72.0@sha256:0cec09deb3c689c638b7e6c4fd35de0ba60d8776292e5417ba77a5e73c92e54e",
+      "version": "2.72.0"
     },
     "watchexec": {
-      "image": "docker.io/paketobuildpacks/watchexec:3.11.10@sha256:d571194cb196c01c4dc8b5d1bd7773e5699267efedb5f0138fbb6b9b148d7f09",
-      "version": "3.11.10"
+      "image": "docker.io/paketobuildpacks/watchexec:3.11.11@sha256:f4fa92a4910ee8c9903571cb2f89321e5f86be57c78b4e34bbb0395d8c8b2f19",
+      "version": "3.11.11"
     },
     "yarn": {
-      "image": "docker.io/paketobuildpacks/yarn:2.6.1@sha256:3000cab4a2f1358c0d56e8ed088b38a7164d08f7ffa593fe4936e61d7aafe4e7",
-      "version": "2.6.1"
+      "image": "docker.io/paketobuildpacks/yarn:2.6.2@sha256:31c4a978858129bf8b082e151fae9176091cd69bad1937b7e84a977c65887303",
+      "version": "2.6.2"
     },
     "yarn-install": {
-      "image": "docker.io/paketobuildpacks/yarn-install:2.7.33@sha256:bdc767f3d3017488bcf10afc69d7360a7eaccabc5c889c6f3d2b886bd9f8058c",
-      "version": "2.7.33"
+      "image": "docker.io/paketobuildpacks/yarn-install:2.7.34@sha256:27c88525504f413abdc802df93c6984c37ed5b1b1bf2734c64419f365390faa2",
+      "version": "2.7.34"
     },
     "yarn-start": {
-      "image": "docker.io/paketobuildpacks/yarn-start:2.5.47@sha256:39b7e68eb1267d69972e44620e948046b1f2dd48cb42b6673d8295681c7772bf",
-      "version": "2.5.47"
+      "image": "docker.io/paketobuildpacks/yarn-start:2.5.48@sha256:7f053d3b1483615543860c5dfcc2a0a9b2e4fd5235dfcf8095de1293745ef157",
+      "version": "2.5.48"
     }
   },
-  "go_image": "docker.io/library/golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5",
-  "go_version": "1.27.4",
   "lifecycle": {
-    "image": "docker.io/buildpacksio/lifecycle:0.21.30@sha256:8b7f55e61b36ef7df4355273c96ee6edf0fee8b105c33f5e75ed543f44c84033",
-    "version": "0.21.30"
-  },
-  "noble_repair": {
-    "compiler_image": "docker.io/library/golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5",
-    "recipe_sha256": "ffd5f6ce2823bbece6e9a3d603471c52ac5df4b5cbfe6ff93cffbc64458d591c",
-    "recipe_version": "noble-buildpacks-rainbond.1",
-    "upstream_images": {
-      "cpython": "docker.io/paketobuildpacks/cpython:1.19.2@sha256:fe519f3732b517a07c2bb6a17b68497063d407546dc87aacec4b22965acd65a1",
-      "dotnet-core": "docker.io/paketobuildpacks/dotnet-core:4.15.4@sha256:96764565e48a5e170c5044bd6282fc3596746dccdf4f32f80496a0b1ecd90f9d",
-      "go": "docker.io/paketobuildpacks/go:4.23.6@sha256:ab3e428983a1925b6e581babc916018e87db5ae40ca829563c8838962e2b7e2f",
-      "java": "docker.io/paketobuildpacks/java:22.11.0@sha256:8e955ba6cbe34ad99253df7ed3fad9fc29388f22263199fd1c84a199ea21b5f7",
-      "java-native-image": "docker.io/paketobuildpacks/java-native-image:14.16.0@sha256:e9c922f3228e71bcc13380af63b63a3c21bcc38815a533521ac6033156faf5bc",
-      "nginx": "docker.io/paketobuildpacks/nginx:1.3.10@sha256:b05aa5c46c88d21e4b7fb19ed2159fd5ae34bff8c143ee06e42bd09ab741ef1d",
-      "node-engine": "docker.io/paketobuildpacks/node-engine:8.13.0@sha256:f1fd8c55c704b1265e56d5f5f851e14c9abe23726a79fd17d695f3009ebb4471",
-      "npm-install": "docker.io/paketobuildpacks/npm-install:2.3.40@sha256:e8bfe2e131d01a31ea5f216c3686b33b701f7fce5c7e8bd6d27fa47311aaaacb",
-      "python": "docker.io/paketobuildpacks/python:2.70.1@sha256:bc393867f503bf7d6fabdcee91092f89a13c8c5ebfe4512844d6e350ff286c5d",
-      "yarn": "docker.io/paketobuildpacks/yarn:2.6.1@sha256:3000cab4a2f1358c0d56e8ed088b38a7164d08f7ffa593fe4936e61d7aafe4e7",
-      "yarn-install": "docker.io/paketobuildpacks/yarn-install:2.7.33@sha256:bdc767f3d3017488bcf10afc69d7360a7eaccabc5c889c6f3d2b886bd9f8058c"
-    }
+    "image": "docker.io/buildpacksio/lifecycle:0.21.32@sha256:6b6846a64f27ef0a6b1db26248f0c38a30c4b00f90a1e813962aa610c9c431b5",
+    "version": "0.21.32"
   },
   "php": {
-    "architectures": [
-      "amd64"
-    ],
-    "builder": "docker.io/paketobuildpacks/builder-jammy-full:0.3.725@sha256:e10e6ff2b1fcc0ec42fcda9655c9e2f8e0aa6418f10adce6478cf2d827544728",
-    "repair": {
-      "go_image": "docker.io/library/golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5",
-      "recipe_sha256": "1d05886f00cc110996934b7528232a10c2c1d5403c179dbe77952f39c715a7b1",
-      "recipe_version": "php-jammy-rainbond.3"
-    },
-    "run": "index.docker.io/paketobuildpacks/run-jammy-full:latest@sha256:ad22e37233fc136f9e42f4a33a5a13504d56c71be54abf3bbe6e3310ec355d1f"
+    "mode": "shared-noble"
   },
   "pnpm": {
-    "checksum": "sha512:f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32",
-    "latest_available": "12.26.0",
-    "uri": "https://registry.npmjs.org/pnpm/-/pnpm-10.34.9.tgz",
-    "version": "10.34.9"
+    "checksum": "sha512:d3f54fd81d194586d220d5aeb3989e627aa3cd0ad8a26162bae2a4a6e0a4178d5e99056d8d33f63034b0633da942c7f59f843baba3716a9837a826c9aaa01e4a",
+    "uri": "https://registry.npmjs.org/pnpm/-/pnpm-10.34.10.tgz",
+    "version": "10.34.10"
   },
   "policy": {
     "builder_buildpacks": [
@@ -150,15 +119,20 @@
       "go",
       "python",
       "dotnet-core",
-      "procfile"
+      "procfile",
+      "php"
     ],
     "buildkit": {
-      "kind_image": "docker.io/kindest/node:v1.30.4@sha256:976ea815844d5fa93be213437e3ff5754cd599b040946b5cca43ca45c2047114",
       "maximum_version_exclusive": "1.0.0",
       "minimum_version": "0.35.1"
     },
+    "default_eligibility": {
+      "dotnet": [
+        "10.0"
+      ]
+    },
     "defaults": {
-      "dotnet": "8.0",
+      "dotnet": "10.0",
       "golang": "1.26",
       "java": "17",
       "nodejs": "24",
@@ -182,6 +156,7 @@
       "watchexec",
       "nginx"
     ],
+    "php_builder_mode": "shared-noble",
     "platform_api": "0.13",
     "pnpm_major": 10,
     "schema_version": 1,
@@ -198,18 +173,6 @@
         "package": "./cmd/crane",
         "repository": "google/go-containerregistry"
       },
-      "govulncheck": {
-        "module": "golang.org/x/vuln/cmd/govulncheck",
-        "module_root": "golang.org/x/vuln",
-        "package": "./cmd/govulncheck",
-        "repository": "golang/vuln"
-      },
-      "kind": {
-        "module": "sigs.k8s.io/kind",
-        "module_root": "sigs.k8s.io/kind",
-        "package": ".",
-        "repository": "kubernetes-sigs/kind"
-      },
       "pack": {
         "install_from_source": true,
         "module": "github.com/buildpacks/pack",
@@ -224,38 +187,15 @@
         "package": "./cmd/registry",
         "repository": "google/go-containerregistry"
       }
-    }
-  },
-  "preparer_sha256": {
-    "buildkit-remediation.json": "0326c5775d1906c9085b4cf4610e9e1237b05dacd3ca2db939e98325bb693e5b",
-    "buildkit_pod_smoke.py": "f1a6dd871c6c3a75e989006cbaa3e4afee7fc1b732a404bfbee323d40dcd7854",
-    "buildkit_proof.py": "ac3cc25161fa7eb85763b0ce3e5970d3cb3d681a04825f1c5441670346fb340d",
-    "buildkit_repair.py": "0c7bdf19cb90b7b210b5b932357f69b99a3d1a511410ab5a236e2dc3060d0ae3",
-    "buildkit_smoke.py": "fa261999b5141d8d7a70d39cf5a0d19982d54bb064b70d5c574bf47deef776dd",
-    "hosted.py": "989e8095b2da2f0d488922a4f00872b3cc5d3bd897f687870c56882a604cf0bb",
-    "inventory.py": "2193d91140b2aabc975b59b15b8ee806493307fe5e3027210affa69d1234efa2",
-    "noble-header-vex.json": "dc57f7bf5cef5afd22d3787513c3d5eb83d625162964ef0dc9be534bd5e740da",
-    "noble-remediation.json": "ffd5f6ce2823bbece6e9a3d603471c52ac5df4b5cbfe6ff93cffbc64458d591c",
-    "noble_header_vex.py": "3458626dcaf5e8454af6cb001bd8292f724f7ea47811ea9ce86a0894226709d5",
-    "noble_repair.py": "092dd4c932073eb8e7b1e2279979fd1734b21338e8705cd72c9d0a77a3020e13",
-    "php-header-vex.json": "1155b85d02d6c0bda6a50d14e17fb0c3829d10c9b0e72847f61140143903c126",
-    "php-remediation.json": "1d05886f00cc110996934b7528232a10c2c1d5403c179dbe77952f39c715a7b1",
-    "php_candidate.py": "0632d8bc40b804256fc282fcfe7934d0da0f27d311f9244c8516e1f41ccaab27",
-    "php_header_vex.py": "9b38f0ca9535e17ad5c64087133f3062aa66134c958aba8f1f48d369b52f5f3c",
-    "php_repair.py": "40cc0ffa0bd06ed995e6e5281bede63bfafe91df8a41e021358196045981a07f",
-    "php_smoke_scan.py": "e867d4b6a8cc5bf057e25a3e3fb3db8be132c82f26c0735c87b4c1576590649e",
-    "platform_sync.py": "3b523e53ea8c8582a8299a9af6ba0cbbe56f9d5b583969760eac03ce21129850",
-    "policy.json": "35e81d3b92600f026a2bf8dff48a9882df8e6fd0cf0af6d3034421c8fed558c6",
-    "registry_auth.py": "1e436fc156edec1d7b7bac2591d69410a472006d1b835df60aa9506800deb037",
-    "release.py": "e90e2e716d343c43d6fa2edb6e49267aa96b1d1ef720df3e21b137eb2a5e74d5",
-    "smoke.py": "374cdb7ab4a9990cefa4e6bf48145fd0ae8de874e8a42c1d03595926d5d890f5"
+    },
+    "upstream_builder_repository": "paketo-buildpacks/ubuntu-noble-builder"
   },
   "public_base": "https://buildpack.rainbond.com/cnb",
-  "registry": "docker.io/rainbond",
-  "release": "v0.0.0-release",
+  "registry": "registry.cn-hangzhou.aliyuncs.com/goodrain",
+  "release": "v6.13.0-release",
   "scanner": "docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
   "schema_version": 1,
-  "snapshot": "6d76cd1fd77dcac7",
+  "snapshot": "f5fc32295a2b8a89",
   "sources": {
     "builder": {
       "commit": "d1eb0a97f3f9485a73ad43ca1bc8fcd590811bb0",
@@ -266,7 +206,7 @@
       "repository": "goodrain/nodejs"
     },
     "pnpm-install": {
-      "commit": "362c638952e69b5bf981d43f3655a0fde6a665e7",
+      "commit": "d5db0c489aebf2c888404a1e7b8ef3bd517d46b2",
       "repository": "goodrain/pnpm-install"
     },
     "pnpm-start": {
@@ -282,27 +222,13 @@
       "repository": "google/go-containerregistry",
       "version": "v0.22.1"
     },
-    "govulncheck": {
-      "module": "golang.org/x/vuln/cmd/govulncheck",
-      "module_root": "golang.org/x/vuln",
-      "package": "./cmd/govulncheck",
-      "repository": "golang/vuln",
-      "version": "v1.10.0"
-    },
-    "kind": {
-      "module": "sigs.k8s.io/kind",
-      "module_root": "sigs.k8s.io/kind",
-      "package": ".",
-      "repository": "kubernetes-sigs/kind",
-      "version": "v0.33.0"
-    },
     "pack": {
       "install_from_source": true,
       "module": "github.com/buildpacks/pack",
       "module_root": "github.com/buildpacks/pack",
       "package": ".",
       "repository": "buildpacks/pack",
-      "version": "v0.40.11",
+      "version": "v0.41.0",
       "version_symbol": "github.com/buildpacks/pack/pkg/client.Version"
     },
     "registry": {
@@ -313,10 +239,14 @@
       "version": "v0.22.1"
     }
   },
+  "upstream_builder": {
+    "repository": "paketo-buildpacks/ubuntu-noble-builder",
+    "version": "0.0.238"
+  },
   "worker_sha256": {
     "builder/build/dockerfile_build.go": "82bdf26835dc88aa9e9a8cfe3e1437ae19e35524103fb802d1bc0f55fc18dbbf",
     "builder/buildkit/command.go": "1c16daa65df1394cf747bc83322428a0a4d1bd62176518bd641896bac309a898",
-    "builder/sources/image.go": "090eb23e8a3c9453a18fc318b752435967c0aa3991f7627acd6e6fb8ba1dd8dc",
-    "config/configs/rbdcomponent/chaos_config.go": "6ac7f7b1fcda0c2bc911234bcf25385dcc5a8a2a57cdc7370233abd013a5da7c"
+    "builder/sources/image.go": "01400c8717050ad447651404e9052e33e91eba0923fc11a9e02c4be5e55c20d8",
+    "config/configs/rbdcomponent/chaos_config.go": "5e29da71e5c26dafd6ea0d256a1a8bf6994002a9eb477a3bf7940e88af9b0532"
   }
 }
