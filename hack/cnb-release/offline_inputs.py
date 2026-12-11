@@ -161,9 +161,7 @@ def _cnb_release_preparer():
 
 def online_verifier_files():
     release=_cnb_release_preparer()
-    modules={'online.py','release.py','selectable_smoke.py','upstream_acceptance.py',
-        'buildkit_repair.py','php_repair.py','noble_repair.py','noble_selection.py',
-        'runtime_vendor.py','runtime_roles.py','console_os_metadata.py'}
+    modules={'online.py','release.py','selectable_smoke.py','console_os_metadata.py'}
     return frozenset(modules|set(release.PREPARER_FILES))
 
 

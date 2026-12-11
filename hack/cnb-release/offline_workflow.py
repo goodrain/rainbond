@@ -31,7 +31,7 @@ def artifact_ref(file,name,artifact_id,environment):
 
 def manifest(root):
     names={n+'.py'for n in offline_transport.MODULES}|{'offline_pipeline.py','offline_workflow.py','offline_consumer.py','offline_reuse.py',
-        'offline_inputs.py','offline_wire.py','offline_port.py','offline_locked_source.py','offline_locked_package.py','offline_asset_prepare.py','offline_server_client.py','make_test_chart.py','verify_offline_set.py','verify_cnb.go','render_chart.go',
+        'offline_inputs.py','offline_wire.py','offline_port.py','offline_locked_source.py','offline_asset_prepare.py','offline_server_client.py','make_test_chart.py','verify_offline_set.py','verify_cnb.go','render_chart.go',
         'test-install.sh','cluster.yaml.example','README-test.txt','free-space.sh'}
     names|=offline_inputs.online_verifier_files()
     b_names={'namespace.py','ssh_auth.py','ssh_receiver.py','ssh_chunks.py','ssh_transfer.py','artifact_handoff.py','artifact_receive.py','artifact_upload.py','relay_transport.py','relay.py'}

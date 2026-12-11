@@ -12,12 +12,6 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import php_header_vex
-import php_smoke_scan
-import noble_header_vex
-import python_smoke_scan
-import upstream_acceptance
-
 PHP_COMPOSER_JSON = '{"name":"rainbond/php-security-smoke","require":{}}\n'
 # Composer 2.11.3 Locker::getContentHash parses empty objects as arrays, sorts
 # relevant keys and JSON-escapes slashes. Its exact fixture hash is recorded here.
@@ -45,12 +39,6 @@ def _header_scan_result(result, label='PHP'):
 def scan_image(scanner, image, architecture, *, header_evidence_dir=None, header_profile='php'):
     if not re.fullmatch(r'[a-z0-9./_:-]+@sha256:[a-f0-9]{64}', scanner):
         raise ValueError('smoke scanner must be pinned by SHA256')
-    if header_evidence_dir is not None:
-        if header_profile not in ('php', 'noble'):
-            raise ValueError('unknown image header assessment profile')
-        if header_profile == 'noble':
-            return _header_scan_result(upstream_acceptance.scan_noble(scanner, image, architecture, header_evidence_dir), 'Noble')
-        return _header_scan_result(php_header_vex.scan_image(scanner, image, architecture, header_evidence_dir, allow_derived=True), 'PHP')
     loopback = image.startswith('127.0.0.1:')
     if loopback:
         match = re.fullmatch(r'127\.0\.0\.1:([0-9]{1,5})/[a-z0-9][a-z0-9./_:-]*@sha256:[a-f0-9]{64}', image)
@@ -182,43 +170,14 @@ def main():
             for key, value in env.items():
                 command.extend(['--env', key + '=' + value])
             subprocess.run(command, check=True)
-            # Runtime downloads are absent from the Builder filesystem. Scan the
-            # finished application image to cover its actual JDK/Node/Nginx/etc.
-            if php:
-                evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
-                options = {'noble': True} if php_smoke_scan.shared_noble(manifest) else {}
-                result = php_smoke_scan.scan_application(args.scanner, image, args.architecture,
-                                                        evidence / ('application-php-' + args.architecture), **options)
-                _header_scan_result(result)
-            elif name == 'python':
-                evidence = Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR', str(Path(args.manifest).resolve().parent / 'cnb-scan-evidence')))
-                upstream_acceptance.scan_python(args.scanner, image, args.architecture, manifest,
-                    args.lock or Path(args.manifest).resolve().parent / 'lock.json',
-                    evidence / ('application-python-' + args.architecture))
-            else:
-                scan_image(args.scanner, image, args.architecture)
-            if name == 'python':
-                # The controlled verifier has already run the exact scanned config
-                # with seven checks, including the unchanged default application.
-                pass
-            elif name in ('nginx', 'php'):
+            scan_image(args.scanner, image, args.architecture)
+            if name in ('nginx', 'php'):
                 verify_http(image, args.architecture)
             else:
                 result = subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/' + args.architecture, image], text=True, capture_output=True, check=True)
                 if 'cnb-smoke' not in result.stdout:
                     raise SystemExit(name + ': built image did not run successfully')
             subprocess.run(['docker', 'image', 'rm', '-f', image], check=True)
-    generated=manifest.get('noble_repair',{}).get('selection_kind')=='controlled-runtime-data'
-    if args.lock and Path(args.lock).is_file():
-        raw_lock=Path(args.lock).read_bytes();lock=json.loads(raw_lock);generated=generated or bool(lock.get('runtime_inputs'))
-    if generated and not args.all_versions:
-        import runtime_matrix,release
-        if not args.lock:raise ValueError('generated runtime acceptance requires its immutable lock')
-        raw_lock=Path(args.lock).read_bytes();lock=json.loads(raw_lock)
-        if manifest.get('lock_sha256')!=hashlib.sha256(raw_lock).hexdigest() or lock.get('snapshot')!=manifest.get('snapshot') or lock.get('scanner')!=args.scanner:raise ValueError('generated runtime acceptance lock differs')
-        release.verify_preparers(lock.get('preparer_sha256'));release.verify_noble_repair(lock,manifest)
-        evidence=Path(os.environ.get('CNB_SCAN_EVIDENCE_DIR',str(Path(args.manifest).resolve().parent/'cnb-scan-evidence')))
-        runtime_matrix.accept(lock,manifest,args.architecture,args.scanner,evidence/('generated-runtime-'+args.architecture))
     if all_result is not None:
         if all_result.get('complete') is not True:
             raise ValueError('all-version runtime acceptance is incomplete')

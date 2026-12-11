@@ -7,9 +7,8 @@ import phase_log
 import ssh_transfer
 
 MODULES=('namespace','inventory','buildkit_proof','oci_archive','server_oci','registry_metadata',
-         'remote_storage','remote_storage_ranges','server_archive','server_fixed_archive','server_staged',
-         'server_resources','previous_ready','phase_log','server_driver','server_images','server_metadata',
-         'client_config','relay_server')
+         'remote_storage','remote_storage_ranges','server_archive',
+         'server_resources','previous_ready','phase_log','client_config')
 SOURCE_FILES=tuple(name+'.py'for name in MODULES)
 LIMIT=4*1024**2
 LOADER=r'''
