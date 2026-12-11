@@ -736,8 +736,16 @@ def resolve(args):
         if not SHA.fullmatch(commit):
             raise ValueError(f'invalid source commit for {repository}')
         lock['sources'][name] = {'repository': repository, 'commit': commit}
+    pinned_buildpacks = policy.get('pinned_buildpacks', {})
+    if not isinstance(pinned_buildpacks, dict):
+        raise ValueError('policy pinned_buildpacks must be a mapping')
     for name in sorted(set(policy['builder_buildpacks'] + policy['node_buildpacks'])):
-        version = stable_release('paketo-buildpacks/' + name).removeprefix('v')
+        if name in pinned_buildpacks:
+            version = str(pinned_buildpacks[name]).removeprefix('v')
+            if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+                raise ValueError(f'invalid pinned buildpack version for {name}')
+        else:
+            version = stable_release('paketo-buildpacks/' + name).removeprefix('v')
         lock['buildpacks'][name] = {'version': version, 'image': pin_image('docker.io/paketobuildpacks/' + name + ':' + version)}
     # Base build/run must be a matching pair. Do not independently choose two latest tags.
     build_tags = set(run(['crane', 'ls', 'docker.io/paketobuildpacks/ubuntu-noble-build']).splitlines())
