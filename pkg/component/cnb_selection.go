@@ -26,21 +26,74 @@ import (
 )
 
 // CNBEnvironment prepares resources independently of base API availability.
-// Offline installers can populate the registry, then restart the API once.
+// Transient startup failures are retried in the background with exponential
+// backoff until preparation succeeds or the process context is canceled.
 func CNBEnvironment() rainbond.FuncComponent {
 	return func(ctx context.Context) error { startCNBPreparation(ctx, prepareAPIEnvironment); return nil }
 }
 
+var (
+	cnbPrepareAttemptTimeout  = 30 * time.Minute
+	cnbPrepareBackoffSchedule = []time.Duration{
+		5 * time.Second,
+		10 * time.Second,
+		20 * time.Second,
+		40 * time.Second,
+		60 * time.Second,
+		2 * time.Minute,
+	}
+)
+
 func startCNBPreparation(ctx context.Context, prepare func(context.Context) error) {
+	startCNBPreparationWithRetry(ctx, prepare, cnbPrepareAttemptTimeout, cnbPrepareBackoffSchedule)
+}
+
+func startCNBPreparationWithRetry(ctx context.Context, prepare func(context.Context) error, attemptTimeout time.Duration, backoff []time.Duration) <-chan struct{} {
 	cnbruntime.MarkSelectionUnavailable(fmt.Errorf("build environment is preparing"))
+	done := make(chan struct{})
 	go func() {
-		ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
-		defer cancel()
-		if err := prepare(ctx); err != nil {
+		defer close(done)
+		attempt := 0
+		for {
+			if ctx.Err() != nil {
+				return
+			}
+			attemptCtx, cancel := context.WithTimeout(ctx, attemptTimeout)
+			err := prepare(attemptCtx)
+			cancel()
+			if err == nil {
+				return
+			}
 			cnbruntime.MarkSelectionUnavailable(err)
-			logrus.Errorf("CNB build environment is not ready: %v", err)
+			if ctx.Err() != nil {
+				return
+			}
+			delay := cnbRetryDelay(attempt, backoff)
+			attempt++
+			logrus.Errorf("CNB build environment is not ready (attempt %d, retrying in %s): %v", attempt, delay, err)
+			timer := time.NewTimer(delay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return
+			case <-timer.C:
+			}
 		}
 	}()
+	return done
+}
+
+func cnbRetryDelay(attempt int, backoff []time.Duration) time.Duration {
+	if len(backoff) == 0 {
+		return 5 * time.Second
+	}
+	if attempt < 0 {
+		attempt = 0
+	}
+	if attempt >= len(backoff) {
+		return backoff[len(backoff)-1]
+	}
+	return backoff[attempt]
 }
 
 func prepareAPIEnvironment(ctx context.Context) error {
@@ -69,7 +122,7 @@ func prepareAPIEnvironment(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	prepared, err := cnbprepare.Prepare(ctx, cnbprepare.Config{BuilderSource: builderSource, RunSource: runSource, ExplicitBuilder: explicitBuilder, ExplicitRun: explicitRun, RegistryPrefix: prefix, Keychain: keychain, Transport: registryTransport, Insecure: insecure, Architectures: []string{"amd64", "arm64"}})
+	prepared, err := cnbprepare.Prepare(ctx, cnbprepare.Config{BuilderSource: builderSource, RunSource: runSource, ExplicitBuilder: explicitBuilder, ExplicitRun: explicitRun, RegistryPrefix: prefix, Keychain: keychain, Transport: registryTransport, Insecure: insecure})
 	if err != nil {
 		return fmt.Errorf("selected CNB images could not be prepared: %w", err)
 	}

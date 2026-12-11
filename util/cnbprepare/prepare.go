@@ -5,14 +5,18 @@ package cnbprepare
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/google/go-containerregistry/pkg/authn"
@@ -95,19 +99,35 @@ func validReferenceText(value string) bool {
 	return value != "" && len(value) <= 1024 && !strings.Contains(value, "://") && !strings.ContainsAny(value, " \t\r\n\x00?#\\")
 }
 
-// Prepare synchronizes complete indexes, never an API-host-specific child. A
-// ten-minute ceiling bounds startup preparation even if the caller has no
-// deadline. Page requests only read the result; they never call Prepare.
+const defaultPrepareTimeout = 30 * time.Minute
+
+// Prepare synchronizes complete indexes, never an API-host-specific child. When
+// the caller does not provide a deadline, a default ceiling bounds preparation;
+// caller-supplied deadlines are preserved without clamping. Page requests only
+// read the result; they never call Prepare.
 func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
-	builderTag, err := DestinationTag(cfg.BuilderSource, cfg.RegistryPrefix, "ubuntu-noble-builder", cfg.Insecure)
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultPrepareTimeout)
+		defer cancel()
+	}
+	insecure := cfg.Insecure
+	builderTag, err := DestinationTag(cfg.BuilderSource, cfg.RegistryPrefix, "ubuntu-noble-builder", insecure)
 	if err != nil {
 		return nil, err
 	}
-	runTag, err := DestinationTag(cfg.RunSource, cfg.RegistryPrefix, "ubuntu-noble-run", cfg.Insecure)
+	runTag, err := DestinationTag(cfg.RunSource, cfg.RegistryPrefix, "ubuntu-noble-run", insecure)
 	if err != nil {
 		return nil, err
+	}
+	if !insecure && builderTag.Registry.Scheme() == "https" && probePlainHTTPRegistry(ctx, builderTag.RegistryStr(), cfg.Transport) {
+		insecure = true
+		if builderTag, err = DestinationTag(cfg.BuilderSource, cfg.RegistryPrefix, "ubuntu-noble-builder", true); err != nil {
+			return nil, err
+		}
+		if runTag, err = DestinationTag(cfg.RunSource, cfg.RegistryPrefix, "ubuntu-noble-run", true); err != nil {
+			return nil, err
+		}
 	}
 	for _, arch := range cfg.Architectures {
 		if arch != "amd64" && arch != "arm64" {
@@ -148,15 +168,25 @@ func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
 	if err != nil {
 		return nil, fmt.Errorf("inspect prepared CNB Run: %w", err)
 	}
+	if len(builderImages) == 0 {
+		return nil, errors.New("CNB Builder has no supported Linux architectures")
+	}
+	if len(runImages) == 0 {
+		return nil, errors.New("CNB Run has no supported Linux architectures")
+	}
 	required := cfg.Architectures
 	if len(required) == 0 {
 		for arch := range builderImages {
-			required = append(required, arch)
+			if _, ok := runImages[arch]; ok {
+				required = append(required, arch)
+			}
 		}
 		sort.Strings(required)
-	}
-	if len(required) == 0 {
-		return nil, errors.New("CNB Builder has no supported Linux architectures")
+		if len(required) == 0 {
+			return nil, fmt.Errorf("CNB Builder (%s) and Run (%s) share no compatible Linux architecture",
+				strings.Join(sortedArchKeys(builderImages), ","),
+				strings.Join(sortedArchKeys(runImages), ","))
+		}
 	}
 	result := &Environment{BuilderImage: builder.String(), RunImage: run.String(), BuilderSource: bsrc, RunSource: rsrc, Architectures: map[string]map[string][]Version{}}
 	var (
@@ -169,8 +199,12 @@ func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
 		if !ok {
 			return nil, fmt.Errorf("CNB Builder lacks required %s architecture", arch)
 		}
-		if _, ok := runImages[arch]; !ok {
+		runImage, ok := runImages[arch]
+		if !ok {
 			return nil, fmt.Errorf("CNB Run lacks required %s architecture", arch)
+		}
+		if err := validateBuilderRunCompatibility(arch, image, runImage, runDesc.Digest.String(), cfg.ExplicitBuilder, cfg.ExplicitRun); err != nil {
+			return nil, err
 		}
 		doc, err := readCapabilities(image.Config.Labels[CapabilityLabel], arch)
 		if err != nil {
@@ -197,6 +231,147 @@ func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
 	return result, nil
 }
 
+func sortedArchKeys(images map[string]*v1.ConfigFile) []string {
+	keys := make([]string, 0, len(images))
+	for arch := range images {
+		keys = append(keys, arch)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func validateBuilderRunCompatibility(arch string, builderCfg, runCfg *v1.ConfigFile, runDigest string, explicitBuilder, explicitRun bool) error {
+	if builderCfg.OS != runCfg.OS || builderCfg.Architecture != runCfg.Architecture {
+		return fmt.Errorf("CNB Builder (%s/%s) is incompatible with Run (%s/%s)", builderCfg.OS, builderCfg.Architecture, runCfg.OS, runCfg.Architecture)
+	}
+	builderLabels := builderCfg.Config.Labels
+	runLabels := runCfg.Config.Labels
+	for _, pair := range []struct {
+		key  string
+		desc string
+	}{
+		{"io.buildpacks.stack.id", "stack"},
+		{"io.buildpacks.base.distro.name", "base distro"},
+		{"io.buildpacks.base.distro.version", "base distro version"},
+		{"io.buildpacks.stack.distro.name", "stack distro"},
+		{"io.buildpacks.stack.distro.version", "stack distro version"},
+	} {
+		bVal := strings.TrimSpace(builderLabels[pair.key])
+		rVal := strings.TrimSpace(runLabels[pair.key])
+		if bVal != "" && rVal != "" && !strings.EqualFold(bVal, rVal) {
+			return fmt.Errorf("CNB Builder %s %q is incompatible with Run %s %q for %s", pair.desc, bVal, pair.desc, rVal, arch)
+		}
+	}
+	rawMeta := strings.TrimSpace(builderLabels["io.buildpacks.builder.metadata"])
+	if rawMeta == "" {
+		return nil
+	}
+	var meta struct {
+		Images []struct {
+			Image   string   `json:"image"`
+			Mirrors []string `json:"mirrors"`
+		} `json:"images"`
+		Stack struct {
+			RunImage struct {
+				Image   string   `json:"image"`
+				Mirrors []string `json:"mirrors"`
+			} `json:"runImage"`
+		} `json:"stack"`
+	}
+	if err := json.Unmarshal([]byte(rawMeta), &meta); err != nil {
+		return fmt.Errorf("CNB Builder has invalid io.buildpacks.builder.metadata for %s", arch)
+	}
+	if explicitBuilder && !explicitRun && runDigest != "" {
+		var pinnedDigests []string
+		collectDigest := func(ref string) {
+			ref = strings.TrimSpace(ref)
+			if pos := strings.LastIndex(ref, "@sha256:"); pos >= 0 {
+				pinnedDigests = append(pinnedDigests, ref[pos+1:])
+			}
+		}
+		for _, img := range meta.Images {
+			collectDigest(img.Image)
+			for _, m := range img.Mirrors {
+				collectDigest(m)
+			}
+		}
+		collectDigest(meta.Stack.RunImage.Image)
+		for _, m := range meta.Stack.RunImage.Mirrors {
+			collectDigest(m)
+		}
+		if len(pinnedDigests) > 0 {
+			matched := false
+			for _, d := range pinnedDigests {
+				if d == runDigest {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return fmt.Errorf("overridden CNB Builder expects a different Run image digest (%s) than configured Run (%s); override CNB_RUN_IMAGE with a compatible Run image", pinnedDigests[0], runDigest)
+			}
+		}
+	}
+	return nil
+}
+
+func probePlainHTTPRegistry(ctx context.Context, registry string, rt http.RoundTripper) bool {
+	if rt == nil {
+		rt = http.DefaultTransport
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, "https://"+registry+"/v2/", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := rt.RoundTrip(req)
+	if err == nil {
+		if resp != nil && resp.Body != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			resp.Body.Close()
+		}
+		return false
+	}
+	if isPlainHTTPResponseToHTTPS(err) {
+		return true
+	}
+	if !hasExplicitPort(registry) && errors.Is(err, syscall.ECONNREFUSED) {
+		httpReq, reqErr := http.NewRequestWithContext(probeCtx, http.MethodGet, "http://"+registry+"/v2/", nil)
+		if reqErr != nil {
+			return false
+		}
+		httpResp, httpErr := rt.RoundTrip(httpReq)
+		if httpErr != nil {
+			return false
+		}
+		if httpResp != nil && httpResp.Body != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(httpResp.Body, 4096))
+			httpResp.Body.Close()
+		}
+		if httpResp != nil && (httpResp.StatusCode == http.StatusOK || httpResp.StatusCode == http.StatusUnauthorized || httpResp.Header.Get("Docker-Distribution-Api-Version") != "") {
+			return true
+		}
+	}
+	return false
+}
+
+func isPlainHTTPResponseToHTTPS(err error) bool {
+	if err == nil {
+		return false
+	}
+	var recordErr tls.RecordHeaderError
+	if errors.As(err, &recordErr) {
+		return true
+	}
+	return strings.Contains(err.Error(), "http: server gave HTTP response to HTTPS client")
+}
+
+func hasExplicitPort(host string) bool {
+	_, _, err := net.SplitHostPort(host)
+	return err == nil
+}
+
 func prepareImage(source string, target name.Tag, explicit bool, opts []remote.Option) (name.Digest, string, error) {
 	src, err := name.ParseReference(source, name.StrictValidation)
 	if err != nil {
@@ -210,6 +385,9 @@ func prepareImage(source string, target name.Tag, explicit bool, opts []remote.O
 	if !explicit {
 		fixed := target.Context().Digest(pinned.DigestStr())
 		if desc, e := remote.Get(fixed, opts...); e == nil && desc.Digest.String() == pinned.DigestStr() {
+			if err := ensureLocalTagAligned(target, desc, pinned.DigestStr(), opts); err != nil {
+				return name.Digest{}, "", err
+			}
 			return targetDigest(target, pinned.DigestStr()), source, nil
 		}
 	}
@@ -227,26 +405,20 @@ func prepareImage(source string, target name.Tag, explicit bool, opts []remote.O
 	}
 	destination := targetDigest(target, digest)
 	if desc, e := remote.Get(destination, opts...); e == nil && desc.Digest.String() == digest {
+		if err := ensureLocalTagAligned(target, desc, digest, opts); err != nil {
+			return name.Digest{}, "", err
+		}
 		return destination, resolved, nil
 	}
-	switch {
-	case sourceDesc.MediaType.IsIndex():
-		index, e := sourceDesc.ImageIndex()
-		if e != nil {
-			return name.Digest{}, "", registryFailure("read selected source metadata", e)
-		}
-		err = remote.WriteIndex(target, index, opts...)
-	case sourceDesc.MediaType.IsImage():
-		image, e := sourceDesc.Image()
-		if e != nil {
-			return name.Digest{}, "", registryFailure("read selected source metadata", e)
-		}
-		err = remote.Write(target, image, opts...)
-	default:
-		return name.Digest{}, "", errors.New("selected CNB source is not an OCI image or image index")
+	if err := writeDescriptor(target, sourceDesc, opts); err != nil {
+		return name.Digest{}, "", err
 	}
+	tagCheck, err := remote.Get(target, opts...)
 	if err != nil {
-		return name.Digest{}, "", registryFailure("synchronize selected source into platform registry", err)
+		return name.Digest{}, "", registryFailure("verify prepared target tag", err)
+	}
+	if tagCheck.Digest.String() != digest {
+		return name.Digest{}, "", errors.New("prepared target tag digest differs from selected source")
 	}
 	check, err := remote.Get(destination, opts...)
 	if err != nil {
@@ -256,6 +428,47 @@ func prepareImage(source string, target name.Tag, explicit bool, opts []remote.O
 		return name.Digest{}, "", errors.New("prepared target image digest differs from selected source")
 	}
 	return destination, resolved, nil
+}
+
+func ensureLocalTagAligned(target name.Tag, desc *remote.Descriptor, expectedDigest string, opts []remote.Option) error {
+	if tagDesc, err := remote.Get(target, opts...); err == nil && tagDesc.Digest.String() == expectedDigest {
+		return nil
+	}
+	if err := writeDescriptor(target, desc, opts); err != nil {
+		return err
+	}
+	tagCheck, err := remote.Get(target, opts...)
+	if err != nil {
+		return registryFailure("verify aligned target tag", err)
+	}
+	if tagCheck.Digest.String() != expectedDigest {
+		return errors.New("aligned target tag digest differs from expected digest")
+	}
+	return nil
+}
+
+func writeDescriptor(target name.Tag, desc *remote.Descriptor, opts []remote.Option) error {
+	var err error
+	switch {
+	case desc.MediaType.IsIndex():
+		index, e := desc.ImageIndex()
+		if e != nil {
+			return registryFailure("read selected source metadata", e)
+		}
+		err = remote.WriteIndex(target, index, opts...)
+	case desc.MediaType.IsImage():
+		image, e := desc.Image()
+		if e != nil {
+			return registryFailure("read selected source metadata", e)
+		}
+		err = remote.Write(target, image, opts...)
+	default:
+		return errors.New("selected CNB source is not an OCI image or image index")
+	}
+	if err != nil {
+		return registryFailure("synchronize selected source into platform registry", err)
+	}
+	return nil
 }
 
 func targetDigest(tag name.Tag, digest string) name.Digest {
