@@ -587,6 +587,13 @@ func registryFailure(stage string, err error) error {
 			return fmt.Errorf("%s: registry request failed (HTTP %d)", stage, response.StatusCode)
 		}
 	}
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return fmt.Errorf("%s: registry DNS lookup failed", stage)
+	}
+	if errors.Is(err, syscall.ECONNREFUSED) {
+		return fmt.Errorf("%s: registry connection refused", stage)
+	}
 	var network net.Error
 	if errors.As(err, &network) && network.Timeout() {
 		return fmt.Errorf("%s: registry request timed out", stage)

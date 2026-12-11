@@ -90,3 +90,48 @@ func TestCNBRegistryCertificateMissingAndMalformed(t *testing.T) {
 		t.Fatal("malformed public certificate accepted")
 	}
 }
+
+func TestCNBRegistryRoutesDefaultGoodrainMeToInClusterHub(t *testing.T) {
+	var gotAuth string
+	var gotPath string
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotPath = r.URL.Path
+		w.Header().Set("Location", "http://"+r.Host+"/v2/ubuntu-noble-builder/blobs/uploads/abc?state=1")
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer hub.Close()
+
+	base := http.DefaultTransport.(*http.Transport).Clone()
+	transport, err := cnbRegistryHTTPTransportWithHub(context.Background(), fake.NewSimpleClientset(), "fixture", "goodrain.me", hub.URL, base)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	req, _ := http.NewRequest(http.MethodPost, "https://goodrain.me/v2/ubuntu-noble-builder/blobs/uploads/", nil)
+	req.Header.Set("Authorization", "Basic dGVzdDp0ZXN0")
+	resp, err := transport.RoundTrip(req)
+	if err != nil {
+		t.Fatalf("expected goodrain.me request to route to in-cluster hub %s, got %v", hub.URL, err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("expected HTTP 202, got %d", resp.StatusCode)
+	}
+	if gotPath != "/v2/ubuntu-noble-builder/blobs/uploads/" || gotAuth != "Basic dGVzdDp0ZXN0" {
+		t.Fatalf("unexpected forwarded request: path=%q auth=%q", gotPath, gotAuth)
+	}
+	if gotLoc := resp.Header.Get("Location"); gotLoc != "https://goodrain.me/v2/ubuntu-noble-builder/blobs/uploads/abc?state=1" {
+		t.Fatalf("expected Location rewritten back to https://goodrain.me, got %q", gotLoc)
+	}
+
+	// Non-default external registry must never be rewritten to rbd-hub.
+	if rewrite, err := resolveInClusterHubURL("harbor.corp.local:5000", hub.URL); err != nil || rewrite != nil {
+		t.Fatalf("external registry should not rewrite to rbd-hub: rewrite=%v err=%v", rewrite, err)
+	}
+	// goodrain.me with explicit port must also route to in-cluster hub.
+	if rewrite, err := resolveInClusterHubURL("goodrain.me:9443", "rbd-hub:5000"); err != nil || rewrite == nil || rewrite.Scheme != "http" || rewrite.Host != "rbd-hub:5000" {
+		t.Fatalf("expected goodrain.me:9443 to rewrite to http://rbd-hub:5000, got rewrite=%v err=%v", rewrite, err)
+	}
+}

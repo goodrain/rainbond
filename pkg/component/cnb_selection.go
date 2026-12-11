@@ -118,7 +118,8 @@ func prepareAPIEnvironment(ctx context.Context) error {
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 30 * time.Second
-	registryTransport, err := cnbRegistryHTTPTransport(ctx, k8s.Default().Clientset, configs.RbdNamespace(), registry, transport)
+	rbdHub := cnbInClusterHubAddress()
+	registryTransport, err := cnbRegistryHTTPTransportWithHub(ctx, k8s.Default().Clientset, configs.RbdNamespace(), registry, rbdHub, transport)
 	if err != nil {
 		return err
 	}
@@ -165,6 +166,15 @@ func cnbRegistryPrefix(domain, namespace string) (string, bool, error) {
 		return "", false, fmt.Errorf("invalid platform image registry prefix")
 	}
 	return prefix, insecure, nil
+}
+
+func cnbInClusterHubAddress() string {
+	if cfg := configs.Default(); cfg != nil && cfg.ServerConfig != nil {
+		if addr := strings.TrimSpace(cfg.ServerConfig.RbdHub); addr != "" {
+			return addr
+		}
+	}
+	return "http://rbd-hub:5000"
 }
 
 type cnbRegistryKeychain struct {
