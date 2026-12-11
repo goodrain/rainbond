@@ -216,7 +216,7 @@ class RuntimeVendorTests(unittest.TestCase):
                 for n in ['source.patch','modules.json']:(output/n).write_text('injected native process receipt')
                 elf=bytearray(20);elf[:6]=b'\x7fELF\x02\x01';elf[18:20]=(62).to_bytes(2,'little');(output/'run').write_bytes(elf)
                 modules=noble_repair.source_modules([target],noble_repair.load_recipe())
-                info='run: go1.27.4\n\tpath\t'+target['main_package']+'\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tvcs.revision='+target['source_commit']+'\n\tbuild\tvcs.modified=true\n'
+                info='run: go1.27.5\n\tpath\t'+target['main_package']+'\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tvcs.revision='+target['source_commit']+'\n\tbuild\tvcs.modified=true\n'
                 info+=''.join('\tdep\t'+m['path']+'\t'+m['version']+'\t'+m['sum']+'\n' for m in modules)
                 (output/'run-buildinfo.txt').write_text(info);(output/'run-default-godebug.txt').write_text('native-default')
             return ''

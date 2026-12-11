@@ -19,7 +19,7 @@ import runtime_vendor
 
 HERE=Path(__file__).resolve().parent
 RECIPE_VERSION='noble-buildpacks-rainbond.2-python-runtime'
-RECIPE_CANONICAL_SHA256='7e0fe023e0bc6afe913265a2f22a65c73bd19767f6f1bf8dd5bc29078bb417df'
+RECIPE_CANONICAL_SHA256='f414cecda25c0f1d81a539186bb717f5cd5bb78b5115b505e2fca73ca1d27141'
 LAYERS_LABEL=php_repair.LAYERS_LABEL
 canonical=php_repair.canonical
 file_sha=php_repair.file_sha
@@ -28,7 +28,14 @@ _path=php_repair._path
 _blob=php_repair._blob
 _write_blob=php_repair._write_blob
 VERIFY_MODULE=php_repair.VERIFY_MODULE
-COMPILER=php_repair.COMPILER
+COMPILER=re.compile(r'docker\.io/library/golang:1\.27\.5@sha256:[a-f0-9]{64}')
+X_NET_CLOSURE={
+    'golang.org/x/net':('v0.64.0','h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM='),
+    'golang.org/x/crypto':('v0.60.0','h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I='),
+    'golang.org/x/sys':('v0.50.0','h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs='),
+    'golang.org/x/term':('v0.48.0','h1:G6UU1eiSB8nl3DzeUGt7Mg+2SctI8tPS6Z5/mBt6cOk='),
+    'golang.org/x/text':('v0.44.0','h1:YItdp/mQNGnsmrgpcdA5yQ3bnRxCfo/Tj/iByGW9GGo='),
+}
 
 
 def load_recipe():
@@ -46,7 +53,12 @@ def native(architecture):
 
 
 def source_modules(targets,recipe):
-    return [recipe['modules']['ar']] if any('ar-negative-size-guard' in item['repairs'] for item in targets) else []
+    if not any('ar-negative-size-guard' in item['repairs'] for item in targets):
+        return []
+    result=[recipe['modules']['ar']]
+    if 'x_net' in recipe.get('modules',{}):
+        result.append(recipe['modules']['x_net'])
+    return result
 
 
 def verify_upx_source(item,source):
@@ -175,7 +187,7 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
     (output / 'verify.go').write_text(VERIFY_MODULE)
     if derivative:
         (output / 'probe.go').write_text('package main\nimport "fmt"\nfunc main(){fmt.Println("cnb-upx-security-smoke")}\n')
-    script = ['set -eu', 'test "$(go env GOVERSION)" = go1.27.4', 'test "$(go env GOHOSTOS)" = linux',
+    script = ['set -eu', 'test "$(go env GOVERSION)" = go1.27.5', 'test "$(go env GOHOSTOS)" = linux',
               'test "$(go env GOHOSTARCH)" = ' + architecture,
               'export CGO_ENABLED=0 GOOS=linux GOARCH=' + architecture + ' GOTOOLCHAIN=local GOWORK=off',
               'export GOAMD64=v1' if architecture == 'amd64' else 'export GOARM64=v8.0',
@@ -183,6 +195,8 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
               'unset GOPRIVATE GONOSUMDB GONOPROXY GOFLAGS']
     if not runtime_contract and not node_contract:
         script += ['test -z "$(git status --porcelain)"']
+    if not runtime_contract and any('replace' not in module for module in modules):
+        script += ['cp go.sum /out/pre-xnet.go.sum', 'go list -m -json all > /out/modules-pre-xnet.json']
     for number,patch in enumerate(test_patches):
         patchfile='/out/test-fixture-'+str(number)+'.patch'
         script += ['git apply --check '+patchfile,'git apply '+patchfile]
@@ -251,7 +265,7 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
         if data[:6] != b'\x7fELF\x02\x01' or int.from_bytes(data[18:20], 'little') != {'amd64':62,'arm64':183}[architecture]:
             raise ValueError('rebuilt Noble executable is not a matching native ELF')
         info = (output / (name + '-buildinfo.txt')).read_text()
-        if ('go1.27.4' not in info.splitlines()[0] or '\tpath\t' + item['main_package'] not in info
+        if ('go1.27.5' not in info.splitlines()[0] or '\tpath\t' + item['main_package'] not in info
                 or '\tbuild\tCGO_ENABLED=0' not in info or '\tbuild\tGOARCH=' + architecture not in info):
             raise ValueError('rebuilt Noble executable has unexpected compiler, package or native settings')
         expected_modified = 'true' if changed else 'false'
@@ -261,8 +275,12 @@ def compile_source(source_targets, recipe, compiler, source, output, cache, envi
         if derivative:
             verify_upx_buildinfo(item, info, (output / 'default-godebug.txt').read_text().strip())
         for module in modules:
-            if '\t' + module['path'] + '\t' + module['version'] not in info or module['sum'] not in info:
-                raise ValueError('rebuilt Noble executable does not link the exact audited security module')
+            if 'replace' in module:
+                if '\t' + module['path'] + '\t' + module['version'] not in info or module['sum'] not in info:
+                    raise ValueError('rebuilt Noble executable does not link the exact audited security module')
+            elif '\tdep\t' + module['path'] + '\t' in info:
+                if '\tdep\t' + module['path'] + '\t' + module['version'] + '\t' + module['sum'] not in info:
+                    raise ValueError('rebuilt Noble executable does not link the exact audited security module')
         rebuilt[_path(item['image_path'])] = str(file)
     rebuilt.update(runtime_vendor.node_package_files(source_targets, output))
     evidence = {'source_url': first['source_url'], 'source_commit': first['source_commit'], 'source_tree': original_tree,
@@ -341,7 +359,7 @@ def replace_layout_layers(layout, changes, provenance, architecture):
     return checksum
 
 
-def verify_original_contract(item,info,default_godebug):
+def verify_original_contract(item,info,default_godebug,pre_xnet_modules=None,pre_xnet_sum=None):
     deps=[];settings={}
     for line in info.splitlines()[1:]:
         fields=line.strip().split('\t')
@@ -349,6 +367,22 @@ def verify_original_contract(item,info,default_godebug):
             deps.append({'path':fields[1],'version':fields[2],'sum':fields[3] if len(fields)>3 else ''})
         if len(fields)==2 and fields[0]=='build' and '=' in fields[1]:
             key,value=fields[1].split('=',1);settings[key]=value
+    if pre_xnet_modules is not None and Path(pre_xnet_modules).is_file():
+        pre_graph=cpython_runtime.module_stream(Path(pre_xnet_modules).read_text())
+        sums={}
+        if pre_xnet_sum is not None and Path(pre_xnet_sum).is_file():
+            for raw in Path(pre_xnet_sum).read_text().splitlines():
+                parts=raw.split()
+                if len(parts)>=3 and not parts[1].endswith('/go.mod'):
+                    sums[(parts[0],parts[1])]=parts[2]
+        for row in deps:
+            if row['path'] in X_NET_CLOSURE and row['path'] in pre_graph:
+                pre_ver=pre_graph[row['path']].get('Version','')
+                pre_sum=pre_graph[row['path']].get('Sum') or sums.get((row['path'],pre_ver),'')
+                if (row['version'],row['sum'])!=(pre_ver,pre_sum):
+                    if (row['version'],row['sum'])!=X_NET_CLOSURE[row['path']]:
+                        raise ValueError('candidate x/net security closure differs from audited repair: '+row['path'])
+                    row['version']=pre_ver;row['sum']=pre_sum
     actual=hashlib.sha256(canonical(sorted(deps,key=lambda row:row['path']))).hexdigest()
     if actual!=item['expected_non_ar_modules_sha256']:
         raise ValueError('candidate linked modules changed outside the explicitly audited ar replacement: '+json.dumps({'buildpack_id':item.get('buildpack_id'),'version':item.get('buildpack_version'),'architecture':item.get('architecture'),'expected_hash':item['expected_non_ar_modules_sha256'],'actual_hash':actual},sort_keys=True))
@@ -360,7 +394,10 @@ def verify_original_contract(item,info,default_godebug):
 def verify_target_contract(item, info, default_godebug, recipe, modules_file):
     if (not cpython_runtime.verify_target(item, info, default_godebug, recipe, modules_file)
             or item.get('preserve_non_ar_modules') is True):
-        verify_original_contract(item, info, default_godebug)
+        parent = Path(modules_file).parent
+        verify_original_contract(item, info, default_godebug,
+                                 pre_xnet_modules=parent / 'modules-pre-xnet.json',
+                                 pre_xnet_sum=parent / 'pre-xnet.go.sum')
 
 
 def build(lock,architecture,work_dir,registry):
@@ -378,7 +415,7 @@ def build(lock,architecture,work_dir,registry):
         if lock['buildpacks'].get(name,{}).get('image')!=role['image']:
             raise ValueError('Noble upstream role differs from its explicit audited image digest')
     compiler=recipe['compiler_image']
-    if not COMPILER.fullmatch(compiler):raise ValueError('Noble source compiler must be the exact official Go1.27.4 image')
+    if not COMPILER.fullmatch(compiler):raise ValueError('Noble source compiler must be the exact official Go1.27.5 image')
     work=Path(work_dir).resolve()
     if work.exists() and any(work.iterdir()):raise ValueError('Noble repair directory must be fresh and empty')
     work.mkdir(parents=True,exist_ok=True,mode=0o700)

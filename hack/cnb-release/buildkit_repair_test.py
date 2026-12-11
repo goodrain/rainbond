@@ -19,7 +19,7 @@ def lock_fixture():
     return {'buildkit': {'image': repair.BASE_IMAGE, 'version': '0.35.1',
                          'repair': {'recipe_version': '0.35.1-rainbond.1',
                                     'recipe_sha256': hashlib.sha256((HERE / 'buildkit-remediation.json').read_bytes()).hexdigest(),
-                                    'go_image': 'docker.io/library/golang:1.27.4-alpine3.24@sha256:' + 'a' * 64}}}
+                                    'go_image': 'docker.io/library/golang:1.27.5-alpine3.24@sha256:' + 'a' * 64}}}
 
 
 def elf(arch):
@@ -38,7 +38,7 @@ class RepairTests(unittest.TestCase):
             for path, value in [('version', '0.36.0'), ('image', 'moby/buildkit:latest')]:
                 lock = lock_fixture(); lock['buildkit'][path] = value; invalid.append(lock)
             for key, value in [('recipe_version', 'arbitrary'), ('recipe_sha256', '0' * 64),
-                               ('go_image', 'golang:1.27.4-alpine3.24'),
+                               ('go_image', 'golang:1.27.5-alpine3.24'),
                                ('go_image', 'evil.test/compiler@sha256:' + 'a' * 64)]:
                 lock = lock_fixture(); lock['buildkit']['repair'][key] = value; invalid.append(lock)
             invalid += [{}, {'buildkit': {}}]
@@ -76,7 +76,7 @@ class RepairTests(unittest.TestCase):
         self.assertIn('go mod download -json', text)
         self.assertIn('go mod verify', text)
         self.assertIn('GOSUMDB=sum.golang.org', text)
-        self.assertIn('go1.27.4', text)
+        self.assertIn('go1.27.5', text)
         self.assertIn('CGO_ENABLED=1', text)
         self.assertIn('apparmor seccomp netgo cgo static_build osusergo', text)
         self.assertNotIn('make static', text)
@@ -144,7 +144,7 @@ class OrchestrationTests(unittest.TestCase):
             source = repair.BINARIES[name][0]
             main_module={'buildkit':'github.com/moby/buildkit','runc':'github.com/opencontainers/runc','cni':'github.com/containernetworking/plugins'}[source]
             main_version=recipe['sources'][source]['tag']+('' if source=='cni' else '+dirty')
-            lines = [name + ': go1.27.4', '\tmod\t'+main_module+'\t'+main_version, '\tbuild\tGOOS=linux', '\tbuild\tGOARCH=amd64',
+            lines = [name + ': go1.27.5', '\tmod\t'+main_module+'\t'+main_version, '\tbuild\tGOOS=linux', '\tbuild\tGOARCH=amd64',
                      '\tbuild\tCGO_ENABLED=' + ('1' if source == 'runc' else '0'),
                      '\tbuild\tvcs.revision=' + recipe['sources'][source]['commit'],
                      '\tbuild\tvcs.modified=' + ('false' if source == 'cni' else 'true')]
@@ -162,7 +162,7 @@ class OrchestrationTests(unittest.TestCase):
                 file.chmod(0o755);(evidence / (name + '-buildinfo.txt')).write_text(buildinfo(name))
             packages = ''.join('P:' + name + '\nV:' + version + '\nA:x86_64\n\n' for name, version in recipe['compiler_packages'].items())
             (evidence / 'compiler-apk-installed').write_text(packages)
-            (evidence / 'compiler.txt').write_text('go version go1.27.4 linux/amd64\n')
+            (evidence / 'compiler.txt').write_text('go version go1.27.5 linux/amd64\n')
             for name in recipe['sources']:
                 (evidence / (name + '-source-tree.txt')).write_text('c' * 40)
                 (evidence / (name + '-source-tag-commit.txt')).write_text(recipe['sources'][name]['commit'])
@@ -254,13 +254,13 @@ class OrchestrationTests(unittest.TestCase):
 class BuildInfoDiagnosticsTests(unittest.TestCase):
     def test_identity_failure_reports_only_safe_actual_and_expected_fields(self):
         recipe=repair.load_recipe()
-        info='binary: go1.27.4\n\tbuild\tGOOS=linux\n\tbuild\tGOARCH=arm64\n\tbuild\tCGO_ENABLED=0\n\tbuild\tvcs.revision='+recipe['sources']['buildkit']['commit']+'\n\tbuild\tvcs.modified=true\n\tbuild\tUNRELATED_ENV=never-print-this\n'
+        info='binary: go1.27.5\n\tbuild\tGOOS=linux\n\tbuild\tGOARCH=arm64\n\tbuild\tCGO_ENABLED=0\n\tbuild\tvcs.revision='+recipe['sources']['buildkit']['commit']+'\n\tbuild\tvcs.modified=true\n\tbuild\tUNRELATED_ENV=never-print-this\n'
         with self.assertRaises(ValueError) as error:repair.verify_buildinfo(info,'buildkitd','amd64',recipe)
         text=str(error.exception)
         self.assertIn('buildkitd',text)
         self.assertIn('"GOARCH": "arm64"',text)
         self.assertIn('"GOARCH": "amd64"',text)
-        self.assertIn('"go_header": "go1.27.4"',text)
+        self.assertIn('"go_header": "go1.27.5"',text)
         self.assertNotIn('never-print-this',text)
         self.assertNotIn('UNRELATED_ENV',text)
 
@@ -456,7 +456,7 @@ class OfficialTagStampTests(unittest.TestCase):
 
     def test_runc_release_main_module_must_be_naturally_stamped_and_remain_dirty(self):
         recipe=repair.load_recipe();recipe['sources']['runc']['tag']='v1.5.2';source=recipe['sources']['runc'];module=recipe['modules']['runc']
-        info='binary: go1.27.4\n\tmod\tgithub.com/opencontainers/runc\tv0.0.0-20260924211222-29dd3dc2b13b+dirty\n'
+        info='binary: go1.27.5\n\tmod\tgithub.com/opencontainers/runc\tv0.0.0-20260924211222-29dd3dc2b13b+dirty\n'
         info+='\tdep\t'+module['path']+'\t'+module['version']+'\n'
         for name,value in {'GOOS':'linux','GOARCH':'amd64','CGO_ENABLED':'1','vcs.revision':source['commit'],'vcs.modified':'true','-tags':'apparmor,seccomp,netgo,cgo,static_build,osusergo'}.items():info+='\tbuild\t'+name+'='+value+'\n'
         with self.assertRaisesRegex(ValueError,'module|version'):repair.verify_buildinfo(info,'buildkit-runc','amd64',recipe)

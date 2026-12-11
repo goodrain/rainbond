@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 BASE_IMAGE = 'docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c'
 RECIPE_VERSION = '0.35.1-rainbond.1'
 # This is a single reviewed repair, never an arbitrary upstream patch framework.
-RECIPE_CANONICAL_SHA256 = 'dd2f5a02f7bd053529f848626b2d73d8f47c5761d4a90a7844bedc0d1e14c3b0'
+RECIPE_CANONICAL_SHA256 = '735d4dc571f313dd6a37cab21fc46da3cddb192c7e0210005e73cfe7c025d6d7'
 BINARIES = {
     'buildkitd': ('buildkit', './cmd/buildkitd'),
     'buildkit-runc': ('runc', './'),
@@ -30,7 +30,7 @@ BINARIES = {
     'buildkit-cni-host-local': ('cni', './plugins/ipam/host-local'),
     'buildkit-cni-loopback': ('cni', './plugins/main/loopback'),
 }
-COMPILER = re.compile(r'docker\.io/library/golang:1\.27\.4-alpine3\.24@sha256:[0-9a-f]{64}')
+COMPILER = re.compile(r'docker\.io/library/golang:1\.27\.5-alpine3\.24@sha256:[0-9a-f]{64}')
 TARGET = re.compile(r'(?:localhost|[a-z0-9][a-z0-9.-]*\.[a-z0-9.-]+|127\.0\.0\.1)(?::[0-9]{1,5})?/[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}')
 
 
@@ -93,7 +93,7 @@ def compiler_script(recipe):
     validate_recipe(recipe)
     lines = ['#!/bin/sh', 'set -eu', 'export GOTOOLCHAIN=local GOWORK=off GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org',
              'unset GONOSUMDB GOPRIVATE GONOPROXY GOFLAGS',
-             'test "$(go env GOVERSION)" = go1.27.4',
+             'test "$(go env GOVERSION)" = go1.27.5',
              'test "$(go env GOHOSTOS)" = linux', 'test "$(go env GOHOSTARCH)" = "$REPAIR_ARCH"',
              'mkdir -p /out/bin /out/evidence', 'go version > /out/evidence/compiler.txt',
              'go env -json > /out/evidence/go-env.json',
@@ -177,7 +177,7 @@ def verify_buildinfo(info, name, architecture, recipe):
     fields = [line.strip().split('\t') for line in info.splitlines()[1:]]
     settings = {parts[1].split('=', 1)[0]: parts[1].split('=', 1)[1]
                 for parts in fields if len(parts) == 2 and parts[0] == 'build' and '=' in parts[1]}
-    if (': go1.27.4\n' not in info or settings.get('GOOS') != 'linux' or settings.get('GOARCH') != architecture
+    if (': go1.27.5\n' not in info or settings.get('GOOS') != 'linux' or settings.get('GOARCH') != architecture
             or settings.get('CGO_ENABLED') != ('1' if source == 'runc' else '0')
             or settings.get('vcs.revision') != recipe['sources'][source]['commit']
             or settings.get('vcs.modified') != ('false' if source == 'cni' else 'true')):
@@ -186,7 +186,7 @@ def verify_buildinfo(info, name, architecture, recipe):
         if not re.fullmatch(r'go[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[a-z]+[0-9]+)?', compiler):compiler = 'unrecognized'
         actual = {'go_header': compiler, **{key: settings.get(key) for key in
                   ('GOOS', 'GOARCH', 'CGO_ENABLED', 'vcs.revision', 'vcs.modified')}}
-        expected = {'go_header': 'go1.27.4', 'GOOS': 'linux', 'GOARCH': architecture,
+        expected = {'go_header': 'go1.27.5', 'GOOS': 'linux', 'GOARCH': architecture,
                     'CGO_ENABLED': '1' if source == 'runc' else '0',
                     'vcs.revision': recipe['sources'][source]['commit'],
                     'vcs.modified': 'false' if source == 'cni' else 'true'}

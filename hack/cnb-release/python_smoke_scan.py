@@ -25,7 +25,7 @@ import release
 import runtime_acceptance
 
 HERE = Path(__file__).resolve().parent
-NORMAL_CONTRACT_SHA256 = '6f7d72c815f065c4d708a84c3d414c0b2a3edde4f9c8ef07cc24851805832d1a'
+NORMAL_CONTRACT_SHA256 = '3e6a1aadf2255561ec8d194d125275893fb856d3414c99b32483895db179ca63'
 PIN = re.compile(r'[a-z0-9./_:-]+@sha256:[a-f0-9]{64}\Z')
 
 

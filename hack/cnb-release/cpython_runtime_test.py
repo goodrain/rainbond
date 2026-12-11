@@ -14,9 +14,9 @@ import noble_repair as noble
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / 'cpython-runtime'
-ORIGINAL_RECIPE_SHA256 = '8f46c3f183c62f008cda5acc66a5d95edbc9012d735d9dae9cab77787302903b'
+ORIGINAL_RECIPE_SHA256 = '6765598a432993b6880647d74c92ccfbdd4bc99b3ec54fc4637cbde4d4f830e9'
 ORIGINAL_FIXTURE_SHA256 = 'c8620b11f2defd3ce012735a37dd7250f2f9a82d150d9e7b6a94e1b0f2ad6d59'
-NATIVE_MODULE_RECEIPTS_SHA256 = 'e7ec44794160ecf2947fab7785c95ccc181d11d6426b79611a93278696cea73b'
+NATIVE_MODULE_RECEIPTS_SHA256 = '3a26311093c7cfae7f9ba49e71a3716df7be2c3bad9a4e1c05dcd0f92c831d15'
 
 
 def command(args, environment=None, timeout=30):
@@ -35,7 +35,7 @@ def graph_fixture():
         {'Path': ar['replace'], 'Version': 'v0.0.0-original', 'Replace': {'Path': ar['path'], 'Version': ar['version'], 'Sum': ar['sum']}},
     ]
     graph = '\n'.join(json.dumps(row) for row in rows) + '\n'
-    info = ('run: go1.27.4\n\tpath\tgithub.com/paketo-buildpacks/cpython/run\n'
+    info = ('run: go1.27.5\n\tpath\tgithub.com/paketo-buildpacks/cpython/run\n'
             '\tmod\tgithub.com/paketo-buildpacks/cpython\tv1.19.2+dirty\n'
             '\tdep\texample.org/original\tv1.2.3\th1:original\n'
             '\tdep\texample.org/newly-linked-by-physical-syft\tv4.5.6\th1:already-selected-version\n'
@@ -182,7 +182,7 @@ class RuntimeProductionTests(unittest.TestCase):
 
     def test_native_original_flags_and_source_revision_are_not_relaxed(self):
         item = next(t for t in noble.load_recipe()['targets'] if t['source_url'] == runtime.SOURCE_URL)
-        info = 'run: go1.27.4\n' + ''.join('\tbuild\t' + k + '=' + v + '\n' for k, v in item['original_build_settings'].items()) + '\tbuild\tvcs.modified=true\n\tbuild\tDefaultGODEBUG=expected\n'
+        info = 'run: go1.27.5\n' + ''.join('\tbuild\t' + k + '=' + v + '\n' for k, v in item['original_build_settings'].items()) + '\tbuild\tvcs.modified=true\n\tbuild\tDefaultGODEBUG=expected\n'
         runtime.verify_flags(item, info, 'expected')
         for wrong in (info.replace('CGO_ENABLED=0', 'CGO_ENABLED=1'), info.replace('vcs.revision=' + item['source_commit'], 'vcs.revision=' + '0' * 40), info.replace('GOARCH=amd64', 'GOARCH=arm64')):
             with self.assertRaises(ValueError): runtime.verify_flags(item, wrong, 'expected')

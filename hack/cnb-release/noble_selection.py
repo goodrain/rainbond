@@ -155,7 +155,7 @@ def _build_selected(lock,architecture,work_dir,registry,recipe=None):
         if lock['buildpacks'].get(name,{}).get('image')!=role['image']:
             raise ValueError('Noble upstream role differs from its explicit audited image digest')
     compiler=recipe['compiler_image']
-    if not COMPILER.fullmatch(compiler):raise ValueError('Noble source compiler must be the exact official Go1.27.4 image')
+    if not COMPILER.fullmatch(compiler):raise ValueError('Noble source compiler must be the exact official Go1.27.5 image')
     work=Path(work_dir).resolve()
     if work.exists() and any(work.iterdir()):raise ValueError('Noble repair directory must be fresh and empty')
     work.mkdir(parents=True,exist_ok=True,mode=0o700)

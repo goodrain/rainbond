@@ -220,7 +220,7 @@ class SnapshotTests(unittest.TestCase):
 
     def test_exact_audited_buildkit_candidate_locks_its_explicit_native_repair(self):
         policy = {'buildkit': {'minimum_version': '0.35.1', 'maximum_version_exclusive': '1.0.0'}}
-        compiler = 'docker.io/library/golang:1.27.4-alpine3.24@sha256:' + 'b' * 64
+        compiler = 'docker.io/library/golang:1.27.5-alpine3.24@sha256:' + 'b' * 64
         with patch.object(release, 'stable_release', return_value='v0.35.1'), \
                 patch.object(release, 'pin_image', side_effect=[buildkit_repair.BASE_IMAGE, compiler]):
             actual = release.resolve_buildkit(policy)
@@ -233,7 +233,7 @@ class SnapshotTests(unittest.TestCase):
             lock = {'snapshot': '1' * 16, 'buildkit': {'image': buildkit_repair.BASE_IMAGE, 'version': '0.35.1',
                     'repair': {'recipe_version': buildkit_repair.RECIPE_VERSION,
                                'recipe_sha256': release.sha256(release.HERE / 'buildkit-remediation.json'),
-                               'go_image': 'docker.io/library/golang:1.27.4-alpine3.24@sha256:' + 'd' * 64}}}
+                               'go_image': 'docker.io/library/golang:1.27.5-alpine3.24@sha256:' + 'd' * 64}}}
             target = 'registry.example.invalid/rainbond/buildkit:candidate'
             records = {}
             for architecture in ('amd64', 'arm64'):
