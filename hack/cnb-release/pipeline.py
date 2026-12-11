@@ -255,10 +255,18 @@ def pin_image(reference: str, required_arches=('amd64', 'arm64')) -> str:
     return pinned
 
 
+def _repo_of(reference: str) -> str:
+    """Return repository name without :tag or @digest, preserving registry host:port."""
+    name = reference.split('@', 1)[0]
+    last_slash = name.rfind('/')
+    colon = name.rfind(':')
+    return name[:colon] if colon > last_slash else name
+
+
 def platform_child(reference: str, arch: str) -> str:
     digest = run_cmd(['crane', 'digest', '--platform', 'linux/' + arch, reference])
     require(DIGEST_RE.fullmatch(digest), f'invalid platform digest for {reference} ({arch}): {digest}')
-    repo = reference.split('@')[0].rsplit(':', 1)[0]
+    repo = _repo_of(reference)
     child = f'{repo}@{digest}'
     cfg = json.loads(run_cmd(['crane', 'config', child]))
     require(cfg.get('os') == 'linux' and cfg.get('architecture') == arch,
@@ -708,7 +716,7 @@ def _label_single_child(source_child: str, target_tag: str, cap_value: dict, lay
     require(manifest_digest == source_child.rsplit('@', 1)[1], 'child manifest digest mismatch')
     manifest_doc = json.loads(manifest_bytes)
     cfg_desc = manifest_doc['config']
-    repo = source_child.split('@')[0].rsplit(':', 1)[0]
+    repo = _repo_of(source_child)
     cfg_bytes = run_cmd(['crane', 'blob', f'{repo}@{cfg_desc["digest"]}'], raw=True)
     require('sha256:' + sha256_bytes(cfg_bytes) == cfg_desc['digest'], 'child config digest mismatch')
     (blobs / manifest_digest[7:]).write_bytes(manifest_bytes)
