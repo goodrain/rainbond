@@ -414,7 +414,9 @@ def inspect_roots(roots: Dict[str, Path], platform_os="ubuntu", platform_version
                 for configuration in metadata.get("configurations", []):
                     if configuration.get("name") == "BP_JVM_VERSION" and language == "java" and configuration.get("default"):
                         defaults.setdefault(language, set()).add(str(configuration["default"]))
-            if not php and key[0] == "paketo-buildpacks/nginx" and key in reachable:
+            if not php and key[0] == "paketo-buildpacks/nginx" and (
+                    (language_paths["nodejs"] and key in language_paths["nodejs"])
+                    or (not language_paths["nodejs"] and key in reachable)):
                 nginx_versions.add(key[1])
         # Every provided architecture in a language's selected environment
         # participates, including a missing runtime (empty set).

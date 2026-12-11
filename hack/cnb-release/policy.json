@@ -3,12 +3,12 @@
   "defaults": {"java": "17", "nodejs": "24", "python": "3.14", "golang": "1.26", "dotnet": "10.0", "php": "8.3"},
   "default_eligibility": {"dotnet": ["10.0"]},
   "sources": {"pnpm-install": "goodrain/pnpm-install", "pnpm-start": "goodrain/pnpm-start", "nodejs": "goodrain/nodejs", "builder": "goodrain/ubuntu-noble-builder"},
+  "upstream_builder_repository": "paketo-buildpacks/ubuntu-noble-builder",
   "builder_buildpacks": ["apt", "java-native-image", "java", "go", "python", "dotnet-core", "procfile", "php"],
   "php_builder_mode": "shared-noble",
-  "pinned_buildpacks": {"cpython": "1.19.2", "dotnet-core": "4.15.4", "go": "4.23.7", "java": "22.12.0", "java-native-image": "14.16.1", "nginx": "1.4.0", "node-engine": "8.13.0", "npm-install": "2.3.40", "python": "2.71.0", "yarn": "2.6.1", "yarn-install": "2.7.33"},
   "node_buildpacks": ["cpython", "node-engine", "node-start", "npm-install", "npm-start", "yarn-install", "yarn", "yarn-start", "procfile", "environment-variables", "image-labels", "ca-certificates", "node-run-script", "watchexec", "nginx"],
-  "tools": {"pack": {"repository": "buildpacks/pack", "module": "github.com/buildpacks/pack", "module_root": "github.com/buildpacks/pack", "package": ".", "install_from_source": true, "version_symbol": "github.com/buildpacks/pack/pkg/client.Version"}, "crane": {"repository": "google/go-containerregistry", "module": "github.com/google/go-containerregistry/cmd/crane", "module_root": "github.com/google/go-containerregistry", "package": "./cmd/crane"}, "registry": {"repository": "google/go-containerregistry", "module": "github.com/google/go-containerregistry/cmd/registry", "module_root": "github.com/google/go-containerregistry", "package": "./cmd/registry"}, "kind": {"repository": "kubernetes-sigs/kind", "module": "sigs.k8s.io/kind", "module_root": "sigs.k8s.io/kind", "package": "."}, "govulncheck": {"repository": "golang/vuln", "module": "golang.org/x/vuln/cmd/govulncheck", "module_root": "golang.org/x/vuln", "package": "./cmd/govulncheck"}},
+  "tools": {"pack": {"repository": "buildpacks/pack", "module": "github.com/buildpacks/pack", "module_root": "github.com/buildpacks/pack", "package": ".", "install_from_source": true, "version_symbol": "github.com/buildpacks/pack/pkg/client.Version"}, "crane": {"repository": "google/go-containerregistry", "module": "github.com/google/go-containerregistry/cmd/crane", "module_root": "github.com/google/go-containerregistry", "package": "./cmd/crane"}, "registry": {"repository": "google/go-containerregistry", "module": "github.com/google/go-containerregistry/cmd/registry", "module_root": "github.com/google/go-containerregistry", "package": "./cmd/registry"}},
   "platform_api": "0.13",
   "pnpm_major": 10,
-  "buildkit": {"minimum_version": "0.35.1", "maximum_version_exclusive": "1.0.0", "pinned_version": "0.35.1", "kind_image": "docker.io/kindest/node:v1.30.4@sha256:976ea815844d5fa93be213437e3ff5754cd599b040946b5cca43ca45c2047114"}
+  "buildkit": {"minimum_version": "0.35.1", "maximum_version_exclusive": "1.0.0"}
 }

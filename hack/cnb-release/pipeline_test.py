@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Unit tests for the clean single-source-of-truth CNB pipeline and workflow."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+RELEASE_DIR = ROOT / 'hack/release'
+for p in (HERE, RELEASE_DIR):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+import cnb_formal_selector as formal_selector
+import pipeline
+
+
+def _sha(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+# capability_id: rainbond.release.cnb-clean-pipeline
+class CleanCNBPipelineTests(unittest.TestCase):
+    def _sample_lock(self):
+        lock = {
+            'schema_version': 1,
+            'release': 'v6.13.0-release',
+            'registry': pipeline.DEFAULT_REGISTRY,
+            'public_base': pipeline.DEFAULT_PUBLIC_BASE,
+            'upstream_builder': {'repository': 'paketo-buildpacks/ubuntu-noble-builder', 'version': '0.0.238'},
+            'base': {
+                'version': '0.0.167',
+                'build': 'docker.io/paketobuildpacks/ubuntu-noble-build:0.0.167@sha256:' + '1' * 64,
+                'run': 'docker.io/paketobuildpacks/ubuntu-noble-run:0.0.167@sha256:' + '2' * 64,
+            },
+            'buildkit': {
+                'version': '0.35.2',
+                'latest_available': 'v0.35.2',
+                'image': 'docker.io/moby/buildkit:v0.35.2@sha256:' + '3' * 64,
+            },
+            'php': {'mode': 'shared-noble'},
+            'sources': {'builder': {'repository': 'goodrain/ubuntu-noble-builder', 'commit': 'a' * 40}},
+        }
+        lock['snapshot'] = pipeline.snapshot_id(lock)
+        return lock
+
+    def _sample_manifest(self, lock, mode='production', run_id='12345'):
+        tags = pipeline.compute_target_tags(lock, mode, run_id)
+        reg = lock['registry']
+        b_digest = 'sha256:' + 'b' * 64
+        r_digest = 'sha256:' + '2' * 64
+        bk_digest = 'sha256:' + '3' * 64
+        builder_ref = f'{reg}/ubuntu-noble-builder:{tags["builder_build_tag"]}@{b_digest}'
+        run_ref = f'{reg}/ubuntu-noble-run:{tags["run_tag"]}@{r_digest}'
+        bk_ref = f'{reg}/buildkit:{tags["buildkit_tag"]}@{bk_digest}'
+        return {
+            'schema_version': 1,
+            'release': lock['release'],
+            'mode': mode,
+            'snapshot': lock['snapshot'],
+            'lock_sha256': '0' * 64,
+            'sources': lock['sources'],
+            'images': {
+                'builder': builder_ref,
+                'run': run_ref,
+                'php_builder': builder_ref,
+                'php_run': run_ref,
+                'buildkit': bk_ref,
+            },
+            'image_architectures': {
+                'builder': ['amd64', 'arm64'],
+                'run': ['amd64', 'arm64'],
+                'php_builder': ['amd64', 'arm64'],
+                'php_run': ['amd64', 'arm64'],
+                'buildkit': ['amd64', 'arm64'],
+            },
+            'image_children': {
+                'builder': {'amd64': 'sha256:' + 'c' * 64, 'arm64': 'sha256:' + 'd' * 64},
+                'run': {'amd64': 'sha256:' + 'e' * 64, 'arm64': 'sha256:' + 'f' * 64},
+            },
+            'upstream_versions': {
+                'builder': '0.0.238',
+                'run': '0.0.167',
+                'buildkit': '0.35.2',
+            },
+            'languages': {
+                'java': [{'version': '17', 'default': True}, {'version': '21', 'default': False}],
+                'nodejs': [{'version': '24.13.0', 'default': True}],
+                'python': [{'version': '3.14', 'default': True}],
+                'golang': [{'version': '1.26', 'default': True}],
+                'dotnet': [{'version': '10.0', 'default': True}],
+                'php': [{'version': '8.3', 'default': True}, {'version': '8.4', 'default': False}],
+            },
+            'language_architectures': {
+                'java': ['amd64', 'arm64'],
+                'nodejs': ['amd64', 'arm64'],
+                'python': ['amd64', 'arm64'],
+                'golang': ['amd64', 'arm64'],
+                'dotnet': ['amd64', 'arm64'],
+                'php': ['amd64', 'arm64'],
+            },
+            'nginx_buildpack_version': '1.4.1',
+            'dependency_mirror': f'{lock["public_base"]}/releases/{lock["snapshot"]}/dependencies',
+            'artifacts': [],
+            'buildpacks': [],
+            'buildkit': {
+                'version': '0.35.2',
+                'latest_available': 'v0.35.2',
+                'image': bk_ref,
+                'upstream_image': lock['buildkit']['image'],
+            },
+            'packages': [],
+            'console_generated_files': {},
+        }
+
+    def test_target_tags_isolate_test_from_production(self):
+        lock = self._sample_lock()
+        test_tags = pipeline.compute_target_tags(lock, 'test', '99999')
+        self.assertEqual(test_tags['run_tag'], 'test-0.0.167-99999')
+        self.assertEqual(test_tags['builder_build_tag'], 'test-0.0.238-99999')
+        self.assertEqual(test_tags['buildkit_tag'], 'test-0.35.2-99999')
+        # None of the test tags may be pure semver tags.
+        for val in test_tags.values():
+            self.assertIsNone(pipeline.SEMVER_RE.fullmatch(val))
+
+        prod_tags = pipeline.compute_target_tags(lock, 'production', '99999')
+        self.assertEqual(prod_tags['run_tag'], '0.0.167')
+        self.assertEqual(prod_tags['builder_build_tag'], 'cand-0.0.238-99999')
+        self.assertEqual(prod_tags['builder_formal_tag'], '0.0.238')
+        self.assertEqual(prod_tags['buildkit_tag'], 'v0.35.2')
+
+    def test_copy_immutable_refuses_conflicting_overwrite(self):
+        src = 'docker.io/paketobuildpacks/ubuntu-noble-run:0.0.167@sha256:' + '2' * 64
+        dst = 'registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-run:0.0.167'
+        with mock.patch.object(pipeline, 'remote_digest_or_none', return_value='sha256:' + '9' * 64):
+            with self.assertRaisesRegex(ValueError, 'refusing to overwrite'):
+                pipeline.copy_immutable(src, dst)
+
+        with mock.patch.object(pipeline, 'remote_digest_or_none', return_value='sha256:' + '2' * 64), \
+             mock.patch.object(pipeline, 'pin_image', return_value=dst + '@sha256:' + '2' * 64), \
+             mock.patch.object(pipeline, 'run_cmd') as run_mock:
+            pinned = pipeline.copy_immutable(src, dst)
+            self.assertEqual(pinned, dst + '@sha256:' + '2' * 64)
+            run_mock.assert_not_called()
+
+    def test_publish_and_freeze_test_mode_never_touches_formal_or_repo(self):
+        lock = self._sample_lock()
+        manifest = self._sample_manifest(lock, mode='test', run_id='42')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lock_p = root / 'lock.json'
+            manifest_p = root / 'manifest.json'
+            out_dir = root / 'out'
+            repo = root / 'repo'
+            repo.mkdir()
+            lock_p.write_text(json.dumps(lock))
+            manifest_p.write_text(json.dumps(manifest))
+
+            with mock.patch.object(pipeline, 'copy_immutable') as copy_mock, \
+                 mock.patch.object(pipeline, '_upload_json_to_tos') as upload_mock:
+                args = mock.MagicMock(
+                    manifest=str(manifest_p),
+                    lock=str(lock_p),
+                    mode='test',
+                    smoke_dir=None,
+                    require_smoke=False,
+                    repo=str(repo),
+                    tos_prefix='tos://buildpack/cnb',
+                    tosutil='/usr/bin/true',
+                    source_repository='goodrain/rainbond',
+                    source_commit='a' * 40,
+                    workflow_run_id='42',
+                    workflow_run_attempt=1,
+                    output_dir=str(out_dir),
+                )
+                result = pipeline.cmd_publish_and_freeze(args)
+                self.assertEqual(result['mode'], 'test')
+                copy_mock.assert_not_called()
+                upload_mock.assert_not_called()
+                self.assertTrue((out_dir / 'publication-test.json').is_file())
+                self.assertFalse((repo / 'hack/cnb-release/cnb-release.json').exists())
+
+    def test_publish_and_freeze_production_passes_formal_selector_verify_frozen(self):
+        lock = self._sample_lock()
+        manifest = self._sample_manifest(lock, mode='production', run_id='88888')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lock_p = root / 'lock.json'
+            manifest_p = root / 'manifest.json'
+            smoke_dir = root / 'smokes'
+            smoke_dir.mkdir()
+            out_dir = root / 'out'
+            repo = root / 'repo'
+            (repo / 'hack/cnb-release').mkdir(parents=True)
+            (repo / 'util/constants').mkdir(parents=True)
+            lock_p.write_bytes(pipeline.canonical_bytes(lock))
+            manifest_p.write_text(json.dumps(manifest))
+
+            for arch in ('amd64', 'arm64'):
+                (smoke_dir / f'smoke-{arch}.json').write_text(json.dumps({
+                    'passed': True,
+                    'snapshot': lock['snapshot'],
+                    'builder': manifest['images']['builder'],
+                    'architecture': arch,
+                }))
+
+            uploaded = {}
+
+            def fake_copy(src, dst, required_arches=('amd64', 'arm64')):
+                digest = src.rsplit('@', 1)[1]
+                return f'{dst}@{digest}'
+
+            def fake_upload(tosutil, conf, tos_prefix, public_base, rel_path, raw):
+                url = f'{public_base.rstrip("/")}/{rel_path.lstrip("/")}'
+                uploaded[rel_path] = raw
+                return {'url': url, 'destination': tos_prefix + '/' + rel_path, 'sha256': _sha(raw), 'size': len(raw)}
+
+            def fake_make_conf(folder):
+                p = folder / 'tos.config'
+                p.write_text('dummy')
+                return p
+
+            with mock.patch.object(pipeline, 'copy_immutable', side_effect=fake_copy), \
+                 mock.patch.object(pipeline, '_upload_json_to_tos', side_effect=fake_upload), \
+                 mock.patch.object(pipeline, '_make_tos_config', side_effect=fake_make_conf):
+                args = mock.MagicMock(
+                    manifest=str(manifest_p),
+                    lock=str(lock_p),
+                    mode='production',
+                    smoke_dir=str(smoke_dir),
+                    require_smoke=True,
+                    repo=str(repo),
+                    tos_prefix='tos://buildpack/cnb',
+                    tosutil='/usr/bin/true',
+                    source_repository='goodrain/rainbond',
+                    source_commit='1' * 40,
+                    workflow_run_id='88888',
+                    workflow_run_attempt=1,
+                    output_dir=str(out_dir),
+                )
+                pub = pipeline.cmd_publish_and_freeze(args)
+
+            # Verify formal Aliyun refs + shared-noble PHP in generated Go constants.
+            go_text = (repo / 'util/constants/cnb_release_generated.go').read_text()
+            self.assertIn('registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-builder:0.0.238@sha256:', go_text)
+            self.assertIn('registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-run:0.0.167@sha256:', go_text)
+            self.assertIn('registry.cn-hangzhou.aliyuncs.com/goodrain/buildkit:v0.35.2@sha256:', go_text)
+            go_consts = formal_selector.parse_generated_go_constants(go_text.encode('utf-8'))
+            self.assertEqual(go_consts['PHPCNBBuilderImage'], go_consts['CNBBuilderImage'])
+            self.assertEqual(go_consts['PHPCNBRunImage'], go_consts['CNBRunImage'])
+
+            # Verify formal publication.json & sdk.json uploaded to exact TOS paths.
+            b_hex = pub['builder']['digest'][7:]
+            self.assertIn(f'images/sha256/{b_hex}/publication.json', uploaded)
+            self.assertIn(f'images/sha256/{b_hex}/sdk.json', uploaded)
+            formal_selector.validate_publication(pub)
+            formal_selector.validate_sdk_index(uploaded[f'images/sha256/{b_hex}/sdk.json'], pub)
+
+            # Verify frozen repo state passes cnb_formal_selector.verify_frozen!
+            verified = formal_selector.verify_frozen(repo, require_clean_git=False)
+            self.assertTrue(verified['verified'])
+            self.assertTrue(verified['selection_verified'])
+            self.assertEqual(verified['builder'], pub['builder']['reference'])
+            self.assertEqual(verified['run'], pub['run']['reference'])
+
+    def test_prepare_cnb_release_workflow_is_clean_fast_and_safe(self):
+        wf_path = ROOT / '.github/workflows/prepare-cnb-release.yml'
+        raw = wf_path.read_text(encoding='utf-8')
+        wf = yaml.safe_load(raw)
+        inputs = wf[True]['workflow_dispatch']['inputs']
+        self.assertEqual(inputs['mode']['default'], 'test')
+        self.assertEqual(inputs['mode']['options'], ['test', 'production'])
+        self.assertEqual(inputs['run_smoke']['default'], True)
+
+        # Must not contain legacy SSH relay or source-remediation sub-workflows.
+        for forbidden in ('sshpass', 'relay.py', 'cnb-buildkit-image.yml', 'cnb-noble-buildpacks.yml', 'cnb-package.yml', 'cnb-smoke.yml'):
+            self.assertNotIn(forbidden, raw)
+
+        # Must authenticate both Docker Hub and Aliyun ACR upfront.
+        build_text = json.dumps(wf['jobs']['resolve-and-build'])
+        self.assertIn('DOCKER_USERNAME', build_text)
+        self.assertIn('DOMESTIC_DOCKER_USERNAME', build_text)
+
+        # Retired sub-workflows must be removed.
+        for retired in ('cnb-buildkit-image.yml', 'cnb-noble-buildpacks.yml', 'cnb-package.yml', 'cnb-smoke.yml'):
+            self.assertFalse((ROOT / '.github/workflows' / retired).exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

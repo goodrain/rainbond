@@ -134,7 +134,8 @@ def command(args):
     if (result.returncode and len(args) > 1 and args[1] == 'digest'
             and any(marker in result.stderr for marker in (b'MANIFEST_UNKNOWN', b'NAME_UNKNOWN', b'404 Not Found'))):
         raise MissingImage('formal image tag does not exist yet')
-    require(result.returncode == 0, 'formal registry ' + str(args[1]) + ' failed; raw diagnostics withheld')
+    stderr_tail = (result.stderr or b'').decode('utf-8', errors='replace').strip()[-1000:]
+    require(result.returncode == 0, 'formal registry ' + str(args[1]) + ' failed: ' + (stderr_tail or 'exit ' + str(result.returncode)))
     require(len(result.stdout) <= MAX_METADATA, 'formal registry metadata exceeds its bound')
     return result.stdout
 

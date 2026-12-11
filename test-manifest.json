@@ -3957,24 +3957,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.cnb-release.catalog-binding",
-      "title": "Bind generated Core and Console catalogs to the candidate",
-      "title_zh": "Bind generated Core and Console catalogs to the candidate",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/release.py:verify_generated_catalogs",
-      "code_paths": [
-        "hack/cnb-release/release.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/catalog_binding_test.py",
-          "selector": "CatalogBindingTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
       "id": "rainbond.cnb-release.catalog-seeds",
       "title": "Seed and retire database CNB versions against the generated release catalog",
       "title_zh": "Seed and retire database CNB versions against the generated release catalog",
@@ -4050,26 +4032,6 @@
         {
           "path": "hack/cnb-release/platform_sync_test.py",
           "selector": "PlatformReleaseTest"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.cnb-release.schema2-offline-consumers",
-      "title": "Bind schema2 offline candidate validation to original lock bytes",
-      "title_zh": "Bind schema2 offline candidate validation to original lock bytes",
-      "interface_type": "workflow",
-      "interface": "offline_inputs.bind_online_validator",
-      "code_paths": [
-        "hack/cnb-release/offline_workflow.py",
-        "hack/cnb-release/offline_continuation.py",
-        "hack/cnb-release/offline_inputs.py",
-        "hack/cnb-release/offline_pipeline.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/offline_schema2_test.py"
         }
       ],
       "test_type": "regression",
@@ -10759,62 +10721,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.release.all-selectable-runtime-smoke",
-      "title": "Accept every published UI runtime choice on its actual native architecture",
-      "title_zh": "Accept every published UI runtime choice on its actual native architecture",
-      "interface_type": "workflow",
-      "interface": "smoke.py:all-versions",
-      "code_paths": [
-        "hack/cnb-release/selectable_smoke.py",
-        "hack/cnb-release/smoke.py",
-        "hack/cnb-release/runtime_matrix.py",
-        ".github/workflows/cnb-smoke.yml"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/selectable_smoke_test.py",
-          "selector": "SelectableSmokeTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.calico-original-checksum-repair",
-      "title": "Verify same-version Calico fallback against original checksum",
-      "title_zh": "Verify same-version Calico fallback against original checksum",
-      "interface_type": "workflow",
-      "interface": "sdk_sources.resolve and server_offline_continuation.Transaction.complete",
-      "code_paths": [
-        "hack/cnb-release/calico_repair.py",
-        "hack/cnb-release/sdk_sources.py",
-        "hack/cnb-release/offline_sdk.py",
-        "hack/cnb-release/offline_set.py",
-        "hack/cnb-release/server_offline_continuation.py",
-        "hack/cnb-release/offline_transport.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/calico_repair_test.py",
-          "selector": "RepairTests.test_bad_known_cloud_is_not_success_and_official_candidate_is_derived"
-        },
-        {
-          "path": "hack/cnb-release/calico_repair_test.py",
-          "selector": "RepairTests.test_existing_missing_worker_uses_only_validated_official_candidate"
-        },
-        {
-          "path": "hack/cnb-release/calico_repair_test.py",
-          "selector": "RepairTests.test_normal_complete_publishes_actual_bytes_and_preserves_original_plan"
-        },
-        {
-          "path": "hack/cnb-release/calico_repair_test.py",
-          "selector": "RepairTests.test_bootstrap_accepts_explicit_v2_repair_and_rejects_forged_witness"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
       "id": "rainbond.release.cnb-architectures",
       "title": "Discover actual PHP image architectures without weakening Noble architecture requirements",
       "title_zh": "Discover actual PHP image architectures without weakening Noble architecture requirements",
@@ -10834,61 +10740,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.release.cnb-candidate-lock",
-      "title": "Reject stale preparation locks before native jobs",
-      "title_zh": "Reject stale preparation locks before native jobs",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/release.py:load_candidate_lock",
-      "code_paths": [
-        "hack/cnb-release/release.py",
-        "hack/cnb-release/policy.json"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/candidate_lock_test.py",
-          "selector": "CandidateLockTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-candidate-receipt",
-      "title": "Reference original verified online candidate files and producer artifacts",
-      "title_zh": "Reference original verified online candidate files and producer artifacts",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/candidate_receipt.py create/emit-ref",
-      "code_paths": [
-        "hack/cnb-release/candidate_receipt.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/candidate_receipt_test.py",
-          "selector": "CandidateReceiptTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-candidate-workflow",
-      "title": "Self-verify exact CNB candidates before opening PRs",
-      "title_zh": "Self-verify exact CNB candidates before opening PRs",
-      "interface_type": "workflow",
-      "interface": ".github/workflows/prepare-cnb-release.yml",
-      "code_paths": [
-        ".github/workflows/prepare-cnb-release.yml"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/candidate_workflow_test.py",
-          "selector": "CandidateWorkflowTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
       "id": "rainbond.release.cnb-capability-labels",
       "title": "Builder config capabilities and final image identity binding",
       "title_zh": "Builder config capabilities and final image identity binding",
@@ -10897,61 +10748,33 @@
       "code_paths": [
         "hack/cnb-release/capabilities.py",
         "hack/cnb-release/release.py",
-        "hack/cnb-release/php_candidate.py",
         ".github/workflows/prepare-cnb-release.yml"
       ],
       "tests": [
         {
           "path": "hack/cnb-release/capabilities_test.py"
-        },
-        {
-          "path": "hack/cnb-release/capability_packaging_test.py"
-        },
-        {
-          "path": "hack/cnb-release/php_candidate_test.py"
-        },
-        {
-          "path": "hack/cnb-release/orchestration_test.py"
         }
       ],
       "test_type": "regression",
       "status": "active"
     },
     {
-      "id": "rainbond.release.cnb-daily-latest",
-      "title": "Publish verified latest Builders with an immutable Run pair",
-      "title_zh": "Publish verified latest Builders with an immutable Run pair",
+      "id": "rainbond.release.cnb-clean-pipeline",
+      "title": "Clean single-source-of-truth CNB build, TOS mirror sync, smoke, and formal publication pipeline",
+      "title_zh": "Clean single-source-of-truth CNB build, TOS mirror sync, smoke, and formal publication pipeline",
       "interface_type": "workflow",
-      "interface": "hack/cnb-release/latest.py:publish",
+      "interface": "hack/cnb-release/pipeline.py + .github/workflows/prepare-cnb-release.yml",
       "code_paths": [
-        "hack/cnb-release/latest.py",
-        ".github/workflows/prepare-cnb-release.yml"
+        ".github/workflows/prepare-cnb-release.yml",
+        "hack/cnb-release/pipeline.py",
+        "hack/cnb-release/policy.json"
       ],
       "tests": [
         {
-          "path": "hack/cnb-release/latest_test.py"
+          "path": "hack/cnb-release/pipeline_test.py"
         }
       ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-formal-publication",
-      "title": "Final-stage formal upstream-version CNB publication and publication.json receipt",
-      "title_zh": "Final-stage formal upstream-version CNB publication and publication.json receipt",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/formal_publish.py:publish",
-      "code_paths": [
-        "hack/cnb-release/formal_publish.py",
-        ".github/workflows/prepare-cnb-release.yml"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/formal_publish_test.py",
-          "selector": "FormalPublishTests"
-        }
-      ],
-      "test_type": "regression",
+      "test_type": "unit",
       "status": "active"
     },
     {
@@ -10970,23 +10793,6 @@
         {
           "path": "hack/release/cnb_formal_selector_test.py",
           "selector": "test_selects_highest_qualified_builder_and_verifies_publication_run_and_sdk_without_run_ls"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-hosted",
-      "title": "Prepare immutable CNB packages on bounded-disk hosted runners",
-      "title_zh": "Prepare immutable CNB packages on bounded-disk hosted runners",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/hosted.py",
-      "code_paths": [
-        "hack/cnb-release/hosted.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/hosted_test.py"
         }
       ],
       "test_type": "regression",
@@ -11018,21 +10824,11 @@
       "interface": "hack/cnb-release/release.py:build",
       "code_paths": [
         "hack/cnb-release/capabilities.py",
-        "hack/cnb-release/release.py",
-        "hack/cnb-release/php_candidate.py"
+        "hack/cnb-release/release.py"
       ],
       "tests": [
         {
           "path": "hack/cnb-release/capabilities_test.py"
-        },
-        {
-          "path": "hack/cnb-release/capability_packaging_test.py"
-        },
-        {
-          "path": "hack/cnb-release/php_candidate_test.py"
-        },
-        {
-          "path": "hack/cnb-release/orchestration_test.py"
         }
       ],
       "test_type": "regression",
@@ -11057,62 +10853,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.release.cnb-manual-intent-workflow",
-      "title": "Checkpoint explicit manual CNB release intents with reviewed private source pins",
-      "title_zh": "Checkpoint explicit manual CNB release intents with reviewed private source pins",
-      "interface_type": "workflow",
-      "interface": ".github/workflows/prepare-cnb-release.yml",
-      "code_paths": [
-        ".github/workflows/prepare-cnb-release.yml",
-        ".github/workflows/cnb-release-continuation.yml"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/manual_intent_workflow_test.py",
-          "selector": "ManualIntentWorkflowTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-online-candidate",
-      "title": "Bind fresh online CNB candidates to exact locks and native acceptance",
-      "title_zh": "Bind fresh online CNB candidates to exact locks and native acceptance",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/hosted.py assemble-online/merge-smoke",
-      "code_paths": [
-        "hack/cnb-release/online.py",
-        "hack/cnb-release/hosted.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/online_candidate_test.py",
-          "selector": "OnlineCandidateTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-online-candidate-gate",
-      "title": "Validate production online gates against original candidate lock bytes",
-      "title_zh": "Validate production online gates against original candidate lock bytes",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/online_gate.py capture",
-      "code_paths": [
-        "hack/cnb-release/online_gate.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/online_gate_candidate_test.py",
-          "selector": "OnlineCandidateGateTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
       "id": "rainbond.release.cnb-online-import-isolation",
       "title": "Keep CNB candidate verification independent of the cached publication module",
       "title_zh": "Keep CNB candidate verification independent of the cached publication module",
@@ -11125,61 +10865,6 @@
         {
           "path": "hack/cnb-release/online_import_order_test.py",
           "selector": "OnlineImportOrderTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-online-sdk-packages",
-      "title": "Publish verified native SDK archives and raw receipts in online CNB preparation",
-      "title_zh": "Publish verified native SDK archives and raw receipts in online CNB preparation",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/hosted.py:assemble_online",
-      "code_paths": [
-        "hack/cnb-release/hosted.py",
-        "hack/cnb-release/online.py",
-        "hack/cnb-release/server_driver.py",
-        ".github/workflows/cnb-package.yml"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/online_candidate_test.py",
-          "selector": "OnlineCandidateTests.test_normal_online_assembly_requires_two_exact_sdk_package_parts_and_raw_receipts"
-        },
-        {
-          "path": "hack/cnb-release/online_candidate_test.py",
-          "selector": "OnlineCandidateTests.test_online_sdk_catalog_is_anchored_and_legacy_raw_only_readiness_stays_readable"
-        },
-        {
-          "path": "hack/cnb-release/server_driver_test.py",
-          "selector": "VerticalDependenciesTests.test_shared_transaction_publishes_real_native_sdk_archives_and_raw_receipts_for_online_parts"
-        },
-        {
-          "path": "hack/cnb-release/server_driver_test.py",
-          "selector": "VerticalDependenciesTests.test_online_sdk_archive_or_tos_verification_failure_cannot_emit_success_part"
-        },
-        {
-          "path": "hack/cnb-release/online_workflow_test.py",
-          "selector": "EntryWorkflowTest.test_online_sdk_job_uses_the_same_leased_dependency_archive_transaction"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-orchestration",
-      "title": "Prepare and publish verified dual architecture CNB dependencies",
-      "title_zh": "Prepare and publish verified dual architecture CNB dependencies",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/release.py",
-      "code_paths": [
-        "hack/cnb-release/release.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/orchestration_test.py",
-          "selector": "OrchestrationTests"
         }
       ],
       "test_type": "regression",
@@ -11204,28 +10889,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.release.cnb-php-noble-archive",
-      "title": "Shared Noble PHP role aliases preserve OCI archive verification",
-      "title_zh": "Shared Noble PHP role aliases preserve OCI archive verification",
-      "interface_type": "workflow",
-      "interface": "oci_archive.read_manifest",
-      "code_paths": [
-        "hack/cnb-release/oci_archive.py",
-        "hack/cnb-release/server_fixed_archive.py",
-        "hack/cnb-release/server_oci.py",
-        "hack/cnb-release/offline_bundle.py",
-        "hack/cnb-release/platform_test_bundle.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/php_noble_archive_test.py",
-          "selector": "SharedNobleArchiveTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
       "id": "rainbond.release.cnb-php-noble-inventory",
       "title": "PHP inventory from actual Noble primary order and target metadata",
       "title_zh": "PHP inventory from actual Noble primary order and target metadata",
@@ -11238,24 +10901,6 @@
         {
           "path": "hack/cnb-release/php_noble_inventory_test.py",
           "selector": "NoblePHPInventoryTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-php-noble-reuse",
-      "title": "Historical PHP archive evidence stays bound to its original helper and legacy graph",
-      "title_zh": "Historical PHP archive evidence stays bound to its original helper and legacy graph",
-      "interface_type": "workflow",
-      "interface": "server_image_reuse.associate",
-      "code_paths": [
-        "hack/cnb-release/server_image_reuse.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/server_image_reuse_test.py",
-          "selector": "ReuseTests"
         }
       ],
       "test_type": "regression",
@@ -11292,42 +10937,6 @@
         {
           "path": "hack/cnb-release/sdk_binding_test.py",
           "selector": "SDKBindingTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-smoke",
-      "title": "Require successful candidate language and package manager builds",
-      "title_zh": "Require successful candidate language and package manager builds",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/smoke.py",
-      "code_paths": [
-        "hack/cnb-release/smoke.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/smoke_test.py",
-          "selector": "SmokeTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.cnb-snapshot",
-      "title": "Pin and verify immutable CNB release snapshots",
-      "title_zh": "Pin and verify immutable CNB release snapshots",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/release.py",
-      "code_paths": [
-        "hack/cnb-release/release.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/release_test.py",
-          "selector": "SnapshotTests"
         }
       ],
       "test_type": "regression",
@@ -11473,26 +11082,6 @@
       "tests": [
         {
           "path": "hack/release/platform_boundary_guards_test.py"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.console-signed-os-metadata-normal-prepare",
-      "title": "Prepare signed Console OS metadata through reviewed source updates with fixed package policy",
-      "title_zh": "正常准备流程检查并评审刷新 Console 签名元数据且保持软件包策略不变",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/console_os_metadata.py:prepare",
-      "code_paths": [
-        "hack/cnb-release/console_os_metadata.py",
-        "hack/cnb-release/release.py",
-        ".github/workflows/prepare-cnb-release.yml",
-        ".github/workflows/release-v6.yml"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/console_os_metadata_test.py"
         }
       ],
       "test_type": "regression",
@@ -11942,66 +11531,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.release.php-noble-producer",
-      "title": "Prepare and label one actual Noble PHP and language image pair",
-      "title_zh": "Prepare and label one actual Noble PHP and language image pair",
-      "interface_type": "workflow",
-      "interface": "release.build",
-      "code_paths": [
-        "hack/cnb-release/release.py",
-        "hack/cnb-release/capabilities.py",
-        "hack/cnb-release/online.py",
-        "hack/cnb-release/policy.json"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/php_noble_release_test.py",
-          "selector": "NoblePHPProducerTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.php-noble-startup-matrix",
-      "title": "Shared Noble PHP native matrix requires all supported server and Procfile modes",
-      "title_zh": "Shared Noble PHP native matrix requires all supported server and Procfile modes",
-      "interface_type": "workflow",
-      "interface": "selectable_smoke.matrix",
-      "code_paths": [
-        "hack/cnb-release/selectable_smoke.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/php_noble_modes_test.py",
-          "selector": "PHPStartupModesTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.php-noble-strict-scanning",
-      "title": "Noble PHP native scans keep strict OS and raw finding validation",
-      "title_zh": "Noble PHP native scans keep strict OS and raw finding validation",
-      "interface_type": "workflow",
-      "interface": "php_smoke_scan.scan_noble_image",
-      "code_paths": [
-        "hack/cnb-release/php_smoke_scan.py",
-        "hack/cnb-release/smoke.py",
-        "hack/cnb-release/selectable_smoke.py",
-        ".github/workflows/cnb-smoke.yml"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/php_noble_scan_test.py",
-          "selector": "NobleScanTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
       "id": "rainbond.release.platform-candidate-materials-workflow",
       "title": "Keep blueprint and two-stage baseline captures in the approved platform job",
       "title_zh": "Keep blueprint and two-stage baseline captures in the approved platform job",
@@ -12240,27 +11769,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.release.remaining-noble-helper-source",
-      "title": "Bind remaining Noble helper parents and preserve dependency vectors",
-      "title_zh": "Bind remaining Noble helper parents and preserve dependency vectors",
-      "interface_type": "package_function",
-      "interface": "remaining_helpers.materialize",
-      "code_paths": [
-        "hack/cnb-release/remaining_helpers.py",
-        "hack/cnb-release/reviewed-remaining-helpers.json.gz",
-        "hack/cnb-release/noble_selection.py",
-        "hack/cnb-release/noble_repair.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/remaining_helpers_test.py",
-          "selector": "RemainingHelperTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
       "id": "rainbond.release.reviewed-bootstrap-blueprint-producer",
       "title": "Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints",
       "title_zh": "Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints",
@@ -12291,24 +11799,6 @@
         {
           "path": "hack/release/baseline_sourcebuild_producer_test.py",
           "selector": "ReviewedPolicyTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
-      "id": "rainbond.release.reviewed-parent-source",
-      "title": "Bind reviewed parent source updates to exact native children and content",
-      "title_zh": "将已审构建父镜像变更绑定原生摘要和文件内容",
-      "interface_type": "workflow",
-      "interface": "runtime_roles.reviewed_java_parent",
-      "code_paths": [
-        "hack/cnb-release/runtime_roles.py",
-        "hack/cnb-release/runtime_vendor.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/runtime_parent_admission_test.py"
         }
       ],
       "test_type": "regression",

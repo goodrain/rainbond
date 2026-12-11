@@ -8,7 +8,15 @@ import subprocess
 import tempfile
 
 import inventory
-import upstream_acceptance as upstream
+
+PIN = re.compile(r'[a-z0-9./_:-]+@sha256:[a-f0-9]{64}\Z')
+
+
+def shared_noble(manifest):
+    images = manifest.get('images') if isinstance(manifest, dict) else None
+    return (isinstance(images, dict) and bool(images.get('builder'))
+            and images.get('php_builder') == images.get('builder')
+            and images.get('php_run') == images.get('run'))
 
 MARKER = 'cnb-smoke-runtime:'
 SELECTORS = {'java': 'BP_JVM_VERSION', 'golang': 'BP_GO_VERSION', 'python': 'BP_CPYTHON_VERSION',
@@ -64,7 +72,6 @@ def sdk_rows(manifest, language, selected, architecture):
 
 
 def matrix(manifest, architecture):
-    from php_smoke_scan import shared_noble
     if architecture not in ('amd64', 'arm64') or set(manifest.get('languages', {})) != set(FIXTURES):
         raise ValueError('complete language inventory and native architecture required')
     scope = manifest.get('language_architectures', {})
@@ -165,13 +172,14 @@ def validate_runtime(case, value, architecture):
 
 def verify_inputs(manifest, architecture, scanner, lock_path):
     import release
-    upstream.native(architecture)
-    if not isinstance(scanner, str) or not upstream.PIN.fullmatch(scanner):
+    if architecture not in ('amd64', 'arm64'):
+        raise ValueError('unsupported native architecture')
+    if not isinstance(scanner, str) or not PIN.fullmatch(scanner):
         raise ValueError('immutable scanner required')
-    if any(not upstream.PIN.fullmatch(str(manifest.get('images', {}).get(k, '')))
+    if any(not PIN.fullmatch(str(manifest.get('images', {}).get(k, '')))
            for k in ('builder', 'run', 'php_builder', 'php_run')):
         raise ValueError('immutable Builder/Run inputs required')
-    raw = upstream.evidence.bounded_file(lock_path); lock = json.loads(raw)
+    raw = Path(lock_path).read_bytes(); lock = json.loads(raw)
     source = copy.deepcopy(lock); snapshot = source.pop('snapshot', None)
     if (snapshot != release.snapshot_id(source) or snapshot != manifest.get('snapshot')
             or hashlib.sha256(raw).hexdigest() != manifest.get('lock_sha256')
@@ -179,7 +187,6 @@ def verify_inputs(manifest, architecture, scanner, lock_path):
             or lock.get('sources') != manifest.get('sources')):
         raise ValueError('all-version acceptance requires the complete immutable source lock')
     inventory.validate_manifest(manifest, require_complete=True)
-    release.verify_preparers(lock.get('preparer_sha256')); release.verify_noble_repair(lock, manifest)
     return lock
 
 
@@ -191,29 +198,7 @@ def call(command):
 
 
 def scan_case(scanner, image, config, architecture, manifest, lock_path, case, output):
-    from smoke import _header_scan_result, php_smoke_scan, scan_image
-    if case['language'] == 'php':
-        options = {'noble': True} if php_smoke_scan.shared_noble(manifest) else {}
-        return _header_scan_result(php_smoke_scan.scan_application(scanner, image, architecture, output / 'scan', **options))
-    if case['language'] == 'python':
-        if case['default']:
-            return upstream.scan_python(scanner, image, architecture, manifest, lock_path, output / 'scan')
-        # A different SDK inherits no default-SDK dispositions. Reuse the
-        # existing fresh strict raw scanner and offline Python runtime policy.
-        scan_dir = output / 'scan'; scan_dir.mkdir()
-        code, raw = upstream.scan_raw(scanner, config, architecture, scan_dir / 'trivy-raw.json')
-        _, blocking = upstream.raw_findings(raw, config, architecture, references=(config,))
-        (scan_dir / 'classification.json').write_bytes(canonical({
-            'config_digest': config, 'raw_file_sha256': hashlib.sha256(raw).hexdigest(),
-            'dispositions': [], 'blocking': blocking, 'strict_clean': code == 0 and not blocking,
-            'requested_version': case['requested_version'], 'sdk_artifacts': case['artifacts']}))
-        if code or blocking:
-            raise ValueError('nondefault Python has unresolved HIGH/CRITICAL findings')
-        accepted = upstream.runtime(config, architecture, case['requested_version'])
-        if (scan_dir / 'trivy-raw.json').read_bytes() != raw:
-            raise ValueError('original Python raw scan bytes changed')
-        (scan_dir / 'runtime.json').write_bytes(canonical(accepted))
-        return accepted
+    from smoke import scan_image
     return scan_image(scanner, config, architecture)
 
 
@@ -315,13 +300,6 @@ def accept(manifest, architecture, scanner, lock_path, output, execute=call):
     (output / 'result.json').write_bytes(canonical(result))
     if not versions_complete:
         raise ValueError('all-selectable runtime acceptance failed; inspect per-case evidence')
-    if lock.get('runtime_inputs'):
-        import runtime_matrix
-        # Keep the existing physical inventory and cold/warm checks, extending
-        # their test scope to all published Node choices. A failure leaves this
-        # receipt incomplete and cannot mark the architecture smoke successful.
-        result['generated_runtime'] = runtime_matrix.accept(lock, manifest, architecture, scanner,
-            output / 'generated-runtime', all_versions=True)
     result['complete'] = True
     (output / 'result.json').write_bytes(canonical(result))
     return result

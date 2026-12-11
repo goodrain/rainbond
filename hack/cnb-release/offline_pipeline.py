@@ -68,7 +68,7 @@ def check_runtime(kit,code_root):
     c.exact(kit,('schema_version','kind','modules','b_modules','image_reuse_evidence'))
     c.require(kit['schema_version']==1 and kit['kind']=='rainbond-offline-runtime-kit')
     required={n+'.py'for n in offline_transport.MODULES}|{'offline_pipeline.py','offline_workflow.py','offline_consumer.py','offline_reuse.py','offline_inputs.py','offline_wire.py','offline_port.py',
-        'offline_locked_source.py','offline_locked_package.py','offline_server_client.py','make_test_chart.py','verify_offline_set.py','verify_cnb.go','render_chart.go','free-space.sh'}
+        'offline_locked_source.py','offline_server_client.py','make_test_chart.py','verify_offline_set.py','verify_cnb.go','render_chart.go','free-space.sh'}
     verifier_files=offline_inputs.online_verifier_files();required|=verifier_files
     c.require(required<=set(kit['modules']))
     for name,digest in{**kit['modules'],**kit['b_modules']}.items():
