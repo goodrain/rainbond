@@ -32,6 +32,7 @@ COMPILER=re.compile(r'docker\.io/library/golang:1\.27\.5@sha256:[a-f0-9]{64}')
 X_NET_CLOSURE={
     'golang.org/x/net':('v0.64.0','h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM='),
     'golang.org/x/crypto':('v0.60.0','h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I='),
+    'golang.org/x/sync':('v0.25.0','h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs='),
     'golang.org/x/sys':('v0.50.0','h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs='),
     'golang.org/x/term':('v0.48.0','h1:G6UU1eiSB8nl3DzeUGt7Mg+2SctI8tPS6Z5/mBt6cOk='),
     'golang.org/x/text':('v0.44.0','h1:YItdp/mQNGnsmrgpcdA5yQ3bnRxCfo/Tj/iByGW9GGo='),
