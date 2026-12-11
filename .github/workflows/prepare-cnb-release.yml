@@ -162,7 +162,7 @@ jobs:
     needs: [resolve-and-build]
     runs-on: ubuntu-24.04
     environment: release-v6
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -207,7 +207,7 @@ jobs:
             --tosutil "$RUNNER_TEMP/tosutil" \
             --work-dir "$RUNNER_TEMP/tos-work" \
             --output "$RUNNER_TEMP/state/synced-manifest.json" \
-            --workers 8
+            --workers 16
 
       - name: Upload synced state artifact
         uses: actions/upload-artifact@v4
