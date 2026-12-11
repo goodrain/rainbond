@@ -755,103 +755,136 @@ def cmd_build(args):
     aliyun_run_ref = copy_immutable(lock['base']['run'], f'{registry}/ubuntu-noble-run:{tags["run_tag"]}')
     print(f'[build] Aliyun Run:      {aliyun_run_ref}')
 
-    # 2. Mirror clean 2-arch BuildKit + build custom pnpm/nodejs & multi-arch Noble Builder inside local registry.
+    # 2. Mirror clean 2-arch BuildKit + build (or reuse immutable formal) multi-arch Noble Builder.
+    aliyun_builder_ref = None
+    manifest = None
     with _LocalRegistry(work / 'local-registry.log') as local_reg:
         aliyun_buildkit_ref = copy_clean_multiarch(
             lock['buildkit']['image'], f'{registry}/buildkit:{tags["buildkit_tag"]}', local_reg
         )
         print(f'[build] Aliyun BuildKit: {aliyun_buildkit_ref}')
-        for name, src in lock['sources'].items():
-            _clone_commit(src['repository'], src['commit'], work / 'src' / name)
 
-        pins = copy.deepcopy(lock['buildpacks'])
-        for name in ('pnpm-install', 'pnpm-start'):
-            src_dir = work / 'src' / name
-            bp_ver = tomllib.loads((src_dir / 'buildpack.toml').read_text(encoding='utf-8'))['buildpack']['version'].split('-')[0]
-            pkg_ver = f'{bp_ver}-rainbond.{expected_snapshot}'
-            if name == 'pnpm-install':
-                _configure_pnpm_metadata(src_dir, lock['pnpm'])
-            print(f'[build] compiling {name} ({pkg_ver}) with Go...')
-            go_env = {**_sanitized_env(), 'CGO_ENABLED': '0', 'GOFLAGS': '-mod=readonly'}
-            run_cmd(['bash', 'scripts/build.sh', '--target', 'linux/amd64', '--target', 'linux/arm64'],
-                    cwd=src_dir, env=go_env, stream=True)
-            local_target = f'{local_reg}/rainbond/{name}:{expected_snapshot}'
-            pins[name] = {'version': pkg_ver, 'image': _package_buildpack(src_dir, local_target, pkg_ver)}
+        # In production mode, if the immutable formal Builder tag already exists on Aliyun ACR
+        # and its Schema 3 capabilities + standard Run pointer match this exact lock snapshot,
+        # reuse it idempotently instead of rebuilding a different-digest Builder that would
+        # collide in copy_immutable during publish-and-freeze.
+        if args.mode == 'production':
+            formal_builder_tag = f'{registry}/ubuntu-noble-builder:{tags["builder_formal_tag"]}'
+            existing_formal = remote_digest_or_none(formal_builder_tag)
+            if existing_formal is not None:
+                formal_pinned = pin_image(f'{formal_builder_tag}@{existing_formal}', required_arches=('amd64', 'arm64'))
+                roots = {}
+                for arch in ('amd64', 'arm64'):
+                    b_child = platform_child(formal_pinned, arch)
+                    cfg = json.loads(run_cmd(['crane', 'config', b_child]))
+                    cap = formal_selector.validate_capabilities(cfg, arch)
+                    run_ptr = formal_selector.run_reference(cfg)
+                    if cap.get('snapshot') != expected_snapshot or run_ptr != aliyun_run_ref:
+                        raise ValueError(
+                            f'existing formal Builder {formal_pinned} ({arch}) does not match lock '
+                            f'(snapshot={cap.get("snapshot")} vs {expected_snapshot}, '
+                            f'run={run_ptr} vs {aliyun_run_ref})'
+                        )
+                    root_dir = work / 'metadata' / arch
+                    _extract_builder_metadata(b_child, arch, root_dir, lock['policy']['platform_api'])
+                    roots[arch] = root_dir
+                manifest = inventory.inspect_roots(roots)
+                manifest['languages'] = _apply_policy_defaults(manifest['languages'], lock['policy'])
+                aliyun_builder_ref = formal_pinned
+                print(f'[reuse] Aliyun Builder:  {aliyun_builder_ref} (snapshot={expected_snapshot})')
 
-        node_dir = work / 'src' / 'nodejs'
-        node_base_ver = tomllib.loads((node_dir / 'buildpack.toml').read_text(encoding='utf-8'))['buildpack']['version'].split('-')[0]
-        node_ver = f'{node_base_ver}-rainbond.{expected_snapshot}'
-        _rewrite_nodejs_composite(node_dir, pins, node_ver)
-        node_image = _package_buildpack(node_dir, f'{local_reg}/rainbond/nodejs:{expected_snapshot}', node_ver)
+        if aliyun_builder_ref is None:
+            for name, src in lock['sources'].items():
+                _clone_commit(src['repository'], src['commit'], work / 'src' / name)
 
-        builder_toml_path = work / 'src' / 'builder' / 'builders/builder/builder.toml'
-        recipe = tomllib.loads(builder_toml_path.read_text(encoding='utf-8'))
-        recipe = _with_noble_php(recipe, pins['php'])
-        recipe['build']['image'] = lock['base']['build']
-        # CRITICAL (P0-1): Builder's io.buildpacks.builder.metadata MUST point to the Aliyun Run image!
-        recipe['run']['images'] = [{'image': aliyun_run_ref}]
-        recipe.pop('stack', None)
-        for entry in recipe['buildpacks']:
-            name = entry['uri'].split('/')[-1].split(':')[0]
-            pin = {'version': node_ver, 'image': node_image} if name == 'nodejs' else pins[name]
-            entry['uri'] = _bp_uri(pin['image'])
-            entry['version'] = pin['version']
-        for grp in recipe['order']:
-            for entry in grp['group']:
-                name = entry['id'].split('/')[-1]
-                entry['version'] = node_ver if name == 'nodejs' else pins[name]['version']
+            pins = copy.deepcopy(lock['buildpacks'])
+            for name in ('pnpm-install', 'pnpm-start'):
+                src_dir = work / 'src' / name
+                bp_ver = tomllib.loads((src_dir / 'buildpack.toml').read_text(encoding='utf-8'))['buildpack']['version'].split('-')[0]
+                pkg_ver = f'{bp_ver}-rainbond.{expected_snapshot}'
+                if name == 'pnpm-install':
+                    _configure_pnpm_metadata(src_dir, lock['pnpm'])
+                print(f'[build] compiling {name} ({pkg_ver}) with Go...')
+                go_env = {**_sanitized_env(), 'CGO_ENABLED': '0', 'GOFLAGS': '-mod=readonly'}
+                run_cmd(['bash', 'scripts/build.sh', '--target', 'linux/amd64', '--target', 'linux/arm64'],
+                        cwd=src_dir, env=go_env, stream=True)
+                local_target = f'{local_reg}/rainbond/{name}:{expected_snapshot}'
+                pins[name] = {'version': pkg_ver, 'image': _package_buildpack(src_dir, local_target, pkg_ver)}
 
-        unlabeled_children = {}
-        roots = {}
-        for arch in ('amd64', 'arm64'):
-            arch_recipe = copy.deepcopy(recipe)
-            arch_recipe['lifecycle'] = {'uri': 'docker://' + platform_child(lock['lifecycle']['image'], arch)}
-            arch_toml = builder_toml_path.with_name(f'builder-{arch}.toml')
-            arch_toml.write_text(toml_text(arch_recipe), encoding='utf-8')
-            local_child_tag = f'{local_reg}/goodrain/ubuntu-noble-builder:unlabeled-{arch}'
-            print(f'[build] pack builder create ({arch}) -> {local_child_tag}')
+            node_dir = work / 'src' / 'nodejs'
+            node_base_ver = tomllib.loads((node_dir / 'buildpack.toml').read_text(encoding='utf-8'))['buildpack']['version'].split('-')[0]
+            node_ver = f'{node_base_ver}-rainbond.{expected_snapshot}'
+            _rewrite_nodejs_composite(node_dir, pins, node_ver)
+            node_image = _package_buildpack(node_dir, f'{local_reg}/rainbond/nodejs:{expected_snapshot}', node_ver)
+
+            builder_toml_path = work / 'src' / 'builder' / 'builders/builder/builder.toml'
+            recipe = tomllib.loads(builder_toml_path.read_text(encoding='utf-8'))
+            recipe = _with_noble_php(recipe, pins['php'])
+            recipe['build']['image'] = lock['base']['build']
+            # CRITICAL (P0-1): Builder's io.buildpacks.builder.metadata MUST point to the Aliyun Run image!
+            recipe['run']['images'] = [{'image': aliyun_run_ref}]
+            recipe.pop('stack', None)
+            for entry in recipe['buildpacks']:
+                name = entry['uri'].split('/')[-1].split(':')[0]
+                pin = {'version': node_ver, 'image': node_image} if name == 'nodejs' else pins[name]
+                entry['uri'] = _bp_uri(pin['image'])
+                entry['version'] = pin['version']
+            for grp in recipe['order']:
+                for entry in grp['group']:
+                    name = entry['id'].split('/')[-1]
+                    entry['version'] = node_ver if name == 'nodejs' else pins[name]['version']
+
+            unlabeled_children = {}
+            roots = {}
+            for arch in ('amd64', 'arm64'):
+                arch_recipe = copy.deepcopy(recipe)
+                arch_recipe['lifecycle'] = {'uri': 'docker://' + platform_child(lock['lifecycle']['image'], arch)}
+                arch_toml = builder_toml_path.with_name(f'builder-{arch}.toml')
+                arch_toml.write_text(toml_text(arch_recipe), encoding='utf-8')
+                local_child_tag = f'{local_reg}/goodrain/ubuntu-noble-builder:unlabeled-{arch}'
+                print(f'[build] pack builder create ({arch}) -> {local_child_tag}')
+                run_cmd([
+                    'pack', 'builder', 'create', local_child_tag,
+                    '--config', str(arch_toml),
+                    '--target', 'linux/' + arch,
+                    '--publish',
+                ], stream=True, timeout=1800)
+                unlabeled_children[arch] = platform_child(pin_image(local_child_tag, required_arches=(arch,)), arch)
+                root_dir = work / 'metadata' / arch
+                _extract_builder_metadata(unlabeled_children[arch], arch, root_dir, lock['policy']['platform_api'])
+                roots[arch] = root_dir
+
+            # Inspect real Builder metadata and apply policy defaults.
+            manifest = inventory.inspect_roots(roots)
+            manifest['languages'] = _apply_policy_defaults(manifest['languages'], lock['policy'])
+            defaults = {lang: next(row['version'] for row in rows if row['default']) for lang, rows in manifest['languages'].items()}
+
+            # Inject Schema 3 io.rainbond.cnb.capabilities on each arch child & assemble multi-arch index.
+            labeled_children = {}
+            for arch in ('amd64', 'arm64'):
+                cap_doc = capabilities.generate(arch, roots[arch], {'snapshot': expected_snapshot}, defaults, schema_version=3)
+                labeled_target = f'{local_reg}/goodrain/ubuntu-noble-builder:labeled-{arch}'
+                labeled_children[arch] = _label_single_child(
+                    unlabeled_children[arch], labeled_target, cap_doc, work / 'cap-layout' / arch
+                )
+                cfg = json.loads(run_cmd(['crane', 'config', labeled_children[arch]]))
+                formal_selector.validate_capabilities(cfg, arch)
+                require(formal_selector.run_reference(cfg) == aliyun_run_ref,
+                        f'Builder {arch} standard Run pointer != Aliyun Run {aliyun_run_ref}')
+
+            local_index_tag = f'{local_reg}/goodrain/ubuntu-noble-builder:final'
             run_cmd([
-                'pack', 'builder', 'create', local_child_tag,
-                '--config', str(arch_toml),
-                '--target', 'linux/' + arch,
-                '--publish',
-            ], stream=True, timeout=1800)
-            unlabeled_children[arch] = platform_child(pin_image(local_child_tag, required_arches=(arch,)), arch)
-            root_dir = work / 'metadata' / arch
-            _extract_builder_metadata(unlabeled_children[arch], arch, root_dir, lock['policy']['platform_api'])
-            roots[arch] = root_dir
+                'crane', 'index', 'append',
+                '--manifest', labeled_children['amd64'],
+                '--manifest', labeled_children['arm64'],
+                '--tag', local_index_tag,
+            ], stream=True)
+            local_final_pinned = pin_image(local_index_tag, required_arches=('amd64', 'arm64'))
 
-        # Inspect real Builder metadata and apply policy defaults.
-        manifest = inventory.inspect_roots(roots)
-        manifest['languages'] = _apply_policy_defaults(manifest['languages'], lock['policy'])
-        defaults = {lang: next(row['version'] for row in rows if row['default']) for lang, rows in manifest['languages'].items()}
-
-        # Inject Schema 3 io.rainbond.cnb.capabilities on each arch child & assemble multi-arch index.
-        labeled_children = {}
-        for arch in ('amd64', 'arm64'):
-            cap_doc = capabilities.generate(arch, roots[arch], {'snapshot': expected_snapshot}, defaults, schema_version=3)
-            labeled_target = f'{local_reg}/goodrain/ubuntu-noble-builder:labeled-{arch}'
-            labeled_children[arch] = _label_single_child(
-                unlabeled_children[arch], labeled_target, cap_doc, work / 'cap-layout' / arch
-            )
-            cfg = json.loads(run_cmd(['crane', 'config', labeled_children[arch]]))
-            formal_selector.validate_capabilities(cfg, arch)
-            require(formal_selector.run_reference(cfg) == aliyun_run_ref,
-                    f'Builder {arch} standard Run pointer != Aliyun Run {aliyun_run_ref}')
-
-        local_index_tag = f'{local_reg}/goodrain/ubuntu-noble-builder:final'
-        run_cmd([
-            'crane', 'index', 'append',
-            '--manifest', labeled_children['amd64'],
-            '--manifest', labeled_children['arm64'],
-            '--tag', local_index_tag,
-        ], stream=True)
-        local_final_pinned = pin_image(local_index_tag, required_arches=('amd64', 'arm64'))
-
-        # Push ONCE to Aliyun ACR!
-        aliyun_builder_target = f'{registry}/ubuntu-noble-builder:{tags["builder_build_tag"]}'
-        aliyun_builder_ref = copy_immutable(local_final_pinned, aliyun_builder_target, required_arches=('amd64', 'arm64'))
-        print(f'[build] Aliyun Builder:  {aliyun_builder_ref}')
+            # Push ONCE to Aliyun ACR!
+            aliyun_builder_target = f'{registry}/ubuntu-noble-builder:{tags["builder_build_tag"]}'
+            aliyun_builder_ref = copy_immutable(local_final_pinned, aliyun_builder_target, required_arches=('amd64', 'arm64'))
+            print(f'[build] Aliyun Builder:  {aliyun_builder_ref}')
 
     # Verify pushed Aliyun Builder configs directly from Aliyun ACR.
     builder_children = {}

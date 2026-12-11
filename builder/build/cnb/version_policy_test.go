@@ -182,10 +182,24 @@ func TestResolvePythonOSSFallbackVersionWithoutPolicy(t *testing.T) {
 }
 
 func TestResolveDotnetVersionFromSourceAndNormalization(t *testing.T) {
+	versions := constants.CNBVersions("dotnet")
+	if len(versions) == 0 {
+		t.Fatal("missing generated versions for dotnet")
+	}
+	defaultVer := constants.DefaultCNBVersion("dotnet")
+	targetVer := defaultVer
+	allowed := make([]string, 0, len(versions))
+	for _, v := range versions {
+		allowed = append(allowed, v.Version)
+		if !v.Default {
+			targetVer = v.Version
+		}
+	}
+
 	dir := t.TempDir()
 	project := `<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net` + targetVer + `</TargetFramework>
   </PropertyGroup>
 </Project>`
 	if err := os.WriteFile(filepath.Join(dir, "demo.csproj"), []byte(project), 0644); err != nil {
@@ -202,8 +216,8 @@ func TestResolveDotnetVersionFromSourceAndNormalization(t *testing.T) {
 			Languages: map[string]build.CNBLanguagePolicy{
 				"dotnet": {
 					LangKey:         "dotnet",
-					AllowedVersions: []string{"8.0", "9.0", "10.0"},
-					DefaultVersion:  "8.0",
+					AllowedVersions: allowed,
+					DefaultVersion:  defaultVer,
 				},
 			},
 		},
@@ -212,8 +226,8 @@ func TestResolveDotnetVersionFromSourceAndNormalization(t *testing.T) {
 	if err := applyVersionPolicy(re); err != nil {
 		t.Fatalf("applyVersionPolicy returned error: %v", err)
 	}
-	if got := re.BuildEnvs["BP_DOTNET_FRAMEWORK_VERSION"]; got != "9.0" {
-		t.Fatalf("expected BP_DOTNET_FRAMEWORK_VERSION=9.0, got %q", got)
+	if got := re.BuildEnvs["BP_DOTNET_FRAMEWORK_VERSION"]; got != targetVer {
+		t.Fatalf("expected BP_DOTNET_FRAMEWORK_VERSION=%s, got %q", targetVer, got)
 	}
 }
 

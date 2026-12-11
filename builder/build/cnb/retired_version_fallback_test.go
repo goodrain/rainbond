@@ -85,9 +85,13 @@ func TestRetiredVersionRequiresAnActualAllowedDeclaredDefault(t *testing.T) {
 
 // capability_id: rainbond.cnb-runtime.retired-selection-default
 func TestRetiredPHPVersionCannotBypassUnsupportedArchitecture(t *testing.T) {
-	re := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", Arch: "arm64", SourceDir: t.TempDir(), BuildEnvs: map[string]string{"BP_PHP_VERSION": "7.4"}}
+	unsupportedArch := "s390x"
+	if !constants.SupportsCNBArchitecture("php", "arm64") {
+		unsupportedArch = "arm64"
+	}
+	re := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", Arch: unsupportedArch, SourceDir: t.TempDir(), BuildEnvs: map[string]string{"BP_PHP_VERSION": "7.4"}}
 	if err := applyVersionPolicy(re); err == nil || !strings.Contains(err.Error(), "architecture") {
-		t.Fatalf("PHP arm64 capability must remain rejected, got %v", err)
+		t.Fatalf("PHP %s capability must remain rejected, got %v", unsupportedArch, err)
 	}
 }
 
