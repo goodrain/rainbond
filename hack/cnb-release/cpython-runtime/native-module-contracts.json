@@ -1,26 +1,26 @@
 {
   "amd64": {
     "1.19.1": {
-      "go.mod": "4a40b83511ac3e3eef45553175203676313c85aaf1ad0c6a5c91d57ca25685c0",
-      "go.sum": "44606e066aaa3daf5ccdaaa4cf74ec332b36fa1d86e840f14e6955469573ff6b",
-      "modules.json": "aeea48856d173a6058cbd9df154e520d430f0e848eca4fefa85ea90e15e1130f"
+      "go.mod": "8fff5f917b0156cd817f1c786796db929aac063d79d6e48208b90fb47225dd4f",
+      "go.sum": "ea2feee193a1056a7c61dd07caafd972c69383f069ed50cb45c48cabce8dd0f8",
+      "modules.json": "8f3462deaf55719b38895ebbd455c6f56968a7adfb839271db6706089353a0a0"
     },
     "1.19.2": {
-      "go.mod": "2294a6e1efa733c8ee6cd6a5df9fca91fc2b27ecdda28d9fd53353522bfcc96c",
-      "go.sum": "33f6740a440109c54902f46527fcb0cd1df901870dd75e877b45b24b7247a4fe",
-      "modules.json": "8ddca154252764aabc558a9e60f211d2a97e43783b41dd45b83e4a4e23459ebe"
+      "go.mod": "826929a3123d99917614867ef356f2cb859e2f45e1338f2f6ef35b63864efd35",
+      "go.sum": "be8e0f312c8056ee846deb5a45a45ebfd748c39ff6488e4bca8b93ac3659116d",
+      "modules.json": "0c62b7241e66b61ecc09a29283d94e35be56a30f693e102854068c6e87041032"
     }
   },
   "arm64": {
     "1.19.1": {
-      "go.mod": "4a40b83511ac3e3eef45553175203676313c85aaf1ad0c6a5c91d57ca25685c0",
-      "go.sum": "44606e066aaa3daf5ccdaaa4cf74ec332b36fa1d86e840f14e6955469573ff6b",
-      "modules.json": "aeea48856d173a6058cbd9df154e520d430f0e848eca4fefa85ea90e15e1130f"
+      "go.mod": "8fff5f917b0156cd817f1c786796db929aac063d79d6e48208b90fb47225dd4f",
+      "go.sum": "ea2feee193a1056a7c61dd07caafd972c69383f069ed50cb45c48cabce8dd0f8",
+      "modules.json": "8f3462deaf55719b38895ebbd455c6f56968a7adfb839271db6706089353a0a0"
     },
     "1.19.2": {
-      "go.mod": "2294a6e1efa733c8ee6cd6a5df9fca91fc2b27ecdda28d9fd53353522bfcc96c",
-      "go.sum": "33f6740a440109c54902f46527fcb0cd1df901870dd75e877b45b24b7247a4fe",
-      "modules.json": "8ddca154252764aabc558a9e60f211d2a97e43783b41dd45b83e4a4e23459ebe"
+      "go.mod": "826929a3123d99917614867ef356f2cb859e2f45e1338f2f6ef35b63864efd35",
+      "go.sum": "be8e0f312c8056ee846deb5a45a45ebfd748c39ff6488e4bca8b93ac3659116d",
+      "modules.json": "0c62b7241e66b61ecc09a29283d94e35be56a30f693e102854068c6e87041032"
     }
   }
 }

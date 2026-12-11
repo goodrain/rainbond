@@ -185,12 +185,19 @@ def resolve_buildkit(policy):
             or not re.fullmatch(r'\d+\.\d+\.\d+', minimum) or not re.fullmatch(r'\d+\.\d+\.\d+', maximum)
             or numeric(minimum) >= numeric(maximum)):
         raise ValueError('BuildKit compatibility bounds must be explicit stable versions')
-    selected = stable_release('moby/buildkit')
+    latest = stable_release('moby/buildkit')
+    pinned = bounds.get('pinned_version')
+    if pinned is not None:
+        if not isinstance(pinned, str) or not re.fullmatch(r'\d+\.\d+\.\d+', pinned):
+            raise ValueError('BuildKit pinned_version must be an explicit stable version')
+        selected = 'v' + pinned
+    else:
+        selected = latest
     version = selected.removeprefix('v')
     if not numeric(minimum) <= numeric(version) < numeric(maximum):
         raise ValueError('BuildKit ' + selected + ' needs compatibility review; supported range is >= '
                          + minimum + ' and < ' + maximum)
-    result = {'version': version, 'image': pin_image('docker.io/moby/buildkit:' + selected), 'latest_available': selected}
+    result = {'version': version, 'image': pin_image('docker.io/moby/buildkit:' + selected), 'latest_available': latest}
     if version == '0.35.1' and result['image'].rsplit('@', 1)[-1] == buildkit_repair.BASE_IMAGE.rsplit('@', 1)[-1]:
         # Only this exact independently audited image has an automatic repair.
         # Future official stable releases still pass the strict native gates;
@@ -198,7 +205,7 @@ def resolve_buildkit(policy):
         result['image'] = buildkit_repair.BASE_IMAGE
         result['repair'] = {'recipe_version': buildkit_repair.RECIPE_VERSION,
                             'recipe_sha256': sha256(HERE / 'buildkit-remediation.json'),
-                            'go_image': pin_image('docker.io/library/golang:1.27.4-alpine3.24')}
+                            'go_image': pin_image('docker.io/library/golang:1.27.5-alpine3.24')}
     return result
 
 

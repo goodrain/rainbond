@@ -3,7 +3,7 @@
   "recipe_version": "0.35.1-rainbond.1",
   "upstream_version": "0.35.1",
   "base_image": "docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c",
-  "go_version": "1.27.4",
+  "go_version": "1.27.5",
   "sources": {
     "buildkit": {
       "url": "https://github.com/moby/buildkit.git",
@@ -30,9 +30,9 @@
     },
     "runc": {
       "path": "golang.org/x/net",
-      "version": "v0.62.0",
-      "sum": "h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=",
-      "go_mod_sum": "h1:WgDCOTH8iwtB66T4/GfI94AHo/hhdb7Hah9NDseQfiI="
+      "version": "v0.64.0",
+      "sum": "h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=",
+      "go_mod_sum": "h1:gOcQcV4PHo2QhD63hJ2d6hB5KrznRWNqYXmFsfIVSWc="
     }
   },
   "apks": {
@@ -129,8 +129,8 @@
     "git": "2.54.1-r0",
     "gcc": "15.2.0-r5",
     "musl-dev": "1.2.6-r3",
-    "libseccomp-dev": "2.6.1-r0",
-    "libseccomp-static": "2.6.1-r0",
+    "libseccomp-dev": "2.6.2-r0",
+    "libseccomp-static": "2.6.2-r0",
     "pkgconf": "2.5.1-r0"
   }
 }

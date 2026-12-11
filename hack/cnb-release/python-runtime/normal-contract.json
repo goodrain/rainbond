@@ -3,7 +3,7 @@
   "scope": "original-three-file-controlled-python-smoke-only",
   "original_acceptance_contract_sha256": "0dfa0853c06eb7444f72233106c4506bd9d63bb5166fdbbd70792e92b7cd7ebc",
   "noble_recipe_version": "noble-buildpacks-rainbond.2-python-runtime",
-  "runtime_source_contract_sha256": "ce2b3613081aea779cd4b416f4ede679f87c89460aac51b858546be2cb6d768e",
+  "runtime_source_contract_sha256": "fb6869f06f3c07c37b9952957943c343b1cbef5180bb482a416d390ee8ead31d",
   "default_python": "3.14",
   "sdks": {
     "amd64": {
