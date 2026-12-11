@@ -1562,6 +1562,38 @@ def _build_publication_objects(
     return sdk_doc, sdk_raw, publication, pub_raw
 
 
+def _try_reuse_existing_publication(
+    pub_url: str,
+    expected_pub: dict,
+    sdk_raw: bytes,
+    *,
+    trusted_source_repo: str,
+) -> tuple[dict, bytes] | None:
+    """Reuse an already-published immutable publication.json for this Builder digest when it matches."""
+    req = urllib.request.Request(pub_url, headers={'User-Agent': 'rainbond-cnb-pipeline/2'})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            if resp.status != 200:
+                return None
+            existing_raw = resp.read(2 * 1024 * 1024)
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return None
+        raise RuntimeError(f'failed checking existing publication {pub_url}: HTTP {err.code}') from None
+    except OSError as err:
+        raise RuntimeError(f'failed checking existing publication {pub_url}: {err}') from None
+
+    existing_pub = json.loads(existing_raw.decode('utf-8'))
+    formal_selector.validate_publication(existing_pub, trusted_source_repo=trusted_source_repo)
+    formal_selector.validate_sdk_index(sdk_raw, existing_pub)
+    for field in ('snapshot', 'lock_sha256', 'dependency_mirror', 'builder', 'run', 'sdk_binding'):
+        if existing_pub.get(field) != expected_pub.get(field):
+            raise ValueError(
+                f'existing immutable publication.json at {pub_url} differs in {field}; refusing to overwrite'
+            )
+    return existing_pub, existing_raw
+
+
 def _build_frozen_selection(publication: dict, pub_url: str, pub_sha: str) -> dict:
     pub_builder = publication['builder']
     pub_run = publication['run']
@@ -1722,6 +1754,8 @@ def cmd_publish_and_freeze(args):
     snapshot = manifest['snapshot']
     public_base = manifest['dependency_mirror'].removesuffix(f'/releases/{snapshot}/dependencies')
     builder_digest_hex = publication['builder']['digest'][7:]
+    pub_rel_path = f'images/sha256/{builder_digest_hex}/publication.json'
+    pub_url = f'{public_base.rstrip("/")}/{pub_rel_path}'
     with tempfile.TemporaryDirectory(prefix='cnb-pub-tos-') as conf_dir:
         os.chmod(conf_dir, 0o700)
         conf = _make_tos_config(Path(conf_dir))
@@ -1733,10 +1767,23 @@ def cmd_publish_and_freeze(args):
             args.tosutil, conf, args.tos_prefix, public_base,
             f'images/sha256/{builder_digest_hex}/sdk.json', sdk_raw,
         )
-        pub_receipt = _upload_json_to_tos(
-            args.tosutil, conf, args.tos_prefix, public_base,
-            f'images/sha256/{builder_digest_hex}/publication.json', pub_raw,
+        reused = _try_reuse_existing_publication(
+            pub_url, publication, sdk_raw, trusted_source_repo=args.source_repository,
         )
+        if reused is not None:
+            publication, pub_raw = reused
+            pub_receipt = {
+                'url': pub_url,
+                'destination': f'{args.tos_prefix.rstrip("/")}/{pub_rel_path}',
+                'sha256': sha256_bytes(pub_raw),
+                'size': len(pub_raw),
+            }
+            print(f'[reuse] immutable publication.json already verified: {pub_url} ({pub_receipt["sha256"]})')
+        else:
+            pub_receipt = _upload_json_to_tos(
+                args.tosutil, conf, args.tos_prefix, public_base,
+                pub_rel_path, pub_raw,
+            )
 
     # Write hack/cnb-release/cnb-frozen-selection.json and verify with cnb_formal_selector.verify_frozen!
     frozen = _build_frozen_selection(publication, pub_receipt['url'], pub_receipt['sha256'])
