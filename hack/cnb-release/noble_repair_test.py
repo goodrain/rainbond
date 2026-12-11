@@ -45,6 +45,23 @@ class NobleRepairTests(unittest.TestCase):
             with self.assertRaises(ValueError):repair.verify_original_contract(item,wrong,'expected')
         with self.assertRaises(ValueError):repair.verify_original_contract(item,info,'different')
 
+    def test_x_net_security_closure_allows_exact_sync_bump_and_rejects_unaudited_version(self):
+        old_sync=('v0.24.0','h1:iqiDrGoDgyuvAKrhLQthUEzU/R378N78gXbBjxed7oA=')
+        new_sync=repair.X_NET_CLOSURE['golang.org/x/sync']
+        modules=[{'path':'golang.org/x/sync','version':old_sync[0],'sum':old_sync[1]}]
+        settings={'GOOS':'linux','GOARCH':'arm64','GOARM64':'v8.0','CGO_ENABLED':'0','-ldflags':'"-s -w"'}
+        item={'expected_non_ar_modules_sha256':h(modules),'original_build_settings':settings}
+        info='binary: go1.27.5\n\tdep\tgolang.org/x/sync\t'+new_sync[0]+'\t'+new_sync[1]+'\n'
+        info+=''.join('\tbuild\t'+key+'='+value+'\n' for key,value in settings.items())
+        info+='\tbuild\tvcs.modified=true\n\tbuild\tDefaultGODEBUG=expected\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'modules-pre-xnet.json').write_text(json.dumps({'Path':'golang.org/x/sync','Version':old_sync[0]})+'\n')
+            (root/'pre-xnet.go.sum').write_text('golang.org/x/sync '+old_sync[0]+' '+old_sync[1]+'\n')
+            repair.verify_original_contract(item,info,'expected',pre_xnet_modules=root/'modules-pre-xnet.json',pre_xnet_sum=root/'pre-xnet.go.sum')
+            with self.assertRaises(ValueError):
+                repair.verify_original_contract(item,info.replace(new_sync[0],'v0.26.0'),'expected',pre_xnet_modules=root/'modules-pre-xnet.json',pre_xnet_sum=root/'pre-xnet.go.sum')
+
     def fixture(self,root,arch):
         layout=root/'oci';(layout/'blobs/sha256').mkdir(parents=True)
         path='cnb/buildpacks/paketo-buildpacks_fixture/1.2.3/bin/run'
