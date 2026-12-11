@@ -78,3 +78,21 @@ func TestNodePortServiceNameFallsBackToLegacyAlias(t *testing.T) {
 		t.Fatalf("legacy port without a configured service name lost its alias: %s", service.Name)
 	}
 }
+
+func TestLegacyStreamPortGeneratesTCPServicePort(t *testing.T) {
+	as := &appv1.AppService{}
+	as.ServiceAlias = "redis"
+	as.SetTenant(&corev1.Namespace{})
+	builder := &AppServiceBuild{service: &model.TenantServices{ServiceAlias: "redis"}, appService: as}
+	ports := []*model.TenantServicesPort{
+		{ContainerPort: 6379, Protocol: "stream", K8sServiceName: "redis"},
+		{ContainerPort: 8080, Protocol: "http", K8sServiceName: "redis"},
+	}
+	svc := builder.createInnerService(ports)
+	if len(svc.Spec.Ports) != 2 {
+		t.Fatalf("expected 2 ports (legacy stream + http), got %#v", svc.Spec.Ports)
+	}
+	if svc.Spec.Ports[0].Port != 6379 || svc.Spec.Ports[0].Protocol != corev1.ProtocolTCP {
+		t.Fatalf("expected TCP 6379 for legacy stream port, got %#v", svc.Spec.Ports[0])
+	}
+}

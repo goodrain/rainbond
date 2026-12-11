@@ -1977,6 +1977,13 @@ func (s *ServiceAction) CreatePorts(tenantID, serviceID string, vps *apimodel.Se
 	}()
 
 	for _, vp := range vps.Port {
+		normalizedProto, ok := portprotocol.Normalize(vp.Protocol)
+		if !ok {
+			tx.Rollback()
+			return bcode.NewBadRequest(fmt.Sprintf("unsupported port protocol %q", vp.Protocol))
+		}
+		vp.Protocol = normalizedProto
+
 		// make sure K8sServiceName is unique
 		if vp.K8sServiceName != "" {
 			port, err := db.GetManager().TenantServicesPortDao().GetByTenantAndName(tenantID, vp.K8sServiceName)
@@ -2122,6 +2129,13 @@ func (s *ServiceAction) PortVar(action, tenantID, serviceID string, vps *apimode
 			}
 		}()
 		for _, vp := range vps.Port {
+			normalizedProto, ok := portprotocol.Normalize(vp.Protocol)
+			if !ok {
+				tx.Rollback()
+				return bcode.NewBadRequest(fmt.Sprintf("unsupported port protocol %q", vp.Protocol))
+			}
+			vp.Protocol = normalizedProto
+
 			//port更新单个请求
 			oldPort = vp.ContainerPort
 			vpD, err := db.GetManager().TenantServicesPortDao().GetPort(serviceID, oldPort)
