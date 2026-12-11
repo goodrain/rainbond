@@ -1011,19 +1011,30 @@ def _download_verified(uri: str, expected_checksum: str, expected_sha256: str, d
     raise RuntimeError(str(last_error))
 
 
+_TOS_UPLOAD_SEMAPHORE = threading.Semaphore(4)
+
+
 def _tos_cp(tosutil: str, conf: Path, src: str, dst: str, *, retries: int = 3):
+    local_upload = not src.startswith('tos://')
     cmd = [tosutil, 'cp', src, dst, '-conf=' + str(conf)]
-    if not src.startswith('tos://'):
-        cmd.append('-p=4')
+    if local_upload:
+        cmd.append('-p=8')
+    timeout = 1800 if local_upload else 600
     last_err = None
     for attempt in range(1, retries + 1):
         try:
-            run_cmd(cmd, timeout=900)
+            if local_upload:
+                with _TOS_UPLOAD_SEMAPHORE:
+                    run_cmd(cmd, timeout=timeout)
+            else:
+                run_cmd(cmd, timeout=timeout)
             return
-        except RuntimeError as err:
+        except (RuntimeError, subprocess.TimeoutExpired) as err:
             last_err = err
             if attempt < retries:
-                time.sleep(2 * attempt)
+                delay = 5 * attempt
+                print(f'[tos-cp] retry {attempt}/{retries} for {dst} ({err}); sleeping {delay}s')
+                time.sleep(delay)
                 continue
             raise
     raise last_err
