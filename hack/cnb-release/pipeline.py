@@ -307,7 +307,7 @@ def copy_immutable(source_pinned: str, target_tag: str, required_arches=('amd64'
         print(f'[reuse] {target_tag} already matches {expected_digest}')
     else:
         print(f'[copy] {source_pinned} -> {target_tag}')
-        run_cmd(['crane', 'copy', source_pinned, target_tag], stream=True, timeout=1800)
+        run_cmd(['crane', 'copy', '-j', '16', source_pinned, target_tag], stream=True, timeout=3600)
     pinned = pin_image(target_tag, required_arches=required_arches)
     require(pinned.rsplit('@', 1)[1] == expected_digest,
             f'copied digest mismatch for {target_tag}: got {pinned}, expected {expected_digest}')
@@ -807,7 +807,7 @@ def cmd_build(args):
             arch_recipe['lifecycle'] = {'uri': 'docker://' + platform_child(lock['lifecycle']['image'], arch)}
             arch_toml = builder_toml_path.with_name(f'builder-{arch}.toml')
             arch_toml.write_text(toml_text(arch_recipe), encoding='utf-8')
-            local_child_tag = f'{local_reg}/rainbond/ubuntu-noble-builder:unlabeled-{arch}'
+            local_child_tag = f'{local_reg}/goodrain/ubuntu-noble-builder:unlabeled-{arch}'
             print(f'[build] pack builder create ({arch}) -> {local_child_tag}')
             run_cmd([
                 'pack', 'builder', 'create', local_child_tag,
@@ -829,7 +829,7 @@ def cmd_build(args):
         labeled_children = {}
         for arch in ('amd64', 'arm64'):
             cap_doc = capabilities.generate(arch, roots[arch], {'snapshot': expected_snapshot}, defaults, schema_version=3)
-            labeled_target = f'{local_reg}/rainbond/ubuntu-noble-builder:labeled-{arch}'
+            labeled_target = f'{local_reg}/goodrain/ubuntu-noble-builder:labeled-{arch}'
             labeled_children[arch] = _label_single_child(
                 unlabeled_children[arch], labeled_target, cap_doc, work / 'cap-layout' / arch
             )
@@ -838,7 +838,7 @@ def cmd_build(args):
             require(formal_selector.run_reference(cfg) == aliyun_run_ref,
                     f'Builder {arch} standard Run pointer != Aliyun Run {aliyun_run_ref}')
 
-        local_index_tag = f'{local_reg}/rainbond/ubuntu-noble-builder:final'
+        local_index_tag = f'{local_reg}/goodrain/ubuntu-noble-builder:final'
         run_cmd([
             'crane', 'index', 'append',
             '--manifest', labeled_children['amd64'],
