@@ -307,6 +307,42 @@ class CleanCNBPipelineTests(unittest.TestCase):
         for retired in ('cnb-buildkit-image.yml', 'cnb-noble-buildpacks.yml', 'cnb-package.yml', 'cnb-smoke.yml'):
             self.assertFalse((ROOT / '.github/workflows' / retired).exists())
 
+    def test_download_verified_falls_back_to_maven_mirror_on_429(self):
+        import io
+        import urllib.error
+
+        payload = b'spring-cloud-bindings-jar-bytes'
+        sha = _sha(payload)
+        seen = []
+
+        class _FakeResp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                self.close()
+
+        def fake_open(req, timeout):
+            seen.append(req.full_url)
+            if 'repo1.maven.org' in req.full_url:
+                raise urllib.error.HTTPError(req.full_url, 429, 'Too Many Requests', {'Retry-After': '5'}, None)
+            return _FakeResp(payload)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / 'artifact.jar'
+            with mock.patch.object(pipeline.inventory, '_safe_open', side_effect=fake_open), \
+                 mock.patch.object(pipeline.time, 'sleep'):
+                got = pipeline._download_verified(
+                    'https://repo1.maven.org/maven2/org/springframework/cloud/spring-cloud-bindings/2.1.0/spring-cloud-bindings-2.1.0.jar',
+                    f'sha256:{sha}',
+                    sha,
+                    dest,
+                )
+            self.assertEqual(got, sha)
+            self.assertEqual(dest.read_bytes(), payload)
+            self.assertEqual(len(seen), 2)
+            self.assertTrue(seen[1].startswith('https://maven.aliyun.com/repository/central/'))
+
 
 if __name__ == '__main__':
     unittest.main()

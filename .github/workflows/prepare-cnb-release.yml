@@ -79,11 +79,19 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Authenticate Aliyun ACR
-        uses: docker/login-action@v3
-        with:
-          registry: registry.cn-hangzhou.aliyuncs.com
-          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
-          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+        env:
+          ACR_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if printf '%s\n' "$ACR_PASSWORD" | docker login registry.cn-hangzhou.aliyuncs.com --username "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "Aliyun ACR login attempt ${attempt}/5 failed; retrying in $((attempt * 5))s..." >&2
+            sleep $((attempt * 5))
+          done
+          exit 1
 
       - name: Resolve latest official upstream CNB and BuildKit versions
         env:
@@ -259,11 +267,19 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Authenticate Aliyun ACR
-        uses: docker/login-action@v3
-        with:
-          registry: registry.cn-hangzhou.aliyuncs.com
-          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
-          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+        env:
+          ACR_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if printf '%s\n' "$ACR_PASSWORD" | docker login registry.cn-hangzhou.aliyuncs.com --username "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "Aliyun ACR login attempt ${attempt}/5 failed; retrying in $((attempt * 5))s..." >&2
+            sleep $((attempt * 5))
+          done
+          exit 1
 
       - name: Run native amd64 pack build and runtime smoke tests
         run: |
@@ -321,11 +337,19 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Authenticate Aliyun ACR
-        uses: docker/login-action@v3
-        with:
-          registry: registry.cn-hangzhou.aliyuncs.com
-          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
-          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+        env:
+          ACR_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if printf '%s\n' "$ACR_PASSWORD" | docker login registry.cn-hangzhou.aliyuncs.com --username "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "Aliyun ACR login attempt ${attempt}/5 failed; retrying in $((attempt * 5))s..." >&2
+            sleep $((attempt * 5))
+          done
+          exit 1
 
       - name: Run native arm64 pack build and runtime smoke tests
         run: |
@@ -405,11 +429,19 @@ jobs:
           chmod +x "$RUNNER_TEMP/tosutil"
 
       - name: Authenticate Aliyun ACR
-        uses: docker/login-action@v3
-        with:
-          registry: registry.cn-hangzhou.aliyuncs.com
-          username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
-          password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+        env:
+          ACR_USERNAME: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if printf '%s\n' "$ACR_PASSWORD" | docker login registry.cn-hangzhou.aliyuncs.com --username "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "Aliyun ACR login attempt ${attempt}/5 failed; retrying in $((attempt * 5))s..." >&2
+            sleep $((attempt * 5))
+          done
+          exit 1
 
       - name: Guard production mode to default branch
         if: inputs.mode == 'production' && (github.repository != 'goodrain/rainbond' || github.ref != 'refs/heads/main')
