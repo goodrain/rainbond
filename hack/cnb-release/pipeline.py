@@ -974,10 +974,13 @@ def _download_verified(uri: str, expected_checksum: str, expected_sha256: str, d
 
 
 def _tos_cp(tosutil: str, conf: Path, src: str, dst: str, *, retries: int = 3):
+    cmd = [tosutil, 'cp', src, dst, '-conf=' + str(conf)]
+    if not src.startswith('tos://'):
+        cmd.append('-p=4')
     last_err = None
     for attempt in range(1, retries + 1):
         try:
-            run_cmd([tosutil, 'cp', src, dst, '-conf=' + str(conf)], timeout=600)
+            run_cmd(cmd, timeout=900)
             return
         except RuntimeError as err:
             last_err = err
@@ -1010,6 +1013,28 @@ def _upload_json_to_tos(tosutil: str, conf: Path, tos_prefix: str, public_base: 
     raise RuntimeError(f'public readback verification failed for {url}: {last_err}')
 
 
+def _previous_snapshot_map(tos_prefix: str, public_base: str) -> dict[str, tuple[str, str]]:
+    """Index sha256 -> (public_url, tos_uri) from committed cnb-release.json for server-side TOS copy."""
+    prev_path = HERE / 'cnb-release.json'
+    if not prev_path.is_file():
+        return {}
+    try:
+        prev = json.loads(prev_path.read_text(encoding='utf-8'))
+        prev_snap = prev.get('snapshot', '')
+        prev_mirror = prev.get('dependency_mirror', '').rstrip('/')
+        if not SNAPSHOT_RE.fullmatch(prev_snap) or not prev_mirror.startswith(public_base.rstrip('/') + '/'):
+            return {}
+        result = {}
+        for row in prev.get('artifacts', []):
+            s = row.get('sha256', '')
+            p = row.get('path', '')
+            if SHA256_RE.fullmatch(s) and p:
+                result[s] = (f'{prev_mirror}/{p}', f'{tos_prefix.rstrip("/")}/releases/{prev_snap}/dependencies/{p}')
+        return result
+    except (ValueError, OSError):
+        return {}
+
+
 def cmd_sync_tos(args):
     manifest = json.loads(Path(args.manifest).read_text(encoding='utf-8'))
     snapshot = manifest['snapshot']
@@ -1019,6 +1044,7 @@ def cmd_sync_tos(args):
     artifacts = manifest['artifacts']
     work = Path(args.work_dir).resolve()
     work.mkdir(parents=True, exist_ok=True)
+    prev_map = _previous_snapshot_map(tos_prefix, public_base)
 
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='cnb-tos-conf-') as conf_dir:
@@ -1036,33 +1062,38 @@ def cmd_sync_tos(args):
                 return idx, known_sha, 'skipped'
 
             if known_sha:
-                cas_url = f'{public_base}/cas/sha256/{known_sha}'
-                cas_tos = f'{tos_prefix}/cas/sha256/{known_sha}'
-                if _http_head_ok(cas_url):
-                    try:
-                        _tos_cp(args.tosutil, conf, cas_tos, target_tos)
-                        if _http_head_ok(target_url):
-                            return idx, known_sha, 'cas-copy'
-                    except RuntimeError:
-                        pass
+                # Try server-side TOS copy from CAS cache or previous committed snapshot (0 WAN upload!).
+                candidates = [
+                    (f'{public_base}/cas/sha256/{known_sha}', f'{tos_prefix}/cas/sha256/{known_sha}'),
+                ]
+                if known_sha in prev_map:
+                    candidates.append(prev_map[known_sha])
+                for src_url, src_tos in candidates:
+                    if _http_head_ok(src_url):
+                        try:
+                            _tos_cp(args.tosutil, conf, src_tos, target_tos)
+                            if _http_head_ok(target_url):
+                                return idx, known_sha, 'server-copy'
+                        except RuntimeError:
+                            pass
 
             local_file = work / f'art-{idx}.bin'
             try:
                 verified_sha = _download_verified(art['uri'], art['checksum'], known_sha, local_file)
                 _tos_cp(args.tosutil, conf, str(local_file), target_tos)
-                # Populate CAS cache opportunistically for future runs.
-                cas_url = f'{public_base}/cas/sha256/{verified_sha}'
-                if not _http_head_ok(cas_url):
-                    try:
-                        _tos_cp(args.tosutil, conf, str(local_file), f'{tos_prefix}/cas/sha256/{verified_sha}')
-                    except RuntimeError:
-                        pass
             finally:
                 local_file.unlink(missing_ok=True)
             require(_http_head_ok(target_url), f'uploaded artifact not reachable at {target_url}')
+            # Populate CAS cache via instant server-side TOS copy (0 WAN bandwidth!).
+            cas_url = f'{public_base}/cas/sha256/{verified_sha}'
+            if not _http_head_ok(cas_url):
+                try:
+                    _tos_cp(args.tosutil, conf, target_tos, f'{tos_prefix}/cas/sha256/{verified_sha}')
+                except RuntimeError:
+                    pass
             return idx, verified_sha, 'uploaded'
 
-        counts = {'skipped': 0, 'cas-copy': 0, 'uploaded': 0}
+        counts = {'skipped': 0, 'server-copy': 0, 'uploaded': 0}
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
             futures = [pool.submit(sync_one, (i, art)) for i, art in enumerate(artifacts)]
             done = 0
@@ -1071,9 +1102,10 @@ def cmd_sync_tos(args):
                 artifacts[idx]['sha256'] = verified_sha
                 counts[status] += 1
                 done += 1
-                if done % 25 == 0 or done == len(artifacts):
-                    print(f'[sync-tos] {done}/{len(artifacts)} done '
-                          f'(skipped={counts["skipped"]}, cas={counts["cas-copy"]}, uploaded={counts["uploaded"]})')
+                if done % 10 == 0 or done == len(artifacts):
+                    elapsed_so_far = round(time.monotonic() - started, 1)
+                    print(f'[sync-tos] {done}/{len(artifacts)} done in {elapsed_so_far}s '
+                          f'(skipped={counts["skipped"]}, server-copy={counts["server-copy"]}, uploaded={counts["uploaded"]})')
 
         elapsed = round(time.monotonic() - started, 1)
         print(f'[sync-tos] completed {len(artifacts)} artifacts in {elapsed}s: {counts}')
