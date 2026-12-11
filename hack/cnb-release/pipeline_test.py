@@ -121,6 +121,20 @@ class CleanCNBPipelineTests(unittest.TestCase):
             'console_generated_files': {},
         }
 
+    def test_repo_of_preserves_host_port(self):
+        self.assertEqual(
+            pipeline._repo_of('127.0.0.1:45713/rainbond/ubuntu-noble-builder@sha256:' + 'a' * 64),
+            '127.0.0.1:45713/rainbond/ubuntu-noble-builder',
+        )
+        self.assertEqual(
+            pipeline._repo_of('127.0.0.1:45713/rainbond/ubuntu-noble-builder:unlabeled-amd64@sha256:' + 'a' * 64),
+            '127.0.0.1:45713/rainbond/ubuntu-noble-builder',
+        )
+        self.assertEqual(
+            pipeline._repo_of('registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-builder:0.0.238@sha256:' + 'b' * 64),
+            'registry.cn-hangzhou.aliyuncs.com/goodrain/ubuntu-noble-builder',
+        )
+
     def test_target_tags_isolate_test_from_production(self):
         lock = self._sample_lock()
         test_tags = pipeline.compute_target_tags(lock, 'test', '99999')
