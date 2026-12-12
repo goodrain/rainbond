@@ -42,7 +42,7 @@ SDK_BINDING_KIND = 'rainbond-cnb-snapshot-sdk-binding'
 CAPABILITY_LABEL = 'io.rainbond.cnb.capabilities'
 TRUSTED_SOURCE_REPOSITORY = 'goodrain/rainbond'
 DEFAULT_PUBLIC_BASE = 'https://buildpack.rainbond.com/cnb'
-ACTIVE_REVIEWED_ROI_SHA = 'fbb1aa3b5fc8e960c479d10f408382abc75afa6c'
+ACTIVE_REVIEWED_ROI_SHA = 'e6864a04e3309e3e9c0bb2623bd64c090b0fd06d'
 ROI_MODULE_PATH = 'github.com/rainbond/rainbond-offline-installer'
 ROI_VERSION_PKG = ROI_MODULE_PATH + '/pkg/version'
 
