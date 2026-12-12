@@ -413,6 +413,22 @@ class CleanCNBPipelineTests(unittest.TestCase):
         self.assertEqual(reused[0]['evidence']['workflow_run_id'], '1001')
         self.assertEqual(reused[1], pub1_raw)
 
+    def test_apply_policy_defaults_auto_upgrades_when_preferred_or_eligible_eol(self):
+        policy = {
+            'defaults': {'golang': '1.26', 'dotnet': '10.0', 'nodejs': '24'},
+            'default_eligibility': {'dotnet': ['10.0']},
+        }
+        # Simulate future upstream where Go 1.26 and .NET 10.0 reached EOL, while Node 24 still exists.
+        languages = {
+            'golang': [{'version': '1.27', 'default': True}, {'version': '1.28', 'default': False}],
+            'dotnet': [{'version': '12.0', 'default': True}, {'version': '13.0', 'default': False}],
+            'nodejs': [{'version': '24.25.0', 'default': False}, {'version': '26.1.0', 'default': True}],
+        }
+        out = pipeline._apply_policy_defaults(languages, policy)
+        self.assertEqual(next(r['version'] for r in out['golang'] if r['default']), '1.27')
+        self.assertEqual(next(r['version'] for r in out['dotnet'] if r['default']), '12.0')
+        self.assertEqual(next(r['version'] for r in out['nodejs'] if r['default']), '24.25.0')
+
 
 if __name__ == '__main__':
     unittest.main()

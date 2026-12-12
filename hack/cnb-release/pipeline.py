@@ -702,7 +702,11 @@ def _apply_policy_defaults(languages: dict, policy: dict) -> dict:
             existing_defaults = [row['version'] for row in entries if row.get('default')]
             chosen = existing_defaults[0] if len(existing_defaults) == 1 else max((row['version'] for row in entries), key=numeric_version)
         if lang in eligible:
-            require(chosen in eligible[lang], f'{lang} default {chosen} not in eligible {eligible[lang]}')
+            eligible_avail = [row['version'] for row in entries if row['version'] in eligible[lang]]
+            if eligible_avail and chosen not in eligible_avail:
+                chosen = max(eligible_avail, key=numeric_version)
+            elif not eligible_avail:
+                print(f'[policy] {lang} eligible defaults {eligible[lang]} retired upstream; auto-selecting {chosen}')
         for row in entries:
             row['default'] = (row['version'] == chosen)
     return result
