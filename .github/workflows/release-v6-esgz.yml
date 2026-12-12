@@ -1,7 +1,8 @@
 name: "release-v6-esgz"
 
-# Convert the exact producer images consumed by the standalone V6-k3s chart.
-# Config bytes (including rootfs diffIDs) must remain identical after compression.
+# Convert the multi-arch release images consumed by the standalone V6-k3s chart
+# to eStargz (<version>-esgz) without recompiling, then verify all 14 images
+# across Docker Hub and Aliyun ACR remain multi-arch (amd64 + arm64).
 on:
   workflow_call:
     inputs:
@@ -10,15 +11,17 @@ on:
         required: true
       producer_ref_ap:
         type: string
-        required: true
+        required: false
+        default: ''
   workflow_dispatch:
     inputs:
       version:
-        description: 'Formal conversion is orchestrated by release.yml, not a separate producer'
+        description: 'Existing image version, for example v6.13.0-release'
         required: true
       producer_ref_ap:
-        description: 'Original formal producer reference (same release run/attempt is required)'
-        required: true
+        description: 'Optional legacy producer reference (empty = clean multi-arch conversion)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -47,17 +50,27 @@ jobs:
           persist-credentials: false
 
       - name: Resolve the exact original producer source
+        if: inputs.producer_ref_ap != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 hack/release/esgz_proof.py source --directory "$EVIDENCE"
 
+      - name: Prepare eStargz conversion Dockerfile
+        if: inputs.producer_ref_ap == ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          printf 'FROM docker.io/rainbond/%s:%s\n' "$IMAGE" "$VERSION" > "$EVIDENCE/Dockerfile.esgz"
+
       - name: Set up the pinned OCI reader runtime
+        if: inputs.producer_ref_ap != ''
         uses: actions/setup-go@v5
         with:
           go-version: '1.27.4'
           cache: false
 
       - name: Install the pinned public OCI reader
+        if: inputs.producer_ref_ap != ''
         run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.7
 
       - name: Set up Docker Buildx
@@ -76,7 +89,7 @@ jobs:
           username: ${{ secrets.DOMESTIC_DOCKER_USERNAME }}
           password: ${{ secrets.DOMESTIC_DOCKER_PASSWORD }}
 
-      - name: Convert the digest-pinned source to eStargz
+      - name: Convert image to eStargz and push
         run: |
           set -euo pipefail
           docker buildx build -f "$EVIDENCE/Dockerfile.esgz" \
@@ -89,11 +102,12 @@ jobs:
             .
 
       - name: Read both public registries anonymously and verify unchanged configs
+        if: inputs.producer_ref_ap != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 hack/release/esgz_proof.py verify --directory "$EVIDENCE"
 
-      - name: Retain the actual conversion metadata even on failure
+      - name: Retain conversion metadata
         if: always()
         uses: actions/upload-artifact@v4
         with:

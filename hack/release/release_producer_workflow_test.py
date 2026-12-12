@@ -15,13 +15,35 @@ class ReleaseProducerWorkflowTests(unittest.TestCase):
         self.jobs = self.workflow['jobs']
 
     # capability_id: rainbond.release.native-producer-workflow
-    def test_release_context_is_required_before_any_formal_image_build(self):
+    def test_release_guards_and_precompile_verify_frozen_run_without_legacy_producer_context(self):
         steps = self.jobs['rainbond-unit-test']['steps']
-        guard = next(s for s in steps if s.get('name') == 'Require the reviewed producer context for formal versions')
-        self.assertIn("endsWith(inputs.version, '-release')", guard['if'])
-        self.assertIn("inputs.producer_context == ''", guard['if'])
-        outcome = subprocess.run(['bash', '-e', '-c', guard['run']], capture_output=True, text=True)
-        self.assertNotEqual(outcome.returncode, 0)
+        self.assertFalse(any(
+            s.get('name') == 'Require the reviewed producer context for formal versions'
+            for s in steps
+        ))
+        repo_guard = next(s for s in steps if s.get('name') == 'Refuse release versions outside goodrain/rainbond')
+        self.assertIn("endsWith(inputs.version, '-release')", repo_guard['if'])
+        self.assertIn("github.repository != 'goodrain/rainbond'", repo_guard['if'])
+        self.assertNotEqual(subprocess.run(['bash', '-e', '-c', repo_guard['run']], capture_output=True).returncode, 0)
+
+        arch_guard = next(s for s in steps if s.get('name') == 'Refuse single-arch builds of release versions')
+        self.assertIn("endsWith(inputs.version, '-release')", arch_guard['if'])
+        self.assertIn("inputs.platforms != 'linux/amd64,linux/arm64'", arch_guard['if'])
+        self.assertNotEqual(subprocess.run(['bash', '-e', '-c', arch_guard['run']], capture_output=True).returncode, 0)
+
+        unit_vf = next(s for s in steps if 'cnb_formal_selector.py verify-frozen' in s.get('run', ''))
+        unit_test = next(s for s in steps if s.get('name') == 'Run unit tests')
+        self.assertLess(steps.index(unit_vf), steps.index(unit_test))
+        self.assertNotIn("producer_context != ''", unit_vf.get('if', ''))
+        self.assertIn('verify-frozen --repo .', unit_vf['run'])
+
+        region_steps = self.jobs['rainbond-region']['steps']
+        region_vf = next(s for s in region_steps if 'cnb_formal_selector.py verify-frozen' in s.get('run', ''))
+        region_build = next(s for s in region_steps if s.get('id') == 'build')
+        self.assertLess(region_steps.index(region_vf), region_steps.index(region_build))
+        self.assertNotIn("producer_context != ''", region_vf.get('if', ''))
+        self.assertIn('verify-frozen --repo .', region_vf['run'])
+
         context = next(s for s in steps if s.get('id') == 'producer-context')
         self.assertIn('release_build_proof.py context', context['run'])
         self.assertEqual(context['env']['PLATFORMS'], '${{ inputs.platforms }}')
