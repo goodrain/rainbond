@@ -32,7 +32,6 @@ import (
 	guard "github.com/goodrain/rainbond/pkg/cleanup"
 	tutil "github.com/goodrain/rainbond/util"
 	"github.com/goodrain/rainbond/util/cnbruntime"
-	"github.com/goodrain/rainbond/util/constants"
 	"github.com/google/uuid"
 	"github.com/pquerna/ffjson/ffjson"
 	"github.com/sirupsen/logrus"
@@ -50,10 +49,7 @@ func (s *ServiceAction) ServiceCheck(scs *apimodel.ServiceCheckStruct) (string, 
 			if err != nil {
 				return "", "", util.CreateAPIHandleError(503, fmt.Errorf("build environment is not ready: %w", err))
 			}
-			inventory := map[string][]constants.CNBVersion{}
-			for key, l := range selected.Catalog() {
-				inventory[key] = l.Versions
-			}
+			inventory := buildServiceCheckCNBInventory(selected)
 			source["cnb_inventory"], _ = json.Marshal(inventory)
 			encoded, _ := json.Marshal(source)
 			scs.Body.SourceBody = string(encoded)
