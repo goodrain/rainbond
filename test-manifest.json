@@ -10871,24 +10871,6 @@
       "status": "active"
     },
     {
-      "id": "rainbond.release.cnb-payload",
-      "title": "Transfer bounded release metadata without artifact storage",
-      "title_zh": "Transfer bounded release metadata without artifact storage",
-      "interface_type": "workflow",
-      "interface": "hack/cnb-release/payload.py",
-      "code_paths": [
-        "hack/cnb-release/payload.py"
-      ],
-      "tests": [
-        {
-          "path": "hack/cnb-release/payload_test.py",
-          "selector": "PayloadTests"
-        }
-      ],
-      "test_type": "regression",
-      "status": "active"
-    },
-    {
       "id": "rainbond.release.cnb-php-noble-inventory",
       "title": "PHP inventory from actual Noble primary order and target metadata",
       "title_zh": "PHP inventory from actual Noble primary order and target metadata",
