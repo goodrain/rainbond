@@ -429,6 +429,20 @@ class CleanCNBPipelineTests(unittest.TestCase):
         self.assertEqual(next(r['version'] for r in out['dotnet'] if r['default']), '12.0')
         self.assertEqual(next(r['version'] for r in out['nodejs'] if r['default']), '24.25.0')
 
+    def test_policy_json_follows_upstream_buildpack_defaults_without_manual_pins(self):
+        policy = json.loads((HERE / 'policy.json').read_text(encoding='utf-8'))
+        self.assertEqual(policy.get('defaults', {}), {})
+        self.assertEqual(policy.get('default_eligibility', {}), {})
+        languages = {
+            'java': [{'version': '17', 'default': False}, {'version': '21', 'default': True}, {'version': '25', 'default': False}],
+            'nodejs': [{'version': '24.23.0', 'default': False}, {'version': '26.1.0', 'default': True}],
+            'php': [{'version': '8.3', 'default': False}, {'version': '8.4', 'default': False}],
+        }
+        out = pipeline._apply_policy_defaults(languages, policy)
+        self.assertEqual(next(r['version'] for r in out['java'] if r['default']), '21')
+        self.assertEqual(next(r['version'] for r in out['nodejs'] if r['default']), '26.1.0')
+        self.assertEqual(next(r['version'] for r in out['php'] if r['default']), '8.4')
+
 
 if __name__ == '__main__':
     unittest.main()
