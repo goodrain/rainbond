@@ -42,7 +42,8 @@ SDK_BINDING_KIND = 'rainbond-cnb-snapshot-sdk-binding'
 CAPABILITY_LABEL = 'io.rainbond.cnb.capabilities'
 TRUSTED_SOURCE_REPOSITORY = 'goodrain/rainbond'
 DEFAULT_PUBLIC_BASE = 'https://buildpack.rainbond.com/cnb'
-ACTIVE_REVIEWED_ROI_SHA = 'e6864a04e3309e3e9c0bb2623bd64c090b0fd06d'
+ACTIVE_REVIEWED_ROI_SHA = '57d9151e997c87ca861d53c7867badd3939f0028'
+ACTIVE_REVIEWED_ROI_DISPATCH_REF = 'roi-reviewed-57d9151e997c'
 ROI_MODULE_PATH = 'github.com/rainbond/rainbond-offline-installer'
 ROI_VERSION_PKG = ROI_MODULE_PATH + '/pkg/version'
 
@@ -62,6 +63,7 @@ SOURCE_REPO_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.
 REGISTRY_NS_RE = re.compile(r'[a-z0-9][a-z0-9.:-]*/[a-z0-9._/-]+\Z')
 IMAGE_REF_RE = re.compile(r'[a-z0-9][a-z0-9.:-]*/[a-z0-9._/-]+:[A-Za-z0-9_][A-Za-z0-9_.-]*@sha256:[0-9a-f]{64}\Z')
 RELEASE_TAG_RE = re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+-release\Z')
+DISPATCH_TAG_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z')
 CAP_RELEASE_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}\Z')
 WORKFLOW_NAME_RE = re.compile(r'[A-Za-z0-9_.-]+\.ya?ml\Z')
 
@@ -1077,6 +1079,15 @@ def dispatch_roi_release(
             'formal Rainbond release tag vX.Y.Z-release required')
     require(isinstance(public_urls, dict) and set(public_urls) == ARCH_SET,
             'both amd64 and arm64 ROI public URLs are required')
+    require(isinstance(dispatch_ref, str) and dispatch_ref,
+            'immutable ROI tag --dispatch-ref is required (GitHub workflow_dispatch rejects raw commit SHAs)')
+    target_ref = dispatch_ref
+    require(target_ref not in ('main', 'master', 'HEAD')
+            and not target_ref.startswith('refs/')
+            and '..' not in target_ref
+            and DISPATCH_TAG_RE.fullmatch(target_ref)
+            and not COMMIT_RE.fullmatch(target_ref),
+            'refusing mutable or non-tag ROI dispatch ref; an immutable reviewed tag name is required')
 
     cnb_inputs = extract_roi_inputs(
         manifest_path,
@@ -1096,6 +1107,7 @@ def dispatch_roi_release(
             'status': 'already_published',
             'roi_repository': roi_repo,
             'roi_source_commit': roi_sha,
+            'dispatch_ref': target_ref,
             'tag': release_tag,
             'cnb_inputs': cnb_inputs,
             'run_id': None,
@@ -1108,7 +1120,7 @@ def dispatch_roi_release(
     api = api or _default_gh_api
     watch_run = watch_run or _default_watch_run
 
-    # Verify exact reviewed ROI commit exists and workflow is active.
+    # Verify exact reviewed ROI commit exists, workflow is active, and dispatch_ref is an actual tag resolving to roi_sha.
     commit_obj = api('GET', 'repos/' + roi_repo + '/commits/' + roi_sha, None)
     require(isinstance(commit_obj, dict) and commit_obj.get('sha') == roi_sha,
             'reviewed ROI commit not found in ' + roi_repo)
@@ -1118,13 +1130,12 @@ def dispatch_roi_release(
             and wf_obj.get('state') == 'active',
             'ROI release workflow is not installed/active')
 
-    target_ref = dispatch_ref if dispatch_ref is not None else roi_sha
-    require(isinstance(target_ref, str) and target_ref and target_ref not in ('main', 'master', 'HEAD'),
-            'refusing mutable ROI dispatch ref; an exact reviewed commit or verified immutable ref is required')
-    if target_ref != roi_sha:
-        resolved = api('GET', 'repos/' + roi_repo + '/commits/' + target_ref, None)
-        require(isinstance(resolved, dict) and resolved.get('sha') == roi_sha,
-                'ROI dispatch ref no longer resolves to reviewed commit ' + roi_sha)
+    tag_ref = api('GET', 'repos/' + roi_repo + '/git/ref/tags/' + target_ref, None)
+    require(isinstance(tag_ref, dict) and tag_ref.get('ref') == 'refs/tags/' + target_ref,
+            'ROI dispatch ref is not an existing tag in ' + roi_repo + ': ' + target_ref)
+    resolved = api('GET', 'repos/' + roi_repo + '/commits/' + target_ref, None)
+    require(isinstance(resolved, dict) and resolved.get('sha') == roi_sha,
+            'ROI dispatch ref no longer resolves to reviewed commit ' + roi_sha)
 
     payload = {
         'ref': target_ref,
@@ -1170,6 +1181,7 @@ def dispatch_roi_release(
         'status': 'dispatched',
         'roi_repository': roi_repo,
         'roi_source_commit': roi_sha,
+        'dispatch_ref': target_ref,
         'tag': release_tag,
         'cnb_inputs': cnb_inputs,
         'run_id': run_id,
@@ -1241,7 +1253,7 @@ def main(argv=None):
     dr.add_argument('--expected-manifest-sha256')
     dr.add_argument('--public-url-amd64', required=True)
     dr.add_argument('--public-url-arm64', required=True)
-    dr.add_argument('--dispatch-ref')
+    dr.add_argument('--dispatch-ref', required=True)
     dr.add_argument('--output')
 
     args = parser.parse_args(argv)

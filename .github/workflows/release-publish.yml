@@ -59,7 +59,8 @@ env:
   DOCS_REPO: ${{ vars.RELEASE_DOCS_REPO || 'goodrain/rainbond-docs' }}
   # roi 发版工作流配置好之前保持关闭（RELEASE_ROI=true 才触发）。
   ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
-  REVIEWED_ROI_SOURCE_SHA: e6864a04e3309e3e9c0bb2623bd64c090b0fd06d
+  REVIEWED_ROI_SOURCE_SHA: 57d9151e997c87ca861d53c7867badd3939f0028
+  REVIEWED_ROI_DISPATCH_REF: roi-reviewed-57d9151e997c
   ROI_WORKFLOW: release-from-rainbond.yml
   ROI_PUBLIC_URL: ${{ vars.RELEASE_ROI_PUBLIC_URL || 'https://get.rainbond.com/roi/roi-amd64' }}
   ROI_PUBLIC_URL_ARM64: ${{ vars.RELEASE_ROI_PUBLIC_URL_ARM64 || 'https://get.rainbond.com/roi/roi-arm64' }}
@@ -637,6 +638,7 @@ jobs:
             --roi-repo "$ROI_REPO" \
             --roi-workflow "$ROI_WORKFLOW" \
             --roi-sha "$REVIEWED_ROI_SOURCE_SHA" \
+            --dispatch-ref "$REVIEWED_ROI_DISPATCH_REF" \
             --tag "$TAG" \
             --manifest accepted/cnb-release.json \
             --expected-manifest-sha256 "$CNB_MANIFEST_SHA256" \
