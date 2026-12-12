@@ -69,6 +69,9 @@ func prepareCNBBuild(body map[string]interface{}, request *model.ComponentBuildR
 	body["runtime"] = version
 	body["cnb_builder_image"] = selected.Images.Builder
 	body["cnb_run_image"] = selected.Images.Run
+	if nginxVersion := strings.TrimSpace(selected.NginxBuildpackVersion); nginxVersion != "" {
+		body["cnb_nginx_buildpack_version"] = nginxVersion
+	}
 	// Retained records protect the exact pair while queued and after completion.
 	record, err := db.GetManager().VersionInfoDao().GetVersionByDeployVersion(request.DeployVersion, request.ServiceID)
 	if err != nil {

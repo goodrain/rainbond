@@ -255,14 +255,25 @@ func TestResolvePlatformBindings(t *testing.T) {
 // capability_id: rainbond.cnb.php-composer-and-startup
 func TestValidateSupportedBuildParamsPreservesExplicitComposerVersion(t *testing.T) {
 	for _, tc := range []struct {
-		name, bp, legacy, want string
+		name, builderImage, bp, legacy, want string
 	}{
 		{name: "buildpack selector", bp: "2.*", want: "2.*"},
 		{name: "legacy selector", legacy: "2.*", want: "2.*"},
 		{name: "buildpack selector takes precedence", bp: "2.*", legacy: "1.*", want: "2.*"},
+		{name: "explicit noble composer version overrides stale jammy pin", bp: "2.11.3", legacy: "2.7.9", want: "2.11.3"},
+		{name: "legacy noble composer version preserved", legacy: "2.11.3", want: "2.11.3"},
+		{name: "stale jammy composer pin dropped on noble default builder", builderImage: "goodrain.me/ubuntu-noble-builder:0.0.238@sha256:abc", legacy: "2.7.9", want: ""},
+		{name: "stale jammy composer pin dropped when builder unset", legacy: "2.7.9", want: ""},
+		{name: "explicit BP_COMPOSER_VERSION 2.7.9 honored", bp: "2.7.9", want: "2.7.9"},
+		{name: "legacy 2.7.9 preserved on jammy builder", builderImage: "goodrain.me/ubuntu-jammy-builder:1.0.0@sha256:abc", legacy: "2.7.9", want: "2.7.9"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			re := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", BuildEnvs: map[string]string{"BP_COMPOSER_VERSION": tc.bp, "BUILD_COMPOSER_VERSION": tc.legacy}}
+			re := &build.Request{
+				Lang:            code.PHP,
+				BuildStrategy:   "cnb",
+				CNBBuilderImage: tc.builderImage,
+				BuildEnvs:       map[string]string{"BP_COMPOSER_VERSION": tc.bp, "BUILD_COMPOSER_VERSION": tc.legacy},
+			}
 			if err := validateSupportedBuildParams(re); err != nil {
 				t.Fatal(err)
 			}

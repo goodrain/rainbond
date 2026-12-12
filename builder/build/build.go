@@ -118,10 +118,11 @@ type Request struct {
 	DeployVersion    string
 	Runtime          string
 	ServerType       string
-	BuildStrategy    string
-	CNBBuilderImage  string
-	CNBRunImage      string
-	CNBVersionPolicy *CNBVersionPolicy
+	BuildStrategy            string
+	CNBBuilderImage          string
+	CNBRunImage              string
+	CNBNginxBuildpackVersion string
+	CNBVersionPolicy         *CNBVersionPolicy
 	// CNBDefaultUsed is recalculated by the worker; never accepted from a request payload.
 	CNBDefaultUsed    bool                  `json:"-"`
 	CNBSnapshot       *cnbruntime.Snapshot  `json:"-"`

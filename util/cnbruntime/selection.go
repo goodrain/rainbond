@@ -14,8 +14,9 @@ import (
 // Selection is published by the API only after both image copies and all
 // architecture-specific image config inventories have been verified.
 type Selection struct {
-	Images        Images                                       `json:"images"`
-	Architectures map[string]map[string][]constants.CNBVersion `json:"architectures"`
+	Images                Images                                       `json:"images"`
+	NginxBuildpackVersion string                                       `json:"nginx_buildpack_version,omitempty"`
+	Architectures         map[string]map[string][]constants.CNBVersion `json:"architectures"`
 }
 
 var memory struct {
