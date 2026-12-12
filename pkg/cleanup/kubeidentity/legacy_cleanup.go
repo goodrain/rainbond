@@ -48,9 +48,9 @@ func validateDisabledCleaner(pod *corev1.Pod) error {
 		return ErrBinding
 	}
 	c := &pod.Spec.Containers[0]
-	// Standard operator deployments use the entrypoint of the installer-pinned
-	// image. An explicit command must still select the builder binary directly.
-	if (len(c.Command) != 0 && (len(c.Command) != 1 || c.Command[0] != "/run/rainbond-chaos")) || !pinnedRuntimeImage(pod, c) {
+	// Standard deployments use version tags. Verify the immutable digest from
+	// the running container while preserving explicit digest mismatch checks.
+	if (len(c.Command) != 0 && (len(c.Command) != 1 || c.Command[0] != "/run/rainbond-chaos")) || !observedCleanerRuntime(pod, c) {
 		return ErrBinding
 	}
 	seen := false
@@ -69,4 +69,21 @@ func validateDisabledCleaner(pod *corev1.Pod) error {
 		return ErrBinding
 	}
 	return nil
+}
+
+func observedCleanerRuntime(pod *corev1.Pod, c *corev1.Container) bool {
+	matches := 0
+	for _, status := range pod.Status.ContainerStatuses {
+		if status.Name != c.Name {
+			continue
+		}
+		matches++
+		if status.State.Running == nil || status.ContainerID == "" {
+			return false
+		}
+		if _, err := installedRuntimeImage(*c, status); err != nil {
+			return false
+		}
+	}
+	return matches == 1
 }
