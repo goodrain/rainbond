@@ -165,3 +165,9 @@ func TestCNBRetryDelayProgression(t *testing.T) {
 		}
 	}
 }
+
+func TestCNBRegistryResponseHeaderTimeout(t *testing.T) {
+	if cnbRegistryResponseHeaderTimeout != 2*time.Minute {
+		t.Fatalf("cnbRegistryResponseHeaderTimeout = %s, want 2m0s", cnbRegistryResponseHeaderTimeout)
+	}
+}

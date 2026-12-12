@@ -41,6 +41,10 @@ type Config struct {
 	// their normal HTTPS behavior (with go-containerregistry's localhost handling).
 	Insecure      bool
 	Architectures []string
+	// SyncJobs bounds concurrent blob uploads during registry synchronization.
+	// Defaults to 1 (sequential streaming sync) to protect disk I/O and memory
+	// on small and medium single-node clusters.
+	SyncJobs int
 }
 
 // Environment is returned only after both target images and all capabilities
@@ -103,6 +107,13 @@ func validReferenceText(value string) bool {
 
 const defaultPrepareTimeout = 30 * time.Minute
 
+func effectiveSyncJobs(jobs int) int {
+	if jobs <= 0 {
+		return 1
+	}
+	return jobs
+}
+
 // Prepare synchronizes complete indexes, never an API-host-specific child. When
 // the caller does not provide a deadline, a default ceiling bounds preparation;
 // caller-supplied deadlines are preserved without clamping. Page requests only
@@ -136,7 +147,11 @@ func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
 			return nil, errors.New("unsupported CNB target architecture")
 		}
 	}
-	opts := []remote.Option{remote.WithContext(ctx), remote.WithNondistributable}
+	opts := []remote.Option{
+		remote.WithContext(ctx),
+		remote.WithNondistributable,
+		remote.WithJobs(effectiveSyncJobs(cfg.SyncJobs)),
+	}
 	keys := cfg.Keychain
 	if keys == nil {
 		keys = authn.DefaultKeychain
