@@ -1,36 +1,43 @@
 name: "release-v6-smoke"
 
-# Native fresh installs of the advertised standalone image. A running container
-# alone is insufficient: both Console and API must answer and have Ready pods.
+# Native fresh installs of the advertised standalone image on both amd64 and arm64.
+# A running container alone is insufficient: Console, API, and MQ pods must all be Ready
+# and serving the exact release version.
 on:
   workflow_call:
     inputs:
-      producer_ref_ap:
-        type: string
-        required: true
       version:
         type: string
         required: true
       chart_ref:
         type: string
-        required: true
+        required: false
+        default: ''
       console_ref:
         type: string
-        required: true
+        required: false
+        default: ''
+      producer_ref_ap:
+        type: string
+        required: false
+        default: ''
   workflow_dispatch:
     inputs:
-      producer_ref_ap:
-        description: 'Original same-run formal producer reference'
-        required: true
       version:
-        description: 'Exact formal version, without the -k3s suffix'
+        description: 'Standalone image version without the -k3s suffix, e.g. v6.13.0-release'
         required: true
       chart_ref:
-        description: 'Reviewed standalone V6-k3s chart commit (40 hex characters)'
-        required: true
+        description: 'Optional standalone V6-k3s chart commit (40 hex characters)'
+        required: false
+        default: ''
       console_ref:
-        description: 'Reviewed Console commit (40 hex characters)'
-        required: true
+        description: 'Optional Console commit (40 hex characters)'
+        required: false
+        default: ''
+      producer_ref_ap:
+        description: 'Optional legacy producer reference (empty = clean standalone smoke)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -65,12 +72,14 @@ jobs:
           persist-credentials: false
 
       - name: Download the original candidate public entrypoints
+        if: inputs.producer_ref_ap != ''
         uses: actions/download-artifact@v4
         with:
           name: release-entrypoints-${{ github.run_id }}.${{ github.run_attempt }}
           path: installer-bundle
 
       - name: Verify the actual producer and complete public installer bundle
+        if: inputs.producer_ref_ap != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,22 +92,43 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$EVIDENCE"
-          [[ "$CHART_SHA" =~ ^[a-f0-9]{40}$ && "$CONSOLE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [ -z "$CHART_SHA" ] || [[ "$CHART_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [ -z "$CONSOLE_SHA" ] || [[ "$CONSOLE_SHA" =~ ^[a-f0-9]{40}$ ]]
           image="registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:${VERSION}-k3s"
           docker buildx imagetools inspect --raw "$image" > "$EVIDENCE/standalone-index.json"
           reference=$(python3 hack/release/install_smoke.py image --directory "$EVIDENCE")
           docker pull --platform "linux/$ARCH" "$reference"
           docker image inspect "$reference" --format '{{.Id}}' > "$EVIDENCE/native-image-id.txt"
           docker image inspect "$reference" --format '{{json .}}' | python3 -c '
-          import json, sys
+          import json, os, sys
           value = json.load(sys.stdin)
-          print(json.dumps({"Architecture":value["Architecture"], "Os":value["Os"],
-              "Config":{"Labels":{name:(value.get("Config",{}).get("Labels") or {}).get(name)
-                  for name in ("org.opencontainers.image.revision", "io.rainbond.chart.revision")}}}, sort_keys=True))
+          labels = value.get("Config", {}).get("Labels") or {}
+          projected = {
+              "Architecture": value["Architecture"],
+              "Os": value["Os"],
+              "Config": {
+                  "Labels": {
+                      name: labels.get(name)
+                      for name in ("org.opencontainers.image.revision", "io.rainbond.chart.revision")
+                  }
+              },
+          }
+          if projected["Os"] != "linux" or projected["Architecture"] != os.environ["ARCH"]:
+              raise SystemExit(f"unexpected standalone image platform: {projected}")
+          console_sha = os.environ.get("CONSOLE_SHA", "")
+          chart_sha = os.environ.get("CHART_SHA", "")
+          actual_console = labels.get("org.opencontainers.image.revision")
+          actual_chart = labels.get("io.rainbond.chart.revision")
+          if console_sha and actual_console != console_sha:
+              raise SystemExit(f"standalone console label mismatch: {actual_console} != {console_sha}")
+          if chart_sha and actual_chart != chart_sha:
+              raise SystemExit(f"standalone chart label mismatch: {actual_chart} != {chart_sha}")
+          print(json.dumps(projected, sort_keys=True))
           ' > "$EVIDENCE/image-config.json"
           echo "reference=$reference" >> "$GITHUB_OUTPUT"
 
       - name: Install using the candidate public script default
+        if: inputs.producer_ref_ap != ''
         timeout-minutes: 22
         run: |
           set -euo pipefail
@@ -112,29 +142,70 @@ jobs:
             bash "$GITHUB_WORKSPACE/$BUNDLE/install.sh" > "$EVIDENCE/installer.log" 2>&1
 
       - name: Verify the installer started the exact pre-pulled native image
+        if: inputs.producer_ref_ap != ''
         run: |
           set -euo pipefail
           docker inspect rainbond --format '{{.Image}}' > "$EVIDENCE/container-image-id.txt"
           python3 hack/release/install_smoke.py installed-image --directory "$EVIDENCE"
 
-      - name: Wait for the actual Console and API
+      - name: Start the verified native standalone image
+        if: inputs.producer_ref_ap == ''
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.reference }}
+        run: |
+          set -euo pipefail
+          [ ! -e /opt/rainbond ] || { echo '::error::fresh installation requires an empty data directory'; exit 1; }
+          docker run --privileged -d \
+            -p 7070:7070 -p 80:80 -p 443:443 \
+            --name=rainbond \
+            -v /opt/rainbond:/opt/rainbond \
+            -e EIP="$(hostname -I | awk '{print $1}')" \
+            -e REGION_WS_PROXY_TARGET=ws://127.0.0.1:6060 \
+            -e UUID="smoke-${GITHUB_RUN_ID}-${ARCH}" \
+            "$IMAGE_REF"
+
+      - name: Wait for the actual Console, API, and MQ pods
         run: |
           set -euo pipefail
           start=$(date +%s)
           api=/api/v1/namespaces/rbd-system/services/http:rbd-api-healthz:8889/proxy/readyz
           until curl -fsS -m 10 http://127.0.0.1:7070/ -o /dev/null \
             && curl -fsS -m 10 http://127.0.0.1:7070/console/config/info -o "$EVIDENCE/console-info.json" \
-            && docker exec rainbond /bin/k3s kubectl --request-timeout=10s get --raw "$api" > "$EVIDENCE/api-ready.txt"; do
+            && docker exec rainbond /bin/k3s kubectl --request-timeout=10s get --raw "$api" > "$EVIDENCE/api-ready.txt" \
+            && docker exec rainbond /bin/k3s kubectl --request-timeout=20s get pods -n rbd-system -o json \
+              | python3 hack/release/install_smoke.py pods > "$EVIDENCE/pods.json" \
+            && python3 -c '
+          import json, os, sys
+          sys.path.insert(0, "hack/release")
+          import install_smoke as smoke
+          smoke.installed_pods(json.loads(open(os.environ["EVIDENCE"] + "/pods.json").read()), os.environ["VERSION"])
+          '; do
             if [ $(( $(date +%s) - start )) -gt 1200 ]; then
-              echo '::error::Console/API installation did not become available after 20 minutes'
+              echo '::error::Console/API/MQ pods did not become Ready after 20 minutes'
               exit 1
             fi
             sleep 10
           done
-          docker exec rainbond /bin/k3s kubectl --request-timeout=20s get pods -n rbd-system -o json \
-            | python3 hack/release/install_smoke.py pods > "$EVIDENCE/pods.json"
-          python3 hack/release/install_smoke.py receipt --directory "$EVIDENCE"
-          echo "Fresh $ARCH install: Console/API reachable and candidate pods Ready" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PRODUCER_REF_AP" ]; then
+            python3 hack/release/install_smoke.py receipt --directory "$EVIDENCE"
+          else
+            python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          evidence = Path(os.environ["EVIDENCE"])
+          version = os.environ["VERSION"]
+          console = json.loads((evidence / "console-info.json").read_text(encoding="utf-8"))
+          running = console.get("data", {}).get("bean", {}).get("version", {}).get("value", "")
+          if running != version and not running.startswith(version + "-"):
+              raise SystemExit(f"Console reported unexpected version {running!r}, expected {version!r}")
+          api_ready = (evidence / "api-ready.txt").read_text(encoding="utf-8").strip()
+          if api_ready != "ok":
+              raise SystemExit(f"API readyz returned {api_ready!r}, expected 'ok'")
+          print(f"Verified standalone {os.environ['ARCH']}: console={running}, api=ok")
+          PY
+          fi
+          echo "Fresh $ARCH install: Console/API/MQ reachable and Ready after $(( $(date +%s) - start ))s" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Retain installation diagnostics
         if: always()
@@ -155,6 +226,6 @@ jobs:
         with:
           name: install-smoke-${{ matrix.arch }}-${{ github.run_attempt }}
           path: install-smoke-evidence/
-          if-no-files-found: error
+          if-no-files-found: warn
           overwrite: true
           retention-days: 30

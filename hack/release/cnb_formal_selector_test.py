@@ -677,9 +677,10 @@ class FormalSelectorTests(unittest.TestCase):
         self.assertIn('cnb_formal_selector.py dispatch-roi', roi_text)
         self.assertIn('--dispatch-ref \\"$REVIEWED_ROI_DISPATCH_REF\\"', roi_text)
         self.assertIn('cnb_formal_selector.py roi-inputs', roi_text)
-        self.assertIn('acceptance', roi_job['needs'])
+        self.assertIn('prepare', roi_job['needs'])
+        self.assertIn('publish', roi_job['needs'])
         self.assertTrue({'cnb_manifest_sha256', 'cnb_expected_builder', 'cnb_expected_run'}
-                        <= set(publish['jobs']['acceptance']['outputs']))
+                        <= set(publish['jobs']['prepare']['outputs']))
 
         # cnb-offline-prepare-inputs.yml, cnb-offline-continuation.yml, offline-main-acceptance.yml: new ROI pin.
         prep = yaml.safe_load((ROOT / '.github/workflows/cnb-offline-prepare-inputs.yml').read_text())

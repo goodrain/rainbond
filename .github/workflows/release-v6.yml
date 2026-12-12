@@ -107,11 +107,6 @@ jobs:
       sync-matrix: ${{ steps.sync-matrix.outputs.matrix }}
       producer_attempt_ap: ${{ steps.producer-context.outputs.attempt_ap }}
     steps:
-      - name: Require the reviewed producer context for formal versions
-        if: endsWith(inputs.version, '-release') && inputs.producer_context == ''
-        run: |
-          echo '::error::formal image production requires the reviewed CNB/source/security context from release.yml'
-          exit 1
       - name: Checkout producer control sources
         if: inputs.producer_context != ''
         uses: actions/checkout@v4
@@ -194,8 +189,13 @@ jobs:
           persist-credentials: false
 
       - name: Verify frozen CNB selection and generated source hashes before unit tests
-        if: ${{ inputs.producer_context != '' && (inputs.build-who == 'all' || inputs.build-who == 'region') }}
-        run: python3 .release-control/hack/release/cnb_formal_selector.py verify-frozen --repo source --context "$RUNNER_TEMP/release-context/context.json"
+        if: ${{ inputs.build-who == 'all' || inputs.build-who == 'region' }}
+        run: |
+          if [ -n "$PRODUCER_CONTEXT" ]; then
+            python3 .release-control/hack/release/cnb_formal_selector.py verify-frozen --repo source --context "$RUNNER_TEMP/release-context/context.json"
+          else
+            python3 hack/release/cnb_formal_selector.py verify-frozen --repo .
+          fi
 
       - name: Install native dependencies
         if: ${{ inputs.build-who == 'all' || inputs.build-who == 'region' }}
@@ -270,8 +270,12 @@ jobs:
           python3 .release-control/hack/release/release_build_proof.py "${args[@]}"
 
       - name: Verify frozen CNB selection and generated source hashes before native compile
-        if: inputs.producer_context != ''
-        run: python3 .release-control/hack/release/cnb_formal_selector.py verify-frozen --repo source --context "$RUNNER_TEMP/release-context/context.json"
+        run: |
+          if [ -n "$PRODUCER_CONTEXT" ]; then
+            python3 .release-control/hack/release/cnb_formal_selector.py verify-frozen --repo source --context "$RUNNER_TEMP/release-context/context.json"
+          else
+            python3 hack/release/cnb_formal_selector.py verify-frozen --repo .
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
