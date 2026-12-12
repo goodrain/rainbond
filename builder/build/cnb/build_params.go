@@ -13,6 +13,7 @@ import (
 
 const (
 	defaultCNBMavenVersion     = "3.10.0"
+	legacyJammyComposerVersion = "2.7.9"
 	pythonPackageManagerPip    = "pip"
 	pythonPackageManagerPipenv = "pipenv"
 	pythonPackageManagerPoetry = "poetry"
@@ -114,9 +115,12 @@ func validateSupportedBuildParams(re *build.Request) error {
 		} else if normalized != "" {
 			re.BuildEnvs["BUILD_RUNTIMES_SERVER"] = normalized
 		}
-		if version := firstNonEmptyEnv(re.BuildEnvs, "BP_COMPOSER_VERSION", "BUILD_COMPOSER_VERSION"); version != "" {
+		if version := resolvePHPComposerVersion(re); version != "" {
 			re.BuildEnvs["BP_COMPOSER_VERSION"] = version
 			re.BuildEnvs["BUILD_COMPOSER_VERSION"] = version
+		} else {
+			delete(re.BuildEnvs, "BP_COMPOSER_VERSION")
+			delete(re.BuildEnvs, "BUILD_COMPOSER_VERSION")
 		}
 		if options := firstNonEmptyEnv(re.BuildEnvs, "BP_COMPOSER_INSTALL_OPTIONS", "BUILD_COMPOSER_INSTALL_OPTIONS"); options != "" {
 			re.BuildEnvs["BP_COMPOSER_INSTALL_OPTIONS"] = options
@@ -152,6 +156,33 @@ func normalizeJavaAppServer(server string) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported java app server %q", server)
 	}
+}
+
+func resolvePHPComposerVersion(re *build.Request) string {
+	if re == nil {
+		return ""
+	}
+	if version := strings.TrimSpace(re.BuildEnvs["BP_COMPOSER_VERSION"]); version != "" {
+		return version
+	}
+	legacy := strings.TrimSpace(re.BuildEnvs["BUILD_COMPOSER_VERSION"])
+	if legacy == "" {
+		return ""
+	}
+	// Legacy rainbond-console persisted BUILD_COMPOSER_VERSION=2.7.9 for Jammy PHP CNB builds.
+	// Noble builders only ship Composer 2.11.x, so ignore that stale legacy default unless
+	// explicitly building against a Jammy builder or pinned via BP_COMPOSER_VERSION.
+	if legacy == legacyJammyComposerVersion && !isJammyCNBBuilder(re) {
+		return ""
+	}
+	return legacy
+}
+
+func isJammyCNBBuilder(re *build.Request) bool {
+	if re == nil {
+		return false
+	}
+	return strings.Contains(strings.ToLower(re.CNBBuilderImage), "jammy")
 }
 
 func normalizePHPServer(server string) (string, error) {

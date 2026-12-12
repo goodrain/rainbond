@@ -3,6 +3,7 @@ package cnb
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/goodrain/rainbond/builder/build"
 	"github.com/goodrain/rainbond/util"
@@ -50,7 +51,13 @@ func (s *staticConfig) InjectMirrorConfig(re *build.Request) error {
 // CustomOrder returns nginx-only buildpack order for static projects.
 func (s *staticConfig) CustomOrder(re *build.Request) []orderBuildpack {
 	if re.CNBBuilderImage != "" {
-		return []orderBuildpack{{ID: "paketo-buildpacks/nginx"}}
+		version := strings.TrimSpace(re.CNBNginxBuildpackVersion)
+		if version == "" {
+			version = constants.CNBNginxBuildpackVersion
+		}
+		return []orderBuildpack{
+			{ID: "paketo-buildpacks/nginx", Version: version},
+		}
 	}
 	version := util.GetenvDefault("CNB_NGINX_BUILDPACK_VERSION", constants.CNBNginxBuildpackVersion)
 	if re.CNBSnapshot != nil {

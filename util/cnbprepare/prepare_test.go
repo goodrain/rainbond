@@ -1146,3 +1146,39 @@ func TestPrepareAlignsLocalTagWhenDigestExistsWithoutOrWithStaleTag(t *testing.T
 		}
 	})
 }
+
+func TestReadBuilderNginxBuildpackVersion(t *testing.T) {
+	cases := []struct {
+		name   string
+		labels map[string]string
+		want   string
+	}{
+		{
+			name:   "extracts paketo nginx buildpack version",
+			labels: map[string]string{"io.buildpacks.builder.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/nodejs","version":"10.0.0"},{"id":"paketo-buildpacks/nginx","version":"1.4.1"}]}`},
+			want:   "1.4.1",
+		},
+		{
+			name:   "picks highest valid semver when multiple entries exist",
+			labels: map[string]string{"io.buildpacks.builder.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/nginx","version":"1.3.10"},{"id":"paketo-buildpacks/nginx","version":"1.4.1"}]}`},
+			want:   "1.4.1",
+		},
+		{
+			name:   "returns empty when nginx buildpack absent or metadata missing",
+			labels: map[string]string{"io.buildpacks.builder.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/go","version":"4.0.0"}]}`},
+			want:   "",
+		},
+		{
+			name:   "returns empty on invalid json",
+			labels: map[string]string{"io.buildpacks.builder.metadata": `{`},
+			want:   "",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := readBuilderNginxBuildpackVersion(tc.labels); got != tc.want {
+				t.Fatalf("readBuilderNginxBuildpackVersion() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

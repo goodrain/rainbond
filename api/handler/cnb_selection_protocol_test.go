@@ -46,7 +46,7 @@ func TestAPIAdmissionFreezesExactImagesAndKeepsDependencySource(t *testing.T) {
 	restore := cnbruntime.EnableMemory()
 	defer restore()
 	images := cnbruntime.Images{Builder: "registry.local/ns/ubuntu-noble-builder:1@sha256:" + strings.Repeat("a", 64), Run: "registry.local/ns/ubuntu-noble-run:2@sha256:" + strings.Repeat("b", 64)}
-	if err := cnbruntime.PublishSelection(&cnbruntime.Selection{Images: images, Architectures: map[string]map[string][]constants.CNBVersion{"arm64": {"nodejs": {{Version: "40.1.2", Default: true}}}}}); err != nil {
+	if err := cnbruntime.PublishSelection(&cnbruntime.Selection{Images: images, NginxBuildpackVersion: "1.4.1", Architectures: map[string]map[string][]constants.CNBVersion{"arm64": {"nodejs": {{Version: "40.1.2", Default: true}}}}}); err != nil {
 		t.Fatal(err)
 	}
 	versions := &cnbAdmissionVersions{}
@@ -68,15 +68,16 @@ func TestAPIAdmissionFreezesExactImagesAndKeepsDependencySource(t *testing.T) {
 		t.Fatal(err)
 	}
 	var task struct {
-		Runtime string            `json:"runtime"`
-		Builder string            `json:"cnb_builder_image"`
-		Run     string            `json:"cnb_run_image"`
-		Envs    map[string]string `json:"envs"`
+		Runtime               string            `json:"runtime"`
+		Builder               string            `json:"cnb_builder_image"`
+		Run                   string            `json:"cnb_run_image"`
+		NginxBuildpackVersion string            `json:"cnb_nginx_buildpack_version"`
+		Envs                  map[string]string `json:"envs"`
 	}
 	if err := json.Unmarshal(encoded, &task); err != nil {
 		t.Fatal(err)
 	}
-	if task.Runtime != "40.1.2" || task.Builder != images.Builder || task.Run != images.Run || task.Envs["BP_DEPENDENCY_MIRROR"] != "https://dependencies.example/custom" {
+	if task.Runtime != "40.1.2" || task.Builder != images.Builder || task.Run != images.Run || task.NginxBuildpackVersion != "1.4.1" || task.Envs["BP_DEPENDENCY_MIRROR"] != "https://dependencies.example/custom" {
 		t.Fatalf("task lost API selection or dependency source: %s", encoded)
 	}
 	if versions.saved == nil || versions.saved.CNBBuilderImage != images.Builder || versions.saved.CNBRunImage != images.Run {

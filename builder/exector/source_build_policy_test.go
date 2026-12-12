@@ -113,9 +113,9 @@ func TestSourceBuildParsesAPIImagesAndResolvedRuntime(t *testing.T) {
 	digest := "@sha256:" + strings.Repeat("a", 64)
 	builderImage := "registry.example:5443/team/ubuntu-noble-builder:0.1.2" + digest
 	runImage := "registry.example:5443/team/ubuntu-noble-run:0.1.1" + digest
-	payload := `{"build_type":"cnb","lang":"python","runtime":"3.15.2","envs":"{}","cnb_builder_image":"` + builderImage + `","cnb_run_image":"` + runImage + `","cnb_snapshot_id":"ignored-old-cm","cnb_bootstrap":{"schema_version":99}}`
+	payload := `{"build_type":"cnb","lang":"python","runtime":"3.15.2","envs":"{}","cnb_builder_image":"` + builderImage + `","cnb_run_image":"` + runImage + `","cnb_nginx_buildpack_version":"1.4.1","cnb_snapshot_id":"ignored-old-cm","cnb_bootstrap":{"schema_version":99}}`
 	item := NewSouceCodeBuildItem([]byte(payload))
-	if item.Runtime != "3.15.2" || item.CNBBuilderImage != builderImage || item.CNBRunImage != runImage {
+	if item.Runtime != "3.15.2" || item.CNBBuilderImage != builderImage || item.CNBRunImage != runImage || item.CNBNginxBuildpackVersion != "1.4.1" {
 		t.Fatalf("API selection was not parsed: %#v", item)
 	}
 	if err := item.validateCNBVersionPolicy(); err != nil {

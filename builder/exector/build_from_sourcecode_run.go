@@ -85,10 +85,11 @@ type SourceCodeBuildItem struct {
 	Runtime           string
 	BuildType         string // cnb or slug
 	BuildStrategy     string // cnb or slug
-	BuildEnvs         map[string]string
-	CNBBuilderImage   string
-	CNBRunImage       string
-	CNBVersionPolicy  *build.CNBVersionPolicy
+	BuildEnvs                map[string]string
+	CNBBuilderImage          string
+	CNBRunImage              string
+	CNBNginxBuildpackVersion string
+	CNBVersionPolicy         *build.CNBVersionPolicy
 	CNBSnapshotID     string
 	CNBBootstrap      *cnbruntime.Bootstrap
 	CNBBootstrapError error
@@ -156,10 +157,11 @@ func NewSouceCodeBuildItem(in []byte) *SourceCodeBuildItem {
 		BuildType:        gjson.GetBytes(in, "build_type").String(),
 		BuildStrategy:    parseSourceBuildStrategy(in),
 		Configs:          gjson.GetBytes(in, "configs").Map(),
-		BuildEnvs:        be,
-		CNBBuilderImage:  gjson.GetBytes(in, "cnb_builder_image").String(),
-		CNBRunImage:      gjson.GetBytes(in, "cnb_run_image").String(),
-		CNBVersionPolicy: parseCNBVersionPolicy(in),
+		BuildEnvs:                be,
+		CNBBuilderImage:          gjson.GetBytes(in, "cnb_builder_image").String(),
+		CNBRunImage:              gjson.GetBytes(in, "cnb_run_image").String(),
+		CNBNginxBuildpackVersion: gjson.GetBytes(in, "cnb_nginx_buildpack_version").String(),
+		CNBVersionPolicy:         parseCNBVersionPolicy(in),
 	}
 	scb.CacheDir = fmt.Sprintf("/cache/build/%s/cache/%s", scb.TenantID, scb.ServiceID)
 	//scb.SourceDir = scb.CodeSouceInfo.GetCodeSourceDir()
@@ -486,10 +488,11 @@ func (i *SourceCodeBuildItem) codeBuild() (*build.Response, error) {
 		TenantID:         i.TenantID,
 		ServerType:       i.CodeSouceInfo.ServerType,
 		Runtime:          i.Runtime,
-		BuildStrategy:    i.BuildStrategy,
-		CNBBuilderImage:  i.CNBBuilderImage,
-		CNBRunImage:      i.CNBRunImage,
-		CNBVersionPolicy: i.CNBVersionPolicy,
+		BuildStrategy:            i.BuildStrategy,
+		CNBBuilderImage:          i.CNBBuilderImage,
+		CNBRunImage:              i.CNBRunImage,
+		CNBNginxBuildpackVersion: i.CNBNginxBuildpackVersion,
+		CNBVersionPolicy:         i.CNBVersionPolicy,
 		Branch:           i.CodeSouceInfo.Branch,
 		DeployVersion:    i.DeployVersion,
 		Commit:           build.Commit{User: i.commit.Author, Message: i.commit.Message, Hash: i.commit.Hash},

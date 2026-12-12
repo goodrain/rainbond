@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -45,12 +46,13 @@ type Config struct {
 // Environment is returned only after both target images and all capabilities
 // are ready. The caller publishes this value atomically to API consumers.
 type Environment struct {
-	BuilderImage  string
-	RunImage      string
-	BuilderSource string
-	RunSource     string
-	Snapshot      string
-	Architectures map[string]map[string][]Version
+	BuilderImage          string
+	RunImage              string
+	BuilderSource         string
+	RunSource             string
+	Snapshot              string
+	NginxBuildpackVersion string
+	Architectures         map[string]map[string][]Version
 }
 
 // DestinationTag maps one source to a dedicated CNB repository under the full
@@ -190,9 +192,10 @@ func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
 	}
 	result := &Environment{BuilderImage: builder.String(), RunImage: run.String(), BuilderSource: bsrc, RunSource: rsrc, Architectures: map[string]map[string][]Version{}}
 	var (
-		hasSchema3      bool
-		hasLegacySchema bool
-		schema3Snapshot string
+		hasSchema3            bool
+		hasLegacySchema       bool
+		schema3Snapshot       string
+		nginxBuildpackVersion string
 	)
 	for _, arch := range required {
 		image, ok := builderImages[arch]
@@ -225,9 +228,17 @@ func Prepare(ctx context.Context, cfg Config) (*Environment, error) {
 			}
 			hasLegacySchema = true
 		}
+		if v := readBuilderNginxBuildpackVersion(image.Config.Labels); v != "" {
+			if nginxBuildpackVersion == "" {
+				nginxBuildpackVersion = v
+			} else if nginxBuildpackVersion != v {
+				return nil, fmt.Errorf("CNB Builder has mismatched paketo-buildpacks/nginx version across architectures (%s vs %s)", nginxBuildpackVersion, v)
+			}
+		}
 		result.Architectures[arch] = doc.Languages
 	}
 	result.Snapshot = schema3Snapshot
+	result.NginxBuildpackVersion = nginxBuildpackVersion
 	return result, nil
 }
 
@@ -238,6 +249,67 @@ func sortedArchKeys(images map[string]*v1.ConfigFile) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+func readBuilderNginxBuildpackVersion(labels map[string]string) string {
+	rawMeta := strings.TrimSpace(labels["io.buildpacks.builder.metadata"])
+	if rawMeta == "" {
+		return ""
+	}
+	var meta struct {
+		Buildpacks []struct {
+			ID      string `json:"id"`
+			Version string `json:"version"`
+		} `json:"buildpacks"`
+	}
+	if err := json.Unmarshal([]byte(rawMeta), &meta); err != nil {
+		return ""
+	}
+	best := ""
+	for _, bp := range meta.Buildpacks {
+		if strings.TrimSpace(bp.ID) != "paketo-buildpacks/nginx" {
+			continue
+		}
+		version := strings.TrimSpace(bp.Version)
+		if version == "" || !numericVersion.MatchString(version) {
+			continue
+		}
+		if best == "" || compareDotVersion(version, best) > 0 {
+			best = version
+		}
+	}
+	return best
+}
+
+func compareDotVersion(a, b string) int {
+	aParts := strings.Split(numericPrefix.FindString(a), ".")
+	bParts := strings.Split(numericPrefix.FindString(b), ".")
+	maxLen := len(aParts)
+	if len(bParts) > maxLen {
+		maxLen = len(bParts)
+	}
+	for i := 0; i < maxLen; i++ {
+		ai, bi := 0, 0
+		if i < len(aParts) {
+			ai, _ = strconv.Atoi(aParts[i])
+		}
+		if i < len(bParts) {
+			bi, _ = strconv.Atoi(bParts[i])
+		}
+		if ai != bi {
+			if ai > bi {
+				return 1
+			}
+			return -1
+		}
+	}
+	if a > b {
+		return 1
+	}
+	if a < b {
+		return -1
+	}
+	return 0
 }
 
 func validateBuilderRunCompatibility(arch string, builderCfg, runCfg *v1.ConfigFile, runDigest string, explicitBuilder, explicitRun bool) error {

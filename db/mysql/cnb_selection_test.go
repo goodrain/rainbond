@@ -80,3 +80,82 @@ func TestCNBSelectionPreservesAdministratorDefaultIntent(t *testing.T) {
 		})
 	}
 }
+
+func TestSyncCNBSelectionUpgradeMigrationAndAllDisabledPolicy(t *testing.T) {
+	selection := &cnbruntime.Selection{
+		Images: cnbruntime.Images{
+			Builder: "registry.example/ubuntu-noble-builder:0.0.238@sha256:" + strings.Repeat("a", 64),
+			Run:     "registry.example/ubuntu-noble-run:0.0.170@sha256:" + strings.Repeat("b", 64),
+		},
+		Architectures: map[string]map[string][]constants.CNBVersion{
+			"amd64": {
+				"golang": {{Version: "1.26", Default: true}, {Version: "1.27", Default: false}},
+			},
+		},
+	}
+
+	t.Run("migrates default smoothly when all legacy allowed versions retire on upgrade", func(t *testing.T) {
+		database := newLongVersionPatchTestDB(t)
+		defer database.Close()
+		for _, row := range []*model.EnterpriseLanguageVersion{
+			{Lang: "golang", Version: "1.24", BuildStrategy: "cnb", FirstChoice: false, Show: true, IsAllowed: true, System: true},
+			{Lang: "golang", Version: "1.25", BuildStrategy: "cnb", FirstChoice: true, Show: true, IsAllowed: true, System: true},
+		} {
+			if err := database.Create(row).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+		for restart := 0; restart < 2; restart++ {
+			if err := SyncCNBSelection(database, selection); err != nil {
+				t.Fatalf("restart %d: %v", restart, err)
+			}
+			byVersion := map[string]model.EnterpriseLanguageVersion{}
+			var rows []model.EnterpriseLanguageVersion
+			if err := database.Where("lang = ? AND build_strategy = ?", "golang", "cnb").Find(&rows).Error; err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range rows {
+				byVersion[r.Version] = r
+			}
+			if v := byVersion["1.26"]; !v.Show || !v.IsAllowed || !v.FirstChoice {
+				t.Fatalf("restart %d: expected golang 1.26 auto-enabled as default, got %+v", restart, v)
+			}
+			if v := byVersion["1.27"]; !v.Show || !v.IsAllowed || v.FirstChoice {
+				t.Fatalf("restart %d: expected golang 1.27 enabled non-default, got %+v", restart, v)
+			}
+			if v := byVersion["1.25"]; v.FirstChoice {
+				t.Fatalf("restart %d: expected retired golang 1.25 to lose first_choice, got %+v", restart, v)
+			}
+		}
+	})
+
+	t.Run("keeps language disabled when administrator explicitly disallowed all stored versions", func(t *testing.T) {
+		database := newLongVersionPatchTestDB(t)
+		defer database.Close()
+		for _, row := range []*model.EnterpriseLanguageVersion{
+			{Lang: "golang", Version: "1.24", BuildStrategy: "cnb", FirstChoice: false, Show: false, IsAllowed: false, System: true},
+			{Lang: "golang", Version: "1.25", BuildStrategy: "cnb", FirstChoice: false, Show: false, IsAllowed: false, System: true},
+		} {
+			if err := database.Create(row).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+		for restart := 0; restart < 2; restart++ {
+			if err := SyncCNBSelection(database, selection); err != nil {
+				t.Fatalf("restart %d: %v", restart, err)
+			}
+			var rows []model.EnterpriseLanguageVersion
+			if err := database.Where("lang = ? AND build_strategy = ?", "golang", "cnb").Find(&rows).Error; err != nil {
+				t.Fatal(err)
+			}
+			if len(rows) != 4 {
+				t.Fatalf("restart %d: expected 4 golang rows, got %d", restart, len(rows))
+			}
+			for _, r := range rows {
+				if r.Show || r.IsAllowed || r.FirstChoice {
+					t.Fatalf("restart %d: expected disabled language policy preserved for %s, got %+v", restart, r.Version, r)
+				}
+			}
+		}
+	})
+}

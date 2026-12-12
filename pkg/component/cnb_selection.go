@@ -127,7 +127,15 @@ func prepareAPIEnvironment(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("selected CNB images could not be prepared: %w", err)
 	}
-	selection := &cnbruntime.Selection{Images: cnbruntime.Images{Builder: prepared.BuilderImage, Run: prepared.RunImage}, Architectures: map[string]map[string][]constants.CNBVersion{}}
+	nginxVersion := prepared.NginxBuildpackVersion
+	if nginxVersion == "" && !explicitBuilder {
+		nginxVersion = constants.CNBNginxBuildpackVersion
+	}
+	selection := &cnbruntime.Selection{
+		Images:                cnbruntime.Images{Builder: prepared.BuilderImage, Run: prepared.RunImage},
+		NginxBuildpackVersion: nginxVersion,
+		Architectures:         map[string]map[string][]constants.CNBVersion{},
+	}
 	for arch, languages := range prepared.Architectures {
 		selection.Architectures[arch] = map[string][]constants.CNBVersion{}
 		for language, versions := range languages {

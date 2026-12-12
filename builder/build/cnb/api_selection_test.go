@@ -14,6 +14,7 @@ import (
 	"github.com/goodrain/rainbond/builder/parser/code"
 	"github.com/goodrain/rainbond/event"
 	"github.com/goodrain/rainbond/util/cnbruntime"
+	"github.com/goodrain/rainbond/util/constants"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -93,11 +94,54 @@ func TestAPIImageFieldsDoNotReplaceNodeDependencyMarker(t *testing.T) {
 // capability_id: rainbond.cnb.api-selected-execution
 func TestAPISelectedStaticOrderUsesSelectedBuilderBuildpack(t *testing.T) {
 	t.Setenv("CNB_NGINX_BUILDPACK_VERSION", "old-buildpack-version")
-	re := selectedExecution(&build.Request{Lang: code.Static})
-	order := (&staticConfig{}).CustomOrder(re)
-	if len(order) != 1 || order[0].ID != "paketo-buildpacks/nginx" || order[0].Version != "" {
-		t.Fatalf("selected Builder inherited a stale nginx buildpack version: %#v", order)
-	}
+
+	t.Run("uses API-selected builder nginx buildpack version and writes valid order.toml", func(t *testing.T) {
+		dir := t.TempDir()
+		re := selectedExecution(&build.Request{
+			Lang:                     code.Static,
+			SourceDir:                dir,
+			CNBNginxBuildpackVersion: "1.5.0",
+		})
+		order := (&staticConfig{}).CustomOrder(re)
+		if len(order) != 1 || order[0].ID != "paketo-buildpacks/nginx" || order[0].Version != "1.5.0" {
+			t.Fatalf("selected Builder did not use selected nginx buildpack version: %#v", order)
+		}
+		flag := (&Builder{}).writeCustomOrder(re, order, "static")
+		if flag != "-order=/workspace/.cnb-order.toml" {
+			t.Fatalf("unexpected order flag: %q", flag)
+		}
+		content, err := os.ReadFile(filepath.Join(dir, ".cnb-order.toml"))
+		if err != nil {
+			t.Fatalf("read .cnb-order.toml: %v", err)
+		}
+		text := string(content)
+		if !strings.Contains(text, `id = "paketo-buildpacks/nginx"`) || !strings.Contains(text, `version = "1.5.0"`) {
+			t.Fatalf("order.toml missing id or version for CNB detector:\n%s", text)
+		}
+	})
+
+	t.Run("falls back to compiled release nginx buildpack version without inheriting stale env", func(t *testing.T) {
+		dir := t.TempDir()
+		re := selectedExecution(&build.Request{Lang: code.Static, SourceDir: dir})
+		order := (&staticConfig{}).CustomOrder(re)
+		if len(order) != 1 || order[0].ID != "paketo-buildpacks/nginx" || order[0].Version != constants.CNBNginxBuildpackVersion {
+			t.Fatalf("selected Builder fell back to wrong nginx buildpack version: %#v (want %q)", order, constants.CNBNginxBuildpackVersion)
+		}
+		if order[0].Version == "" {
+			t.Fatal("static custom order.toml must never omit paketo-buildpacks/nginx version")
+		}
+		flag := (&Builder{}).writeCustomOrder(re, order, "static")
+		if flag != "-order=/workspace/.cnb-order.toml" {
+			t.Fatalf("unexpected order flag: %q", flag)
+		}
+		content, err := os.ReadFile(filepath.Join(dir, ".cnb-order.toml"))
+		if err != nil {
+			t.Fatalf("read .cnb-order.toml: %v", err)
+		}
+		if !strings.Contains(string(content), `version = "`+constants.CNBNginxBuildpackVersion+`"`) {
+			t.Fatalf("order.toml missing fallback nginx buildpack version:\n%s", string(content))
+		}
+	})
 }
 
 // capability_id: rainbond.cnb.api-selected-execution

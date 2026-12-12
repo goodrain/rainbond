@@ -1346,7 +1346,7 @@ func SyncCNBSelection(database *gorm.DB, selected *cnbruntime.Selection) error {
 	if err := database.Where("build_strategy = ?", model.LongVersionBuildStrategyCNB).Find(&stored).Error; err != nil {
 		return err
 	}
-	hasRows, hasPreference := map[string]bool{}, map[string]bool{}
+	hasRows, hasPreference, hasAllowed := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, row := range stored {
 		hasRows[row.Lang] = true
 		// Include retired versions: a retired preference permits migration to
@@ -1354,13 +1354,25 @@ func SyncCNBSelection(database *gorm.DB, selected *cnbruntime.Selection) error {
 		if row.FirstChoice {
 			hasPreference[row.Lang] = true
 		}
+		if row.IsAllowed {
+			hasAllowed[row.Lang] = true
+		}
 	}
 	var versions []*model.EnterpriseLanguageVersion
 	names := map[string]string{"java": "openJDK", "nodejs": "node", "python": "python", "golang": "golang", "dotnet": "dotnet", "php": "php"}
 	for key, language := range selected.Catalog() {
 		lang := names[key]
 		seeds := buildStrategySeedVersions(lang, model.LongVersionBuildStrategyCNB, language.Versions)
-		if hasRows[lang] && !hasPreference[lang] {
+		if hasRows[lang] && !hasAllowed[lang] {
+			// When the administrator explicitly disallowed every stored version of a
+			// language, keep newly discovered versions disabled rather than silently
+			// reopening the language during an upgrade.
+			for _, seed := range seeds {
+				seed.Show = false
+				seed.IsAllowed = false
+				seed.FirstChoice = false
+			}
+		} else if hasRows[lang] && !hasPreference[lang] {
 			for _, seed := range seeds {
 				seed.FirstChoice = false
 			}

@@ -20,7 +20,7 @@ func (p *phpConfig) BuildAnnotations(re *build.Request, annotations map[string]s
 	}
 	setAnnotationValue(annotations, "cnb-bp-php-server", server)
 
-	setAnnotationValue(annotations, "cnb-bp-composer-version", firstNonEmptyEnv(re.BuildEnvs, "BP_COMPOSER_VERSION", "BUILD_COMPOSER_VERSION"))
+	setAnnotationValue(annotations, "cnb-bp-composer-version", resolvePHPComposerVersion(re))
 	setAnnotationValue(annotations, "cnb-bp-composer-install-options", firstNonEmptyEnv(re.BuildEnvs, "BP_COMPOSER_INSTALL_OPTIONS", "BUILD_COMPOSER_INSTALL_OPTIONS"))
 	setAnnotationValue(annotations, "cnb-bp-composer-install-global", re.BuildEnvs["BUILD_COMPOSER_INSTALL_GLOBAL"])
 	setAnnotationValue(annotations, "cnb-bp-php-web-dir", firstNonEmptyEnv(re.BuildEnvs, "BP_PHP_WEB_DIR", "BUILD_PHP_WEB_DIR"))
