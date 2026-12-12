@@ -32,6 +32,8 @@ func CNBEnvironment() rainbond.FuncComponent {
 	return func(ctx context.Context) error { startCNBPreparation(ctx, prepareAPIEnvironment); return nil }
 }
 
+const cnbRegistryResponseHeaderTimeout = 2 * time.Minute
+
 var (
 	cnbPrepareAttemptTimeout  = 30 * time.Minute
 	cnbPrepareBackoffSchedule = []time.Duration{
@@ -117,13 +119,13 @@ func prepareAPIEnvironment(ctx context.Context) error {
 		runSource = constants.CNBRunImage
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.ResponseHeaderTimeout = 30 * time.Second
+	transport.ResponseHeaderTimeout = cnbRegistryResponseHeaderTimeout
 	rbdHub := cnbInClusterHubAddress()
 	registryTransport, err := cnbRegistryHTTPTransportWithHub(ctx, k8s.Default().Clientset, configs.RbdNamespace(), registry, rbdHub, transport)
 	if err != nil {
 		return err
 	}
-	prepared, err := cnbprepare.Prepare(ctx, cnbprepare.Config{BuilderSource: builderSource, RunSource: runSource, ExplicitBuilder: explicitBuilder, ExplicitRun: explicitRun, RegistryPrefix: prefix, Keychain: keychain, Transport: registryTransport, Insecure: insecure})
+	prepared, err := cnbprepare.Prepare(ctx, cnbprepare.Config{BuilderSource: builderSource, RunSource: runSource, ExplicitBuilder: explicitBuilder, ExplicitRun: explicitRun, RegistryPrefix: prefix, Keychain: keychain, Transport: registryTransport, Insecure: insecure, SyncJobs: 1})
 	if err != nil {
 		return fmt.Errorf("selected CNB images could not be prepared: %w", err)
 	}

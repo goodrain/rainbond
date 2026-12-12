@@ -1182,3 +1182,119 @@ func TestReadBuilderNginxBuildpackVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestEffectiveSyncJobs(t *testing.T) {
+	cases := []struct {
+		in   int
+		want int
+	}{
+		{in: -2, want: 1},
+		{in: 0, want: 1},
+		{in: 1, want: 1},
+		{in: 2, want: 2},
+		{in: 4, want: 4},
+	}
+	for _, tc := range cases {
+		if got := effectiveSyncJobs(tc.in); got != tc.want {
+			t.Fatalf("effectiveSyncJobs(%d) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestPrepareDefaultSyncJobsSerializesBlobUploads(t *testing.T) {
+	source := testServer(t, nil)
+
+	// Build a multi-layer, multi-arch builder image and record the exact layer
+	// digests so we measure layer upload concurrency (excluding the small config
+	// JSON blob that go-containerregistry uploads in a separate goroutine).
+	layerDigests := map[string]bool{}
+	newLayeredImage := func(arch string, languages map[string][]Version, tag string) v1.Image {
+		img := testImage(t, arch, languages)
+		var layers []v1.Layer
+		for i := 0; i < 4; i++ {
+			payload := fmt.Sprintf("layer-%s-%s-%d", tag, arch, i)
+			layer := static.NewLayer([]byte(payload), types.DockerLayer)
+			digest, err := layer.Digest()
+			if err != nil {
+				t.Fatal(err)
+			}
+			layerDigests[digest.String()] = true
+			layers = append(layers, layer)
+		}
+		var err error
+		img, err = mutate.AppendLayers(img, layers...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	builder := mutate.AppendManifests(empty.Index,
+		mutate.IndexAddendum{
+			Add:        newLayeredImage("amd64", map[string][]Version{"nodejs": {{Version: "22.1.0", Default: true}}}, "builder"),
+			Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "amd64"}},
+		},
+		mutate.IndexAddendum{
+			Add:        newLayeredImage("arm64", map[string][]Version{"nodejs": {{Version: "22.1.0", Default: true}}}, "builder"),
+			Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "arm64"}},
+		},
+	)
+	run := testIndex(t, false)
+	builderSource := putIndex(t, host(source), "upstream/builder:0.1.2", builder)
+	runSource := putIndex(t, host(source), "upstream/run:0.2.3", run)
+
+	measureMaxConcurrentLayerUploads := func(t *testing.T, syncJobs int) (int32, int32) {
+		t.Helper()
+		var inFlight atomic.Int32
+		var maxConcurrent atomic.Int32
+		var layerUploadCount atomic.Int32
+		targetHandler := registry.New(registry.Logger(log.New(io.Discard, "", 0)))
+		target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPut &&
+				strings.Contains(r.URL.Path, "/blobs/uploads/") &&
+				layerDigests[r.URL.Query().Get("digest")] {
+				layerUploadCount.Add(1)
+				cur := inFlight.Add(1)
+				for {
+					prev := maxConcurrent.Load()
+					if cur <= prev || maxConcurrent.CompareAndSwap(prev, cur) {
+						break
+					}
+				}
+				time.Sleep(30 * time.Millisecond)
+				defer inFlight.Add(-1)
+			}
+			targetHandler.ServeHTTP(w, r)
+		}))
+		t.Cleanup(target.Close)
+
+		if _, err := Prepare(context.Background(), Config{
+			BuilderSource:  builderSource,
+			RunSource:      runSource,
+			RegistryPrefix: host(target) + "/tenant/prefix",
+			SyncJobs:       syncJobs,
+		}); err != nil {
+			t.Fatalf("Prepare(SyncJobs=%d) failed: %v", syncJobs, err)
+		}
+		return layerUploadCount.Load(), maxConcurrent.Load()
+	}
+
+	t.Run("default SyncJobs limits concurrent layer uploads to 1", func(t *testing.T) {
+		uploads, maxConc := measureMaxConcurrentLayerUploads(t, 0)
+		if uploads != int32(len(layerDigests)) {
+			t.Fatalf("expected %d layer uploads, got %d", len(layerDigests), uploads)
+		}
+		if maxConc != 1 {
+			t.Fatalf("expected max concurrent layer uploads = 1 with default SyncJobs, got %d", maxConc)
+		}
+	})
+
+	t.Run("explicit SyncJobs=4 allows parallel layer uploads", func(t *testing.T) {
+		uploads, maxConc := measureMaxConcurrentLayerUploads(t, 4)
+		if uploads != int32(len(layerDigests)) {
+			t.Fatalf("expected %d layer uploads, got %d", len(layerDigests), uploads)
+		}
+		if maxConc < 2 {
+			t.Fatalf("expected parallel layer uploads (>=2) with SyncJobs=4, got %d", maxConc)
+		}
+	})
+}
