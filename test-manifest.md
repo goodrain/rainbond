@@ -53,6 +53,7 @@
 | rainbond.builder.source-type-compatibility | Normalize blank source build types without changing explicit protocols | active | regression | builder/exector.NewSouceCodeBuildItem | builder/exector/source_server_type_test.go::TestNewSourceBuildServerType |
 | rainbond.cleanup.activation-registry-coordination | Rollback and activation cannot reference deleting images | active | regression | cleanup.TrackServiceActivation | pkg/cleanup/activation_coordination_test.go::TestActivationAndRollbackRejectDeletingImage |
 | rainbond.cleanup.app-import-admission | Hold application import admission through metadata publication | active | integration | exector.exec.import_app | builder/exector/cleanup_import_admission_test.go::TestImportWorkerHoldsAdmissionUntilPublication<br>builder/exector/cleanup_import_admission_test.go::TestImportSuccessWaitsForMetadataUpload |
+| rainbond.cleanup.automatic-node-settings | Follow installed executor upgrades while preserving pre-migration explicit configuration | active | regression | controller.systemInstalledNodeSettings | api/controller/cleanup_installation_settings_test.go::TestAutomaticNodeSettingsReplaceLegacyPinnedImageAfterInstallation |
 | rainbond.cleanup.cache-builder-startup | Enroll actual cache writer before task consumption | active | integration | exector.registerCacheBuilderStartup | builder/exector/cleanup_cache_startup_test.go::TestCacheStartupRegistersActualInstanceWithoutEnablingDeletion |
 | rainbond.cleanup.cache-observation-before-readiness | Observe cache storage without enabling legacy writer deletion | active | regression | kubeidentity.InspectManagedBuildCacheSource | pkg/cleanup/kubeidentity/managed_cache_test.go::TestReadOnlyCacheEnrollmentDoesNotRequireDeletionReadiness |
 | rainbond.cleanup.cache-writer-certification | Certify cache readiness only with current membership and no writers | active | integration | cleanup.CertifyManagedCacheWriters | pkg/cleanup/cache_certification_test.go::TestCacheCertificationRequiresMembershipAndQuiescence |
@@ -94,6 +95,13 @@
 | rainbond.cleanup.idle-maintenance-atomic-admission | Idle maintenance atomic admission | active | regression | cleanup.RequestIdleMaintenance | pkg/cleanup/idle_maintenance_test.go::TestIdleMaintenanceAndProducerRaceHasOnlyOneAdmission<br>pkg/cleanup/idle_maintenance_test.go::TestConcurrentIdleMaintenanceHasOneGCWinner |
 | rainbond.cleanup.idle-maintenance-preserves-push | Idle maintenance preserves push | active | regression | cleanup.RequestIdleMaintenance | pkg/cleanup/idle_maintenance_test.go::TestIdleMaintenanceLeavesAcceptedBuildWritableUntilPushFinishes<br>pkg/cleanup/idle_maintenance_test.go::TestIdleMaintenanceDoesNotIgnoreUnfinishedOperations |
 | rainbond.cleanup.import_reference_handoff | Atomically hand import references to successful versions | active | regression | TransferImportedReferencesToVersions | pkg/cleanup/reference_handoff_test.go::TestImportHandoffWaitsForEverySuccessfulVersionAndRollsBack |
+| rainbond.cleanup.installation-api | Prepare cleanup resources only for the registered enterprise plugin owner | active | integration | POST /v2/cleanup/installations | api/controller/cleanup_installation_test.go::TestCleanupInstallationRequiresAnOwnedRegisteredPlugin |
+| rainbond.cleanup.installation-coordinator | Install coordinator and adopt existing storage identity | active | integration | api/controller/cleanup_installation_reconcile.go | api/controller/cleanup_installation_reconcile_test.go::TestInstallationCoordinatorAdoptsOwnedConfigurationAndDisablesLegacyCleaners |
+| rainbond.cleanup.installation-registry-auth | Target Registry authentication projection | active | integration | pkg/cleanup/kubeidentity/installation_registry_auth.go | pkg/cleanup/kubeidentity/installation_registry_auth_test.go::TestInstallationProjectsTargetRegistryCredentialsWithoutReturningThem |
+| rainbond.cleanup.installation-registry-mount | Read-only target Registry storage projection | active | integration | pkg/cleanup/kubeidentity/installation_registry_mount.go | pkg/cleanup/kubeidentity/installation_registry_mount_test.go::TestInstallationMirrorsOnlyTheObservedRegistryVolumeReadOnly |
+| rainbond.cleanup.installation-registry-view | Owned installation Registry view | active | integration | api/controller/cleanup_installation_registry_view.go | api/controller/cleanup_installation_registry_view_test.go::TestInstallationRegistryViewUsesOwnedTargetResources |
+| rainbond.cleanup.installation-resources | Create scoped cleanup installation resources and preserve existing credentials | active | regression | kubeidentity.EnsureInstallationResources | pkg/cleanup/kubeidentity/installation_prepare_test.go::TestInstallationPreparesResourcesWithoutManualConfiguration |
+| rainbond.cleanup.installed-node-settings | Resolve node cleanup executors from the installed plugin runtime and follow upgrades | active | regression | kubeidentity.InstalledNodeSettings | pkg/cleanup/kubeidentity/installation_settings_test.go::TestInstalledNodeSettingsFollowTheRunningPluginImage |
 | rainbond.cleanup.managed-cache-binding | Bind managed cache enrollment to observed system storage | active | integration | POST /v2/cleanup/managed-cache/prepare | pkg/cleanup/kubeidentity/managed_cache_test.go::TestManagedCachePreparationUsesActualNodeAndVolume<br>api/controller/cleanup_coordination_test.go::TestManagedCachePreparationDerivesIdentityAndNeverPromotesReady |
 | rainbond.cleanup.managed-package-binding | Managed package roots bind to observed grdata storage | active | regression | kubeidentity.InspectManagedPackageSource | pkg/cleanup/kubeidentity/managed_cache_test.go::TestManagedPackagePreparationUsesActualGrdataVolume<br>pkg/cleanup/registration_test.go::TestManagedPackageRegistrationsAreFixedDistinctAndNeverReady |
 | rainbond.cleanup.manual-gc-maintenance | Drain writes and require confirmed restoration around manual GC | active | regression | pkg/cleanup.RequestMaintenance | pkg/cleanup/maintenance_test.go::TestMaintenanceDrainsWritersAndRestoresOnlyAfterConfirmation |
@@ -119,6 +127,7 @@
 | rainbond.cleanup.node-recovery-submission | Reconcile original recovery Job after lost create response | active | regression | cleanup.SubmitSuspendedNodeRecovery | pkg/cleanup/node_recovery_test.go::TestRecoverySubmissionNeverRecreatesAfterLostResponse |
 | rainbond.cleanup.node-recovery-template | Build receipt recovery without cache access after verified executor exit | active | regression | kubeidentity.BuildNodeRecoveryJob | pkg/cleanup/kubeidentity/node_recovery_template_test.go::TestNodeRecoveryRequiresOriginalExitAndOmitsCacheVolume |
 | rainbond.cleanup.node-result-finalization | Finalize known original node results only after verified executor exit | active | integration | POST /v2/cleanup/stores/{storage_id}/operations/{operation_id}/node/finish | pkg/cleanup/node_result_test.go::TestNodeResultIsImmutableAndRequiresExitedOriginalExecutor<br>pkg/cleanup/node_result_test.go::TestNodeResultRejectsInvalidFilesystemEvidence<br>api/controller/cleanup_node_executor_test.go::TestNodeAdmissionAPIUsesKubernetesFactsAndGrantsOnce |
+| rainbond.cleanup.node-state-provisioning | Provision node-specific journals automatically and preserve them across plugin upgrades | active | regression | kubeidentity.EnsureNodeStateClaim | pkg/cleanup/kubeidentity/node_state_claim_test.go::TestNodeStateClaimsAreAutomaticallyProvisionedForTheirActualNodes |
 | rainbond.cleanup.package-check-before-enqueue | Reserve package source checks before sending MQ messages | active | regression | ServiceAction.ServiceCheck | api/handler/cleanup_queued_tar_test.go::TestServiceCheckReservesOnlyUploadedPackageSources |
 | rainbond.cleanup.package-check-queue-classification | Classify native package checks consistently before enqueue and execution | active | regression | PackageCheckIdentity | pkg/cleanup/queued_check_test.go::TestPackageChecksUseSharedQueueClassification |
 | rainbond.cleanup.package-inventory-mount | Observe and bind read-only package inventory subtree independently of cache deletion | active | regression | BuildManagedCacheInventoryJob | pkg/cleanup/kubeidentity/package_inventory_template_test.go::TestPackageInventoryUsesObservedReadOnlySubtree |
@@ -169,6 +178,7 @@
 | rainbond.cleanup.sqlite-version-store | SQLite version selection inspection and retirement | active | regression | pkg/cleanup.SelectRollbackVersion | pkg/cleanup/store_sqlite_test.go::TestVersionStoreSupportsSQLite |
 | rainbond.cleanup.storage-enrollment | Collect writes during enrollment without granting cleanup | active | regression | pkg/cleanup.RegisterStorage | pkg/cleanup/registration_test.go::TestStorageRegistrationCollectsWritesWithoutEnablingDeletion |
 | rainbond.cleanup.storage-identity | Bind storage identity atomically without replacing prior markers | active | regression | pkg/cleanup/registryproxy.InitializeStorageIdentity | pkg/cleanup/registryproxy/identity_test.go::TestStorageIdentityIsBoundAndNeverOverwritten |
+| rainbond.cleanup.system-identity-verification | Verify platform callbacks without exposing signing keys | active | integration | api/controller/cleanup_system_identity.go | api/controller/cleanup_system_identity_test.go::TestSystemIdentityVerificationDoesNotReturnItsCredential |
 | rainbond.cleanup.tar-admission-before-enqueue | Persist exact tar task reservation before MQ and retain unknown outcome | active | regression | TarImageHandle.LoadTarImage | api/handler/cleanup_queued_tar_test.go::TestTarAPIReservesBeforeEnqueueAndRetainsLostAcknowledgement |
 | rainbond.cleanup.tar-check-event-path | Restrict tar check input to event directory identifiers | active | regression | parser.TarImageEventID | builder/parser/tar_event_test.go::TestTarImageEventIDRejectsTraversalAndMalformedSources |
 | rainbond.cleanup.tar-image-admission | Fence tar image import through native work and result persistence | active | regression | exector.loadTarImage | builder/exector/cleanup_tar_admission_test.go::TestTarImportAdmissionCoversWorkAndResultPersistence<br>builder/exector/cleanup_tar_admission_test.go::TestTarImportUnknownOutcomeRetainsProtection<br>builder/exector/cleanup_tar_admission_test.go::TestTarImportInvalidIdentityStopsBeforeFilesystemOrDatabase |
@@ -1579,6 +1589,16 @@
 - 代码路径: `builder/exector/exector.go`, `builder/exector/import_app.go`, `builder/exector/cleanup_image_admission.go`
 - 测试路径: `builder/exector/cleanup_import_admission_test.go::TestImportWorkerHoldsAdmissionUntilPublication`, `builder/exector/cleanup_import_admission_test.go::TestImportSuccessWaitsForMetadataUpload`
 
+### Follow installed executor upgrades while preserving pre-migration explicit configuration
+
+- Capability ID: `rainbond.cleanup.automatic-node-settings`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `controller.systemInstalledNodeSettings`
+- 代码路径: `api/controller/cleanup_installation_settings.go`, `api/controller/cleanup_node_inventory.go`, `api/controller/cleanup_node_launch.go`
+- 测试路径: `api/controller/cleanup_installation_settings_test.go::TestAutomaticNodeSettingsReplaceLegacyPinnedImageAfterInstallation`
+
 ### Enroll actual cache writer before task consumption
 
 - Capability ID: `rainbond.cleanup.cache-builder-startup`
@@ -1989,6 +2009,76 @@
 - 代码路径: `pkg/cleanup/reference_handoff.go`, `pkg/cleanup/reference_import.go`, `db/mysql/dao/version.go`
 - 测试路径: `pkg/cleanup/reference_handoff_test.go::TestImportHandoffWaitsForEverySuccessfulVersionAndRollsBack`
 
+### Prepare cleanup resources only for the registered enterprise plugin owner
+
+- Capability ID: `rainbond.cleanup.installation-api`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `view_endpoint`
+- 业务入口: `POST /v2/cleanup/installations`
+- 代码路径: `api/controller/cleanup_installation.go`, `api/api_routers/version2/v2Routers.go`
+- 测试路径: `api/controller/cleanup_installation_test.go::TestCleanupInstallationRequiresAnOwnedRegisteredPlugin`
+
+### Install coordinator and adopt existing storage identity
+
+- Capability ID: `rainbond.cleanup.installation-coordinator`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `api/controller/cleanup_installation_reconcile.go`
+- 代码路径: `api/controller/cleanup_installation_reconcile.go`
+- 测试路径: `api/controller/cleanup_installation_reconcile_test.go::TestInstallationCoordinatorAdoptsOwnedConfigurationAndDisablesLegacyCleaners`
+
+### Target Registry authentication projection
+
+- Capability ID: `rainbond.cleanup.installation-registry-auth`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `pkg/cleanup/kubeidentity/installation_registry_auth.go`
+- 代码路径: `pkg/cleanup/kubeidentity/installation_registry_auth.go`
+- 测试路径: `pkg/cleanup/kubeidentity/installation_registry_auth_test.go::TestInstallationProjectsTargetRegistryCredentialsWithoutReturningThem`
+
+### Read-only target Registry storage projection
+
+- Capability ID: `rainbond.cleanup.installation-registry-mount`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `pkg/cleanup/kubeidentity/installation_registry_mount.go`
+- 代码路径: `pkg/cleanup/kubeidentity/installation_registry_mount.go`
+- 测试路径: `pkg/cleanup/kubeidentity/installation_registry_mount_test.go::TestInstallationMirrorsOnlyTheObservedRegistryVolumeReadOnly`
+
+### Owned installation Registry view
+
+- Capability ID: `rainbond.cleanup.installation-registry-view`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `api/controller/cleanup_installation_registry_view.go`
+- 代码路径: `api/controller/cleanup_installation_registry_view.go`
+- 测试路径: `api/controller/cleanup_installation_registry_view_test.go::TestInstallationRegistryViewUsesOwnedTargetResources`
+
+### Create scoped cleanup installation resources and preserve existing credentials
+
+- Capability ID: `rainbond.cleanup.installation-resources`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `kubeidentity.EnsureInstallationResources`
+- 代码路径: `pkg/cleanup/kubeidentity/installation_prepare.go`
+- 测试路径: `pkg/cleanup/kubeidentity/installation_prepare_test.go::TestInstallationPreparesResourcesWithoutManualConfiguration`
+
+### Resolve node cleanup executors from the installed plugin runtime and follow upgrades
+
+- Capability ID: `rainbond.cleanup.installed-node-settings`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `kubeidentity.InstalledNodeSettings`
+- 代码路径: `pkg/cleanup/kubeidentity/installation_settings.go`
+- 测试路径: `pkg/cleanup/kubeidentity/installation_settings_test.go::TestInstalledNodeSettingsFollowTheRunningPluginImage`
+
 ### Bind managed cache enrollment to observed system storage
 
 - Capability ID: `rainbond.cleanup.managed-cache-binding`
@@ -2238,6 +2328,16 @@
 - 业务入口: `POST /v2/cleanup/stores/{storage_id}/operations/{operation_id}/node/finish`
 - 代码路径: `pkg/cleanup/node_result.go`, `api/controller/cleanup_node_executor.go`, `pkg/cleanup/node_executor_client.go`
 - 测试路径: `pkg/cleanup/node_result_test.go::TestNodeResultIsImmutableAndRequiresExitedOriginalExecutor`, `pkg/cleanup/node_result_test.go::TestNodeResultRejectsInvalidFilesystemEvidence`, `api/controller/cleanup_node_executor_test.go::TestNodeAdmissionAPIUsesKubernetesFactsAndGrantsOnce`
+
+### Provision node-specific journals automatically and preserve them across plugin upgrades
+
+- Capability ID: `rainbond.cleanup.node-state-provisioning`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `package_function`
+- 业务入口: `kubeidentity.EnsureNodeStateClaim`
+- 代码路径: `pkg/cleanup/kubeidentity/node_state_claim.go`, `pkg/cleanup/kubeidentity/node_job_template.go`, `api/controller/cleanup_node_inventory.go`
+- 测试路径: `pkg/cleanup/kubeidentity/node_state_claim_test.go::TestNodeStateClaimsAreAutomaticallyProvisionedForTheirActualNodes`
 
 ### Reserve package source checks before sending MQ messages
 
@@ -2738,6 +2838,16 @@
 - 业务入口: `pkg/cleanup/registryproxy.InitializeStorageIdentity`
 - 代码路径: `pkg/cleanup/registryproxy/identity.go`
 - 测试路径: `pkg/cleanup/registryproxy/identity_test.go::TestStorageIdentityIsBoundAndNeverOverwritten`
+
+### Verify platform callbacks without exposing signing keys
+
+- Capability ID: `rainbond.cleanup.system-identity-verification`
+- 状态: `active`
+- 测试类型: `integration`
+- 接口类型: `workflow`
+- 业务入口: `api/controller/cleanup_system_identity.go`
+- 代码路径: `api/controller/cleanup_system_identity.go`
+- 测试路径: `api/controller/cleanup_system_identity_test.go::TestSystemIdentityVerificationDoesNotReturnItsCredential`
 
 ### Persist exact tar task reservation before MQ and retain unknown outcome
 

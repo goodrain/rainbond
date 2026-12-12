@@ -17,6 +17,9 @@ import (
 // ErrExecutorRunning distinguishes a verified live executor from changed identity.
 var ErrExecutorRunning = errors.New("original GC executor has not exited")
 
+// ErrExecutorStarting reports that a bound Pod has no running identity yet.
+var ErrExecutorStarting = errors.New("original GC executor is still starting")
+
 // InspectGCExecutor verifies a live executor against an already reconciled,
 // durably bound Job. The caller must obtain Job and storage from Core, not from
 // request JSON. The executor image must be pinned to its platform manifest.
