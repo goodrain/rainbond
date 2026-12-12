@@ -36,7 +36,7 @@ permissions:
   actions: read
 env:
   ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
-  REVIEWED_ROI_SOURCE_SHA: e6864a04e3309e3e9c0bb2623bd64c090b0fd06d
+  REVIEWED_ROI_SOURCE_SHA: 57d9151e997c87ca861d53c7867badd3939f0028
   E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
 jobs:
   build:

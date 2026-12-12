@@ -21,8 +21,9 @@ SNAPSHOT = '0123456789abcdef'
 LOCK_SHA = '1' * 64
 MANIFEST_SHA = '2' * 64
 SOURCE_COMMIT = '3' * 40
-ACTIVE_ROI_SHA = 'e6864a04e3309e3e9c0bb2623bd64c090b0fd06d'
-ACTIVE_ROI_TREE = '8a386899809c06b94a50b691fb8df2c2f6375bf9'
+ACTIVE_ROI_SHA = '57d9151e997c87ca861d53c7867badd3939f0028'
+ACTIVE_ROI_TREE = 'a0782da22826e9ddb662578fe480e0ed224030d2'
+ACTIVE_ROI_DISPATCH_REF = 'roi-reviewed-57d9151e997c'
 LEGACY_ROI_SHA = 'fcc4a7030c9707453917e6c6f66609d0448be776'
 
 
@@ -497,6 +498,10 @@ class FormalSelectorTests(unittest.TestCase):
             def api(method, path, body):
                 if method == 'GET' and path == 'repos/goodrain/roi/commits/' + ACTIVE_ROI_SHA:
                     return {'sha': ACTIVE_ROI_SHA}
+                if method == 'GET' and path == 'repos/goodrain/roi/git/ref/tags/' + ACTIVE_ROI_DISPATCH_REF:
+                    return {'ref': 'refs/tags/' + ACTIVE_ROI_DISPATCH_REF, 'object': {'type': 'tag', 'sha': 'a' * 40}}
+                if method == 'GET' and path == 'repos/goodrain/roi/commits/' + ACTIVE_ROI_DISPATCH_REF:
+                    return {'sha': ACTIVE_ROI_SHA}
                 if method == 'GET' and path == 'repos/goodrain/roi/actions/workflows/release-from-rainbond.yml':
                     return {'path': '.github/workflows/release-from-rainbond.yml', 'state': 'active'}
                 if method == 'POST' and path == 'repos/goodrain/roi/actions/workflows/release-from-rainbond.yml/dispatches':
@@ -525,16 +530,18 @@ class FormalSelectorTests(unittest.TestCase):
                 manifest_path=manifest_path,
                 expected_manifest_sha256=manifest_sha,
                 public_urls=urls,
+                dispatch_ref=ACTIVE_ROI_DISPATCH_REF,
                 api=api,
                 watch_run=watch_run,
                 fetch_binary=fetch_binary,
                 buildinfo_runner=buildinfo_runner,
             )
             self.assertEqual(receipt['status'], 'dispatched')
+            self.assertEqual(receipt['dispatch_ref'], ACTIVE_ROI_DISPATCH_REF)
             self.assertEqual(receipt['run_id'], 7777)
             self.assertEqual(len(dispatched_payloads), 1)
             self.assertEqual(dispatched_payloads[0], {
-                'ref': ACTIVE_ROI_SHA,
+                'ref': ACTIVE_ROI_DISPATCH_REF,
                 'inputs': {
                     'tag': 'v6.13.0-release',
                     'cnb_manifest_sha256': manifest_sha,
@@ -555,16 +562,18 @@ class FormalSelectorTests(unittest.TestCase):
                 manifest_path=manifest_path,
                 expected_manifest_sha256=manifest_sha,
                 public_urls=urls,
+                dispatch_ref=ACTIVE_ROI_DISPATCH_REF,
                 api=lambda *a: self.fail('should not call GitHub API when both published binaries already match'),
                 watch_run=lambda *a: self.fail('should not watch when already published'),
                 fetch_binary=fetch_binary,
                 buildinfo_runner=buildinfo_runner,
             )
             self.assertEqual(receipt_again['status'], 'already_published')
+            self.assertEqual(receipt_again['dispatch_ref'], ACTIVE_ROI_DISPATCH_REF)
 
-            # Case 3: Mutable --dispatch-ref main is strictly rejected.
+            # Case 3: Missing, raw 40-hex SHA, mutable branch, and refs/* --dispatch-ref are strictly rejected.
             published_state['commit'] = LEGACY_ROI_SHA
-            with self.assertRaisesRegex(ValueError, 'mutable ROI dispatch ref'):
+            with self.assertRaisesRegex(ValueError, '--dispatch-ref is required'):
                 selector.dispatch_roi_release(
                     roi_repo='goodrain/roi',
                     roi_workflow='release-from-rainbond.yml',
@@ -573,24 +582,100 @@ class FormalSelectorTests(unittest.TestCase):
                     manifest_path=manifest_path,
                     expected_manifest_sha256=manifest_sha,
                     public_urls=urls,
-                    dispatch_ref='main',
                     api=api,
                     watch_run=watch_run,
                     fetch_binary=fetch_binary,
                     buildinfo_runner=buildinfo_runner,
                 )
+            for bad_ref in (ACTIVE_ROI_SHA, 'main', 'master', 'HEAD', 'refs/heads/main', 'refs/tags/' + ACTIVE_ROI_DISPATCH_REF, 'bad..tag'):
+                with self.subTest(bad_ref=bad_ref), self.assertRaisesRegex(ValueError, 'mutable or non-tag ROI dispatch ref'):
+                    selector.dispatch_roi_release(
+                        roi_repo='goodrain/roi',
+                        roi_workflow='release-from-rainbond.yml',
+                        roi_sha=ACTIVE_ROI_SHA,
+                        release_tag='v6.13.0-release',
+                        manifest_path=manifest_path,
+                        expected_manifest_sha256=manifest_sha,
+                        public_urls=urls,
+                        dispatch_ref=bad_ref,
+                        api=api,
+                        watch_run=watch_run,
+                        fetch_binary=fetch_binary,
+                        buildinfo_runner=buildinfo_runner,
+                    )
+
+            # Case 4: Non-tag ref (missing /git/ref/tags/<ref>) and tag pointing to wrong commit are rejected.
+            def api_missing_tag(method, path, body):
+                if method == 'GET' and path == 'repos/goodrain/roi/git/ref/tags/not-a-tag':
+                    return {'message': 'Not Found'}
+                return api(method, path, body)
+
+            with self.assertRaisesRegex(ValueError, 'not an existing tag'):
+                selector.dispatch_roi_release(
+                    roi_repo='goodrain/roi',
+                    roi_workflow='release-from-rainbond.yml',
+                    roi_sha=ACTIVE_ROI_SHA,
+                    release_tag='v6.13.0-release',
+                    manifest_path=manifest_path,
+                    expected_manifest_sha256=manifest_sha,
+                    public_urls=urls,
+                    dispatch_ref='not-a-tag',
+                    api=api_missing_tag,
+                    watch_run=watch_run,
+                    fetch_binary=fetch_binary,
+                    buildinfo_runner=buildinfo_runner,
+                )
+
+            def api_wrong_commit_tag(method, path, body):
+                if method == 'GET' and path == 'repos/goodrain/roi/git/ref/tags/roi-reviewed-wrong':
+                    return {'ref': 'refs/tags/roi-reviewed-wrong'}
+                if method == 'GET' and path == 'repos/goodrain/roi/commits/roi-reviewed-wrong':
+                    return {'sha': LEGACY_ROI_SHA}
+                return api(method, path, body)
+
+            with self.assertRaisesRegex(ValueError, 'no longer resolves to reviewed commit'):
+                selector.dispatch_roi_release(
+                    roi_repo='goodrain/roi',
+                    roi_workflow='release-from-rainbond.yml',
+                    roi_sha=ACTIVE_ROI_SHA,
+                    release_tag='v6.13.0-release',
+                    manifest_path=manifest_path,
+                    expected_manifest_sha256=manifest_sha,
+                    public_urls=urls,
+                    dispatch_ref='roi-reviewed-wrong',
+                    api=api_wrong_commit_tag,
+                    watch_run=watch_run,
+                    fetch_binary=fetch_binary,
+                    buildinfo_runner=buildinfo_runner,
+                )
+
+            # Case 5: CLI requires --dispatch-ref.
+            with self.assertRaises(SystemExit):
+                selector.main([
+                    'dispatch-roi',
+                    '--roi-repo', 'goodrain/roi',
+                    '--roi-sha', ACTIVE_ROI_SHA,
+                    '--tag', 'v6.13.0-release',
+                    '--manifest', str(manifest_path),
+                    '--public-url-amd64', urls['amd64'],
+                    '--public-url-arm64', urls['arm64'],
+                ])
 
     def test_workflows_adopt_new_roi_pin_three_cnb_inputs_and_precompile_freeze_checks(self):
         # release-publish.yml: no --ref main, no strings(TAG), no timestamp lookup, exact ROI pin & 3 CNB inputs.
         publish_raw = (ROOT / '.github/workflows/release-publish.yml').read_text()
         publish = yaml.safe_load(publish_raw)
         self.assertEqual(publish['env']['REVIEWED_ROI_SOURCE_SHA'], ACTIVE_ROI_SHA)
+        self.assertEqual(publish['env']['REVIEWED_ROI_DISPATCH_REF'], ACTIVE_ROI_DISPATCH_REF)
+        self.assertEqual(selector.ACTIVE_REVIEWED_ROI_SHA, ACTIVE_ROI_SHA)
+        self.assertEqual(selector.ACTIVE_REVIEWED_ROI_DISPATCH_REF, ACTIVE_ROI_DISPATCH_REF)
         roi_job = publish['jobs']['roi']
         roi_text = json.dumps(roi_job)
         self.assertNotIn('--ref main', roi_text)
         self.assertNotIn('strings ', roi_text)
         self.assertNotIn('createdAt >=', roi_text)
         self.assertIn('cnb_formal_selector.py dispatch-roi', roi_text)
+        self.assertIn('--dispatch-ref \\"$REVIEWED_ROI_DISPATCH_REF\\"', roi_text)
         self.assertIn('cnb_formal_selector.py roi-inputs', roi_text)
         self.assertIn('acceptance', roi_job['needs'])
         self.assertTrue({'cnb_manifest_sha256', 'cnb_expected_builder', 'cnb_expected_run'}
