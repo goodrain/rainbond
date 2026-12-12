@@ -32,7 +32,7 @@ jobs:
       ACCEPTANCE_ARCHITECTURE: ${{ matrix.architecture }}
       ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
       E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
-      REVIEWED_ROI_SOURCE_SHA: fbb1aa3b5fc8e960c479d10f408382abc75afa6c
+      REVIEWED_ROI_SOURCE_SHA: e6864a04e3309e3e9c0bb2623bd64c090b0fd06d
       REVIEWED_ROI_SOURCE_TREE: 8a386899809c06b94a50b691fb8df2c2f6375bf9
     steps:
       - id: source
