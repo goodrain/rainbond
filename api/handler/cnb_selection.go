@@ -2,6 +2,7 @@ package handler
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/goodrain/rainbond/api/model"
@@ -9,7 +10,17 @@ import (
 	"github.com/goodrain/rainbond/db"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/util/cnbruntime"
+	"github.com/goodrain/rainbond/util/constants"
 )
+
+var cnbPolicyLangNames = map[string]string{
+	"java":   "openJDK",
+	"nodejs": "node",
+	"python": "python",
+	"golang": "golang",
+	"dotnet": "dotnet",
+	"php":    "php",
+}
 
 var cnbRuntimeKeys = map[string][]string{
 	"nodejs": {"CNB_NODE_VERSION", "BP_NODE_VERSION", "BUILD_RUNTIMES", "RUNTIMES"},
@@ -47,8 +58,7 @@ func prepareCNBBuild(body map[string]interface{}, request *model.ComponentBuildR
 	}
 	request.Arch = normalizeCNBArchitecture(request.Arch)
 	key := cnbLanguageKey(request.CodeInfo.Lang)
-	names := map[string]string{"java": "openJDK", "nodejs": "node", "python": "python", "golang": "golang", "dotnet": "dotnet", "php": "php"}
-	policies, err := db.GetManager().LongVersionDao().ListVersionByLanguageAndStrategy(names[key], "", "cnb")
+	policies, err := db.GetManager().LongVersionDao().ListVersionByLanguageAndStrategy(cnbPolicyLangNames[key], "", "cnb")
 	if err != nil {
 		return fmt.Errorf("build environment version policy is unavailable")
 	}
@@ -174,4 +184,163 @@ func cnbVersionSource(envs map[string]string) string {
 		}
 	}
 	return ""
+}
+
+func buildServiceCheckCNBInventory(selected *cnbruntime.Selection) map[string][]constants.CNBVersion {
+	var listPolicy func(lang string) ([]*dbmodel.EnterpriseLanguageVersion, error)
+	if mgr := db.GetManager(); mgr != nil && mgr.LongVersionDao() != nil {
+		listPolicy = func(lang string) ([]*dbmodel.EnterpriseLanguageVersion, error) {
+			return mgr.LongVersionDao().ListVersionByLanguageAndStrategy(lang, "", "cnb")
+		}
+	}
+	return buildServiceCheckCNBInventoryWithPolicy(selected, listPolicy)
+}
+
+func buildServiceCheckCNBInventoryWithPolicy(
+	selected *cnbruntime.Selection,
+	listPolicy func(lang string) ([]*dbmodel.EnterpriseLanguageVersion, error),
+) map[string][]constants.CNBVersion {
+	inventory := map[string][]constants.CNBVersion{}
+	for key, l := range selected.Catalog() {
+		versions := append([]constants.CNBVersion(nil), l.Versions...)
+		if listPolicy != nil {
+			if langName := cnbPolicyLangNames[key]; langName != "" {
+				if policies, err := listPolicy(langName); err == nil && len(policies) > 0 {
+					versions = applyCNBPolicyDefaultToInventory(versions, policies)
+				}
+			}
+		}
+		inventory[key] = versions
+	}
+	return inventory
+}
+
+// applyCNBPolicyDefaultToInventory keeps all available versions in the catalog
+// (so explicit project constraints still match and are validated against policy)
+// while adjusting only the Default flag used for automatic (source=="default")
+// selection to respect the cluster's allowed CNB runtime versions.
+func applyCNBPolicyDefaultToInventory(versions []constants.CNBVersion, policies []*dbmodel.EnterpriseLanguageVersion) []constants.CNBVersion {
+	result := append([]constants.CNBVersion(nil), versions...)
+	if len(result) == 0 || len(policies) == 0 {
+		return result
+	}
+	policyByVersion := make(map[string]*dbmodel.EnterpriseLanguageVersion, len(policies))
+	for _, p := range policies {
+		if p == nil || strings.TrimSpace(p.Version) == "" {
+			continue
+		}
+		policyByVersion[p.Version] = p
+	}
+	chosen := selectAllowedCNBDefaultFromInventory(result, policyByVersion, true)
+	if chosen == "" {
+		chosen = selectAllowedCNBDefaultFromInventory(result, policyByVersion, false)
+	}
+	if chosen == "" {
+		// Zero versions are allowed+available: never bypass policy.
+		return result
+	}
+	for i := range result {
+		result[i].Default = result[i].Version == chosen
+	}
+	return result
+}
+
+func selectAllowedCNBDefaultFromInventory(
+	versions []constants.CNBVersion,
+	policyByVersion map[string]*dbmodel.EnterpriseLanguageVersion,
+	requireVisible bool,
+) string {
+	eligible := func(version string) (*dbmodel.EnterpriseLanguageVersion, bool) {
+		p, ok := policyByVersion[version]
+		if !ok || p == nil || !p.IsAllowed {
+			return nil, false
+		}
+		if requireVisible && !p.Show {
+			return nil, false
+		}
+		return p, true
+	}
+
+	// 1. Prefer the administrator's unique first_choice=true allowed+available version.
+	adminDefault := ""
+	adminDefaultCount := 0
+	for _, v := range versions {
+		if p, ok := eligible(v.Version); ok && p.FirstChoice {
+			adminDefault = v.Version
+			adminDefaultCount++
+		}
+	}
+	if adminDefaultCount == 1 {
+		return adminDefault
+	}
+
+	// 2. Fall back to the Builder's declared default if allowed+available.
+	for _, v := range versions {
+		if v.Default {
+			if _, ok := eligible(v.Version); ok {
+				return v.Version
+			}
+		}
+	}
+
+	// 3. Fall back to the highest allowed+available version.
+	highest := ""
+	for _, v := range versions {
+		if _, ok := eligible(v.Version); !ok {
+			continue
+		}
+		if highest == "" || compareNumericVersionStrings(v.Version, highest) > 0 {
+			highest = v.Version
+		}
+	}
+	return highest
+}
+
+func compareNumericVersionStrings(a, b string) int {
+	aParts := strings.Split(strings.TrimSpace(a), ".")
+	bParts := strings.Split(strings.TrimSpace(b), ".")
+	maxLen := len(aParts)
+	if len(bParts) > maxLen {
+		maxLen = len(bParts)
+	}
+	for i := 0; i < maxLen; i++ {
+		var ai, bi int
+		var aNum, bNum bool
+		if i < len(aParts) {
+			if n, err := strconv.Atoi(aParts[i]); err == nil {
+				ai, aNum = n, true
+			}
+		} else {
+			ai, aNum = 0, true
+		}
+		if i < len(bParts) {
+			if n, err := strconv.Atoi(bParts[i]); err == nil {
+				bi, bNum = n, true
+			}
+		} else {
+			bi, bNum = 0, true
+		}
+		if aNum && bNum {
+			if ai != bi {
+				if ai > bi {
+					return 1
+				}
+				return -1
+			}
+			continue
+		}
+		if aNum != bNum {
+			if aNum {
+				return 1
+			}
+			return -1
+		}
+		if aParts[i] != bParts[i] {
+			if aParts[i] > bParts[i] {
+				return 1
+			}
+			return -1
+		}
+	}
+	return 0
 }
