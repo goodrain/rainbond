@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "defaults": {"java": "17", "nodejs": "24", "python": "3.14", "golang": "1.26", "dotnet": "10.0", "php": "8.3"},
-  "default_eligibility": {"dotnet": ["10.0"]},
+  "defaults": {},
+  "default_eligibility": {},
   "sources": {"pnpm-install": "goodrain/pnpm-install", "pnpm-start": "goodrain/pnpm-start", "nodejs": "goodrain/nodejs", "builder": "goodrain/ubuntu-noble-builder"},
   "upstream_builder_repository": "paketo-buildpacks/ubuntu-noble-builder",
   "builder_buildpacks": ["apt", "java-native-image", "java", "go", "python", "dotnet-core", "procfile", "php"],

@@ -687,8 +687,8 @@ def _extract_builder_metadata(image_ref: str, arch: str, dest: Path, platform_ap
 
 def _apply_policy_defaults(languages: dict, policy: dict) -> dict:
     result = copy.deepcopy(languages)
-    preferred = policy['defaults']
-    eligible = policy.get('default_eligibility', {})
+    preferred = policy.get('defaults') or {}
+    eligible = policy.get('default_eligibility') or {}
     for lang, entries in result.items():
         require(bool(entries), f'no supported runtime versions discovered for {lang}')
         pref = preferred.get(lang, '')
