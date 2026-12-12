@@ -305,7 +305,7 @@ class CleanCNBPipelineTests(unittest.TestCase):
         self.assertIn('DOMESTIC_DOCKER_USERNAME', build_text)
 
         # Retired sub-workflows must be removed.
-        for retired in ('cnb-buildkit-image.yml', 'cnb-noble-buildpacks.yml', 'cnb-package.yml', 'cnb-smoke.yml'):
+        for retired in ('cnb-buildkit-image.yml', 'cnb-noble-buildpacks.yml', 'cnb-package.yml', 'cnb-smoke.yml', 'cnb-test-continuation.yml', 'cnb-release-orchestration-acceptance.yml'):
             self.assertFalse((ROOT / '.github/workflows' / retired).exists())
 
         # Artifact names must not include run_attempt so rerun-failed can download prior jobs' artifacts.
