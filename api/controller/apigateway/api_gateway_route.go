@@ -2,6 +2,7 @@ package apigateway
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -10,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/goodrain/rainbond/util/trafficpolicy"
 
 	apisixclientv2 "github.com/apache/apisix-ingress-controller/pkg/kube/apisix/client/clientset/versioned/typed/config/v2"
 	v13 "github.com/cert-manager/cert-manager/pkg/apis/acme/v1"
@@ -219,6 +222,7 @@ func (g Struct) GetTCPBindDomains(w http.ResponseWriter, r *http.Request) {
 				resp = append(resp, streamRouteSummary(service))
 			}
 		}
+		enrichTCPTrafficPolicies(r.Context(), tenant.Namespace, resp)
 		httputil.ReturnSuccess(r, w, resp)
 		return
 	}
@@ -599,6 +603,7 @@ func (g Struct) GetTCPRoute(w http.ResponseWriter, r *http.Request) {
 			resp = append(resp, streamRouteSummary(service))
 		}
 	}
+	enrichTCPTrafficPolicies(r.Context(), tenant.Namespace, resp)
 	httputil.ReturnSuccess(r, w, resp)
 }
 
@@ -608,11 +613,18 @@ func (g Struct) CreateTCPRoute(w http.ResponseWriter, r *http.Request) {
 	serviceID := r.URL.Query().Get("service_id")
 	k := k8s.Default().Clientset.CoreV1()
 
-	var apisixRouteStream v2.ApisixRouteStream
+	var apisixRouteStream apimodel.TCPRouteRequest
 	if !httputil.ValidatorRequestStructAndErrorResponse(r, w, &apisixRouteStream, nil) {
 		return
 	}
 
+	requestedPolicy := ""
+	if len(apisixRouteStream.ExternalTrafficPolicy) > 0 {
+		if err := json.Unmarshal(apisixRouteStream.ExternalTrafficPolicy, &requestedPolicy); err != nil || !trafficpolicy.Valid(requestedPolicy) {
+			httputil.ReturnError(r, w, 400, "externalTrafficPolicy must be Local or Cluster")
+			return
+		}
+	}
 	protocol := strings.ToLower(strings.TrimSpace(apisixRouteStream.Protocol))
 	if protocol != "tcp" && protocol != "udp" && protocol != "tcp+udp" {
 		httputil.ReturnError(r, w, 400, "unsupported transport protocol")
@@ -730,13 +742,41 @@ func (g Struct) CreateTCPRoute(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if requestedPolicy != "" && rbdService != nil && r.URL.Query().Get("appID") != "" && rbdService.AppID != r.URL.Query().Get("appID") {
+		httputil.ReturnError(r, w, 404, "component is not in the requested application")
+		return
+	}
 	// If we got the service and it's a kubeblocks component, use special selector
 	if rbdService != nil && rbdService.ExtendMethod == "kubeblocks_component" {
 		spec.Selector = kbutil.GenerateKubeBlocksSelector(rbdService.K8sComponentName)
 		logrus.Infof("Using KubeBlocks selector for service %s (k8s_component_name: %s)", serviceName, rbdService.K8sComponentName)
 	}
+	if requestedPolicy != "" && ((isThirdParty && requestedPolicy == "Local") || (rbdService != nil && rbdService.IsVM() && requestedPolicy != "Local")) {
+		httputil.ReturnError(r, w, 400, "traffic policy is not supported for this component")
+		return
+	}
 	// Try to get the existing service first
 	service, err := k.Services(tenant.Namespace).Get(r.Context(), name, v1.GetOptions{})
+	if err == nil && requestedPolicy == "" {
+		spec.ExternalTrafficPolicy = service.Spec.ExternalTrafficPolicy
+	}
+	if requestedPolicy != "" {
+		spec.ExternalTrafficPolicy = corev1.ServiceExternalTrafficPolicyType(requestedPolicy)
+	}
+	if err == nil || errors.IsNotFound(err) {
+		candidate := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"creator": "Rainbond", "tcp": "true", "outer": "true", "service_id": resolvedServiceID}}, Spec: spec}
+		if requestedPolicy == "" {
+			if policyErr := trafficpolicy.Refresh(candidate); policyErr != nil {
+				httputil.ReturnError(r, w, 500, "failed to read TCP policy")
+				return
+			}
+			spec.ExternalTrafficPolicy = candidate.Spec.ExternalTrafficPolicy
+		}
+	}
+	if rbdService != nil && rbdService.IsVM() {
+		spec.ExternalTrafficPolicy = corev1.ServiceExternalTrafficPolicyLocal
+	}
+	mappingCreated := false
 	if err != nil {
 		if !errors.IsNotFound(err) {
 			logrus.Errorf("get route error %s", err.Error())
@@ -802,6 +842,7 @@ func (g Struct) CreateTCPRoute(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			service = createdService
+			mappingCreated = true
 			apisixRouteStream.Match.IngressPort = service.Spec.Ports[0].NodePort
 			// 如果创建成功，退出循环
 			logrus.Infof("Service created successfully with NodePort %d", nodePort)
@@ -855,14 +896,21 @@ func (g Struct) CreateTCPRoute(w http.ResponseWriter, r *http.Request) {
 
 	// Add or update the TCP rule in the database
 	tcpRule := &dbmodel.TCPRule{
-		UUID:          fmt.Sprintf("%s-%d", resolvedServiceID, apisixRouteStream.Match.IngressPort),
-		Protocol:      portprotocol.Canonical(portprotocol.Transports(protocol)),
-		ServiceID:     resolvedServiceID,
-		ContainerPort: int(apisixRouteStream.Backend.ServicePort.IntVal),
-		IP:            "0.0.0.0",
-		Port:          int(apisixRouteStream.Match.IngressPort),
+		UUID:                  fmt.Sprintf("%s-%d", resolvedServiceID, apisixRouteStream.Match.IngressPort),
+		ExternalTrafficPolicy: string(trafficpolicy.Resolve(string(service.Spec.ExternalTrafficPolicy), rbdService != nil && rbdService.IsVM(), "")),
+		Protocol:              portprotocol.Canonical(portprotocol.Transports(protocol)),
+		ServiceID:             resolvedServiceID,
+		ContainerPort:         int(apisixRouteStream.Backend.ServicePort.IntVal),
+		IP:                    "0.0.0.0",
+		Port:                  int(apisixRouteStream.Match.IngressPort),
 	}
 	if err := db.GetManager().TCPRuleDao().ReplaceByIPAndPort(tcpRule); err != nil {
+		if mappingCreated {
+			uid := service.UID
+			if cleanupErr := k.Services(tenant.Namespace).Delete(r.Context(), service.Name, v1.DeleteOptions{Preconditions: &v1.Preconditions{UID: &uid}}); cleanupErr != nil {
+				logrus.Errorf("cleanup unsaved TCP mapping %s: %v", service.Name, cleanupErr)
+			}
+		}
 		logrus.Errorf("reconcile tcp rule: %s", err.Error())
 		httputil.ReturnBcodeError(r, w, bcode.ErrPortExists)
 		return

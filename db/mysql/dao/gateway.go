@@ -457,6 +457,7 @@ func (t *TCPRuleDaoTmpl) AddModel(mo model.Interface) error {
 			return err
 		}
 		if err == nil {
+			tcpRule.MergeTrafficPolicy(&existing)
 			tcpRule.ID = existing.ID
 			tcpRule.CreatedAt = existing.CreatedAt
 			return t.DB.Save(tcpRule).Error
@@ -473,6 +474,13 @@ func (t *TCPRuleDaoTmpl) UpdateModel(mo model.Interface) error {
 		return fmt.Errorf("failed to convert %s to *model.TCPRule", reflect.TypeOf(mo).String())
 	}
 
+	if tr.ExternalTrafficPolicy == "" {
+		var previous model.TCPRule
+		if err := t.DB.Where("uuid = ?", tr.UUID).First(&previous).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		tr.MergeTrafficPolicy(&previous)
+	}
 	return t.DB.Save(tr).Error
 }
 
@@ -574,6 +582,14 @@ func (t *TCPRuleDaoTmpl) ReplaceByIPAndPort(tcpRule *model.TCPRule) error {
 	query := tx.Where("ip = ? and port = ?", tcpRule.IP, tcpRule.Port)
 	if tcpRule.UUID != "" && tcpRule.UUID != tcpRule.ServiceID {
 		query = tx.Where("uuid = ? or (ip = ? and port = ?)", tcpRule.UUID, tcpRule.IP, tcpRule.Port)
+	}
+	var previous []*model.TCPRule
+	if err := query.Find(&previous).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+	for _, old := range previous {
+		tcpRule.MergeTrafficPolicy(old)
 	}
 	if err := query.Delete(&model.TCPRule{}).Error; err != nil {
 		tx.Rollback()

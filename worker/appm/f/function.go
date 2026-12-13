@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/goodrain/rainbond/util/trafficpolicy"
+
 	"github.com/goodrain/rainbond/util/apply"
 	v1 "github.com/goodrain/rainbond/worker/appm/types/v1"
 	monitorv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
@@ -160,6 +162,9 @@ func ApplyOne(ctx context.Context, apply apply.Applicator, clientset kubernetes.
 }
 
 func ensureService(new *corev1.Service, clientSet kubernetes.Interface) error {
+	if err := trafficpolicy.Refresh(new); err != nil {
+		return err
+	}
 	old, err := clientSet.CoreV1().Services(new.Namespace).Get(context.Background(), new.Name, metav1.GetOptions{})
 	if err != nil {
 		if k8sErrors.IsNotFound(err) {

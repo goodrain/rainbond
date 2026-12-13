@@ -46,6 +46,7 @@ import (
 	k8s2 "github.com/goodrain/rainbond/pkg/component/k8s"
 	kbutil "github.com/goodrain/rainbond/util/kubeblocks"
 	"github.com/goodrain/rainbond/util/portprotocol"
+	"github.com/goodrain/rainbond/util/trafficpolicy"
 	"github.com/google/uuid"
 
 	"github.com/goodrain/rainbond/db"
@@ -503,7 +504,12 @@ func (a *AppServiceBuild) generateOuterDomain(as *v1.AppService, port *model.Ten
 			found := false
 			for _, service := range existing.Items {
 				for _, sp := range service.Spec.Ports {
-					if int(sp.NodePort) == rule.Port {
+					if int(sp.NodePort) == rule.Port && service.Labels["service_id"] == as.ServiceID {
+						if rule.ExternalTrafficPolicy != "" {
+							desired := service.DeepCopy()
+							desired.Spec.ExternalTrafficPolicy = trafficpolicy.Resolve(rule.ExternalTrafficPolicy, a.service != nil && a.service.IsVM(), service.Spec.ExternalTrafficPolicy)
+							outerSVC = append(outerSVC, desired)
+						}
 						found = true
 						break
 					}
@@ -623,7 +629,7 @@ func (a *AppServiceBuild) nodePortService(as *v1.AppService, port *model.TenantS
 	name := nodePortServiceName(as.ServiceAlias, port.K8sServiceName, rule.Port)
 	spec := corev1.ServiceSpec{
 		Type:                  corev1.ServiceTypeNodePort,
-		ExternalTrafficPolicy: outerServiceExternalTrafficPolicy(a.service),
+		ExternalTrafficPolicy: trafficpolicy.Resolve(rule.ExternalTrafficPolicy, a.service != nil && a.service.IsVM(), ""),
 		Selector:              map[string]string{"service_alias": as.ServiceAlias},
 	}
 	for _, transport := range portprotocol.Transports(rule.Protocol) {

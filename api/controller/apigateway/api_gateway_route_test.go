@@ -443,6 +443,14 @@ func newTCPRouteTestClientset(t *testing.T, services map[string]*corev1.Service,
 	codecs := serializer.NewCodecFactory(scheme)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet && r.URL.Path == "/apis/discovery.k8s.io/v1/namespaces/default/endpointslices" {
+			_, _ = w.Write([]byte(`{"apiVersion":"discovery.k8s.io/v1","kind":"EndpointSliceList","items":[]}`))
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/nodes" {
+			_, _ = w.Write([]byte(`{"apiVersion":"v1","kind":"NodeList","items":[]}`))
+			return
+		}
 		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/namespaces/default/services" {
 			serviceList := corev1.ServiceList{}
 			for _, service := range services {

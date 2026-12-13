@@ -41,6 +41,7 @@ func Routes() chi.Router {
 		r.Get("/domains", controller.GetManager().GetTCPBindDomains)
 		r.Get("/", controller.GetManager().GetTCPRoute)
 		r.Post("/", controller.GetManager().CreateTCPRoute)
+		r.Post("/{name}/traffic-policy", controller.GetManager().ConfigureTCPRouteTrafficPolicy)
 		r.Delete("/{name}", controller.GetManager().DeleteTCPRoute)
 	})
 

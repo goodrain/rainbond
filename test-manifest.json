@@ -7337,6 +7337,28 @@
       "status": "active"
     },
     {
+      "id": "rainbond.gateway.configure-tcp-traffic-policy",
+      "title": "Configure owned TCP mappings and report ready ingress nodes",
+      "title_zh": "Configure owned TCP mappings and report ready ingress nodes",
+      "interface_type": "view_endpoint",
+      "interface": "POST /routes/tcp/{name}/traffic-policy",
+      "code_paths": [
+        "api/controller/apigateway/tcp_traffic_policy.go"
+      ],
+      "tests": [
+        {
+          "path": "api/controller/apigateway/tcp_traffic_policy_test.go",
+          "selector": "TestConfigureTCPRouteTrafficPolicy"
+        },
+        {
+          "path": "api/controller/apigateway/tcp_traffic_policy_test.go",
+          "selector": "TestReadyTCPNodesOnlyIncludesReadyLocalBackends"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.gateway.domain-mtls",
       "title": "Configure inbound mTLS per gateway domain",
       "title_zh": "Configure inbound mTLS per gateway domain",
@@ -7408,6 +7430,47 @@
         {
           "path": "api/controller/apigateway/api_gateway_route_test.go",
           "selector": "TestHTTPRouteCreateFailure"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.gateway.latest-tcp-traffic-policy",
+      "title": "Refresh queued Service traffic policy from the latest owned mapping",
+      "title_zh": "Refresh queued Service traffic policy from the latest owned mapping",
+      "interface_type": "package_function",
+      "interface": "trafficpolicy.Refresh",
+      "code_paths": [
+        "util/trafficpolicy/policy.go"
+      ],
+      "tests": [
+        {
+          "path": "util/trafficpolicy/policy_test.go",
+          "selector": "TestResolveTrafficPolicyDefaults"
+        },
+        {
+          "path": "util/trafficpolicy/policy_test.go",
+          "selector": "TestRefreshTrafficPolicyReadsLatestOwnedMapping"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.gateway.persist-tcp-traffic-policy",
+      "title": "Persist external traffic policy across legacy rule replacement",
+      "title_zh": "Persist external traffic policy across legacy rule replacement",
+      "interface_type": "dao_method",
+      "interface": "TCPRuleDaoTmpl.ReplaceByIPAndPort",
+      "code_paths": [
+        "db/mysql/dao/gateway.go",
+        "db/model/gateway.go"
+      ],
+      "tests": [
+        {
+          "path": "db/mysql/dao/tcp_traffic_policy_test.go",
+          "selector": "TestTCPRuleTrafficPolicySurvivesLegacyReplacement"
         }
       ],
       "test_type": "regression",
@@ -7574,6 +7637,29 @@
         {
           "path": "api/controller/apigateway/api_gateway_route_test.go",
           "selector": "TestCreateTCPRouteReportsServiceCreateErrorDetails"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.gateway.restore-tcp-traffic-policy",
+      "title": "Restore persisted TCP policy through Service lifecycle and stale models",
+      "title_zh": "Restore persisted TCP policy through Service lifecycle and stale models",
+      "interface_type": "workflow",
+      "interface": "NodePortServiceLifecycle",
+      "code_paths": [
+        "worker/appm/conversion/gateway.go",
+        "util/trafficpolicy/policy.go"
+      ],
+      "tests": [
+        {
+          "path": "worker/appm/conversion/tcp_traffic_policy_test.go",
+          "selector": "TestNodePortServiceRestoresSavedTrafficPolicy"
+        },
+        {
+          "path": "worker/appm/controller/tcp_traffic_policy_test.go",
+          "selector": "TestNodePortLifecycleUsesLatestPolicy"
         }
       ],
       "test_type": "regression",
