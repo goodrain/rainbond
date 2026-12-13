@@ -741,7 +741,104 @@ func TestServiceVerticalVMLiveUpdateRejectsRunningVMMemoryShrink(t *testing.T) {
 }
 
 // capability_id: rainbond.vm-live-update.memory-target-below-max-guest
-func TestServiceVerticalVMLiveUpdateRejectsRunningVMMemoryAtMaxGuest(t *testing.T) {
+func TestServiceVerticalVMLiveUpdateAllowsRunningVMMemoryUpToMaxGuestAndPatchesResources(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	serviceDao := &resourceSyncTenantServiceDao{
+		service: &dbmodel.TenantServices{
+			ServiceID:       "service-vm",
+			ServiceAlias:    "service-vm",
+			ExtendMethod:    "vm",
+			ContainerCPU:    4000,
+			ContainerMemory: 8192,
+			ContainerGPU:    0,
+		},
+	}
+	eventDao := &resourceSyncEventDao{}
+	db.SetTestManager(resourceSyncTestManager{
+		serviceDao: serviceDao,
+		eventDao:   eventDao,
+	})
+	defer db.SetTestManager(nil)
+
+	mockClient := kubecli.NewMockKubevirtClient(ctrl)
+	mockVMPatch := kubecli.NewMockVirtualMachineInterface(ctrl)
+
+	action := &ServiceAction{
+		MQClient:       &noopMQClient{},
+		kubevirtClient: mockClient,
+	}
+	action.isVMLiveUpdateClusterConfiguredHook = func(ctx context.Context) bool { return true }
+	action.getVirtualMachineByServiceIDHook = func(serviceID string) (*v1.VirtualMachine, error) {
+		return &v1.VirtualMachine{
+			ObjectMeta: metav1.ObjectMeta{Name: "demo-vm", Namespace: "demo-ns"},
+			Spec: v1.VirtualMachineSpec{
+				Template: &v1.VirtualMachineInstanceTemplateSpec{
+					Spec: v1.VirtualMachineInstanceSpec{
+						Domain: v1.DomainSpec{
+							Resources: v1.ResourceRequirements{
+								Requests: corev1.ResourceList{
+									corev1.ResourceCPU:    resource.MustParse("4"),
+									corev1.ResourceMemory: resource.MustParse("8Gi"),
+								},
+								Limits: corev1.ResourceList{
+									corev1.ResourceCPU:    resource.MustParse("4"),
+									corev1.ResourceMemory: resource.MustParse("8Gi"),
+								},
+							},
+							Memory: &v1.Memory{
+								Guest:    quantityPtr("8Gi"),
+								MaxGuest: quantityPtr("16Gi"),
+							},
+						},
+					},
+				},
+			},
+			Status: v1.VirtualMachineStatus{PrintableStatus: v1.VirtualMachineStatusRunning},
+		}, nil
+	}
+	action.getVirtualMachineInstanceByServiceIDHook = func(serviceID string) (*v1.VirtualMachineInstance, error) {
+		return &v1.VirtualMachineInstance{Status: v1.VirtualMachineInstanceStatus{
+			Phase: v1.Running,
+			Conditions: []v1.VirtualMachineInstanceCondition{
+				{Type: v1.VirtualMachineInstanceIsMigratable, Status: "True"},
+			},
+		}}, nil
+	}
+
+	mockClient.EXPECT().VirtualMachine("demo-ns").Return(mockVMPatch)
+	mockVMPatch.EXPECT().Patch(gomock.Any(), "demo-vm", types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, _ string, _ types.PatchType, data []byte, _ metav1.PatchOptions, _ ...string) (*v1.VirtualMachine, error) {
+			payload := string(data)
+			for _, want := range []string{
+				"/spec/template/spec/domain/memory/guest",
+				"/spec/template/spec/domain/resources/requests/memory",
+				"/spec/template/spec/domain/resources/limits/memory",
+				"16Gi",
+			} {
+				if !strings.Contains(payload, want) {
+					t.Fatalf("expected memory live update patch to contain %q, got %s", want, payload)
+				}
+			}
+			return &v1.VirtualMachine{}, nil
+		},
+	)
+
+	newMemory := 16384
+	err := action.ServiceVertical(context.Background(), &workermodel.VerticalScalingTaskBody{
+		ServiceID:       "service-vm",
+		ContainerMemory: &newMemory,
+	})
+	if err != nil {
+		t.Fatalf("expected running vm memory target equal to maxGuest to succeed, got %v", err)
+	}
+	if serviceDao.updatedService == nil || serviceDao.updatedService.ContainerMemory != 16384 {
+		t.Fatalf("expected updated memory persisted, got %#v", serviceDao.updatedService)
+	}
+}
+
+func TestServiceVerticalVMLiveUpdateRejectsRunningVMMemoryExceedingMaxGuest(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 
@@ -799,16 +896,16 @@ func TestServiceVerticalVMLiveUpdateRejectsRunningVMMemoryAtMaxGuest(t *testing.
 		}}, nil
 	}
 
-	newMemory := 16384
+	newMemory := 18432
 	err := action.ServiceVertical(context.Background(), &workermodel.VerticalScalingTaskBody{
 		ServiceID:       "service-vm",
 		ContainerMemory: &newMemory,
 	})
 	if err == nil {
-		t.Fatal("expected running vm memory target at maxGuest to be rejected")
+		t.Fatal("expected running vm memory target exceeding maxGuest to be rejected")
 	}
-	if err.Error() != "vm memory live update target must be lower than maxGuest" {
-		t.Fatalf("expected maxGuest headroom rejection message, got %q", err.Error())
+	if err.Error() != "vm memory live update target exceeds maxGuest" {
+		t.Fatalf("expected maxGuest exceeded rejection message, got %q", err.Error())
 	}
 	if syncedServiceID != "service-vm" {
 		t.Fatalf("expected rollback vm spec sync, got %q", syncedServiceID)
@@ -818,6 +915,87 @@ func TestServiceVerticalVMLiveUpdateRejectsRunningVMMemoryAtMaxGuest(t *testing.
 	}
 	if len(eventDao.statuses) == 0 || eventDao.statuses[len(eventDao.statuses)-1] != dbmodel.EventStatusFailure {
 		t.Fatalf("expected failure event status, got %#v", eventDao.statuses)
+	}
+}
+
+func TestServiceVerticalVMLiveUpdatePatchesCPUResourcesAlongsideSockets(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	serviceDao := &resourceSyncTenantServiceDao{
+		service: &dbmodel.TenantServices{
+			ServiceID:       "service-vm",
+			ServiceAlias:    "service-vm",
+			ExtendMethod:    "vm",
+			ContainerCPU:    4000,
+			ContainerMemory: 8192,
+		},
+	}
+	db.SetTestManager(resourceSyncTestManager{
+		serviceDao: serviceDao,
+		eventDao:   &resourceSyncEventDao{},
+	})
+	defer db.SetTestManager(nil)
+
+	mockClient := kubecli.NewMockKubevirtClient(ctrl)
+	mockVMPatch := kubecli.NewMockVirtualMachineInterface(ctrl)
+
+	action := &ServiceAction{
+		MQClient:       &noopMQClient{},
+		kubevirtClient: mockClient,
+	}
+	action.isVMLiveUpdateClusterConfiguredHook = func(ctx context.Context) bool { return true }
+	action.getVirtualMachineByServiceIDHook = func(serviceID string) (*v1.VirtualMachine, error) {
+		return &v1.VirtualMachine{
+			ObjectMeta: metav1.ObjectMeta{Name: "demo-vm", Namespace: "demo-ns"},
+			Spec: v1.VirtualMachineSpec{
+				Template: &v1.VirtualMachineInstanceTemplateSpec{
+					Spec: v1.VirtualMachineInstanceSpec{
+						Domain: v1.DomainSpec{
+							Resources: v1.ResourceRequirements{
+								Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("4")},
+								Limits:   corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("4")},
+							},
+							CPU: &v1.CPU{Sockets: 4, Cores: 1, Threads: 1, MaxSockets: 8},
+						},
+					},
+				},
+			},
+			Status: v1.VirtualMachineStatus{PrintableStatus: v1.VirtualMachineStatusRunning},
+		}, nil
+	}
+	action.getVirtualMachineInstanceByServiceIDHook = func(serviceID string) (*v1.VirtualMachineInstance, error) {
+		return &v1.VirtualMachineInstance{Status: v1.VirtualMachineInstanceStatus{
+			Phase: v1.Running,
+			Conditions: []v1.VirtualMachineInstanceCondition{
+				{Type: v1.VirtualMachineInstanceIsMigratable, Status: "True"},
+			},
+		}}, nil
+	}
+
+	mockClient.EXPECT().VirtualMachine("demo-ns").Return(mockVMPatch)
+	mockVMPatch.EXPECT().Patch(gomock.Any(), "demo-vm", types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, _ string, _ types.PatchType, data []byte, _ metav1.PatchOptions, _ ...string) (*v1.VirtualMachine, error) {
+			payload := string(data)
+			for _, want := range []string{
+				"/spec/template/spec/domain/cpu/sockets",
+				"/spec/template/spec/domain/resources/requests/cpu",
+				"/spec/template/spec/domain/resources/limits/cpu",
+			} {
+				if !strings.Contains(payload, want) {
+					t.Fatalf("expected cpu live update patch to contain %q, got %s", want, payload)
+				}
+			}
+			return &v1.VirtualMachine{}, nil
+		},
+	)
+
+	newCPU := 6000
+	if err := action.ServiceVertical(context.Background(), &workermodel.VerticalScalingTaskBody{
+		ServiceID:    "service-vm",
+		ContainerCPU: &newCPU,
+	}); err != nil {
+		t.Fatalf("expected cpu live update to succeed, got %v", err)
 	}
 }
 

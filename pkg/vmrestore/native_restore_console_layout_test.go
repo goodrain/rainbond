@@ -55,6 +55,27 @@ func TestSelectedRuntimeConfigNormalizesConsoleDiskLayout(t *testing.T) {
 }
 
 // capability_id: rainbond.vm-restore.native-console-layout
+func TestSelectedRuntimeConfigResolvesVirtioRootBusForBootstrapQuickstart(t *testing.T) {
+	f, _ := consoleLayoutFixture(t, "")
+	if err := f.managed.Store.db.Create(&dbmodel.ComponentK8sAttributes{
+		TenantID:       f.scope.TenantID,
+		ComponentID:    f.scope.ServiceID,
+		Name:           "vm_ssh_username",
+		SaveType:       "string",
+		AttributeValue: "ubuntu",
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	config, err := f.managed.Store.selectedRuntimeConfig(f.scope)
+	if err != nil {
+		t.Fatalf("quickstart bootstrap Console layout was rejected: %v", err)
+	}
+	if len(config.Hardware.DiskLayout) != 1 || config.Hardware.DiskLayout[0].Bus != "virtio" {
+		t.Fatalf("expected deterministic virtio root bus for bootstrap VM, got: %#v", config.Hardware.DiskLayout)
+	}
+}
+
+// capability_id: rainbond.vm-restore.native-console-layout
 func TestManagedNativeRestorePreservesConsoleDiskMetadata(t *testing.T) {
 	ctx := context.Background()
 	f, raw := consoleLayoutFixture(t, `,"bus":"virtio"`)

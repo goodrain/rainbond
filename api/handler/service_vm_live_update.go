@@ -134,6 +134,8 @@ func (s *ServiceAction) applyVMLiveUpdateIfPossible(service *dbmodel.TenantServi
 				"value": targetSockets,
 			})
 		}
+		targetCPU := *resource.NewMilliQuantity(int64(service.ContainerCPU), resource.DecimalSI)
+		patchOps = appendVMLiveUpdateResourcePatchOps(patchOps, vm.Spec.Template.Spec.Domain.Resources, corev1.ResourceCPU, targetCPU)
 	}
 
 	if service.ContainerMemory < oldMemory {
@@ -144,8 +146,8 @@ func (s *ServiceAction) applyVMLiveUpdateIfPossible(service *dbmodel.TenantServi
 			return newVMLiveUpdateError(409, "vm maxGuest is required for memory live update")
 		}
 		targetGuest := buildAlignedVMMemoryQuantity(service.ContainerMemory)
-		if targetGuest.Cmp(*vm.Spec.Template.Spec.Domain.Memory.MaxGuest) >= 0 {
-			return newVMLiveUpdateError(409, "vm memory live update target must be lower than maxGuest")
+		if targetGuest.Cmp(*vm.Spec.Template.Spec.Domain.Memory.MaxGuest) > 0 {
+			return newVMLiveUpdateError(409, "vm memory live update target exceeds maxGuest")
 		}
 		if vm.Spec.Template.Spec.Domain.Memory.Guest == nil || vm.Spec.Template.Spec.Domain.Memory.Guest.Cmp(targetGuest) != 0 {
 			patchOps = append(patchOps, map[string]any{
@@ -154,6 +156,7 @@ func (s *ServiceAction) applyVMLiveUpdateIfPossible(service *dbmodel.TenantServi
 				"value": targetGuest.String(),
 			})
 		}
+		patchOps = appendVMLiveUpdateResourcePatchOps(patchOps, vm.Spec.Template.Spec.Domain.Resources, corev1.ResourceMemory, targetGuest)
 	}
 
 	if len(patchOps) == 0 {
@@ -173,6 +176,24 @@ func (s *ServiceAction) applyVMLiveUpdateIfPossible(service *dbmodel.TenantServi
 	}
 	s.enqueueCompletedVMLauncherCleanup(service.ServiceID)
 	return nil
+}
+
+func appendVMLiveUpdateResourcePatchOps(patchOps []map[string]any, resources v1.ResourceRequirements, name corev1.ResourceName, target resource.Quantity) []map[string]any {
+	if existing, ok := resources.Requests[name]; ok && existing.Cmp(target) != 0 {
+		patchOps = append(patchOps, map[string]any{
+			"op":    "replace",
+			"path":  "/spec/template/spec/domain/resources/requests/" + string(name),
+			"value": target.String(),
+		})
+	}
+	if existing, ok := resources.Limits[name]; ok && existing.Cmp(target) != 0 {
+		patchOps = append(patchOps, map[string]any{
+			"op":    "replace",
+			"path":  "/spec/template/spec/domain/resources/limits/" + string(name),
+			"value": target.String(),
+		})
+	}
+	return patchOps
 }
 
 func (s *ServiceAction) syncVirtualMachineSpecAndRestart(serviceID string, vm *v1.VirtualMachine) error {

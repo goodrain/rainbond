@@ -2129,7 +2129,7 @@ func applyVMBootMode(domain *kubevirtv1.DomainSpec, extensionSet map[string]stri
 }
 
 func applyVMBootModeForPath(domain *kubevirtv1.DomainSpec, extensionSet map[string]string, path vmBootPath) {
-	if path == vmBootPathISOInstaller {
+	if path == vmBootPathISOInstaller && strings.TrimSpace(extensionSet["vm_boot_mode"]) == "" {
 		return
 	}
 	applyVMBootMode(domain, extensionSet)

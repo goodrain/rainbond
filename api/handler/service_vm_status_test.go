@@ -1,8 +1,11 @@
 package handler
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/goodrain/rainbond/db"
+	dbmodel "github.com/goodrain/rainbond/db/model"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kubevirtv1 "kubevirt.io/api/core/v1"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
@@ -407,4 +410,75 @@ func TestResolveVMTransitionStatusReturnsAbnormalForDataVolumeError(t *testing.T
 	if got != "abnormal" {
 		t.Fatalf("expected data volume error to map to %q, got %q", "abnormal", got)
 	}
+}
+
+func TestResolveVMTransitionStatusHandlesExpandedPrintableStatuses(t *testing.T) {
+	cases := []struct {
+		status kubevirtv1.VirtualMachinePrintableStatus
+		want   string
+	}{
+		{kubevirtv1.VirtualMachineStatusWaitingForVolumeBinding, "starting"},
+		{kubevirtv1.VirtualMachineStatusMigrating, "running"},
+		{kubevirtv1.VirtualMachineStatusCrashLoopBackOff, "abnormal"},
+		{kubevirtv1.VirtualMachineStatusUnschedulable, "abnormal"},
+		{kubevirtv1.VirtualMachineStatusErrImagePull, "abnormal"},
+		{kubevirtv1.VirtualMachineStatusImagePullBackOff, "abnormal"},
+		{kubevirtv1.VirtualMachineStatusPvcNotFound, "abnormal"},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.status), func(t *testing.T) {
+			vm := &kubevirtv1.VirtualMachine{
+				Status: kubevirtv1.VirtualMachineStatus{PrintableStatus: tc.status},
+			}
+			got, ok := resolveVMTransitionStatus(vm, nil)
+			if !ok || got != tc.want {
+				t.Fatalf("resolveVMTransitionStatus(%s) = (%q, %t), want (%q, true)", tc.status, got, ok, tc.want)
+			}
+		})
+	}
+}
+
+func TestIsServiceClosedConsultsVMRuntimeStatus(t *testing.T) {
+	serviceDao := &resourceSyncTenantServiceDao{
+		service: &dbmodel.TenantServices{
+			ServiceID:    "service-vm",
+			ExtendMethod: "vm",
+		},
+	}
+	db.SetTestManager(resourceSyncTestManager{serviceDao: serviceDao})
+	defer db.SetTestManager(nil)
+
+	t.Run("provisioning vm is not closed", func(t *testing.T) {
+		action := &ServiceAction{
+			getVirtualMachineByServiceIDHook: func(string) (*kubevirtv1.VirtualMachine, error) {
+				return &kubevirtv1.VirtualMachine{
+					Status: kubevirtv1.VirtualMachineStatus{PrintableStatus: kubevirtv1.VirtualMachineStatusProvisioning},
+				}, nil
+			},
+			getVirtualMachineInstanceByServiceIDHook: func(string) (*kubevirtv1.VirtualMachineInstance, error) {
+				return nil, nil
+			},
+		}
+		if err := action.isServiceClosed("service-vm"); !errors.Is(err, ErrServiceNotClosed) {
+			t.Fatalf("expected ErrServiceNotClosed for provisioning vm, got %v", err)
+		}
+	})
+
+	t.Run("halted vm without vmi is closed", func(t *testing.T) {
+		halted := kubevirtv1.RunStrategyHalted
+		action := &ServiceAction{
+			getVirtualMachineByServiceIDHook: func(string) (*kubevirtv1.VirtualMachine, error) {
+				return &kubevirtv1.VirtualMachine{
+					Spec:   kubevirtv1.VirtualMachineSpec{RunStrategy: &halted},
+					Status: kubevirtv1.VirtualMachineStatus{PrintableStatus: kubevirtv1.VirtualMachineStatusStopped},
+				}, nil
+			},
+			getVirtualMachineInstanceByServiceIDHook: func(string) (*kubevirtv1.VirtualMachineInstance, error) {
+				return nil, nil
+			},
+		}
+		if err := action.isServiceClosed("service-vm"); err != nil {
+			t.Fatalf("expected nil for halted vm, got %v", err)
+		}
+	})
 }

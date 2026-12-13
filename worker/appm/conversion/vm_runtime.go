@@ -298,12 +298,17 @@ func buildVMEnvConfigMap(extensionSet map[string]string, envs []corev1.EnvVar, e
 	}
 	sort.Strings(lines)
 	name := vmEnvVolumeName
+	labels := map[string]string{
+		"creator": "Rainbond",
+	}
 	if serviceID := strings.TrimSpace(extensionSet["service_id"]); serviceID != "" {
 		name = fmt.Sprintf("vm-env-%s", serviceID)
+		labels["service_id"] = serviceID
 	}
 	return &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: name,
+			Name:   name,
+			Labels: labels,
 		},
 		Data: map[string]string{
 			vmEnvFileName: strings.Join(lines, "\n") + "\n",
@@ -435,15 +440,28 @@ func buildVMGuestSyncVolume(extensionSet map[string]string, guestFiles []volume.
 }
 
 func buildVMGuestSyncScript(guestFiles []volume.VMGuestFile) string {
-	commands := make([]string, 0, len(guestFiles)+2)
+	commands := make([]string, 0, len(guestFiles)*19+2)
 	commands = append(commands, "#!/bin/bash", "set -eu")
 	for _, file := range guestFiles {
 		commands = append(commands,
-			fmt.Sprintf("src_dir=$(blkid -L %s -o device | xargs -r dirname || true)", shellQuote(file.VolumeLabel)),
-			"if [ -n \"$src_dir\" ]; then",
-			fmt.Sprintf("  mkdir -p %s", shellQuote(parentDir(file.TargetPath))),
-			fmt.Sprintf("  cp \"$src_dir/%s\" %s", escapeShellDoubleQuotes(file.SourceFile), shellQuote(file.TargetPath)),
-			fmt.Sprintf("  chmod %s %s || true", shellQuote(file.Mode), shellQuote(file.TargetPath)),
+			fmt.Sprintf("dev=$(blkid -L %s -o device || true)", shellQuote(file.VolumeLabel)),
+			"if [ -n \"$dev\" ]; then",
+			"  mnt=$(mktemp -d)",
+			"  if mount -o ro \"$dev\" \"$mnt\"; then",
+			"    rc=0",
+			fmt.Sprintf("    if mkdir -p %s && cp \"$mnt/%s\" %s; then", shellQuote(parentDir(file.TargetPath)), escapeShellDoubleQuotes(file.SourceFile), shellQuote(file.TargetPath)),
+			fmt.Sprintf("      chmod %s %s || true", shellQuote(file.Mode), shellQuote(file.TargetPath)),
+			"    else",
+			"      rc=$?",
+			"    fi",
+			"    umount \"$mnt\" || true",
+			"    rmdir \"$mnt\" || true",
+			"    if [ \"$rc\" -ne 0 ]; then",
+			"      exit \"$rc\"",
+			"    fi",
+			"  else",
+			"    rmdir \"$mnt\" || true",
+			"  fi",
 			"fi",
 		)
 	}

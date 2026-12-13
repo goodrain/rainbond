@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/goodrain/rainbond/config/configs"
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	appmvolume "github.com/goodrain/rainbond/worker/appm/volume"
@@ -200,7 +201,7 @@ func buildVMHotplugDataVolumeObject(namespace, tenantID string, volume *dbmodel.
 }
 
 func resolveVMHotplugAccessModes(volume *dbmodel.TenantServiceVolume) []corev1.PersistentVolumeAccessMode {
-	defaultModes := []corev1.PersistentVolumeAccessMode{corev1.ReadWriteMany}
+	defaultModes := []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce}
 	if volume == nil {
 		return defaultModes
 	}
@@ -246,6 +247,13 @@ func resolveVMHotplugDeviceType(volumePath string) string {
 func resolveVMHotplugStorageClassName(volume *dbmodel.TenantServiceVolume) string {
 	if volume == nil || volume.VolumeType == "" || volume.VolumeType == dbmodel.VMVolumeType.String() {
 		return "local-path"
+	}
+	if volume.VolumeType == dbmodel.ShareFileVolumeType.String() {
+		if cfg := configs.Default(); cfg != nil && cfg.WorkerConfig != nil {
+			if sharedSC := strings.TrimSpace(cfg.WorkerConfig.SharedStorageClass); sharedSC != "" {
+				return sharedSC
+			}
+		}
 	}
 	return volume.VolumeType
 }

@@ -239,6 +239,9 @@ func TestBuildVMRuntimeConfigUsesStableEnvConfigMapName(t *testing.T) {
 	if cfgA.ConfigMaps[0].Name != "vm-env-service-vm-1" {
 		t.Fatalf("expected stable vm env configmap name, got %q", cfgA.ConfigMaps[0].Name)
 	}
+	if cfgA.ConfigMaps[0].Labels["creator"] != "Rainbond" || cfgA.ConfigMaps[0].Labels["service_id"] != "service-vm-1" {
+		t.Fatalf("expected vm env configmap to carry Rainbond GC labels, got %#v", cfgA.ConfigMaps[0].Labels)
+	}
 }
 
 func TestBuildVMRuntimeConfigIncludesEnvSecretsInEnvConfigMap(t *testing.T) {
@@ -731,4 +734,32 @@ func generatedVMTestAuthorizedKey(t *testing.T) string {
 		t.Fatal("could not generate test public key")
 	}
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
+}
+
+func TestBuildVMGuestSyncScriptMountsAndUnmountsConfigCDROM(t *testing.T) {
+	script := buildVMGuestSyncScript([]volume.VMGuestFile{
+		{
+			VolumeLabel: "RBDCFG5D41402A",
+			SourceFile:  "app.conf",
+			TargetPath:  "/etc/demo/app.conf",
+			Mode:        "0640",
+		},
+	})
+	if strings.Contains(script, "xargs -r dirname") {
+		t.Fatalf("expected sync script not to use broken xargs dirname mount lookup, got:\n%s", script)
+	}
+	for _, want := range []string{
+		"dev=$(blkid -L 'RBDCFG5D41402A' -o device || true)",
+		"if [ -n \"$dev\" ]; then",
+		"mnt=$(mktemp -d)",
+		"if mount -o ro \"$dev\" \"$mnt\"; then",
+		"mkdir -p '/etc/demo' && cp \"$mnt/app.conf\" '/etc/demo/app.conf'",
+		"chmod '0640' '/etc/demo/app.conf' || true",
+		"umount \"$mnt\" || true",
+		"rmdir \"$mnt\" || true",
+	} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("expected sync script to contain %q, got:\n%s", want, script)
+		}
+	}
 }

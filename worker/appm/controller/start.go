@@ -36,6 +36,7 @@ import (
 	"github.com/goodrain/rainbond/util"
 	v1 "github.com/goodrain/rainbond/worker/appm/types/v1"
 	"github.com/sirupsen/logrus"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/retry"
@@ -150,7 +151,12 @@ func (s *startController) startOne(app v1.AppService) error {
 				startupMedia = append(startupMedia, recordCreatedStartupConfigMap(publication, config.Name, createdConfigMap))
 			}
 			if generated && errors.IsAlreadyExists(err) {
-				return vmrestore.ErrConflict
+				recoveredConfigMap, recoverErr := s.recoverOrphanVMEnvConfigMap(app, publication, config)
+				if recoverErr != nil {
+					return recoverErr
+				}
+				startupMedia = append(startupMedia, recordCreatedStartupConfigMap(publication, config.Name, recoveredConfigMap))
+				err = nil
 			}
 			if errors.IsAlreadyExists(err) && config.Annotations[v1.ConfigFileScopeAnnotation] == v1.ConfigFileScopeOwned {
 				if err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
@@ -542,4 +548,52 @@ func vmCloudInitSensitiveValues(userData string) []string {
 // containsIgnoreCase checks if s contains substr (case insensitive)
 func containsIgnoreCase(s, substr string) bool {
 	return strings.Contains(strings.ToLower(s), strings.ToLower(substr))
+}
+
+func (s *startController) recoverOrphanVMEnvConfigMap(app v1.AppService, publication *vmrestore.VMStartupPublication, desired *corev1.ConfigMap) (*corev1.ConfigMap, error) {
+	if publication == nil || desired == nil || strings.TrimSpace(app.ServiceID) == "" || desired.Name != fmt.Sprintf("vm-env-%s", app.ServiceID) {
+		return nil, vmrestore.ErrConflict
+	}
+	vm := app.GetVirtualMachine()
+	if vm == nil || s.manager == nil || s.manager.kubevirtCli == nil {
+		return nil, vmrestore.ErrConflict
+	}
+	if manager := db.GetManager(); manager != nil && manager.DB() != nil {
+		currentState, readErr := vmrestore.NewStore(manager.DB()).Read(publication.Scope, "")
+		if readErr != nil || currentState.State.StartupOperationID != "" || currentState.Receipt != nil || currentState.State.Fence != nil || currentState.State.Admission != nil {
+			return nil, vmrestore.ErrConflict
+		}
+	}
+	currentVM, vmErr := s.manager.kubevirtCli.VirtualMachine(vm.Namespace).Get(s.ctx, vm.Name, metav1.GetOptions{})
+	status, ok := singleVMAPIStatus(vmErr)
+	if !unpublishedVMErrorResult(currentVM) || !ok || status.Code != 404 || status.Reason != metav1.StatusReasonNotFound {
+		return nil, vmrestore.ErrConflict
+	}
+	configMaps := s.manager.client.CoreV1().ConfigMaps(app.GetNamespace())
+	existing, err := configMaps.Get(s.ctx, desired.Name, metav1.GetOptions{})
+	if err != nil || existing == nil || existing.DeletionTimestamp != nil || len(existing.OwnerReferences) != 0 {
+		return nil, vmrestore.ErrConflict
+	}
+	if owner := existing.Labels["service_id"]; owner != "" && owner != app.ServiceID {
+		return nil, vmrestore.ErrConflict
+	}
+	updated := existing.DeepCopy()
+	updated.Data = desired.Data
+	if updated.Labels == nil {
+		updated.Labels = map[string]string{}
+	}
+	for k, v := range desired.Labels {
+		updated.Labels[k] = v
+	}
+	if updated.Annotations == nil {
+		updated.Annotations = map[string]string{}
+	}
+	for k, v := range desired.Annotations {
+		updated.Annotations[k] = v
+	}
+	saved, err := configMaps.Update(s.ctx, updated, metav1.UpdateOptions{})
+	if err != nil {
+		return nil, vmrestore.ErrConflict
+	}
+	return saved, nil
 }

@@ -16,6 +16,7 @@ import (
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
 
+	"github.com/goodrain/rainbond/api/util/bcode"
 	"github.com/goodrain/rainbond/db"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	httputil "github.com/goodrain/rainbond/util/http"
@@ -154,7 +155,14 @@ func (h *NsResourceHandler) GetNsResource(tenantName, group, version, resource, 
 		return nil, err
 	}
 	gvr := schema.GroupVersionResource{Group: group, Version: version, Resource: resource}
-	return k8s.Default().DynamicClient.Resource(gvr).Namespace(ns).Get(context.Background(), name, metav1.GetOptions{})
+	obj, err := k8s.Default().DynamicClient.Resource(gvr).Namespace(ns).Get(context.Background(), name, metav1.GetOptions{})
+	if err != nil {
+		if errors.IsNotFound(err) {
+			return nil, bcode.NotFound
+		}
+		return nil, err
+	}
+	return obj, nil
 }
 
 // CreateNsResource creates resources from YAML body, resolving the actual target GVR from each document.

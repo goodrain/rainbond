@@ -58,7 +58,7 @@ func (a *AppService) IsClosed() bool {
 			return true
 		}
 	} else {
-		if a.IsEmpty() && a.statefulset == nil && a.deployment == nil && a.daemonset == nil && a.cronjob == nil && a.betaCronJob == nil {
+		if a.IsEmpty() && a.statefulset == nil && a.deployment == nil && a.daemonset == nil && a.cronjob == nil && a.betaCronJob == nil && a.virtualmachine == nil {
 			return true
 		}
 		if a.IsEmpty() && a.statefulset != nil && a.statefulset.ResourceVersion == "" {
@@ -179,27 +179,63 @@ func (a *AppService) GetServiceStatus() string {
 		return CLOSED
 	}
 	if a.virtualmachine != nil {
-		if a.virtualmachine.Status.PrintableStatus == v1.VirtualMachineStatusPaused {
+		switch a.virtualmachine.Status.PrintableStatus {
+		case v1.VirtualMachineStatusPaused:
 			return PAUSED
+		case v1.VirtualMachineStatusProvisioning,
+			v1.VirtualMachineStatusStarting,
+			v1.VirtualMachineStatusWaitingForVolumeBinding:
+			return STARTING
+		case v1.VirtualMachineStatusStopping,
+			v1.VirtualMachineStatusTerminating:
+			return STOPPING
+		case v1.VirtualMachineStatusDataVolumeError,
+			v1.VirtualMachineStatusCrashLoopBackOff,
+			v1.VirtualMachineStatusUnschedulable,
+			v1.VirtualMachineStatusErrImagePull,
+			v1.VirtualMachineStatusImagePullBackOff,
+			v1.VirtualMachineStatusPvcNotFound:
+			return ABNORMAL
+		case v1.VirtualMachineStatusMigrating:
+			return RUNNING
+		}
+		if len(a.pods) == 0 {
+			if a.virtualmachine.Status.PrintableStatus == v1.VirtualMachineStatusRunning {
+				return RUNNING
+			}
+			return STARTING
 		}
 		succeed := 0
 		failed := 0
+		pending := 0
+		running := 0
 		for _, po := range a.pods {
-			if po.Status.Phase == "Succeeded" {
+			switch po.Status.Phase {
+			case corev1.PodSucceeded:
 				succeed++
-			}
-			if po.Status.Phase == "Failed" {
+			case corev1.PodFailed:
 				failed++
+			case corev1.PodPending:
+				if hasAbnormalPods([]*corev1.Pod{po}) {
+					failed++
+				} else {
+					pending++
+				}
+			case corev1.PodRunning:
+				running++
 			}
-			if po.Status.Phase == "Pending" {
-				failed++
-			}
+		}
+		if failed > 0 {
+			return ABNORMAL
 		}
 		if len(a.pods) == succeed {
 			return SUCCEEDED
 		}
-		if failed > 0 {
-			return ABNORMAL
+		if running > 0 {
+			return RUNNING
+		}
+		if pending > 0 {
+			return STARTING
 		}
 		return RUNNING
 	}
@@ -451,6 +487,11 @@ func hasCurrentVersionUnreadyPods(pods []*corev1.Pod, deployVersion string) bool
 		if pod == nil || pod.DeletionTimestamp != nil || IsPodNodeLost(pod) {
 			continue
 		}
+		// Terminal pods (such as historical Evicted/Failed tombstones or Succeeded pods)
+		// are no longer active workload replicas and must not hold a Ready deployment in WAITING forever.
+		if pod.Status.Phase == corev1.PodFailed || pod.Status.Phase == corev1.PodSucceeded {
+			continue
+		}
 		if pod.Labels["version"] != deployVersion {
 			continue
 		}
@@ -583,6 +624,12 @@ func (a *AppService) GetRunningVersion() string {
 // UpgradeComlete upgrade comlete
 func (a *AppService) UpgradeComlete() bool {
 	for _, pod := range a.pods {
+		if pod == nil || pod.DeletionTimestamp != nil || IsPodNodeLost(pod) {
+			continue
+		}
+		if pod.Status.Phase == corev1.PodFailed || pod.Status.Phase == corev1.PodSucceeded {
+			continue
+		}
 		if pod.Labels["version"] != a.DeployVersion {
 			return false
 		}
