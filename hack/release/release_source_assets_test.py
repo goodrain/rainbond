@@ -24,6 +24,9 @@ def archive(comment=None):
 
 class SourceAssetTests(unittest.TestCase):
     def setUp(self):
+        env={k:v for k,v in os.environ.items()if k!='REVIEWED_ROI_SOURCE_SHA'}
+        ambient=patch.dict(os.environ,env,clear=True)
+        ambient.start();self.addCleanup(ambient.stop)
         dependency=patch.object(assets,'capture_fixed_sources',return_value={'schema_version':1,'kind':'fixture-fixed-sources',
             'roi_source':{'repository':'goodrain/roi','commit':'6'*40}})
         self.fixed_sources=dependency.start();self.addCleanup(dependency.stop)
