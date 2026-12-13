@@ -10,6 +10,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/golang/mock/gomock"
+	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/db"
 	dbdao "github.com/goodrain/rainbond/db/dao"
 	dbmodel "github.com/goodrain/rainbond/db/model"
@@ -53,11 +54,26 @@ func TestResolveVMHotplugAccessModesKeepsExpandedValues(t *testing.T) {
 	}
 }
 
-func TestResolveVMHotplugAccessModesDefaultsToReadWriteMany(t *testing.T) {
+func TestResolveVMHotplugAccessModesDefaultsToReadWriteOnce(t *testing.T) {
 	modes := resolveVMHotplugAccessModes(&dbmodel.TenantServiceVolume{})
 
-	if !reflect.DeepEqual(modes, []corev1.PersistentVolumeAccessMode{corev1.ReadWriteMany}) {
-		t.Fatalf("expected empty access mode to default to ReadWriteMany, got %#v", modes)
+	if !reflect.DeepEqual(modes, []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce}) {
+		t.Fatalf("expected empty access mode to default to ReadWriteOnce, got %#v", modes)
+	}
+}
+
+func TestResolveVMHotplugStorageClassNameMapsShareFile(t *testing.T) {
+	prev := configs.Default().WorkerConfig.SharedStorageClass
+	t.Cleanup(func() { configs.Default().WorkerConfig.SharedStorageClass = prev })
+
+	configs.Default().WorkerConfig.SharedStorageClass = "nfs-client"
+	if got := resolveVMHotplugStorageClassName(&dbmodel.TenantServiceVolume{VolumeType: dbmodel.ShareFileVolumeType.String()}); got != "nfs-client" {
+		t.Fatalf("expected share-file to map to SharedStorageClass nfs-client, got %q", got)
+	}
+
+	configs.Default().WorkerConfig.SharedStorageClass = ""
+	if got := resolveVMHotplugStorageClassName(&dbmodel.TenantServiceVolume{VolumeType: dbmodel.ShareFileVolumeType.String()}); got != dbmodel.ShareFileVolumeType.String() {
+		t.Fatalf("expected share-file without SharedStorageClass to fall back to share-file, got %q", got)
 	}
 }
 

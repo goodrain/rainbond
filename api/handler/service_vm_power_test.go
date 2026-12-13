@@ -647,3 +647,96 @@ func TestRestartVMStartsStoppedVMWithoutWorkerTask(t *testing.T) {
 		t.Fatalf("expected no worker restart task, got %#v", mq.tasks)
 	}
 }
+
+func TestStartOrCreateVMUnpausesPausedVM(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	mockClient := kubecli.NewMockKubevirtClient(ctrl)
+	mockVMInterface := kubecli.NewMockVirtualMachineInterface(ctrl)
+	mockVMIInterface := kubecli.NewMockVirtualMachineInstanceInterface(ctrl)
+	eventDao := &resourceSyncEventDao{}
+	db.SetTestManager(resourceSyncTestManager{eventDao: eventDao})
+	defer db.SetTestManager(nil)
+
+	mockClient.EXPECT().VirtualMachine("").Return(mockVMInterface)
+	mockVMInterface.EXPECT().List(gomock.Any(), metav1.ListOptions{LabelSelector: "service_id=service-1"}).Return(&kubevirtv1.VirtualMachineList{
+		Items: []kubevirtv1.VirtualMachine{
+			{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "demo-vm",
+					Namespace: "demo-ns",
+				},
+				Status: kubevirtv1.VirtualMachineStatus{
+					PrintableStatus: kubevirtv1.VirtualMachineStatusPaused,
+				},
+			},
+		},
+	}, nil)
+	mockClient.EXPECT().VirtualMachineInstance("demo-ns").Return(mockVMIInterface)
+	mockVMIInterface.EXPECT().Unpause(gomock.Any(), "demo-vm", gomock.Any()).Return(nil)
+
+	action := &ServiceAction{kubevirtClient: mockClient}
+	err := action.StartOrCreateVM(newVMOperationEventContext("event-1"), &apimodel.StartStopStruct{
+		TenantID:  "tenant-1",
+		ServiceID: "service-1",
+		EventID:   "event-1",
+		TaskType:  "start",
+	}, "deploy-v1")
+	if err != nil {
+		t.Fatalf("expected paused vm start to unpause cleanly, got %v", err)
+	}
+	if len(eventDao.statuses) != 1 || eventDao.statuses[0] != dbmodel.EventStatusSuccess {
+		t.Fatalf("expected success event status update, got %#v", eventDao.statuses)
+	}
+}
+
+func TestStopVMFallsBackToHaltingExpandedTransientStatuses(t *testing.T) {
+	statuses := []kubevirtv1.VirtualMachinePrintableStatus{
+		kubevirtv1.VirtualMachineStatusWaitingForVolumeBinding,
+		kubevirtv1.VirtualMachineStatusCrashLoopBackOff,
+		kubevirtv1.VirtualMachineStatusImagePullBackOff,
+		kubevirtv1.VirtualMachineStatusErrImagePull,
+		kubevirtv1.VirtualMachineStatusUnschedulable,
+	}
+	for _, status := range statuses {
+		t.Run(string(status), func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			defer ctrl.Finish()
+
+			mockClient := kubecli.NewMockKubevirtClient(ctrl)
+			mockVMList := kubecli.NewMockVirtualMachineInterface(ctrl)
+			mockVMUpdate := kubecli.NewMockVirtualMachineInterface(ctrl)
+
+			observed := &kubevirtv1.VirtualMachine{
+				ObjectMeta: metav1.ObjectMeta{Name: "demo-vm", Namespace: "demo-ns"},
+				Spec: kubevirtv1.VirtualMachineSpec{
+					RunStrategy: pointerToRunStrategy(kubevirtv1.RunStrategyAlways),
+					Template:    &kubevirtv1.VirtualMachineInstanceTemplateSpec{},
+				},
+				Status: kubevirtv1.VirtualMachineStatus{PrintableStatus: status},
+			}
+			attachRawRuntimeObservation(t, mockClient, observed)
+			gomock.InOrder(
+				mockClient.EXPECT().VirtualMachine("").Return(mockVMList),
+				mockVMList.EXPECT().List(gomock.Any(), metav1.ListOptions{LabelSelector: "service_id=service-1"}).Return(&kubevirtv1.VirtualMachineList{Items: []kubevirtv1.VirtualMachine{*observed}}, nil),
+				mockClient.EXPECT().VirtualMachine("demo-ns").Return(mockVMUpdate),
+				mockVMUpdate.EXPECT().Stop(gomock.Any(), "demo-vm", gomock.Any()).Return(errors.New("stop rejected")),
+				mockClient.EXPECT().VirtualMachine("demo-ns").Return(mockVMUpdate),
+				mockVMUpdate.EXPECT().Update(gomock.Any(), gomock.AssignableToTypeOf(&kubevirtv1.VirtualMachine{}), gomock.Any()).DoAndReturn(
+					func(_ context.Context, vm *kubevirtv1.VirtualMachine, _ metav1.UpdateOptions) (*kubevirtv1.VirtualMachine, error) {
+						if vm.Spec.RunStrategy == nil || *vm.Spec.RunStrategy != kubevirtv1.RunStrategyHalted {
+							t.Fatalf("expected fallback update to halt vm, got %#v", vm.Spec.RunStrategy)
+						}
+						return vm, nil
+					},
+				),
+			)
+
+			action := &ServiceAction{kubevirtClient: mockClient}
+			if err := action.StopVM(context.Background(), "service-1"); err != nil {
+				t.Fatalf("expected stop fallback to halt %s vm, got %v", status, err)
+			}
+		})
+	}
+}

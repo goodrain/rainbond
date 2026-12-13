@@ -10,10 +10,13 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/dynamic/fake"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
+	ktesting "k8s.io/client-go/testing"
 	kubevirtv1 "kubevirt.io/api/core/v1"
 )
 
@@ -144,6 +147,9 @@ func TestCreateVMExport(t *testing.T) {
 	if status.DownloadToken != string(secret.Data["token"]) {
 		t.Fatalf("expected export status to include download token")
 	}
+	if secret.Labels["creator"] != "Rainbond" || secret.Labels["service_id"] != "service-1" {
+		t.Fatalf("expected token secret to carry Rainbond GC labels, got %#v", secret.Labels)
+	}
 }
 
 func TestExtractVMExportDownloadURLPrefersGzip(t *testing.T) {
@@ -248,5 +254,186 @@ func TestGetVMExport(t *testing.T) {
 	}
 	if status.DownloadToken != "download-token" {
 		t.Fatalf("unexpected download token: %#v", status)
+	}
+}
+
+func TestResolveVMRootPVCSkipsCDRomDisk(t *testing.T) {
+	first, second := uint(1), uint(2)
+	vm := &kubevirtv1.VirtualMachine{
+		Spec: kubevirtv1.VirtualMachineSpec{
+			Template: &kubevirtv1.VirtualMachineInstanceTemplateSpec{
+				Spec: kubevirtv1.VirtualMachineInstanceSpec{
+					Domain: kubevirtv1.DomainSpec{
+						Devices: kubevirtv1.Devices{
+							Disks: []kubevirtv1.Disk{
+								{
+									Name:      "vmimage",
+									BootOrder: &first,
+									DiskDevice: kubevirtv1.DiskDevice{
+										CDRom: &kubevirtv1.CDRomTarget{Bus: kubevirtv1.DiskBusSATA},
+									},
+								},
+								{
+									Name:      "manual22",
+									BootOrder: &second,
+									DiskDevice: kubevirtv1.DiskDevice{
+										Disk: &kubevirtv1.DiskTarget{Bus: kubevirtv1.DiskBusSATA},
+									},
+								},
+							},
+						},
+					},
+					Volumes: []kubevirtv1.Volume{
+						{
+							Name: "vmimage",
+							VolumeSource: kubevirtv1.VolumeSource{
+								ContainerDisk: &kubevirtv1.ContainerDiskSource{Image: "installer:iso"},
+							},
+						},
+						{
+							Name: "manual22",
+							VolumeSource: kubevirtv1.VolumeSource{
+								DataVolume: &kubevirtv1.DataVolumeSource{Name: "manual22"},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	pvc, err := resolveVMRootPVC(vm)
+	if err != nil {
+		t.Fatalf("expected no error skipping iso cdrom disk, got %v", err)
+	}
+	if pvc != "manual22" {
+		t.Fatalf("expected manual22, got %q", pvc)
+	}
+}
+
+func TestVMExportOwnershipEnforcedOnCreateAndGet(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	foreignExport := buildVMExport("demo-ns", "shared-export", "other vm export", "service-other", "manual99", "shared-export-token")
+	dynClient := fake.NewSimpleDynamicClient(runtime.NewScheme(), foreignExport)
+	vmExportDynamicClient = func() dynamic.Interface { return dynClient }
+	defer func() {
+		vmExportDynamicClient = func() dynamic.Interface {
+			if k8s.Default() == nil {
+				return nil
+			}
+			return k8s.Default().DynamicClient
+		}
+	}()
+
+	mockClient := kubecli.NewMockKubevirtClient(ctrl)
+	mockVMInterface := kubecli.NewMockVirtualMachineInterface(ctrl)
+	mockClient.EXPECT().VirtualMachine("").Return(mockVMInterface).Times(2)
+	mockVMInterface.EXPECT().List(gomock.Any(), metav1.ListOptions{LabelSelector: "service_id=service-1"}).Return(&kubevirtv1.VirtualMachineList{
+		Items: []kubevirtv1.VirtualMachine{
+			{
+				ObjectMeta: metav1.ObjectMeta{Name: "demo-vm", Namespace: "demo-ns"},
+				Spec: kubevirtv1.VirtualMachineSpec{
+					Template: &kubevirtv1.VirtualMachineInstanceTemplateSpec{
+						Spec: kubevirtv1.VirtualMachineInstanceSpec{
+							Domain: kubevirtv1.DomainSpec{
+								Devices: kubevirtv1.Devices{
+									Disks: []kubevirtv1.Disk{{Name: "manual22"}},
+								},
+							},
+							Volumes: []kubevirtv1.Volume{
+								{
+									Name: "manual22",
+									VolumeSource: kubevirtv1.VolumeSource{
+										DataVolume: &kubevirtv1.DataVolumeSource{Name: "manual22"},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}, nil).Times(2)
+
+	kubeClient := k8sfake.NewSimpleClientset()
+	action := &ServiceAction{kubevirtClient: mockClient, kubeClient: kubeClient}
+
+	if _, err := action.CreateVMExport("service-1", &VMExportRequest{Name: "shared-export"}); err == nil {
+		t.Fatal("expected CreateVMExport to reject export owned by another service")
+	}
+	if _, err := dynClient.Resource(vmExportGVR).Namespace("demo-ns").Get(context.Background(), "shared-export", metav1.GetOptions{}); err != nil {
+		t.Fatalf("expected foreign export not to be deleted, got %v", err)
+	}
+	if _, err := action.GetVMExport("service-1", "shared-export"); err == nil {
+		t.Fatal("expected GetVMExport to reject export owned by another service")
+	}
+}
+
+func TestCreateVMExportAttachesOwnerReferenceToTokenSecret(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	dynClient := fake.NewSimpleDynamicClient(runtime.NewScheme())
+	dynClient.PrependReactor("create", "virtualmachineexports", func(action ktesting.Action) (bool, runtime.Object, error) {
+		obj := action.(ktesting.CreateAction).GetObject().(*unstructured.Unstructured).DeepCopy()
+		obj.SetUID(types.UID("export-uid-1"))
+		if err := dynClient.Tracker().Create(vmExportGVR, obj, "demo-ns"); err != nil {
+			return true, nil, err
+		}
+		return true, obj, nil
+	})
+	vmExportDynamicClient = func() dynamic.Interface { return dynClient }
+	defer func() {
+		vmExportDynamicClient = func() dynamic.Interface {
+			if k8s.Default() == nil {
+				return nil
+			}
+			return k8s.Default().DynamicClient
+		}
+	}()
+
+	mockClient := kubecli.NewMockKubevirtClient(ctrl)
+	mockVMInterface := kubecli.NewMockVirtualMachineInterface(ctrl)
+	mockClient.EXPECT().VirtualMachine("").Return(mockVMInterface)
+	mockVMInterface.EXPECT().List(gomock.Any(), metav1.ListOptions{LabelSelector: "service_id=service-1"}).Return(&kubevirtv1.VirtualMachineList{
+		Items: []kubevirtv1.VirtualMachine{
+			{
+				ObjectMeta: metav1.ObjectMeta{Name: "demo-vm", Namespace: "demo-ns"},
+				Spec: kubevirtv1.VirtualMachineSpec{
+					Template: &kubevirtv1.VirtualMachineInstanceTemplateSpec{
+						Spec: kubevirtv1.VirtualMachineInstanceSpec{
+							Domain: kubevirtv1.DomainSpec{
+								Devices: kubevirtv1.Devices{
+									Disks: []kubevirtv1.Disk{{Name: "manual22"}},
+								},
+							},
+							Volumes: []kubevirtv1.Volume{
+								{
+									Name: "manual22",
+									VolumeSource: kubevirtv1.VolumeSource{
+										DataVolume: &kubevirtv1.DataVolumeSource{Name: "manual22"},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}, nil)
+
+	kubeClient := k8sfake.NewSimpleClientset()
+	action := &ServiceAction{kubevirtClient: mockClient, kubeClient: kubeClient}
+	if _, err := action.CreateVMExport("service-1", &VMExportRequest{Name: "osdisk-export"}); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	secret, err := kubeClient.CoreV1().Secrets("demo-ns").Get(context.Background(), "osdisk-export-token", metav1.GetOptions{})
+	if err != nil {
+		t.Fatalf("expected token secret, got %v", err)
+	}
+	if len(secret.OwnerReferences) != 1 || secret.OwnerReferences[0].Kind != "VirtualMachineExport" || secret.OwnerReferences[0].Name != "osdisk-export" || secret.OwnerReferences[0].UID != "export-uid-1" {
+		t.Fatalf("expected token secret to have VirtualMachineExport owner reference, got %#v", secret.OwnerReferences)
 	}
 }

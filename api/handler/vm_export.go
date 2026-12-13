@@ -83,9 +83,20 @@ func (s *ServiceAction) CreateVMExport(serviceID string, req *VMExportRequest) (
 		logrus.Errorf("[vm-export] resolve root pvc failed: service_id=%s export_name=%s vm_namespace=%s vm_name=%s error=%v", serviceID, exportName, vm.Namespace, vm.Name, err)
 		return nil, err
 	}
+	resourceIf := dynamicClient.Resource(vmExportGVR).Namespace(vm.Namespace)
+	if existing, getErr := resourceIf.Get(context.Background(), exportName, metav1.GetOptions{}); getErr == nil && existing != nil {
+		if existing.GetLabels()["service_id"] != serviceID {
+			logrus.Warnf("[vm-export] existing VirtualMachineExport belongs to another service: service_id=%s owner_service_id=%s export_name=%s namespace=%s", serviceID, existing.GetLabels()["service_id"], exportName, vm.Namespace)
+			return nil, fmt.Errorf("vm export %s does not belong to service %s", exportName, serviceID)
+		}
+		_ = resourceIf.Delete(context.Background(), exportName, metav1.DeleteOptions{})
+	} else if getErr != nil && !k8serrors.IsNotFound(getErr) {
+		logrus.Errorf("[vm-export] get VirtualMachineExport before create failed: service_id=%s export_name=%s namespace=%s error=%v", serviceID, exportName, vm.Namespace, getErr)
+		return nil, getErr
+	}
 	tokenSecretRef := exportName + "-token"
 	logrus.Infof("[vm-export] root pvc resolved: service_id=%s export_name=%s source_pvc=%s token_secret=%s", serviceID, exportName, sourcePVC, tokenSecretRef)
-	if err := ensureVMExportTokenSecret(s.kubeClient, vm.Namespace, tokenSecretRef); err != nil {
+	if err := ensureVMExportTokenSecret(s.kubeClient, vm.Namespace, tokenSecretRef, serviceID); err != nil {
 		logrus.Errorf("[vm-export] ensure token secret failed: service_id=%s export_name=%s namespace=%s secret=%s error=%v", serviceID, exportName, vm.Namespace, tokenSecretRef, err)
 		return nil, err
 	}
@@ -94,8 +105,6 @@ func (s *ServiceAction) CreateVMExport(serviceID string, req *VMExportRequest) (
 		logrus.Errorf("[vm-export] read token secret failed: service_id=%s export_name=%s namespace=%s secret=%s error=%v", serviceID, exportName, vm.Namespace, tokenSecretRef, err)
 		return nil, err
 	}
-	resourceIf := dynamicClient.Resource(vmExportGVR).Namespace(vm.Namespace)
-	_ = resourceIf.Delete(context.Background(), exportName, metav1.DeleteOptions{})
 	obj := buildVMExport(vm.Namespace, exportName, strings.TrimSpace(req.Description), serviceID, sourcePVC, tokenSecretRef)
 	logrus.Infof("[vm-export] creating VirtualMachineExport: service_id=%s export_name=%s namespace=%s source_pvc=%s", serviceID, exportName, vm.Namespace, sourcePVC)
 	created, err := resourceIf.Create(context.Background(), obj, metav1.CreateOptions{})
@@ -109,6 +118,15 @@ func (s *ServiceAction) CreateVMExport(serviceID string, req *VMExportRequest) (
 		if err != nil {
 			logrus.Errorf("[vm-export] get existing VirtualMachineExport failed: service_id=%s export_name=%s namespace=%s error=%v", serviceID, exportName, vm.Namespace, err)
 			return nil, err
+		}
+		if created.GetLabels()["service_id"] != serviceID {
+			logrus.Warnf("[vm-export] existing VirtualMachineExport belongs to another service: service_id=%s owner_service_id=%s export_name=%s namespace=%s", serviceID, created.GetLabels()["service_id"], exportName, vm.Namespace)
+			return nil, fmt.Errorf("vm export %s does not belong to service %s", exportName, serviceID)
+		}
+	}
+	if created.GetUID() != "" {
+		if err := ensureVMExportTokenSecretOwnerRef(s.kubeClient, vm.Namespace, tokenSecretRef, created); err != nil {
+			logrus.Warnf("[vm-export] attach owner reference to token secret failed: service_id=%s export_name=%s namespace=%s secret=%s error=%v", serviceID, exportName, vm.Namespace, tokenSecretRef, err)
 		}
 	}
 	status := &VMExportStatus{
@@ -160,6 +178,10 @@ func (s *ServiceAction) GetVMExport(serviceID, exportName string) (*VMExportStat
 		logrus.Errorf("[vm-export] get VirtualMachineExport failed: service_id=%s export_name=%s namespace=%s error=%v", serviceID, exportName, vm.Namespace, err)
 		return nil, err
 	}
+	if export.GetLabels()["service_id"] != serviceID {
+		logrus.Warnf("[vm-export] VirtualMachineExport belongs to another service: service_id=%s owner_service_id=%s export_name=%s namespace=%s", serviceID, export.GetLabels()["service_id"], exportName, vm.Namespace)
+		return nil, fmt.Errorf("vm export %s does not belong to service %s", exportName, serviceID)
+	}
 	tokenSecretRef := nestedString(export.Object, "spec", "tokenSecretRef")
 	downloadToken, err := readVMExportDownloadToken(s.kubeClient, vm.Namespace, tokenSecretRef)
 	if err != nil {
@@ -180,12 +202,15 @@ func (s *ServiceAction) GetVMExport(serviceID, exportName string) (*VMExportStat
 }
 
 func resolveVMRootPVC(vm *kubevirtv1.VirtualMachine) (string, error) {
-	if vm == nil {
+	if vm == nil || vm.Spec.Template == nil {
 		return "", fmt.Errorf("vm is nil")
 	}
 	var rootDiskName string
 	var bestOrder uint
 	for _, disk := range vm.Spec.Template.Spec.Domain.Devices.Disks {
+		if disk.CDRom != nil {
+			continue
+		}
 		if disk.BootOrder == nil {
 			continue
 		}
@@ -194,8 +219,14 @@ func resolveVMRootPVC(vm *kubevirtv1.VirtualMachine) (string, error) {
 			bestOrder = *disk.BootOrder
 		}
 	}
-	if rootDiskName == "" && len(vm.Spec.Template.Spec.Domain.Devices.Disks) > 0 {
-		rootDiskName = vm.Spec.Template.Spec.Domain.Devices.Disks[0].Name
+	if rootDiskName == "" {
+		for _, disk := range vm.Spec.Template.Spec.Domain.Devices.Disks {
+			if disk.CDRom != nil {
+				continue
+			}
+			rootDiskName = disk.Name
+			break
+		}
 	}
 	if rootDiskName == "" {
 		return "", fmt.Errorf("vm has no disks")
@@ -214,34 +245,94 @@ func resolveVMRootPVC(vm *kubevirtv1.VirtualMachine) (string, error) {
 	return "", fmt.Errorf("root disk %s has no pvc-backed volume source", rootDiskName)
 }
 
-func ensureVMExportTokenSecret(kubeClient kubernetes.Interface, namespace, secretName string) error {
+func ensureVMExportTokenSecret(kubeClient kubernetes.Interface, namespace, secretName, serviceID string) error {
 	if kubeClient == nil {
 		return fmt.Errorf("kube client is nil")
 	}
 	secrets := kubeClient.CoreV1().Secrets(namespace)
 	existing, err := secrets.Get(context.Background(), secretName, metav1.GetOptions{})
 	if err == nil && existing != nil {
-		if existing.Data == nil {
-			existing.Data = map[string][]byte{}
+		if owner := existing.Labels["service_id"]; owner != "" && owner != serviceID {
+			return fmt.Errorf("token secret %s does not belong to service %s", secretName, serviceID)
 		}
-		if len(existing.Data["token"]) == 0 {
-			existing.Data["token"] = []byte(uuid.New().String())
-			_, err = secrets.Update(context.Background(), existing, metav1.UpdateOptions{})
+		updated := existing.DeepCopy()
+		changed := false
+		if updated.Labels == nil {
+			updated.Labels = map[string]string{}
+		}
+		if updated.Labels["creator"] != "Rainbond" {
+			updated.Labels["creator"] = "Rainbond"
+			changed = true
+		}
+		if serviceID != "" && updated.Labels["service_id"] != serviceID {
+			updated.Labels["service_id"] = serviceID
+			changed = true
+		}
+		if updated.Data == nil {
+			updated.Data = map[string][]byte{}
+		}
+		if len(updated.Data["token"]) == 0 {
+			updated.Data["token"] = []byte(uuid.New().String())
+			changed = true
+		}
+		if changed {
+			_, err = secrets.Update(context.Background(), updated, metav1.UpdateOptions{})
 		}
 		return err
 	}
 	if err != nil && !k8serrors.IsNotFound(err) {
 		return err
 	}
+	labels := map[string]string{
+		"creator": "Rainbond",
+	}
+	if serviceID != "" {
+		labels["service_id"] = serviceID
+	}
 	_, err = secrets.Create(context.Background(), &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      secretName,
 			Namespace: namespace,
+			Labels:    labels,
 		},
 		Data: map[string][]byte{
 			"token": []byte(uuid.New().String()),
 		},
 	}, metav1.CreateOptions{})
+	return err
+}
+
+func ensureVMExportTokenSecretOwnerRef(kubeClient kubernetes.Interface, namespace, secretName string, exportObj *unstructured.Unstructured) error {
+	if kubeClient == nil || exportObj == nil || exportObj.GetUID() == "" {
+		return nil
+	}
+	secrets := kubeClient.CoreV1().Secrets(namespace)
+	secret, err := secrets.Get(context.Background(), secretName, metav1.GetOptions{})
+	if err != nil || secret == nil {
+		return err
+	}
+	ownerRef := metav1.OwnerReference{
+		APIVersion: vmExportGVR.Group + "/" + vmExportGVR.Version,
+		Kind:       "VirtualMachineExport",
+		Name:       exportObj.GetName(),
+		UID:        exportObj.GetUID(),
+	}
+	updated := secret.DeepCopy()
+	replaced := false
+	for i, ref := range updated.OwnerReferences {
+		if ref.UID == ownerRef.UID {
+			return nil
+		}
+		if ref.Kind == ownerRef.Kind && ref.Name == ownerRef.Name {
+			updated.OwnerReferences[i] = ownerRef
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		updated.OwnerReferences = append(updated.OwnerReferences, ownerRef)
+	}
+	_, err = secrets.Update(context.Background(), updated, metav1.UpdateOptions{})
 	return err
 }
 

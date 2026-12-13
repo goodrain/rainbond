@@ -541,6 +541,13 @@ func (s *ServiceAction) StartOrCreateVM(ctx context.Context, sss *apimodel.Start
 	if vm == nil {
 		return s.enqueueVMStartTask(sss, deployVersion)
 	}
+	if vm.Status.PrintableStatus == v1.VirtualMachineStatusPaused {
+		if err := s.kubevirtClient.VirtualMachineInstance(vm.Namespace).Unpause(context.Background(), vm.Name, &v1.UnpauseOptions{}); err != nil {
+			_ = markDirectVMOperationEvent(ctx, dbmodel.EventStatusFailure)
+			return err
+		}
+		return markDirectVMOperationEvent(ctx, dbmodel.EventStatusSuccess)
+	}
 	if isVMStartRequestedOrRunning(vm.Status.PrintableStatus) {
 		return markDirectVMOperationEvent(ctx, dbmodel.EventStatusSuccess)
 	}
@@ -565,7 +572,6 @@ func isVMStartRequestedOrRunning(status v1.VirtualMachinePrintableStatus) bool {
 	case v1.VirtualMachineStatusProvisioning,
 		v1.VirtualMachineStatusStarting,
 		v1.VirtualMachineStatusRunning,
-		v1.VirtualMachineStatusPaused,
 		v1.VirtualMachineStatusMigrating,
 		v1.VirtualMachineStatusWaitingForVolumeBinding:
 		return true
@@ -651,7 +657,16 @@ func (s *ServiceAction) haltTransientVM(vm *v1.VirtualMachine, stopErr error) er
 		return stopErr
 	}
 	switch vm.Status.PrintableStatus {
-	case v1.VirtualMachineStatusProvisioning, v1.VirtualMachineStatusStarting, v1.VirtualMachineStatusStopping, v1.VirtualMachineStatusDataVolumeError:
+	case v1.VirtualMachineStatusProvisioning,
+		v1.VirtualMachineStatusStarting,
+		v1.VirtualMachineStatusStopping,
+		v1.VirtualMachineStatusDataVolumeError,
+		v1.VirtualMachineStatusWaitingForVolumeBinding,
+		v1.VirtualMachineStatusCrashLoopBackOff,
+		v1.VirtualMachineStatusImagePullBackOff,
+		v1.VirtualMachineStatusErrImagePull,
+		v1.VirtualMachineStatusUnschedulable,
+		v1.VirtualMachineStatusPvcNotFound:
 	default:
 		return stopErr
 	}
@@ -728,17 +743,24 @@ func (s *ServiceAction) resolveVMServiceRuntimeStatusWithMedia(serviceID string)
 func resolveVMTransitionStatus(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance) (string, bool) {
 	if vm != nil {
 		switch vm.Status.PrintableStatus {
-		case v1.VirtualMachineStatusProvisioning:
+		case v1.VirtualMachineStatusProvisioning,
+			v1.VirtualMachineStatusStarting,
+			v1.VirtualMachineStatusWaitingForVolumeBinding:
 			return "starting", true
-		case v1.VirtualMachineStatusDataVolumeError:
+		case v1.VirtualMachineStatusDataVolumeError,
+			v1.VirtualMachineStatusCrashLoopBackOff,
+			v1.VirtualMachineStatusUnschedulable,
+			v1.VirtualMachineStatusErrImagePull,
+			v1.VirtualMachineStatusImagePullBackOff,
+			v1.VirtualMachineStatusPvcNotFound:
 			return "abnormal", true
-		case v1.VirtualMachineStatusStarting:
-			return "starting", true
-		case v1.VirtualMachineStatusRunning:
+		case v1.VirtualMachineStatusRunning,
+			v1.VirtualMachineStatusMigrating:
 			return "running", true
 		case v1.VirtualMachineStatusPaused:
 			return "paused", true
-		case v1.VirtualMachineStatusStopping:
+		case v1.VirtualMachineStatusStopping,
+			v1.VirtualMachineStatusTerminating:
 			return "stopping", true
 		}
 	}
@@ -3533,7 +3555,15 @@ func (s *ServiceAction) isServiceClosed(serviceID string) error {
 	if err != nil {
 		return err
 	}
-	status := s.statusCli.GetStatus(serviceID)
+	var status string
+	if s.statusCli != nil {
+		status = s.statusCli.GetStatus(serviceID)
+	}
+	if service.IsVM() {
+		if vmStatus, ok := s.resolveVMServiceRuntimeStatus(serviceID); ok {
+			status = vmStatus
+		}
+	}
 	if service.Kind != dbmodel.ServiceKindThirdParty.String() {
 		if !s.statusCli.IsClosedStatus(status) {
 			return ErrServiceNotClosed

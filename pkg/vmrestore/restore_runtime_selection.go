@@ -99,17 +99,19 @@ func readSelectedRuntimeConfig(db *gorm.DB, scope Scope, forUpdate bool) (Restor
 		}
 		if item.Bus == "" {
 			if item.DiskRole == "root" {
-				// Bootstrap can choose a different root bus. Inspect presence only;
-				// an ambiguous bootstrap layout must keep an explicit bus.
+				// Match conversion/vm_runtime.go: Linux login bootstrap deterministically
+				// selects virtio for the root disk when no explicit bus is recorded.
 				var count int
 				if err := db.Model(&dbmodel.ComponentK8sAttributes{}).Where("component_id = ? AND name IN (?) AND TRIM(attribute_value) <> ''", scope.ServiceID, []string{"vm_ssh_username", "vm_ssh_authorized_key", "vm_login_password_hash", "vm_login_password"}).Count(&count).Error; err != nil {
 					return RestoreConfig{}, err
 				}
 				if count != 0 {
-					return RestoreConfig{}, ErrCorrupt
+					item.Bus = "virtio"
 				}
 			}
-			item.Bus = bus
+			if item.Bus == "" {
+				item.Bus = bus
+			}
 		}
 	}
 	sort.Slice(items, func(i, j int) bool {

@@ -124,13 +124,27 @@ func TestApplyVMBootModeSetsBIOSFirmware(t *testing.T) {
 	}
 }
 
-func TestApplyVMBootModeForPathSkipsEFIForISOInstaller(t *testing.T) {
+func TestApplyVMBootModeForPathSkipsUnsetModeForISOInstaller(t *testing.T) {
 	domain := &kubevirtv1.DomainSpec{}
 
-	applyVMBootModeForPath(domain, map[string]string{"vm_boot_mode": "uefi"}, vmBootPathISOInstaller)
+	applyVMBootModeForPath(domain, map[string]string{}, vmBootPathISOInstaller)
 
 	if domain.Firmware != nil {
-		t.Fatalf("did not expect installer path to force firmware bootloader, got %#v", domain.Firmware)
+		t.Fatalf("did not expect installer path without explicit boot mode to force firmware bootloader, got %#v", domain.Firmware)
+	}
+}
+
+func TestApplyVMBootModeForPathHonorsExplicitModesForISOInstaller(t *testing.T) {
+	uefiDomain := &kubevirtv1.DomainSpec{}
+	applyVMBootModeForPath(uefiDomain, map[string]string{"vm_boot_mode": "uefi"}, vmBootPathISOInstaller)
+	if uefiDomain.Firmware == nil || uefiDomain.Firmware.Bootloader == nil || uefiDomain.Firmware.Bootloader.EFI == nil {
+		t.Fatalf("expected explicit uefi boot mode on iso installer to configure EFI firmware, got %#v", uefiDomain.Firmware)
+	}
+
+	biosDomain := &kubevirtv1.DomainSpec{}
+	applyVMBootModeForPath(biosDomain, map[string]string{"vm_boot_mode": "bios"}, vmBootPathISOInstaller)
+	if biosDomain.Firmware == nil || biosDomain.Firmware.Bootloader == nil || biosDomain.Firmware.Bootloader.BIOS == nil {
+		t.Fatalf("expected explicit bios boot mode on iso installer to configure BIOS firmware, got %#v", biosDomain.Firmware)
 	}
 }
 

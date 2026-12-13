@@ -641,3 +641,114 @@ func TestVMStartupRejectionSingleCauseWrappingStillCleansOwnMedia(t *testing.T) 
 		t.Fatal("ordinary single-cause wrapping no longer authorizes exact cleanup")
 	}
 }
+
+func TestStartOneRecoversOrphanVMEnvConfigMapWhenNoVMExists(t *testing.T) {
+	f := newRejectionFixture(t)
+	envName := fmt.Sprintf("vm-env-%s", f.scope.ServiceID)
+	orphan := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:            envName,
+			Namespace:       f.scope.Namespace,
+			UID:             "orphan-env-uid",
+			ResourceVersion: "5",
+			Annotations:     map[string]string{"rainbond.io/vm-startup-producer": "stale-attempt"},
+		},
+		Data: map[string]string{"rainbond.env": "OLD=1\n"},
+	}
+	if err := f.core.Tracker().Create(corev1.SchemeGroupVersion.WithResource("configmaps"), orphan, f.scope.Namespace); err != nil {
+		t.Fatal(err)
+	}
+
+	app := f.app()
+	app.VMStartupHints = &vmrestore.VMStartupHints{
+		NoCloudVolumeName: "cloud",
+		NoCloudDiskName:   "cloud",
+		ConfigMaps:        []vmrestore.VMStartupConfigMap{{VolumeName: "rainbond-env", DiskName: "rainbond-env", Name: envName}},
+	}
+	app.GetVirtualMachine().Spec.Template.Spec.Volumes = []kv.Volume{
+		{Name: "cloud", VolumeSource: kv.VolumeSource{CloudInitNoCloud: &kv.CloudInitNoCloudSource{UserData: "INITIALIZATION_TEST"}}},
+		{Name: "rainbond-env", VolumeSource: kv.VolumeSource{ConfigMap: &kv.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: envName}}}},
+	}
+	app.GetVirtualMachine().Spec.Template.Spec.Domain.Devices.Disks = []kv.Disk{{Name: "cloud"}, {Name: "rainbond-env"}}
+	app.SetConfigMap(&corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      envName,
+			Namespace: f.scope.Namespace,
+			Labels:    map[string]string{"creator": "Rainbond", "service_id": f.scope.ServiceID},
+		},
+		Data: map[string]string{"rainbond.env": "NEW=2\n"},
+	})
+
+	var created *kv.VirtualMachine
+	f.vms.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, vm *kv.VirtualMachine, _ metav1.CreateOptions) (*kv.VirtualMachine, error) {
+		created = vm.DeepCopy()
+		created.UID = "recovered-vm-uid"
+		return created, nil
+	})
+
+	if err := f.controller.startOne(app); err != nil {
+		t.Fatalf("expected orphan vm-env configmap to be updated and start to succeed, got %v", err)
+	}
+	cm, err := f.core.CoreV1().ConfigMaps(f.scope.Namespace).Get(context.Background(), envName, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cm.Data["rainbond.env"] != "NEW=2\n" {
+		t.Fatalf("expected updated env data, got %q", cm.Data["rainbond.env"])
+	}
+	if cm.Labels["creator"] != "Rainbond" || cm.Labels["service_id"] != f.scope.ServiceID {
+		t.Fatalf("expected recovered vm-env configmap to carry Rainbond GC labels, got %#v", cm.Labels)
+	}
+	if _, err := vmrestore.NewStore(f.database).ReadVMStartup(context.Background(), f.core, f.scope, created); err != nil {
+		t.Fatalf("expected recovered startup to seal cleanly, got %v", err)
+	}
+}
+
+func TestStartOneRejectsExistingVMEnvConfigMapWhenVMExists(t *testing.T) {
+	f := newRejectionFixture(t)
+	envName := fmt.Sprintf("vm-env-%s", f.scope.ServiceID)
+	existing := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:            envName,
+			Namespace:       f.scope.Namespace,
+			UID:             "live-env-uid",
+			ResourceVersion: "5",
+			Labels:          map[string]string{"creator": "Rainbond", "service_id": f.scope.ServiceID},
+			Annotations:     map[string]string{"rainbond.io/vm-startup-producer": "live-attempt"},
+		},
+		Data: map[string]string{"rainbond.env": "LIVE=1\n"},
+	}
+	if err := f.core.Tracker().Create(corev1.SchemeGroupVersion.WithResource("configmaps"), existing, f.scope.Namespace); err != nil {
+		t.Fatal(err)
+	}
+	f.setVMProbe(func() (*kv.VirtualMachine, error) {
+		return &kv.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: "vm", Namespace: f.scope.Namespace, UID: "live-vm-uid"}}, nil
+	})
+
+	app := f.app()
+	app.VMStartupHints = &vmrestore.VMStartupHints{
+		NoCloudVolumeName: "cloud",
+		NoCloudDiskName:   "cloud",
+		ConfigMaps:        []vmrestore.VMStartupConfigMap{{VolumeName: "rainbond-env", DiskName: "rainbond-env", Name: envName}},
+	}
+	app.GetVirtualMachine().Spec.Template.Spec.Volumes = []kv.Volume{
+		{Name: "cloud", VolumeSource: kv.VolumeSource{CloudInitNoCloud: &kv.CloudInitNoCloudSource{UserData: "INITIALIZATION_TEST"}}},
+		{Name: "rainbond-env", VolumeSource: kv.VolumeSource{ConfigMap: &kv.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: envName}}}},
+	}
+	app.GetVirtualMachine().Spec.Template.Spec.Domain.Devices.Disks = []kv.Disk{{Name: "cloud"}, {Name: "rainbond-env"}}
+	app.SetConfigMap(&corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Name: envName, Namespace: f.scope.Namespace},
+		Data:       map[string]string{"rainbond.env": "NEW=2\n"},
+	})
+
+	if err := f.controller.startOne(app); !stderrors.Is(err, vmrestore.ErrConflict) {
+		t.Fatalf("expected ErrConflict when VM already exists, got %v", err)
+	}
+	cm, err := f.core.CoreV1().ConfigMaps(f.scope.Namespace).Get(context.Background(), envName, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cm.Data["rainbond.env"] != "LIVE=1\n" {
+		t.Fatalf("expected existing live vm-env configmap not to be modified, got %q", cm.Data["rainbond.env"])
+	}
+}
