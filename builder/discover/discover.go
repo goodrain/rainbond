@@ -134,19 +134,7 @@ func (t *TaskManager) Do(errChan chan error) {
 		case <-t.discoverCtx.Done():
 			return
 		default:
-			paused, pauseErr := offlineConsumerPauseReporter(t.discoverCtx)
-			if paused || pauseErr != nil {
-				if pauseErr != nil {
-					logrus.Warn("cannot confirm consumer maintenance state; dequeue is paused")
-				}
-				select {
-				case <-t.discoverCtx.Done():
-					return
-				case <-time.After(2 * time.Second):
-				}
-				continue
-			}
-			ctx, cancel := context.WithTimeout(t.discoverCtx, 2*time.Second)
+			ctx, cancel := context.WithCancel(t.discoverCtx)
 			topic := configs.Default().ChaosConfig.Topic
 			data, err := t.client.Dequeue(ctx, &pb.DequeueRequest{Topic: topic, ClientHost: hostName + "-builder"})
 			cancel()

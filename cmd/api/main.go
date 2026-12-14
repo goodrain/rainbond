@@ -26,7 +26,6 @@ import (
 	"github.com/goodrain/rainbond/config/configs"
 	"github.com/goodrain/rainbond/pkg/component"
 	sentryobs "github.com/goodrain/rainbond/pkg/observability/sentry"
-	"github.com/goodrain/rainbond/pkg/offlineupgrade"
 	"github.com/goodrain/rainbond/pkg/rainbond"
 	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/sirupsen/logrus"
@@ -35,13 +34,6 @@ import (
 )
 
 func main() {
-	if handled, err := offlineupgrade.RunCommand(os.Args[1:]); handled {
-		if err != nil {
-			logrus.Errorf("offline update failed: %v", err)
-			os.Exit(1)
-		}
-		return
-	}
 	if len(os.Args) > 1 && os.Args[1] == "version" {
 		cmd.ShowVersion("api")
 	}
