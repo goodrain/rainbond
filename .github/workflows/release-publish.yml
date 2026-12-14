@@ -30,6 +30,11 @@ on:
         required: true
         type: boolean
         default: true
+      force_chart_overwrite:
+        description: Overwrite an existing chart version in ChartMuseum (for version reissue)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -406,18 +411,23 @@ jobs:
         env:
           CHART_REPO_USERNAME: ${{ secrets.CHART_REPO_USERNAME }}
           CHART_REPO_PASSWORD: ${{ secrets.CHART_REPO_PASSWORD }}
+          FORCE_CHART_OVERWRITE: ${{ inputs.force_chart_overwrite }}
         run: |
           set -euo pipefail
           # 先落盘再 grep：`curl | grep -q` 在 grep 提前退出时 curl 会报错（23），pipefail 下会被误判为「不存在」。
           curl -fsSL "${CHART_REPO_URL}/index.yaml" -o "$RUNNER_TEMP/chart-index.yaml"
-          if grep -q "charts/rainbond-${CHART_VERSION}.tgz" "$RUNNER_TEMP/chart-index.yaml"; then
+          if [ "${FORCE_CHART_OVERWRITE:-false}" != "true" ] && grep -q "charts/rainbond-${CHART_VERSION}.tgz" "$RUNNER_TEMP/chart-index.yaml"; then
             python3 hack/release/release.py verify-url "${CHART_REPO_URL}/charts/rainbond-${CHART_VERSION}.tgz" --file "dist/rainbond-${CHART_VERSION}.tgz"
             echo "existing chart bytes match dist/rainbond-${CHART_VERSION}.tgz"
             exit 0
           fi
+          upload_url="${CHART_REPO_URL}/api/charts"
+          if [ "${FORCE_CHART_OVERWRITE:-false}" = "true" ]; then
+            upload_url="${upload_url}?force"
+          fi
           # 凭证经 stdin 传给 curl，不出现在命令行参数里。
           printf 'user = "%s:%s"\n' "$CHART_REPO_USERNAME" "$CHART_REPO_PASSWORD" \
-            | curl -fsS -K - --data-binary "@dist/rainbond-${CHART_VERSION}.tgz" "${CHART_REPO_URL}/api/charts"
+            | curl -fsS -K - --data-binary "@dist/rainbond-${CHART_VERSION}.tgz" "$upload_url"
           echo
 
       # 先记录到仓库、再上传到 TOS：下一次发版从仓库里的这份文件生成 feed，
