@@ -419,10 +419,6 @@ func (o *OperationHandler) buildFromMarketSlug(r *model.ComponentBuildReq, servi
 	return o.sendBuildTopic(service.ServiceID, "build_from_market_slug", body, r.Arch)
 }
 func (o *OperationHandler) sendBuildTopic(serviceID, taskType string, body map[string]interface{}, arch string) error {
-	if err := checkOfflineBuildAdmission(context.Background()); err != nil {
-		return err
-	}
-
 	topic := gclient.BuilderTopic
 	if o.isWindowsService(serviceID) {
 		topic = gclient.WindowsBuilderTopic

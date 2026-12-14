@@ -143,7 +143,6 @@ type exectorManager struct {
 	ctx               context.Context
 	cancel            context.CancelFunc
 	runningTask       sync.Map
-	offlineActivities sync.Map
 	imageClient       sources.ImageClient
 }
 
@@ -185,16 +184,6 @@ func (e *exectorManager) AddTask(task *pb.TaskMessage) error {
 	if task.TaskType == "" {
 		return nil
 	}
-	cleanup, activityErr := e.registerOfflineActivity(task)
-	if activityErr != nil {
-		return e.returnOfflineTask(task)
-	}
-	accepted := false
-	defer func() {
-		if !accepted {
-			cleanup()
-		}
-	}()
 	if e.callback != nil && len(e.tasks) > e.maxConcurrentTask {
 		e.callback(task)
 		time.Sleep(time.Second * 2)
@@ -211,8 +200,6 @@ func (e *exectorManager) AddTask(task *pb.TaskMessage) error {
 	}
 	select {
 	case e.tasks <- task:
-		e.offlineActivities.Store(task, cleanup)
-		accepted = true
 		MetricTaskNum++
 		e.RunTask(task)
 		return nil
@@ -232,7 +219,6 @@ func (e *exectorManager) AddTask(task *pb.TaskMessage) error {
 	}
 }
 func (e *exectorManager) runTask(f func(task *pb.TaskMessage), task *pb.TaskMessage, concurrencyControl bool) {
-	defer e.finishOfflineActivity(task)
 	logrus.Infof("Build task %s in progress", task.TaskId)
 	e.runningTask.LoadOrStore(task.TaskId, task)
 	if !concurrencyControl {
@@ -246,7 +232,6 @@ func (e *exectorManager) runTask(f func(task *pb.TaskMessage), task *pb.TaskMess
 }
 
 func (e *exectorManager) runTaskWithErr(f func(task *pb.TaskMessage) error, task *pb.TaskMessage, concurrencyControl bool) {
-	defer e.finishOfflineActivity(task)
 	if task.TaskType == "" || task.TaskId == "" {
 		return
 	}
@@ -297,7 +282,6 @@ func (e *exectorManager) RunTask(task *pb.TaskMessage) {
 	case "build_from_kubeblocks":
 		go e.runTask(e.buildFromKubeBlocks, task, false)
 	case "warmup":
-		e.finishOfflineActivity(task)
 		// 预热任务，用于确保消费循环已经启动，避免 lost wakeup 问题
 		// 直接忽略，从任务队列中移除即可
 		logrus.Info("[RunTask] Received warmup task, consumer loop is active")

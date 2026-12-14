@@ -214,13 +214,10 @@
 | rainbond.cluster.upgrade-preserves-component-config | Preserve custom component configuration during image upgrades | active | regression | POST /v2/cluster/rbd-upgrade | api/controller/cluster_upgrade_test.go::TestUpgradePreservesComponentConfig |
 | rainbond.cnb-release.architecture-catalog | Immutable CNB language architecture inventory | active | regression | util/constants.SupportsCNBArchitecture | util/constants/cnb_architectures_test.go::TestCNBArchitectureCatalogIsImmutableAndRejectsUnknowns |
 | rainbond.cnb-release.architecture-guard | Reject unsupported CNB language target architectures | active | regression | builder/build/cnb.applyVersionPolicy | builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage |
-| rainbond.cnb-release.catalog-binding | Bind generated Core and Console catalogs to the candidate | active | regression | hack/cnb-release/release.py:verify_generated_catalogs | hack/cnb-release/catalog_binding_test.py::CatalogBindingTests |
 | rainbond.cnb-release.catalog-seeds | Seed and retire database CNB versions against the generated release catalog | active | regression | db/mysql.cnbSeedLanguageVersions | db/mysql/mysql_long_version_test.go::TestCNBSeedVersionsUseCNBStrategy<br>db/mysql/mysql_long_version_test.go::TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions |
 | rainbond.cnb-release.language-architecture-api | Expose actual target architectures without changing language record shape | active | regression | GET /v2/cluster/langVersion | api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesAddOnlyCNBArchitectureEvidence<br>api/controller/cluster_lang_architecture_test.go::TestLanguageVersionResponsesPreserveNilAndEmptyLists |
 | rainbond.cnb-release.offline-install-cli | Use the ROI offline installer file flag and retain addon configuration | active | regression | hack/cnb-release/test-install.sh | hack/cnb-release/test_install_test.py::OfflineInstallCLITests |
 | rainbond.cnb-release.platform-generation | Generate platform language and image catalog from verified release | active | regression | hack/cnb-release/platform_sync.py | hack/cnb-release/platform_sync_test.py::PlatformReleaseTest |
-| rainbond.cnb-release.schema2-offline-consumers | Bind schema2 offline candidate validation to original lock bytes | active | regression | offline_inputs.bind_online_validator | hack/cnb-release/offline_schema2_test.py |
-| rainbond.cnb-release.signed-offline-source | Bind completed current CNB delivery to signed bundle publisher | active | integration | offline_bundle.prepare | hack/cnb-release/offline_bundle_test.py<br>pkg/offlinepackager/adapter_integration_test.go<br>pkg/offlineupgrade/artifact_import_test.go |
 | rainbond.cnb-release.strict-version-selection | Reject unsupported explicit CNB versions without changing major | active | regression | builder/parser/code/cnb_versions.go | builder/parser/code/cnb_release_test.go |
 | rainbond.cnb-runtime.catalog-policy-preservation | CNB目录退役及恢复保留管理员策略 | active | regression | syncCNBLanguageVersions; retireMissingSystemCNBVersions | db/mysql/cnb_catalog_retirement_cycle_test.go |
 | rainbond.cnb-runtime.default-consistency | 自动默认版本与实际 chaos 发布身份一致性 | active | regression | /v2/builder/cnb-runtime; /v2/cluster/langVersion; CNB build | util/cnbruntime/capabilities_test.go<br>builder/build/cnb/automatic_default_test.go<br>api/controller/cnb_runtime_test.go<br>builder/api/controller/cnb_runtime_test.go<br>builder/build/cnb/architecture_policy_test.go<br>builder/build/cnb/package_workspace_test.go<br>builder/build/cnb/retired_version_fallback_test.go<br>builder/build/cnb/version_policy_test.go |
@@ -486,38 +483,7 @@
 | rainbond.ns-resource.ingress-summary | 汇总 Ingress 资源路由元数据 | active | regression | api/handler.toNsResourceInfo | api/handler/ns_resource_test.go::TestToNsResourceInfoIncludesIngressSummary |
 | rainbond.ns-resource.mark-source | 标记命名空间资源来源 | active | regression | api/handler.injectSourceLabel | api/handler/ns_resource_test.go::TestInjectSourceLabelYaml<br>api/handler/ns_resource_test.go::TestInjectSourceLabelManual |
 | rainbond.ns-resource.resolve-tenant-namespace | 解析团队命名空间 | active | regression | api/handler.(*NsResourceHandler).getTenantNamespace | api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField<br>api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty |
-| rainbond.offline-assets.internal-dependency-fixtures | Locked internal dependency fixtures and cold builds | active | integration | hack/offline-acceptance-assets/fixture_server.py prepare; cold_build.py | hack/offline-acceptance-assets/fixture_test.py::FixtureTests |
-| rainbond.offline-package.publish | Publish content-bound signed offline archives | active | regression | pkg/offlinepackager.Build | pkg/offlinepackager/pack_test.go |
-| rainbond.offline.acceptance-assets | Production offline acceptance input closure | active | integration | hack/offline-acceptance-assets/assets.py associate/verify | hack/offline-acceptance-assets/assets_test.py::AssetTests<br>hack/offline-acceptance-assets/assets_integration_test.py::OriginalAssetIntegrationTests |
-| rainbond.offline.api-storage-placement | api storage placement | active | regression | pkg/offlineupgrade/placement.go | pkg/offlineupgrade/placement_test.go |
-| rainbond.offline.bootstrap-blueprint | Source-bound static bootstrap blueprint | active | regression | hack/offline-acceptance-assets/bootstrap_blueprint.py make/validate/load | hack/offline-acceptance-assets/bootstrap_blueprint_test.py::BootstrapBlueprintTests |
-| rainbond.offline.build-maintenance-admission | Pause new build admission during platform maintenance | active | regression | api/handler.checkOfflineBuildAdmission | api/handler/offline_build_admission_test.go |
-| rainbond.offline.bundle-verification | Verify signed offline archives and OCI content | active | regression | pkg/offlinebundle.Inspect | pkg/offlinebundle/bundle_test.go<br>pkg/offlinebundle/integrity_test.go |
-| rainbond.offline.coartifact-metadata-ranges | Bounded receipt reads from original large co-artifacts | active | regression | hack/offline-acceptance-assets/artifact_metadata.py read/storage_open | hack/offline-acceptance-assets/artifact_metadata_test.py::CoartifactRegressionTests<br>hack/offline-acceptance-assets/artifact_metadata_test.py::ArtifactMetadataTests<br>hack/offline-acceptance-assets/artifact_metadata_test.py::StorageOpenerTests |
-| rainbond.offline.consumer-drain | consumer drain | active | regression | builder/discover/offline_maintenance.go | builder/discover/offline_maintenance_test.go<br>pkg/offlineupgrade/activity_test.go<br>builder/exector/offline_activity_test.go |
-| rainbond.offline.environment-configuration | Reject conflicting legacy environment overrides before activation | active | regression | pkg/offlineupgrade/configuration.go | pkg/offlineupgrade/configuration_test.go |
-| rainbond.offline.execution-recovery | execution recovery | active | regression | pkg/offlineupgrade/operations.go | pkg/offlineupgrade/recovery_test.go |
-| rainbond.offline.http-upload | http upload | active | regression | api/controller/offline_upgrade.go | api/controller/offline_upgrade_test.go |
-| rainbond.offline.immutable-image-import | immutable image import | active | regression | pkg/offlineupgrade/images.go | pkg/offlineupgrade/images_test.go |
 | rainbond.offline.namespace-authority | Resolve offline and build environment namespaces from parsed server configuration | active | regression | configs.RbdNamespace | config/configs/public_config_test.go::TestRbdNamespaceUsesParsedCLIOverEnvironment<br>config/configs/public_config_test.go::TestRbdNamespacePreservesUninitializedEnvironmentAndDefaultFallback |
-| rainbond.offline.native-verification-protocol | native verification protocol | active | regression | pkg/offlineupgrade/verify.go | pkg/offlineupgrade/verifier_test.go |
-| rainbond.offline.negative-acceptance-assets | Authentic signed inputs for architecture rejection acceptance | active | regression | hack/offline-acceptance-assets/negative_assets.py verify | hack/offline-acceptance-assets/negative_assets_test.py::NegativeAssetInputTests |
-| rainbond.offline.node-command-filesystem | Atomically stage verified node dependency archives | active | regression | pkg/offlineupgrade.runNodeCommand | pkg/offlineupgrade/node_command_test.go |
-| rainbond.offline.node-dependency-staging | node dependency staging | active | regression | pkg/offlineupgrade/nodes.go | pkg/offlineupgrade/nodes_test.go |
-| rainbond.offline.operation-admission | operation admission | active | regression | pkg/offlineupgrade/service.go | pkg/offlineupgrade/execution_test.go<br>pkg/offlineupgrade/service_test.go |
-| rainbond.offline.plan-http-budget | Keep package plans within HTTP budget and defer resource verification to executors | active | integration | controller.OfflineUpgradeRoutes | api/controller/offline_plan_timeout_test.go |
-| rainbond.offline.platform-execution | platform execution | active | regression | pkg/offlineupgrade/runner.go | pkg/offlineupgrade/execution_test.go<br>pkg/offlineupgrade/jobs_test.go |
-| rainbond.offline.poll-recovery | Resume interrupted package parsing and operation submission through page polling | active | regression | pkg/offlineupgrade.Service.ListPackages | pkg/offlineupgrade/poll_recovery_test.go |
-| rainbond.offline.registry-coordination | Reuse mandatory registry coordination checks before offline image changes | active | integration | offlineupgrade.Service.checkRegistryCoordination | pkg/offlineupgrade/coordination_test.go |
-| rainbond.offline.registry-routing | Retain credential and public CA routing for namespaced private registries | active | regression | offlineupgrade.Service.registryCredential | pkg/offlineupgrade/network_test.go |
-| rainbond.offline.resource-preflight | Verify native offline images, SDK contents and storage before platform changes | active | integration | offlineupgrade.Service.checkActiveEnvironmentResources | pkg/offlineupgrade/preflight_test.go<br>pkg/offlineupgrade/node_command_test.go::TestNodeCommandVerificationIsReadOnlyAndRejectsDamagedResources<br>pkg/offlineupgrade/activation_preflight_test.go<br>pkg/offlineupgrade/retention_test.go |
-| rainbond.offline.retained-mq-host | Bounded retained-MQ capability configuration | active | regression | hack/offline-acceptance-assets/host_path.py configure_retained_capability/derive_retained_mq_values | hack/offline-acceptance-assets/retained_mq_host_test.py::RetainedMQHostTests |
-| rainbond.offline.runtime-usage-compatibility | runtime usage compatibility | active | regression | pkg/offlineupgrade/usage.go | pkg/offlineupgrade/usage_test.go |
-| rainbond.offline.runtime-usage-plan-admission | Bind runtime usage and active revision to environment activation plans | active | regression | pkg/offlineupgrade.Service.CreatePlanWithUsage | pkg/offlineupgrade/usage_plan_test.go |
-| rainbond.offline.signed-upload-parse | Verify signed archive upload parse and preview across API recreation | active | regression | pkg/offlineupgrade.Service.Complete | pkg/offlineupgrade/upload_parse_test.go |
-| rainbond.offline.unverified-image-preview | Preview Docker and OCI image labels without granting upgrade authority | active | regression | pkg/offlinebundle/preview.go | pkg/offlinebundle/preview_test.go |
-| rainbond.offline.unverified-package-admission | Keep bare image archive previews non executable | active | regression | pkg/offlineupgrade/service.go | pkg/offlineupgrade/preview_admission_test.go |
-| rainbond.offline.upload-resume | upload resume | active | regression | pkg/offlineupgrade/service.go | pkg/offlineupgrade/service_test.go |
 | rainbond.overview.deployment-replica-status | Verify Deployment replica health without counting rollout history | active | regression | clusterAction.ListRainbondComponents | api/handler/component_replica_status_test.go::TestRainbondComponentDeploymentReplicaStatus<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusQueriesAreDemandDriven<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRequestCacheAndLegacyOrdering<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusRespectsRequestDeadline<br>api/handler/component_replica_status_test.go::TestRainbondComponentReplicaStatusCachesFailedLookups |
 | rainbond.overview.disk-availability | Distinguish missing node filesystem measurements | active | regression | nodesHandle.ListNodes | api/handler/overview_truthful_data_test.go::TestOverviewDiskStatsAvailability |
 | rainbond.overview.empty-installed-plugins | Empty installed plugin results encode as an array | active | regression | clusterAction.ListPlugins | api/handler/overview_truthful_data_test.go::TestOverviewEmptyInstalledPluginsAreAnArray |
@@ -557,34 +523,17 @@
 | rainbond.region-api.configured-token-only | 仅接受配置的集群 Token | active | regression | api/middleware.FullToken | api/middleware/token_test.go::TestFullTokenAllowsOnlyConfiguredRegionToken |
 | rainbond.registry.delete-vm-image-manifest | Delete internal VM image manifest from registry | active | regression | api/handler.ServiceAction.DeleteRegistryImageManifest | api/handler/registry_image_test.go::TestDeleteRegistryImageManifestDeletesInternalVMImage<br>api/handler/registry_image_test.go::TestDeleteRegistryImageManifestRejectsExternalRegistry<br>api/handler/registry_image_test.go::TestDeleteRegistryImageManifestTreatsMissingManifestAsDeleted |
 | rainbond.registry.manifest-exists-oci | 备份校验支持 OCI 镜像清单 | active | regression | builder/sources/registry.Registry.ManifestExists | builder/sources/registry/manifest_test.go::TestManifestExistsAcceptsOCIManifestTypes |
-| rainbond.release.all-selectable-runtime-smoke | Accept every published UI runtime choice on its actual native architecture | active | regression | smoke.py:all-versions | hack/cnb-release/selectable_smoke_test.py::SelectableSmokeTests |
-| rainbond.release.calico-original-checksum-repair | Verify same-version Calico fallback against original checksum | active | regression | sdk_sources.resolve and server_offline_continuation.Transaction.complete | hack/cnb-release/calico_repair_test.py::RepairTests.test_bad_known_cloud_is_not_success_and_official_candidate_is_derived<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_existing_missing_worker_uses_only_validated_official_candidate<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_normal_complete_publishes_actual_bytes_and_preserves_original_plan<br>hack/cnb-release/calico_repair_test.py::RepairTests.test_bootstrap_accepts_explicit_v2_repair_and_rejects_forged_witness |
 | rainbond.release.cnb-architectures | Discover actual PHP image architectures without weakening Noble architecture requirements | active | regression | hack/cnb-release/release.py | hack/cnb-release/architecture_test.py::ArchitectureTests |
-| rainbond.release.cnb-candidate-lock | Reject stale preparation locks before native jobs | active | regression | hack/cnb-release/release.py:load_candidate_lock | hack/cnb-release/candidate_lock_test.py::CandidateLockTests |
-| rainbond.release.cnb-candidate-receipt | Reference original verified online candidate files and producer artifacts | active | regression | hack/cnb-release/candidate_receipt.py create/emit-ref | hack/cnb-release/candidate_receipt_test.py::CandidateReceiptTests |
-| rainbond.release.cnb-candidate-workflow | Self-verify exact CNB candidates before opening PRs | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/candidate_workflow_test.py::CandidateWorkflowTests |
-| rainbond.release.cnb-capability-labels | Builder config capabilities and final image identity binding | active | regression | hack/cnb-release/release.py:build | hack/cnb-release/capabilities_test.py<br>hack/cnb-release/capability_packaging_test.py<br>hack/cnb-release/php_candidate_test.py<br>hack/cnb-release/orchestration_test.py |
-| rainbond.release.cnb-daily-latest | Publish verified latest Builders with an immutable Run pair | active | regression | hack/cnb-release/latest.py:publish | hack/cnb-release/latest_test.py |
-| rainbond.release.cnb-formal-publication | Final-stage formal upstream-version CNB publication and publication.json receipt | active | regression | hack/cnb-release/formal_publish.py:publish | hack/cnb-release/formal_publish_test.py::FormalPublishTests |
+| rainbond.release.cnb-capability-labels | Builder config capabilities and final image identity binding | active | regression | hack/cnb-release/release.py:build | hack/cnb-release/capabilities_test.py |
+| rainbond.release.cnb-clean-pipeline | Clean single-source-of-truth CNB build, TOS mirror sync, smoke, and formal publication pipeline | active | unit | hack/cnb-release/pipeline.py + .github/workflows/prepare-cnb-release.yml | hack/cnb-release/pipeline_test.py |
 | rainbond.release.cnb-formal-selector | Select formal upstream CNB Builder and paired Run via publication receipt and verify pre-compile source freeze | active | regression | cnb_formal_selector.select; cnb_formal_selector.verify_frozen; cnb_formal_selector.extract_roi_inputs | hack/release/cnb_formal_selector_test.py::test_selects_highest_qualified_builder_and_verifies_publication_run_and_sdk_without_run_ls |
-| rainbond.release.cnb-hosted | Prepare immutable CNB packages on bounded-disk hosted runners | active | regression | hack/cnb-release/hosted.py | hack/cnb-release/hosted_test.py |
 | rainbond.release.cnb-image-archive | Canonicalize Skopeo digest sources while preserving OCI consumer image names | active | regression | hack/cnb-release/release.archive_images | hack/cnb-release/archive_test.py::ImageArchiveTests |
-| rainbond.release.cnb-image-provenance | Builder provenance and unchanged paired Run identity | active | regression | hack/cnb-release/release.py:build | hack/cnb-release/capabilities_test.py<br>hack/cnb-release/capability_packaging_test.py<br>hack/cnb-release/php_candidate_test.py<br>hack/cnb-release/orchestration_test.py |
+| rainbond.release.cnb-image-provenance | Builder provenance and unchanged paired Run identity | active | regression | hack/cnb-release/release.py:build | hack/cnb-release/capabilities_test.py |
 | rainbond.release.cnb-inventory | Inspect active buildpack graphs and verify offline dependencies | active | regression | hack/cnb-release/inventory.py | hack/cnb-release/inventory_test.py::InventoryTest |
-| rainbond.release.cnb-manual-intent-workflow | Checkpoint explicit manual CNB release intents with reviewed private source pins | active | regression | .github/workflows/prepare-cnb-release.yml | hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests |
-| rainbond.release.cnb-online-candidate | Bind fresh online CNB candidates to exact locks and native acceptance | active | regression | hack/cnb-release/hosted.py assemble-online/merge-smoke | hack/cnb-release/online_candidate_test.py::OnlineCandidateTests |
-| rainbond.release.cnb-online-candidate-gate | Validate production online gates against original candidate lock bytes | active | regression | hack/cnb-release/online_gate.py capture | hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests |
 | rainbond.release.cnb-online-import-isolation | Keep CNB candidate verification independent of the cached publication module | active | regression | hack/cnb-release/online.py:candidate_inputs | hack/cnb-release/online_import_order_test.py::OnlineImportOrderTests |
-| rainbond.release.cnb-online-sdk-packages | Publish verified native SDK archives and raw receipts in online CNB preparation | active | regression | hack/cnb-release/hosted.py:assemble_online | hack/cnb-release/online_candidate_test.py::OnlineCandidateTests.test_normal_online_assembly_requires_two_exact_sdk_package_parts_and_raw_receipts<br>hack/cnb-release/online_candidate_test.py::OnlineCandidateTests.test_online_sdk_catalog_is_anchored_and_legacy_raw_only_readiness_stays_readable<br>hack/cnb-release/server_driver_test.py::VerticalDependenciesTests.test_shared_transaction_publishes_real_native_sdk_archives_and_raw_receipts_for_online_parts<br>hack/cnb-release/server_driver_test.py::VerticalDependenciesTests.test_online_sdk_archive_or_tos_verification_failure_cannot_emit_success_part<br>hack/cnb-release/online_workflow_test.py::EntryWorkflowTest.test_online_sdk_job_uses_the_same_leased_dependency_archive_transaction |
-| rainbond.release.cnb-orchestration | Prepare and publish verified dual architecture CNB dependencies | active | regression | hack/cnb-release/release.py | hack/cnb-release/orchestration_test.py::OrchestrationTests |
-| rainbond.release.cnb-payload | Transfer bounded release metadata without artifact storage | active | regression | hack/cnb-release/payload.py | hack/cnb-release/payload_test.py::PayloadTests |
-| rainbond.release.cnb-php-noble-archive | Shared Noble PHP role aliases preserve OCI archive verification | active | regression | oci_archive.read_manifest | hack/cnb-release/php_noble_archive_test.py::SharedNobleArchiveTests |
 | rainbond.release.cnb-php-noble-inventory | PHP inventory from actual Noble primary order and target metadata | active | regression | inventory.inspect_roots | hack/cnb-release/php_noble_inventory_test.py::NoblePHPInventoryTests |
-| rainbond.release.cnb-php-noble-reuse | Historical PHP archive evidence stays bound to its original helper and legacy graph | active | regression | server_image_reuse.associate | hack/cnb-release/server_image_reuse_test.py::ReuseTests |
 | rainbond.release.cnb-restore-intent-lock | Reject mismatched or finalized intents before restoring preparation locks | active | regression | hack/cnb-release/release_entry.py:main.restore-lock | hack/cnb-release/restore_intent_lock_test.py::RestoreIntentLockTests |
 | rainbond.release.cnb-sdk-image-binding | Plan content-addressed SDK manifest and image-digest sdk.json binding | active | regression | hack/cnb-release/sdk_binding.py:build | hack/cnb-release/sdk_binding_test.py::SDKBindingTests |
-| rainbond.release.cnb-smoke | Require successful candidate language and package manager builds | active | regression | hack/cnb-release/smoke.py | hack/cnb-release/smoke_test.py::SmokeTests |
-| rainbond.release.cnb-snapshot | Pin and verify immutable CNB release snapshots | active | regression | hack/cnb-release/release.py | hack/cnb-release/release_test.py::SnapshotTests |
 | rainbond.release.cnb-standard-run-pair | Read the selected Builder standard Run metadata without registry selection | active | regression | cnb_standard_pair.run_reference | hack/release/cnb_standard_pair_test.py::StandardRunPairTests |
 | rainbond.release.cnb-upstream-release-lock | Lock official upstream CNB Builder version, recipe, and standard Run metadata | active | regression | hack/cnb-release/upstream_builder.py:capture | hack/cnb-release/upstream_builder_test.py::UpstreamBuilderTests |
 | rainbond.release.cnb-version-pair-selection | Freeze a qualified versioned Builder and its original Run pair | active | regression | cnb_version_pair.select | hack/release/cnb_version_pair_test.py::VersionPairTests |
@@ -593,7 +542,6 @@
 | rainbond.release.console-native-bounded-carrier-inspection | 按魔数有限递归检查嵌套载体并解析 alternatives 文本状态 | active | regression | hack/release/platform_console_scope.py:payload_members | hack/release/platform_console_carrier_test.py |
 | rainbond.release.console-os-native-evidence-boundaries | 绑定 Console 已审源码、原生构建收据及最终实物证据 | active | regression | hack/release/platform_console_security.py:inspect_candidate | hack/release/platform_console_security_test.py |
 | rainbond.release.console-os-permission-carrier-guards | 拒绝 Console 最终产物权限漂移并按魔数识别改名载体 | active | regression | hack/release/platform_console_security.py:source_inputs | hack/release/platform_boundary_guards_test.py |
-| rainbond.release.console-signed-os-metadata-normal-prepare | 正常准备流程检查并评审刷新 Console 签名元数据且保持软件包策略不变 | active | regression | hack/cnb-release/console_os_metadata.py:prepare | hack/cnb-release/console_os_metadata_test.py |
 | rainbond.release.console-sqlite-protected-runpath | SQLite 固定 RUNPATH 要求受保护原生目录链与真实 loader 证据 | active | regression | hack/release/platform_console_security.py:sqlite_runpath | hack/release/platform_sqlite_runpath_test.py |
 | rainbond.release.console-util78409-exact-source-branch | 78409 条件绑定精确 util 分支及已审维护补丁实物源码 | active | regression | hack/release/platform_console_security.py:util_source_condition | hack/release/platform_util78409_test.py |
 | rainbond.release.dedicated-e2e-automation-credential | E2E观察证明与受控触发统一专用credential并保留其他仓库凭据 | active | regression | release_entry scan/gate; E2E controlled workflow dispatch; continuation environment | hack/cnb-release/e2e_credential_routing_test.py |
@@ -613,17 +561,9 @@
 | rainbond.release.native-acceptance-workflow | 原生隔离验收绑定已审工具与两阶段原始回执 | active | regression | .github/workflows/release-613-acceptance.yml | hack/release/release_acceptance_workflow_test.py::ReleaseAcceptanceWorkflowTests |
 | rainbond.release.native-private-memfd | Native private memfd with scoped storage architecture guard | active | regression | remote_storage.MemoryConfig | hack/cnb-release/remote_storage_test.py::PrimitiveTests.test_memfd_accepts_both_native_arches_without_enabling_arm_tool_driver |
 | rainbond.release.native-producer-workflow | Preserve native producer and source evidence | active | regression | release-v6 producer_context contract | hack/release/release_producer_workflow_test.py |
-| rainbond.release.official612-sourcebuild-producer | Capture official 6.12 Dockerfile OCI materials and bind independent completed-run profiles | active | regression | baseline_sourcebuild_producer capture/bind-profile/bind-ref | hack/release/baseline_sourcebuild_producer_test.py::BaselineCaptureTests |
-| rainbond.release.offline-host-path | Offline native install and existing package API execution | active | integration | hack/offline-acceptance-assets/host_path.py install/bootstrap-capability/package/activate | hack/offline-acceptance-assets/host_path_test.py::HostPathTests |
 | rainbond.release.offline-upgrade-parallel-preparation | 离线并行准备保留最终父运行升级及安全发布校验 | active | regression | release offline-handoff; producer preparation-only; offline final publication | hack/release/offline_parallel_test.py |
 | rainbond.release.original-console-native-security-capture | 正常 producer 导出 Console 原始编译产物和最终安全功能收据 | active | regression | hack/release/console_native_export.py:build | hack/release/console_native_export_test.py |
 | rainbond.release.original-rootfs-permission-metadata | 原始rootfs权限属主与链接元数据保留并安全提取host数据 | active | regression | materialize; archive metadata sidecar; optional publication metadata verification | hack/release/platform_archive_metadata_test.py |
-| rainbond.release.php-noble-producer | Prepare and label one actual Noble PHP and language image pair | active | regression | release.build | hack/cnb-release/php_noble_release_test.py::NoblePHPProducerTests |
-| rainbond.release.php-noble-startup-matrix | Shared Noble PHP native matrix requires all supported server and Procfile modes | active | regression | selectable_smoke.matrix | hack/cnb-release/php_noble_modes_test.py::PHPStartupModesTests |
-| rainbond.release.php-noble-strict-scanning | Noble PHP native scans keep strict OS and raw finding validation | active | regression | php_smoke_scan.scan_noble_image | hack/cnb-release/php_noble_scan_test.py::NobleScanTests |
-| rainbond.release.platform-candidate-materials-workflow | Keep blueprint and two-stage baseline captures in the approved platform job | active | regression | offline-platform-package tracked materials workflow | hack/release/platform_materials_workflow_test.py::PlatformMaterialsWorkflowTests |
-| rainbond.release.platform-package-producer | 四角色平台升级包绑定原producer与独立公钥验签 | active | regression | platform_package_producer prepare/pack/finalize/artifact-ref | hack/release/platform_package_producer_test.py::PlatformPackageProducerTests |
-| rainbond.release.platform-package-workflow | 平台签名工作流约束受信main与同产物原始回执 | active | regression | .github/workflows/offline-platform-package.yml | hack/release/platform_package_workflow_test.py::PlatformPackageWorkflowTests |
 | rainbond.release.platform-runtime-security | 平台OS语言及Go覆盖绑定实际双架构producer | active | regression | release.yml images; release_build_proof.fetch_reference; platform_runtime_security | hack/release/platform_scan_evidence_test.py<br>hack/release/platform_runtime_security_test.py<br>hack/release/platform_scan_execution_test.py<br>hack/release/platform_scan_tools_test.py |
 | rainbond.release.private-e2e-read-capability | 固定E2E helper复用既有专用只读能力并仅报告仓库与ref状态 | active | regression | fixed private E2E helper preparation and status-only read capability check | hack/release/private_e2e_access_test.py |
 | rainbond.release.private-source-log-boundary | 私有编译与加载诊断不进入公开日志 | active | regression | offline-main-acceptance.yml; cnb-upgrade-612-613.yml; offline_inputs.Resolver | hack/release/private_source_command_test.py<br>hack/cnb-release/offline_inputs_test.py |
@@ -633,10 +573,6 @@
 | rainbond.release.registry-sync-server | Restrict registry relay requests and clean authentication on cancellation | active | regression | registry_sync_server.serve | hack/release/registry_sync_server_test.py::RegistrySyncServerTest |
 | rainbond.release.registry-sync-ssh-transport | Relay release images through pinned SSH without exposing credentials | active | regression | release-v6.sync-aliyun | hack/release/sync_image_ssh_test.py::SyncImageSSHTest |
 | rainbond.release.registry-upload-timeout | Allow slow registry uploads to outlive the download timeout | active | regression | hack/release/sync-image.sh | hack/release/sync_image_test.py::SyncImageTest.test_slow_upload_can_outlive_the_download_timeout |
-| rainbond.release.remaining-noble-helper-source | Bind remaining Noble helper parents and preserve dependency vectors | active | regression | remaining_helpers.materialize | hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests |
-| rainbond.release.reviewed-bootstrap-blueprint-producer | Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints | active | regression | bootstrap_blueprint_producer prepare/bind | hack/release/bootstrap_blueprint_producer_test.py::BootstrapBlueprintProducerTests |
-| rainbond.release.reviewed-nonsecret-json-policy | Read reviewed non-secret policy from exact candidate Git bytes | active | regression | Candidate tracked JSON path/raw SHA256/git blob | hack/release/baseline_sourcebuild_producer_test.py::ReviewedPolicyTests |
-| rainbond.release.reviewed-parent-source | 将已审构建父镜像变更绑定原生摘要和文件内容 | active | regression | runtime_roles.reviewed_java_parent | hack/cnb-release/runtime_parent_admission_test.py |
 | rainbond.release.reviewed-private-source-pins | 正常入口锁定已审ROI与E2E源码身份并清理临时源码 | active | regression | release entry source capture; reviewed E2E merge; official ROI acceptance cleanup | hack/release/reviewed_private_pins_test.py<br>hack/release/release_source_assets_test.py |
 | rainbond.release.roi-exact-dispatch-and-buildinfo | Dispatch ROI from exact reviewed commit with three frozen CNB bindings and verify go version -m buildinfo | active | regression | cnb_formal_selector.dispatch_roi_release; cnb_formal_selector.verify_roi_binary_buildinfo; offline_asset_prepare.verify_roi_buildinfo | hack/release/cnb_formal_selector_test.py::test_dispatch_roi_uses_exact_commit_three_cnb_inputs_and_go_version_m_verification<br>hack/cnb-release/offline_asset_prepare_test.py |
 | rainbond.release.source-asset-mode-scope | 新编译helper模式如实标记且复用资产来源不变 | active | regression | offline_asset_prepare.metadata; ROI binary source preparation | hack/cnb-release/offline_asset_prepare_test.py |
@@ -3203,16 +3139,6 @@
 - 代码路径: `builder/build/cnb/version_policy.go`
 - 测试路径: `builder/build/cnb/architecture_policy_test.go::TestCNBVersionPolicyRejectsUnsupportedArchitectureBeforeChangingLanguage`
 
-### Bind generated Core and Console catalogs to the candidate
-
-- Capability ID: `rainbond.cnb-release.catalog-binding`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/release.py:verify_generated_catalogs`
-- 代码路径: `hack/cnb-release/release.py`
-- 测试路径: `hack/cnb-release/catalog_binding_test.py::CatalogBindingTests`
-
 ### Seed and retire database CNB versions against the generated release catalog
 
 - Capability ID: `rainbond.cnb-release.catalog-seeds`
@@ -3252,26 +3178,6 @@
 - 业务入口: `hack/cnb-release/platform_sync.py`
 - 代码路径: `hack/cnb-release/platform_sync.py`
 - 测试路径: `hack/cnb-release/platform_sync_test.py::PlatformReleaseTest`
-
-### Bind schema2 offline candidate validation to original lock bytes
-
-- Capability ID: `rainbond.cnb-release.schema2-offline-consumers`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `offline_inputs.bind_online_validator`
-- 代码路径: `hack/cnb-release/offline_workflow.py`, `hack/cnb-release/offline_continuation.py`, `hack/cnb-release/offline_inputs.py`, `hack/cnb-release/offline_pipeline.py`
-- 测试路径: `hack/cnb-release/offline_schema2_test.py`
-
-### Bind completed current CNB delivery to signed bundle publisher
-
-- Capability ID: `rainbond.cnb-release.signed-offline-source`
-- 状态: `active`
-- 测试类型: `integration`
-- 接口类型: `workflow`
-- 业务入口: `offline_bundle.prepare`
-- 代码路径: `hack/cnb-release/offline_bundle.py`, `.github/workflows/cnb-offline-bundle.yml`, `pkg/offlineupgrade/images.go`
-- 测试路径: `hack/cnb-release/offline_bundle_test.py`, `pkg/offlinepackager/adapter_integration_test.go`, `pkg/offlineupgrade/artifact_import_test.go`
 
 ### Reject unsupported explicit CNB versions without changing major
 
@@ -5923,136 +5829,6 @@
 - 代码路径: `api/handler/ns_resource.go`
 - 测试路径: `api/handler/ns_resource_test.go::TestGetTenantNamespaceUsesNamespaceField`, `api/handler/ns_resource_test.go::TestGetTenantNamespaceFallsBackToUUIDWhenNamespaceEmpty`
 
-### Locked internal dependency fixtures and cold builds
-
-- Capability ID: `rainbond.offline-assets.internal-dependency-fixtures`
-- 状态: `active`
-- 测试类型: `integration`
-- 接口类型: `workflow`
-- 业务入口: `hack/offline-acceptance-assets/fixture_server.py prepare; cold_build.py`
-- 代码路径: `hack/offline-acceptance-assets/fixture_server.py`, `hack/offline-acceptance-assets/cold_build.py`
-- 测试路径: `hack/offline-acceptance-assets/fixture_test.py::FixtureTests`
-
-### Publish content-bound signed offline archives
-
-- Capability ID: `rainbond.offline-package.publish`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlinepackager.Build`
-- 代码路径: `pkg/offlinepackager/pack.go`, `cmd/offline-package/main.go`
-- 测试路径: `pkg/offlinepackager/pack_test.go`
-
-### Production offline acceptance input closure
-
-- Capability ID: `rainbond.offline.acceptance-assets`
-- 状态: `active`
-- 测试类型: `integration`
-- 接口类型: `workflow`
-- 业务入口: `hack/offline-acceptance-assets/assets.py associate/verify`
-- 代码路径: `hack/offline-acceptance-assets/assets.py`
-- 测试路径: `hack/offline-acceptance-assets/assets_test.py::AssetTests`, `hack/offline-acceptance-assets/assets_integration_test.py::OriginalAssetIntegrationTests`
-
-### api storage placement
-
-- Capability ID: `rainbond.offline.api-storage-placement`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/placement.go`
-- 代码路径: `pkg/offlineupgrade/placement.go`
-- 测试路径: `pkg/offlineupgrade/placement_test.go`
-
-### Source-bound static bootstrap blueprint
-
-- Capability ID: `rainbond.offline.bootstrap-blueprint`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/offline-acceptance-assets/bootstrap_blueprint.py make/validate/load`
-- 代码路径: `hack/offline-acceptance-assets/bootstrap_blueprint.py`
-- 测试路径: `hack/offline-acceptance-assets/bootstrap_blueprint_test.py::BootstrapBlueprintTests`
-
-### Pause new build admission during platform maintenance
-
-- Capability ID: `rainbond.offline.build-maintenance-admission`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `api/handler.checkOfflineBuildAdmission`
-- 代码路径: `api/handler/offline_build_admission.go`
-- 测试路径: `api/handler/offline_build_admission_test.go`
-
-### Verify signed offline archives and OCI content
-
-- Capability ID: `rainbond.offline.bundle-verification`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlinebundle.Inspect`
-- 代码路径: `pkg/offlinebundle/bundle.go`, `pkg/offlinebundle/archive.go`, `pkg/offlinebundle/oci.go`, `pkg/offlinebundle/types.go`
-- 测试路径: `pkg/offlinebundle/bundle_test.go`, `pkg/offlinebundle/integrity_test.go`
-
-### Bounded receipt reads from original large co-artifacts
-
-- Capability ID: `rainbond.offline.coartifact-metadata-ranges`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/offline-acceptance-assets/artifact_metadata.py read/storage_open`
-- 代码路径: `hack/offline-acceptance-assets/artifact_metadata.py`, `hack/offline-acceptance-assets/assets.py`
-- 测试路径: `hack/offline-acceptance-assets/artifact_metadata_test.py::CoartifactRegressionTests`, `hack/offline-acceptance-assets/artifact_metadata_test.py::ArtifactMetadataTests`, `hack/offline-acceptance-assets/artifact_metadata_test.py::StorageOpenerTests`
-
-### consumer drain
-
-- Capability ID: `rainbond.offline.consumer-drain`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `builder/discover/offline_maintenance.go`
-- 代码路径: `builder/discover/offline_maintenance.go`, `builder/exector/offline_activity.go`, `pkg/offlineupgrade/runner.go`
-- 测试路径: `builder/discover/offline_maintenance_test.go`, `pkg/offlineupgrade/activity_test.go`, `builder/exector/offline_activity_test.go`
-
-### Reject conflicting legacy environment overrides before activation
-
-- Capability ID: `rainbond.offline.environment-configuration`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/configuration.go`
-- 代码路径: `pkg/offlineupgrade/configuration.go`, `pkg/offlineupgrade/service.go`
-- 测试路径: `pkg/offlineupgrade/configuration_test.go`
-
-### execution recovery
-
-- Capability ID: `rainbond.offline.execution-recovery`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/operations.go`
-- 代码路径: `pkg/offlineupgrade/operations.go`, `pkg/offlineupgrade/store.go`
-- 测试路径: `pkg/offlineupgrade/recovery_test.go`
-
-### http upload
-
-- Capability ID: `rainbond.offline.http-upload`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `api/controller/offline_upgrade.go`
-- 代码路径: `api/controller/offline_upgrade.go`
-- 测试路径: `api/controller/offline_upgrade_test.go`
-
-### immutable image import
-
-- Capability ID: `rainbond.offline.immutable-image-import`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/images.go`
-- 代码路径: `pkg/offlineupgrade/images.go`
-- 测试路径: `pkg/offlineupgrade/images_test.go`
-
 ### Resolve offline and build environment namespaces from parsed server configuration
 
 - Capability ID: `rainbond.offline.namespace-authority`
@@ -6062,186 +5838,6 @@
 - 业务入口: `configs.RbdNamespace`
 - 代码路径: `config/configs/public_config.go`
 - 测试路径: `config/configs/public_config_test.go::TestRbdNamespaceUsesParsedCLIOverEnvironment`, `config/configs/public_config_test.go::TestRbdNamespacePreservesUninitializedEnvironmentAndDefaultFallback`
-
-### native verification protocol
-
-- Capability ID: `rainbond.offline.native-verification-protocol`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/verify.go`
-- 代码路径: `pkg/offlineupgrade/verify.go`
-- 测试路径: `pkg/offlineupgrade/verifier_test.go`
-
-### Authentic signed inputs for architecture rejection acceptance
-
-- Capability ID: `rainbond.offline.negative-acceptance-assets`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/offline-acceptance-assets/negative_assets.py verify`
-- 代码路径: `hack/offline-acceptance-assets/negative_assets.py`
-- 测试路径: `hack/offline-acceptance-assets/negative_assets_test.py::NegativeAssetInputTests`
-
-### Atomically stage verified node dependency archives
-
-- Capability ID: `rainbond.offline.node-command-filesystem`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade.runNodeCommand`
-- 代码路径: `pkg/offlineupgrade/nodes.go`
-- 测试路径: `pkg/offlineupgrade/node_command_test.go`
-
-### node dependency staging
-
-- Capability ID: `rainbond.offline.node-dependency-staging`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/nodes.go`
-- 代码路径: `pkg/offlineupgrade/nodes.go`
-- 测试路径: `pkg/offlineupgrade/nodes_test.go`
-
-### operation admission
-
-- Capability ID: `rainbond.offline.operation-admission`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/service.go`
-- 代码路径: `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/operations.go`
-- 测试路径: `pkg/offlineupgrade/execution_test.go`, `pkg/offlineupgrade/service_test.go`
-
-### Keep package plans within HTTP budget and defer resource verification to executors
-
-- Capability ID: `rainbond.offline.plan-http-budget`
-- 状态: `active`
-- 测试类型: `integration`
-- 接口类型: `workflow`
-- 业务入口: `controller.OfflineUpgradeRoutes`
-- 代码路径: `api/controller/offline_upgrade.go`, `pkg/offlineupgrade/service.go`
-- 测试路径: `api/controller/offline_plan_timeout_test.go`
-
-### platform execution
-
-- Capability ID: `rainbond.offline.platform-execution`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/runner.go`
-- 代码路径: `pkg/offlineupgrade/runner.go`, `pkg/offlineupgrade/jobs.go`
-- 测试路径: `pkg/offlineupgrade/execution_test.go`, `pkg/offlineupgrade/jobs_test.go`
-
-### Resume interrupted package parsing and operation submission through page polling
-
-- Capability ID: `rainbond.offline.poll-recovery`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade.Service.ListPackages`
-- 代码路径: `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/operations.go`
-- 测试路径: `pkg/offlineupgrade/poll_recovery_test.go`
-
-### Reuse mandatory registry coordination checks before offline image changes
-
-- Capability ID: `rainbond.offline.registry-coordination`
-- 状态: `active`
-- 测试类型: `integration`
-- 接口类型: `workflow`
-- 业务入口: `offlineupgrade.Service.checkRegistryCoordination`
-- 代码路径: `pkg/offlineupgrade/coordination.go`, `pkg/offlineupgrade/runner.go`, `pkg/offlineupgrade/service.go`
-- 测试路径: `pkg/offlineupgrade/coordination_test.go`
-
-### Retain credential and public CA routing for namespaced private registries
-
-- Capability ID: `rainbond.offline.registry-routing`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `offlineupgrade.Service.registryCredential`
-- 代码路径: `pkg/offlineupgrade/network.go`
-- 测试路径: `pkg/offlineupgrade/network_test.go`
-
-### Verify native offline images, SDK contents and storage before platform changes
-
-- Capability ID: `rainbond.offline.resource-preflight`
-- 状态: `active`
-- 测试类型: `integration`
-- 接口类型: `workflow`
-- 业务入口: `offlineupgrade.Service.checkActiveEnvironmentResources`
-- 代码路径: `pkg/offlineupgrade/preflight.go`, `pkg/offlineupgrade/nodes.go`, `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/runner.go`
-- 测试路径: `pkg/offlineupgrade/preflight_test.go`, `pkg/offlineupgrade/node_command_test.go::TestNodeCommandVerificationIsReadOnlyAndRejectsDamagedResources`, `pkg/offlineupgrade/activation_preflight_test.go`, `pkg/offlineupgrade/retention_test.go`
-
-### Bounded retained-MQ capability configuration
-
-- Capability ID: `rainbond.offline.retained-mq-host`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/offline-acceptance-assets/host_path.py configure_retained_capability/derive_retained_mq_values`
-- 代码路径: `hack/offline-acceptance-assets/host_path.py`
-- 测试路径: `hack/offline-acceptance-assets/retained_mq_host_test.py::RetainedMQHostTests`
-
-### runtime usage compatibility
-
-- Capability ID: `rainbond.offline.runtime-usage-compatibility`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/usage.go`
-- 代码路径: `pkg/offlineupgrade/usage.go`
-- 测试路径: `pkg/offlineupgrade/usage_test.go`
-
-### Bind runtime usage and active revision to environment activation plans
-
-- Capability ID: `rainbond.offline.runtime-usage-plan-admission`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade.Service.CreatePlanWithUsage`
-- 代码路径: `pkg/offlineupgrade/usage.go`, `pkg/offlineupgrade/service.go`
-- 测试路径: `pkg/offlineupgrade/usage_plan_test.go`
-
-### Verify signed archive upload parse and preview across API recreation
-
-- Capability ID: `rainbond.offline.signed-upload-parse`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade.Service.Complete`
-- 代码路径: `pkg/offlineupgrade/service.go`
-- 测试路径: `pkg/offlineupgrade/upload_parse_test.go`
-
-### Preview Docker and OCI image labels without granting upgrade authority
-
-- Capability ID: `rainbond.offline.unverified-image-preview`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlinebundle/preview.go`
-- 代码路径: `pkg/offlinebundle/preview.go`
-- 测试路径: `pkg/offlinebundle/preview_test.go`
-
-### Keep bare image archive previews non executable
-
-- Capability ID: `rainbond.offline.unverified-package-admission`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/service.go`
-- 代码路径: `pkg/offlineupgrade/service.go`, `pkg/offlineupgrade/types.go`
-- 测试路径: `pkg/offlineupgrade/preview_admission_test.go`
-
-### upload resume
-
-- Capability ID: `rainbond.offline.upload-resume`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `pkg/offlineupgrade/service.go`
-- 代码路径: `pkg/offlineupgrade/service.go`
-- 测试路径: `pkg/offlineupgrade/service_test.go`
 
 ### Verify Deployment replica health without counting rollout history
 
@@ -6633,26 +6229,6 @@
 - 代码路径: `builder/sources/registry/manifest.go`
 - 测试路径: `builder/sources/registry/manifest_test.go::TestManifestExistsAcceptsOCIManifestTypes`
 
-### Accept every published UI runtime choice on its actual native architecture
-
-- Capability ID: `rainbond.release.all-selectable-runtime-smoke`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `smoke.py:all-versions`
-- 代码路径: `hack/cnb-release/selectable_smoke.py`, `hack/cnb-release/smoke.py`, `hack/cnb-release/runtime_matrix.py`, `.github/workflows/cnb-smoke.yml`
-- 测试路径: `hack/cnb-release/selectable_smoke_test.py::SelectableSmokeTests`
-
-### Verify same-version Calico fallback against original checksum
-
-- Capability ID: `rainbond.release.calico-original-checksum-repair`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `sdk_sources.resolve and server_offline_continuation.Transaction.complete`
-- 代码路径: `hack/cnb-release/calico_repair.py`, `hack/cnb-release/sdk_sources.py`, `hack/cnb-release/offline_sdk.py`, `hack/cnb-release/offline_set.py`, `hack/cnb-release/server_offline_continuation.py`, `hack/cnb-release/offline_transport.py`
-- 测试路径: `hack/cnb-release/calico_repair_test.py::RepairTests.test_bad_known_cloud_is_not_success_and_official_candidate_is_derived`, `hack/cnb-release/calico_repair_test.py::RepairTests.test_existing_missing_worker_uses_only_validated_official_candidate`, `hack/cnb-release/calico_repair_test.py::RepairTests.test_normal_complete_publishes_actual_bytes_and_preserves_original_plan`, `hack/cnb-release/calico_repair_test.py::RepairTests.test_bootstrap_accepts_explicit_v2_repair_and_rejects_forged_witness`
-
 ### Discover actual PHP image architectures without weakening Noble architecture requirements
 
 - Capability ID: `rainbond.release.cnb-architectures`
@@ -6663,36 +6239,6 @@
 - 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/architecture_test.py::ArchitectureTests`
 
-### Reject stale preparation locks before native jobs
-
-- Capability ID: `rainbond.release.cnb-candidate-lock`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/release.py:load_candidate_lock`
-- 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/policy.json`
-- 测试路径: `hack/cnb-release/candidate_lock_test.py::CandidateLockTests`
-
-### Reference original verified online candidate files and producer artifacts
-
-- Capability ID: `rainbond.release.cnb-candidate-receipt`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/candidate_receipt.py create/emit-ref`
-- 代码路径: `hack/cnb-release/candidate_receipt.py`
-- 测试路径: `hack/cnb-release/candidate_receipt_test.py::CandidateReceiptTests`
-
-### Self-verify exact CNB candidates before opening PRs
-
-- Capability ID: `rainbond.release.cnb-candidate-workflow`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `.github/workflows/prepare-cnb-release.yml`
-- 代码路径: `.github/workflows/prepare-cnb-release.yml`
-- 测试路径: `hack/cnb-release/candidate_workflow_test.py::CandidateWorkflowTests`
-
 ### Builder config capabilities and final image identity binding
 
 - Capability ID: `rainbond.release.cnb-capability-labels`
@@ -6700,28 +6246,18 @@
 - 测试类型: `regression`
 - 接口类型: `workflow`
 - 业务入口: `hack/cnb-release/release.py:build`
-- 代码路径: `hack/cnb-release/capabilities.py`, `hack/cnb-release/release.py`, `hack/cnb-release/php_candidate.py`, `.github/workflows/prepare-cnb-release.yml`
-- 测试路径: `hack/cnb-release/capabilities_test.py`, `hack/cnb-release/capability_packaging_test.py`, `hack/cnb-release/php_candidate_test.py`, `hack/cnb-release/orchestration_test.py`
+- 代码路径: `hack/cnb-release/capabilities.py`, `hack/cnb-release/release.py`, `.github/workflows/prepare-cnb-release.yml`
+- 测试路径: `hack/cnb-release/capabilities_test.py`
 
-### Publish verified latest Builders with an immutable Run pair
+### Clean single-source-of-truth CNB build, TOS mirror sync, smoke, and formal publication pipeline
 
-- Capability ID: `rainbond.release.cnb-daily-latest`
+- Capability ID: `rainbond.release.cnb-clean-pipeline`
 - 状态: `active`
-- 测试类型: `regression`
+- 测试类型: `unit`
 - 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/latest.py:publish`
-- 代码路径: `hack/cnb-release/latest.py`, `.github/workflows/prepare-cnb-release.yml`
-- 测试路径: `hack/cnb-release/latest_test.py`
-
-### Final-stage formal upstream-version CNB publication and publication.json receipt
-
-- Capability ID: `rainbond.release.cnb-formal-publication`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/formal_publish.py:publish`
-- 代码路径: `hack/cnb-release/formal_publish.py`, `.github/workflows/prepare-cnb-release.yml`
-- 测试路径: `hack/cnb-release/formal_publish_test.py::FormalPublishTests`
+- 业务入口: `hack/cnb-release/pipeline.py + .github/workflows/prepare-cnb-release.yml`
+- 代码路径: `.github/workflows/prepare-cnb-release.yml`, `hack/cnb-release/pipeline.py`, `hack/cnb-release/policy.json`
+- 测试路径: `hack/cnb-release/pipeline_test.py`
 
 ### Select formal upstream CNB Builder and paired Run via publication receipt and verify pre-compile source freeze
 
@@ -6732,16 +6268,6 @@
 - 业务入口: `cnb_formal_selector.select; cnb_formal_selector.verify_frozen; cnb_formal_selector.extract_roi_inputs`
 - 代码路径: `hack/release/cnb_formal_selector.py`, `.github/workflows/release.yml`, `.github/workflows/release-v6.yml`, `.github/workflows/dev-build.yml`
 - 测试路径: `hack/release/cnb_formal_selector_test.py::test_selects_highest_qualified_builder_and_verifies_publication_run_and_sdk_without_run_ls`
-
-### Prepare immutable CNB packages on bounded-disk hosted runners
-
-- Capability ID: `rainbond.release.cnb-hosted`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/hosted.py`
-- 代码路径: `hack/cnb-release/hosted.py`
-- 测试路径: `hack/cnb-release/hosted_test.py`
 
 ### Canonicalize Skopeo digest sources while preserving OCI consumer image names
 
@@ -6760,8 +6286,8 @@
 - 测试类型: `regression`
 - 接口类型: `workflow`
 - 业务入口: `hack/cnb-release/release.py:build`
-- 代码路径: `hack/cnb-release/capabilities.py`, `hack/cnb-release/release.py`, `hack/cnb-release/php_candidate.py`
-- 测试路径: `hack/cnb-release/capabilities_test.py`, `hack/cnb-release/capability_packaging_test.py`, `hack/cnb-release/php_candidate_test.py`, `hack/cnb-release/orchestration_test.py`
+- 代码路径: `hack/cnb-release/capabilities.py`, `hack/cnb-release/release.py`
+- 测试路径: `hack/cnb-release/capabilities_test.py`
 
 ### Inspect active buildpack graphs and verify offline dependencies
 
@@ -6773,36 +6299,6 @@
 - 代码路径: `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/inventory_test.py::InventoryTest`
 
-### Checkpoint explicit manual CNB release intents with reviewed private source pins
-
-- Capability ID: `rainbond.release.cnb-manual-intent-workflow`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `.github/workflows/prepare-cnb-release.yml`
-- 代码路径: `.github/workflows/prepare-cnb-release.yml`, `.github/workflows/cnb-release-continuation.yml`
-- 测试路径: `hack/cnb-release/manual_intent_workflow_test.py::ManualIntentWorkflowTests`
-
-### Bind fresh online CNB candidates to exact locks and native acceptance
-
-- Capability ID: `rainbond.release.cnb-online-candidate`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/hosted.py assemble-online/merge-smoke`
-- 代码路径: `hack/cnb-release/online.py`, `hack/cnb-release/hosted.py`
-- 测试路径: `hack/cnb-release/online_candidate_test.py::OnlineCandidateTests`
-
-### Validate production online gates against original candidate lock bytes
-
-- Capability ID: `rainbond.release.cnb-online-candidate-gate`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/online_gate.py capture`
-- 代码路径: `hack/cnb-release/online_gate.py`
-- 测试路径: `hack/cnb-release/online_gate_candidate_test.py::OnlineCandidateGateTests`
-
 ### Keep CNB candidate verification independent of the cached publication module
 
 - Capability ID: `rainbond.release.cnb-online-import-isolation`
@@ -6813,46 +6309,6 @@
 - 代码路径: `hack/cnb-release/online.py`
 - 测试路径: `hack/cnb-release/online_import_order_test.py::OnlineImportOrderTests`
 
-### Publish verified native SDK archives and raw receipts in online CNB preparation
-
-- Capability ID: `rainbond.release.cnb-online-sdk-packages`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/hosted.py:assemble_online`
-- 代码路径: `hack/cnb-release/hosted.py`, `hack/cnb-release/online.py`, `hack/cnb-release/server_driver.py`, `.github/workflows/cnb-package.yml`
-- 测试路径: `hack/cnb-release/online_candidate_test.py::OnlineCandidateTests.test_normal_online_assembly_requires_two_exact_sdk_package_parts_and_raw_receipts`, `hack/cnb-release/online_candidate_test.py::OnlineCandidateTests.test_online_sdk_catalog_is_anchored_and_legacy_raw_only_readiness_stays_readable`, `hack/cnb-release/server_driver_test.py::VerticalDependenciesTests.test_shared_transaction_publishes_real_native_sdk_archives_and_raw_receipts_for_online_parts`, `hack/cnb-release/server_driver_test.py::VerticalDependenciesTests.test_online_sdk_archive_or_tos_verification_failure_cannot_emit_success_part`, `hack/cnb-release/online_workflow_test.py::EntryWorkflowTest.test_online_sdk_job_uses_the_same_leased_dependency_archive_transaction`
-
-### Prepare and publish verified dual architecture CNB dependencies
-
-- Capability ID: `rainbond.release.cnb-orchestration`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/release.py`
-- 代码路径: `hack/cnb-release/release.py`
-- 测试路径: `hack/cnb-release/orchestration_test.py::OrchestrationTests`
-
-### Transfer bounded release metadata without artifact storage
-
-- Capability ID: `rainbond.release.cnb-payload`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/payload.py`
-- 代码路径: `hack/cnb-release/payload.py`
-- 测试路径: `hack/cnb-release/payload_test.py::PayloadTests`
-
-### Shared Noble PHP role aliases preserve OCI archive verification
-
-- Capability ID: `rainbond.release.cnb-php-noble-archive`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `oci_archive.read_manifest`
-- 代码路径: `hack/cnb-release/oci_archive.py`, `hack/cnb-release/server_fixed_archive.py`, `hack/cnb-release/server_oci.py`, `hack/cnb-release/offline_bundle.py`, `hack/cnb-release/platform_test_bundle.py`
-- 测试路径: `hack/cnb-release/php_noble_archive_test.py::SharedNobleArchiveTests`
-
 ### PHP inventory from actual Noble primary order and target metadata
 
 - Capability ID: `rainbond.release.cnb-php-noble-inventory`
@@ -6862,16 +6318,6 @@
 - 业务入口: `inventory.inspect_roots`
 - 代码路径: `hack/cnb-release/inventory.py`
 - 测试路径: `hack/cnb-release/php_noble_inventory_test.py::NoblePHPInventoryTests`
-
-### Historical PHP archive evidence stays bound to its original helper and legacy graph
-
-- Capability ID: `rainbond.release.cnb-php-noble-reuse`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `server_image_reuse.associate`
-- 代码路径: `hack/cnb-release/server_image_reuse.py`
-- 测试路径: `hack/cnb-release/server_image_reuse_test.py::ReuseTests`
 
 ### Reject mismatched or finalized intents before restoring preparation locks
 
@@ -6892,26 +6338,6 @@
 - 业务入口: `hack/cnb-release/sdk_binding.py:build`
 - 代码路径: `hack/cnb-release/sdk_binding.py`
 - 测试路径: `hack/cnb-release/sdk_binding_test.py::SDKBindingTests`
-
-### Require successful candidate language and package manager builds
-
-- Capability ID: `rainbond.release.cnb-smoke`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/smoke.py`
-- 代码路径: `hack/cnb-release/smoke.py`
-- 测试路径: `hack/cnb-release/smoke_test.py::SmokeTests`
-
-### Pin and verify immutable CNB release snapshots
-
-- Capability ID: `rainbond.release.cnb-snapshot`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/release.py`
-- 代码路径: `hack/cnb-release/release.py`
-- 测试路径: `hack/cnb-release/release_test.py::SnapshotTests`
 
 ### Read the selected Builder standard Run metadata without registry selection
 
@@ -6992,16 +6418,6 @@
 - 业务入口: `hack/release/platform_console_security.py:source_inputs`
 - 代码路径: `hack/release/platform_console_security.py`, `hack/release/platform_console_scope.py`
 - 测试路径: `hack/release/platform_boundary_guards_test.py`
-
-### 正常准备流程检查并评审刷新 Console 签名元数据且保持软件包策略不变
-
-- Capability ID: `rainbond.release.console-signed-os-metadata-normal-prepare`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `hack/cnb-release/console_os_metadata.py:prepare`
-- 代码路径: `hack/cnb-release/console_os_metadata.py`, `hack/cnb-release/release.py`, `.github/workflows/prepare-cnb-release.yml`, `.github/workflows/release-v6.yml`
-- 测试路径: `hack/cnb-release/console_os_metadata_test.py`
 
 ### SQLite 固定 RUNPATH 要求受保护原生目录链与真实 loader 证据
 
@@ -7193,26 +6609,6 @@
 - 代码路径: `.github/workflows/release-v6.yml`
 - 测试路径: `hack/release/release_producer_workflow_test.py`
 
-### Capture official 6.12 Dockerfile OCI materials and bind independent completed-run profiles
-
-- Capability ID: `rainbond.release.official612-sourcebuild-producer`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `baseline_sourcebuild_producer capture/bind-profile/bind-ref`
-- 代码路径: `hack/release/baseline_sourcebuild_producer.py`
-- 测试路径: `hack/release/baseline_sourcebuild_producer_test.py::BaselineCaptureTests`
-
-### Offline native install and existing package API execution
-
-- Capability ID: `rainbond.release.offline-host-path`
-- 状态: `active`
-- 测试类型: `integration`
-- 接口类型: `workflow`
-- 业务入口: `hack/offline-acceptance-assets/host_path.py install/bootstrap-capability/package/activate`
-- 代码路径: `hack/offline-acceptance-assets/host_path.py`
-- 测试路径: `hack/offline-acceptance-assets/host_path_test.py::HostPathTests`
-
 ### 离线并行准备保留最终父运行升级及安全发布校验
 
 - Capability ID: `rainbond.release.offline-upgrade-parallel-preparation`
@@ -7242,66 +6638,6 @@
 - 业务入口: `materialize; archive metadata sidecar; optional publication metadata verification`
 - 代码路径: `hack/release/platform_scan_evidence.py`, `hack/release/platform_runtime_security.py`
 - 测试路径: `hack/release/platform_archive_metadata_test.py`
-
-### Prepare and label one actual Noble PHP and language image pair
-
-- Capability ID: `rainbond.release.php-noble-producer`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `release.build`
-- 代码路径: `hack/cnb-release/release.py`, `hack/cnb-release/capabilities.py`, `hack/cnb-release/online.py`, `hack/cnb-release/policy.json`
-- 测试路径: `hack/cnb-release/php_noble_release_test.py::NoblePHPProducerTests`
-
-### Shared Noble PHP native matrix requires all supported server and Procfile modes
-
-- Capability ID: `rainbond.release.php-noble-startup-matrix`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `selectable_smoke.matrix`
-- 代码路径: `hack/cnb-release/selectable_smoke.py`
-- 测试路径: `hack/cnb-release/php_noble_modes_test.py::PHPStartupModesTests`
-
-### Noble PHP native scans keep strict OS and raw finding validation
-
-- Capability ID: `rainbond.release.php-noble-strict-scanning`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `php_smoke_scan.scan_noble_image`
-- 代码路径: `hack/cnb-release/php_smoke_scan.py`, `hack/cnb-release/smoke.py`, `hack/cnb-release/selectable_smoke.py`, `.github/workflows/cnb-smoke.yml`
-- 测试路径: `hack/cnb-release/php_noble_scan_test.py::NobleScanTests`
-
-### Keep blueprint and two-stage baseline captures in the approved platform job
-
-- Capability ID: `rainbond.release.platform-candidate-materials-workflow`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `offline-platform-package tracked materials workflow`
-- 代码路径: `.github/workflows/offline-platform-package.yml`
-- 测试路径: `hack/release/platform_materials_workflow_test.py::PlatformMaterialsWorkflowTests`
-
-### 四角色平台升级包绑定原producer与独立公钥验签
-
-- Capability ID: `rainbond.release.platform-package-producer`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `platform_package_producer prepare/pack/finalize/artifact-ref`
-- 代码路径: `hack/release/platform_package_producer.py`, `hack/release/platform_package_verify.go`
-- 测试路径: `hack/release/platform_package_producer_test.py::PlatformPackageProducerTests`
-
-### 平台签名工作流约束受信main与同产物原始回执
-
-- Capability ID: `rainbond.release.platform-package-workflow`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `.github/workflows/offline-platform-package.yml`
-- 代码路径: `.github/workflows/offline-platform-package.yml`
-- 测试路径: `hack/release/platform_package_workflow_test.py::PlatformPackageWorkflowTests`
 
 ### 平台OS语言及Go覆盖绑定实际双架构producer
 
@@ -7392,46 +6728,6 @@
 - 业务入口: `hack/release/sync-image.sh`
 - 代码路径: `hack/release/sync-image.sh`, `.github/workflows/release-v6.yml`
 - 测试路径: `hack/release/sync_image_test.py::SyncImageTest.test_slow_upload_can_outlive_the_download_timeout`
-
-### Bind remaining Noble helper parents and preserve dependency vectors
-
-- Capability ID: `rainbond.release.remaining-noble-helper-source`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `package_function`
-- 业务入口: `remaining_helpers.materialize`
-- 代码路径: `hack/cnb-release/remaining_helpers.py`, `hack/cnb-release/reviewed-remaining-helpers.json.gz`, `hack/cnb-release/noble_selection.py`, `hack/cnb-release/noble_repair.py`
-- 测试路径: `hack/cnb-release/remaining_helpers_test.py::RemainingHelperTests`
-
-### Derive static bootstrap metadata using the canonical assets owner and original candidate entrypoints
-
-- Capability ID: `rainbond.release.reviewed-bootstrap-blueprint-producer`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `bootstrap_blueprint_producer prepare/bind`
-- 代码路径: `hack/release/bootstrap_blueprint_producer.py`
-- 测试路径: `hack/release/bootstrap_blueprint_producer_test.py::BootstrapBlueprintProducerTests`
-
-### Read reviewed non-secret policy from exact candidate Git bytes
-
-- Capability ID: `rainbond.release.reviewed-nonsecret-json-policy`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `Candidate tracked JSON path/raw SHA256/git blob`
-- 代码路径: `hack/release/reviewed_policy.py`
-- 测试路径: `hack/release/baseline_sourcebuild_producer_test.py::ReviewedPolicyTests`
-
-### 将已审构建父镜像变更绑定原生摘要和文件内容
-
-- Capability ID: `rainbond.release.reviewed-parent-source`
-- 状态: `active`
-- 测试类型: `regression`
-- 接口类型: `workflow`
-- 业务入口: `runtime_roles.reviewed_java_parent`
-- 代码路径: `hack/cnb-release/runtime_roles.py`, `hack/cnb-release/runtime_vendor.py`
-- 测试路径: `hack/cnb-release/runtime_parent_admission_test.py`
 
 ### 正常入口锁定已审ROI与E2E源码身份并清理临时源码
 
