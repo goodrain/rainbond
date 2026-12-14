@@ -343,6 +343,8 @@ func tenantServiceVersion(as *v1.AppService, dbmanager db.Manager, resolveBindin
 				DNSPolicy: corev1.DNSPolicy(dnsPolicy),
 			},
 		}
+		targetArch := resolveVMTargetArch(as.ExtensionSet, nodeSelector, affinity)
+		applyARM64VMDomainDefaults(&vmt.Spec.Domain, &vmt.Spec, targetArch)
 		if dnsPolicy == "None" {
 			dnsConfig, err := createDNSConfig(as, dbmanager)
 			if err != nil {
@@ -448,6 +450,10 @@ func tenantServiceVersion(as *v1.AppService, dbmanager db.Manager, resolveBindin
 				return err
 			}
 			*vm = *projected
+			if vm.Spec.Template != nil {
+				restoredArch := resolveVMTargetArch(as.ExtensionSet, vm.Spec.Template.Spec.NodeSelector, vm.Spec.Template.Spec.Affinity)
+				applyARM64VMDomainDefaults(&vm.Spec.Template.Spec.Domain, &vm.Spec.Template.Spec, restoredArch)
+			}
 			vmDataVolumeTemplates = vm.Spec.DataVolumeTemplates
 		}
 		if manifests := buildVMArtifactImportManifests(as.GetNamespace(), vmDataVolumeTemplates); len(manifests) > 0 {
@@ -2133,6 +2139,112 @@ func applyVMBootModeForPath(domain *kubevirtv1.DomainSpec, extensionSet map[stri
 		return
 	}
 	applyVMBootMode(domain, extensionSet)
+}
+
+func normalizeVMArch(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "arm64", "aarch64":
+		return "arm64"
+	case "amd64", "x86_64":
+		return "amd64"
+	default:
+		return ""
+	}
+}
+
+func resolveVMTargetArch(extensionSet map[string]string, nodeSelector map[string]string, affinity *corev1.Affinity) string {
+	for _, key := range []string{"vm_arch", "arch"} {
+		if arch := normalizeVMArch(extensionSet[key]); arch != "" {
+			return arch
+		}
+	}
+	for _, key := range []string{"kubernetes.io/arch", "beta.kubernetes.io/arch"} {
+		if arch := normalizeVMArch(nodeSelector[key]); arch != "" {
+			return arch
+		}
+	}
+	if affinity != nil && affinity.NodeAffinity != nil && affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution != nil {
+		for _, term := range affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms {
+			for _, expr := range term.MatchExpressions {
+				if (expr.Key != "kubernetes.io/arch" && expr.Key != "beta.kubernetes.io/arch") ||
+					expr.Operator != corev1.NodeSelectorOpIn || len(expr.Values) == 0 {
+					continue
+				}
+				matched := ""
+				consistent := true
+				for _, val := range expr.Values {
+					arch := normalizeVMArch(val)
+					if arch == "" {
+						consistent = false
+						break
+					}
+					if matched == "" {
+						matched = arch
+					} else if matched != arch {
+						consistent = false
+						break
+					}
+				}
+				if consistent && matched != "" {
+					return matched
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// applyARM64VMDomainDefaults adapts KubeVirt VM specs for ARM64 nodes:
+// ARM64 QEMU/KubeVirt requires machine type "virt" (not x86 "q35"), UEFI boot
+// (BIOS is unsupported), virtio/scsi buses (SATA is unsupported on arm64), and
+// no x86-only memory/CPU hotplug headroom (memory.maxGuest is rejected by KubeVirt
+// admission webhook on arm64).
+func applyARM64VMDomainDefaults(domain *kubevirtv1.DomainSpec, vmiSpec *kubevirtv1.VirtualMachineInstanceSpec, targetArch string) {
+	if targetArch != "arm64" || domain == nil {
+		return
+	}
+	if vmiSpec != nil {
+		vmiSpec.Architecture = "arm64"
+	}
+	if domain.CPU != nil {
+		domain.CPU.MaxSockets = 0
+	}
+	if domain.Memory != nil {
+		domain.Memory.MaxGuest = nil
+	}
+	if domain.Machine == nil || domain.Machine.Type == "" || strings.HasPrefix(strings.ToLower(domain.Machine.Type), "q35") || strings.HasPrefix(strings.ToLower(domain.Machine.Type), "pc-") {
+		domain.Machine = &kubevirtv1.Machine{Type: "virt"}
+	}
+	if domain.Firmware == nil {
+		domain.Firmware = &kubevirtv1.Firmware{}
+	}
+	if domain.Firmware.Bootloader == nil {
+		domain.Firmware.Bootloader = &kubevirtv1.Bootloader{}
+	}
+	domain.Firmware.Bootloader.BIOS = nil
+	if domain.Firmware.Bootloader.EFI == nil {
+		domain.Firmware.Bootloader.EFI = &kubevirtv1.EFI{
+			SecureBoot: util.Bool(false),
+		}
+	}
+	for i := range domain.Devices.Disks {
+		disk := &domain.Devices.Disks[i]
+		if disk.DiskDevice.CDRom != nil {
+			if disk.DiskDevice.CDRom.Bus == "" || disk.DiskDevice.CDRom.Bus == kubevirtv1.DiskBusSATA || disk.DiskDevice.CDRom.Bus == kubevirtv1.DiskBusVirtio {
+				disk.DiskDevice.CDRom.Bus = kubevirtv1.DiskBusSCSI
+			}
+		}
+		if disk.DiskDevice.Disk != nil {
+			if disk.DiskDevice.Disk.Bus == "" || disk.DiskDevice.Disk.Bus == kubevirtv1.DiskBusSATA {
+				disk.DiskDevice.Disk.Bus = kubevirtv1.DiskBusVirtio
+			}
+		}
+		if disk.DiskDevice.LUN != nil {
+			if disk.DiskDevice.LUN.Bus == "" || disk.DiskDevice.LUN.Bus == kubevirtv1.DiskBusSATA {
+				disk.DiskDevice.LUN.Bus = kubevirtv1.DiskBusSCSI
+			}
+		}
+	}
 }
 
 func createToleration(nodeSelector map[string]string, as *v1.AppService, dbmanager db.Manager) ([]corev1.Toleration, error) {
