@@ -127,11 +127,11 @@ func normalizeCNBVersionSpec(lang, spec string) (string, bool) {
 	if strings.ContainsAny(spec, "<>=^~|, *xX") {
 		return "", false
 	}
-	switch strings.ToLower(strings.TrimSpace(lang)) {
+	switch RuntimeLanguageKey(Lang(lang)) {
 	case "python":
 		normalized, err := normalizePythonRuntimeVersion(trimVersionSpecPrefixes(spec))
 		return normalized, err == nil
-	case "go", "golang":
+	case "golang":
 		normalized, err := normalizeGolangRuntimeVersion(trimVersionSpecPrefixes(spec))
 		return normalized, err == nil
 	default:

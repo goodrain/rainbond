@@ -47,20 +47,82 @@ func CheckRuntimeByStrategy(buildPath string, lang Lang, buildStrategy string) (
 	return checkRuntime(buildPath, lang, buildStrategy)
 }
 
-func checkRuntime(buildPath string, lang Lang, buildStrategy string, catalogs ...map[string][]constants.CNBVersion) (map[string]string, error) {
-	// Handle combined language types (e.g., "Node.js,static")
-	langStr := string(lang)
+func splitLangParts(lang Lang) []Lang {
+	parts := strings.Split(string(lang), ",")
+	res := make([]Lang, 0, len(parts))
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		if trimmed != "" {
+			res = append(res, Lang(trimmed))
+		}
+	}
+	return res
+}
 
-	// Check for Node.js related languages first
-	// Note: NodeJSStatic is deprecated, all Node.js projects use Nodejs type now
-	if strings.Contains(langStr, string(Nodejs)) {
+func hasLangPart(lang Lang, target Lang) bool {
+	targetLower := strings.ToLower(string(target))
+	for _, part := range splitLangParts(lang) {
+		if strings.ToLower(string(part)) == targetLower {
+			return true
+		}
+	}
+	return false
+}
+
+// PrimaryRuntimeLang extracts the primary non-Dockerfile language from a possibly
+// composite language string (e.g., "dockerfile,Python" -> "Python", "Node.js,static" -> "Node.js").
+func PrimaryRuntimeLang(lang Lang) Lang {
+	parts := splitLangParts(lang)
+	if len(parts) == 0 {
+		return lang
+	}
+	var staticFallback Lang
+	for _, part := range parts {
+		lower := strings.ToLower(string(part))
+		if lower == strings.ToLower(string(Dockerfile)) {
+			continue
+		}
+		if lower == strings.ToLower(string(Static)) {
+			staticFallback = Static
+			continue
+		}
+		switch lower {
+		case "nodejs", "node", "node.js":
+			return Nodejs
+		case "php":
+			return PHP
+		case "python":
+			return Python
+		case "java-maven":
+			return JavaMaven
+		case "java-war":
+			return JaveWar
+		case "java-jar":
+			return JavaJar
+		case "gradle":
+			return Gradle
+		case "go", "golang":
+			return Golang
+		case ".netcore", "netcore", "dotnet":
+			return NetCore
+		default:
+			return part
+		}
+	}
+	if staticFallback != "" {
+		return staticFallback
+	}
+	return parts[0]
+}
+
+func checkRuntime(buildPath string, lang Lang, buildStrategy string, catalogs ...map[string][]constants.CNBVersion) (map[string]string, error) {
+	// Handle combined language types (e.g., "dockerfile,Python", "Node.js,static")
+	switch PrimaryRuntimeLang(lang) {
+	case Nodejs:
 		if buildStrategy == "cnb" {
 			return readNodeRuntimeInfoForCNB(buildPath, catalogs...)
 		}
 		return readNodeRuntimeInfo(buildPath)
-	}
-
-	switch lang {
 	case PHP:
 		if buildStrategy == "cnb" {
 			return readPHPRuntimeInfoForCNB(buildPath, catalogs...)
@@ -86,8 +148,6 @@ func checkRuntime(buildPath string, lang Lang, buildStrategy string, catalogs ..
 			return readDotnetRuntimeInfoForCNB(buildPath)
 		}
 		return nil, nil
-	case Nodejs:
-		return readNodeRuntimeInfo(buildPath)
 	case Static:
 		return map[string]string{}, nil
 	default:
@@ -571,19 +631,30 @@ func CheckRuntimeByInventory(buildPath string, lang Lang, buildStrategy string, 
 	if strategy != "cnb" {
 		return checkRuntime(buildPath, lang, strategy)
 	}
+	primaryLang := PrimaryRuntimeLang(lang)
+	hasDockerfile := hasLangPart(lang, Dockerfile)
+	if primaryLang == Static || primaryLang == Dockerfile {
+		return checkRuntime(buildPath, lang, strategy, catalog)
+	}
 	if len(catalog) == 0 {
+		if hasDockerfile {
+			return nil, nil
+		}
 		return nil, ErrRuntimeNotSupport
 	}
 	info, err := checkRuntime(buildPath, lang, strategy, catalog)
 	if err != nil {
+		if hasDockerfile && err == ErrRuntimeNotSupport {
+			return nil, nil
+		}
 		return nil, err
-	}
-	if lang == Static || lang == Dockerfile {
-		return info, nil
 	}
 	language := RuntimeLanguageKey(lang)
 	inventory := catalog[language]
 	if len(inventory) == 0 {
+		if hasDockerfile {
+			return nil, nil
+		}
 		return nil, ErrRuntimeNotSupport
 	}
 	if info == nil {
@@ -596,6 +667,9 @@ func CheckRuntimeByInventory(buildPath string, lang Lang, buildStrategy string, 
 	requested := info[field]
 	actual := MatchCNBVersionFromInventory(language, requested, inventory)
 	if actual == "" {
+		if hasDockerfile {
+			return nil, nil
+		}
 		return nil, ErrRuntimeNotSupport
 	}
 	info[field] = actual
@@ -609,21 +683,49 @@ func CheckRuntimeByInventory(buildPath string, lang Lang, buildStrategy string, 
 }
 
 // RuntimeLanguageKey normalizes parser languages to the capability Label keys.
+// Supports composite languages like "dockerfile,Python" by resolving each comma-separated part.
 func RuntimeLanguageKey(lang Lang) string {
-	value := strings.ToLower(lang.String())
-	if strings.Contains(value, "node.js") || value == "static" {
+	var fallback string
+	hasStatic := false
+	for _, part := range splitLangParts(lang) {
+		value := strings.ToLower(string(part))
+		if value == strings.ToLower(string(Dockerfile)) {
+			continue
+		}
+		switch value {
+		case "nodejs", "node", "node.js":
+			return "nodejs"
+		case "java", "openjdk", "java-maven", "java-war", "java-jar", "gradle", "java-gradle", "javagradle":
+			return "java"
+		case "go", "golang":
+			return "golang"
+		case "python":
+			return "python"
+		case "dotnet", "netcore", ".net", ".netcore":
+			return "dotnet"
+		case "php":
+			return "php"
+		case "static":
+			hasStatic = true
+		default:
+			if strings.Contains(value, "node.js") {
+				return "nodejs"
+			}
+			if strings.Contains(value, "java") {
+				return "java"
+			}
+			if fallback == "" {
+				fallback = value
+			}
+		}
+	}
+	if fallback != "" {
+		return fallback
+	}
+	if hasStatic {
 		return "nodejs"
 	}
-	if strings.Contains(value, "java") || value == "gradle" {
-		return "java"
-	}
-	if value == "go" {
-		return "golang"
-	}
-	if value == ".netcore" {
-		return "dotnet"
-	}
-	return value
+	return strings.ToLower(strings.TrimSpace(lang.String()))
 }
 
 func matchRuntimeInventory(language, spec string, catalogs ...map[string][]constants.CNBVersion) string {

@@ -121,12 +121,10 @@ func applyVersionPolicy(re *build.Request) error {
 	return nil
 }
 
-// The CNB dispatcher already treats combined Node.js/static types as Node.js.
+// The CNB dispatcher treats composite language types (e.g. "dockerfile,Python", "Node.js,static")
+// by resolving the primary non-Dockerfile language.
 func effectiveVersionPolicyLanguage(lang code.Lang) code.Lang {
-	if strings.Contains(string(lang), string(code.Nodejs)) {
-		return code.Nodejs
-	}
-	return lang
+	return code.PrimaryRuntimeLang(lang)
 }
 
 type runtimeVersionResolution struct {
