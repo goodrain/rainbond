@@ -791,16 +791,11 @@ func CopyFile(source, target string) error {
 
 // GetParentDirectory GetParentDirectory
 func GetParentDirectory(dirctory string) string {
-	return substr(dirctory, 0, strings.LastIndex(dirctory, "/"))
-}
-
-func substr(s string, pos, length int) string {
-	runes := []rune(s)
-	l := pos + length
-	if l > len(runes) {
-		l = len(runes)
+	index := strings.LastIndex(dirctory, "/")
+	if index < 0 {
+		return "."
 	}
-	return string(runes[pos:l])
+	return dirctory[:index]
 }
 
 // Rename move file
