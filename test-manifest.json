@@ -11901,6 +11901,25 @@
       "status": "active"
     },
     {
+      "id": "rainbond.source-detect.dockerfile-runtime-fallback",
+      "title": "Select Dockerfile when the detected CNB runtime is unavailable",
+      "title_zh": "自动检测的运行时不可用时回退到 Dockerfile 构建",
+      "interface_type": "workflow",
+      "interface": "builder/parser.SourceCodeParse.Parse",
+      "code_paths": [
+        "builder/parser/source_code.go",
+        "builder/parser/code/runtime.go"
+      ],
+      "tests": [
+        {
+          "path": "builder/parser/source_dockerfile_fallback_test.go",
+          "selector": "TestSourceRuntimeDockerfileFallback"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.source-detect.dockerfile-subdir",
       "title": "Detect Dockerfile in nested source directory",
       "title_zh": "识别子目录中的 Dockerfile",

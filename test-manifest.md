@@ -604,6 +604,7 @@
 | rainbond.share.slug-from-snapshot-deploy-version | Slug 分享使用请求中的快照部署版本 | active | regression | api/handler/share.ServiceShareHandle.Share | api/handler/share/service_share_test.go::TestServiceShareUsesRequestedDeployVersionForSlugShare |
 | rainbond.source-args.default-cnb-ports | 为多语言项目应用默认 CNB 端口 | active | regression | builder/parser.applyCNBDefaultPorts | builder/parser/source_code_args_test.go::TestCNBDefaultPorts_MultiLanguage |
 | rainbond.source-args.multi-language | 为多语言项目解析源码构建参数 | active | regression | builder/parser.SourceCodeParse.GetArgs | builder/parser/source_code_args_test.go::TestGetArgs_MultiLanguage |
+| rainbond.source-detect.dockerfile-runtime-fallback | 自动检测的运行时不可用时回退到 Dockerfile 构建 | active | regression | builder/parser.SourceCodeParse.Parse | builder/parser/source_dockerfile_fallback_test.go::TestSourceRuntimeDockerfileFallback |
 | rainbond.source-detect.dockerfile-subdir | 识别子目录中的 Dockerfile | active | regression | builder/parser/code.GetLangType | builder/parser/code/language_matrix_test.go::TestGetLangType_DetectsDockerfileInSubDirectory |
 | rainbond.source-detect.hidden-dockerfiles | 识别隐藏目录中的 Dockerfile | active | regression | builder/parser/code.FindDockerfiles | builder/parser/code/lang_test.go::TestFindDockerfilesInHiddenDirs |
 | rainbond.source-detect.ignore-excluded-dirs | 扫描 Dockerfile 时忽略排除目录 | active | regression | builder/parser/code.FindDockerfiles | builder/parser/code/lang_test.go::TestFindDockerfilesIgnoreSpecificDirs |
@@ -7038,6 +7039,16 @@
 - 业务入口: `builder/parser.SourceCodeParse.GetArgs`
 - 代码路径: `builder/parser/source_code.go`
 - 测试路径: `builder/parser/source_code_args_test.go::TestGetArgs_MultiLanguage`
+
+### 自动检测的运行时不可用时回退到 Dockerfile 构建
+
+- Capability ID: `rainbond.source-detect.dockerfile-runtime-fallback`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `builder/parser.SourceCodeParse.Parse`
+- 代码路径: `builder/parser/source_code.go`, `builder/parser/code/runtime.go`
+- 测试路径: `builder/parser/source_dockerfile_fallback_test.go::TestSourceRuntimeDockerfileFallback`
 
 ### 识别子目录中的 Dockerfile
 
