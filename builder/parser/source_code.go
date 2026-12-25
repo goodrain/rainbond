@@ -177,7 +177,6 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 	if csi.Branch == "" {
 		csi.Branch = "master"
 	}
-	d.buildStrategy = csi.BuildStrategy
 	if csi.RepositoryURL == "" {
 		d.logger.Error("Git项目仓库地址不能为空", map[string]string{"step": "parse"})
 		d.errappend(ErrorAndSolve(FatalError, "Git项目仓库地址格式错误", SolveAdvice("modify_url", "请确认并修改仓库地址")))
@@ -448,18 +447,21 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 		}
 	}
 
-	//read rainbondfile
-	rbdfileConfig, err := code.ReadRainbondFile(buildInfo.GetCodeBuildAbsPath())
+	return d.parseSourceDir(buildInfo.GetCodeBuildAbsPath(), csi)
+}
+
+func (d *SourceCodeParse) parseSourceDir(buildPath string, csi sources.CodeSourceInfo) ParseErrorList {
+	d.buildStrategy = csi.BuildStrategy
+	rbdfileConfig, err := code.ReadRainbondFile(buildPath)
 	if err != nil {
 		if err != code.ErrRainbondFileNotFound {
 			d.errappend(ErrorAndSolve(NegligibleError, "rainbondfile定义格式有误", "可以参考文档说明配置此文件定义应用属性"))
 		}
 	}
-	//判断对象目录
-	var buildPath = buildInfo.GetCodeBuildAbsPath()
 	//解析代码类型
 	var lang code.Lang
-	if rbdfileConfig != nil && rbdfileConfig.Language != "" {
+	explicitLanguage := rbdfileConfig != nil && rbdfileConfig.Language != ""
+	if explicitLanguage {
 		lang = code.Lang(rbdfileConfig.Language)
 	} else {
 		lang, err = code.GetLangType(buildPath)
@@ -494,9 +496,27 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 	if !spec.Conform {
 		return d.errors
 	}
-	//如果是dockerfile 解析dockerfile文件
+	// Use the same Dockerfile candidates for the fallback and the paths offered to the console.
+	d.dockerfiles = code.FindDockerfiles(buildPath, 5, 20)
+	isCNB := strings.EqualFold(strings.TrimSpace(csi.BuildStrategy), "cnb")
+	runtimeInfo, err := code.CheckRuntimeByInventory(buildPath, lang, csi.BuildStrategy, csi.CNBInventory)
+	// Composite CNB detection returns nil, nil when only Dockerfile is viable.
+	// A Dockerfile beyond the shallow language scan can still yield ErrRuntimeNotSupport.
+	unavailable := err == code.ErrRuntimeNotSupport || (isCNB && err == nil && runtimeInfo == nil)
+	if unavailable && !explicitLanguage && len(d.dockerfiles) > 0 {
+		lang = code.Dockerfile
+		d.Lang = lang
+		runtimeInfo = nil
+	} else if err == code.ErrRuntimeNotSupport {
+		d.errappend(ErrorAndSolve(FatalError, "代码选择的运行时版本不支持", "请参考文档查看平台各语言支持的Runtime版本"))
+		return d.errors
+	}
 	if lang == code.Dockerfile {
-		if ok := d.parseDockerfileInfo(path.Join(buildPath, "Dockerfile")); !ok {
+		dockerfile := "Dockerfile"
+		if len(d.dockerfiles) > 0 {
+			dockerfile = d.dockerfiles[0]
+		}
+		if !d.parseDockerfileInfo(buildPath, dockerfile) {
 			return d.errors
 		}
 	}
@@ -506,12 +526,7 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 			Value: "https://goproxy.cn",
 		}
 	}
-	runtimeInfo, err := code.CheckRuntimeByInventory(buildPath, lang, csi.BuildStrategy, csi.CNBInventory)
-	if err != nil && err == code.ErrRuntimeNotSupport {
-		d.errappend(ErrorAndSolve(FatalError, "代码选择的运行时版本不支持", "请参考文档查看平台各语言支持的Runtime版本"))
-		return d.errors
-	}
-	if strings.EqualFold(csi.BuildStrategy, "cnb") && len(csi.CNBInventory) > 0 && runtimeInfo != nil {
+	if isCNB && len(csi.CNBInventory) > 0 && runtimeInfo != nil {
 		if runtimeInfo["NODE_VERSION_SOURCE"] == "" && runtimeInfo["RUNTIMES_SOURCE"] == "" {
 			runtimeInfo["RUNTIMES_SOURCE"] = "default"
 			if runtimeInfo["RUNTIMES"] != "" || runtimeInfo["GOVERSION"] != "" {
@@ -537,7 +552,7 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 	m := multi.NewMultiServiceI(lang.String())
 	if m != nil {
 		logrus.Infof("Lang: %s; start listing multi modules", lang.String())
-		services, err := m.ListModules(buildInfo.GetCodeBuildAbsPath())
+		services, err := m.ListModules(buildPath)
 		if err != nil {
 			d.logger.Error("解析多模块项目失败", map[string]string{"step": "parse"})
 			d.errappend(ErrorAndSolve(FatalError, fmt.Sprintf("error listing modules: %v", err), "check source code for multi-modules"))
@@ -624,13 +639,6 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 	// - Node.js 后端框架（dynamic 类型）：默认端口 3000（Next.js/Nuxt/Remix/Nest.js/Express）
 	// 多语言场景（如 "dockerfile,Node.js"）也需要设置 CNB 默认端口
 	d.applyCNBDefaultPorts(runtimeInfo)
-
-	// 扫描所有 Dockerfile 文件
-	// 参数：最大深度 5 层，最多返回 20 个文件
-	d.dockerfiles = code.FindDockerfiles(buildPath, 5, 20)
-	if len(d.dockerfiles) > 0 {
-		logrus.Infof("Found %d Dockerfile(s) in source code", len(d.dockerfiles))
-	}
 
 	return d.errors
 }
@@ -833,8 +841,14 @@ func removeQuotes(value string) string {
 	return value
 }
 
-func (d *SourceCodeParse) parseDockerfileInfo(dockerfile string) bool {
-	commands, err := sources.ParseFile(dockerfile)
+func (d *SourceCodeParse) parseDockerfileInfo(buildPath, dockerfile string) bool {
+	file, err := os.OpenInRoot(buildPath, dockerfile)
+	if err != nil {
+		d.errappend(ErrorAndSolve(FatalError, err.Error(), "请确认Dockerfile路径是否正确"))
+		return false
+	}
+	defer file.Close()
+	commands, err := sources.ParseReader(file)
 	if err != nil {
 		d.errappend(ErrorAndSolve(FatalError, err.Error(), "请确认Dockerfile格式是否符合规范"))
 		return false
