@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/goodrain/rainbond/db"
 	"github.com/goodrain/rainbond/db/mysql"
 	"github.com/goodrain/rainbond/grctl/clients"
+	"github.com/goodrain/rainbond/pkg/component/hubregistry"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/pkg/rainbond"
 	"github.com/goodrain/rainbond/util/cnbprepare"
@@ -104,7 +104,7 @@ func prepareAPIEnvironment(ctx context.Context) error {
 		return fmt.Errorf("platform image registry configuration is unavailable")
 	}
 	hub := cluster.Spec.ImageHub
-	prefix, insecure, err := cnbRegistryPrefix(hub.Domain, hub.Namespace)
+	prefix, insecure, err := hubregistry.ImagePrefix(hub.Domain, hub.Namespace)
 	if err != nil {
 		return err
 	}
@@ -152,30 +152,6 @@ func prepareAPIEnvironment(ctx context.Context) error {
 		}
 	}
 	return cnbruntime.PublishSelection(selection)
-}
-
-// cnbRegistryPrefix keeps the existing ImageHub namespace and explicit port.
-func cnbRegistryPrefix(domain, namespace string) (string, bool, error) {
-	insecure := false
-	if strings.Contains(domain, "://") {
-		u, err := url.Parse(domain)
-		if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") {
-			return "", false, fmt.Errorf("invalid platform image registry")
-		}
-		domain = u.Host + strings.TrimSuffix(u.Path, "/")
-		insecure = u.Scheme == "http"
-	}
-	prefix := strings.TrimSuffix(domain, "/")
-	if namespace != "" {
-		prefix += "/" + strings.Trim(namespace, "/")
-	}
-	if prefix == "" || strings.ContainsAny(prefix, "\r\n\x00@") {
-		return "", false, fmt.Errorf("invalid platform image registry")
-	}
-	if _, err := name.NewRepository(prefix+"/ubuntu-noble-builder", name.StrictValidation); err != nil {
-		return "", false, fmt.Errorf("invalid platform image registry prefix")
-	}
-	return prefix, insecure, nil
 }
 
 func cnbInClusterHubAddress() string {
