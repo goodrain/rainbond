@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goodrain/rainbond/pkg/component/hubregistry"
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/registry"
@@ -30,13 +31,13 @@ func TestCNBRegistryPrefixRetainsExistingConfiguration(t *testing.T) {
 		{"http://registry.example:5000/base/", "customer", "registry.example:5000/base/customer", true},
 		{"https://registry.example:9443", "", "registry.example:9443", false},
 	} {
-		prefix, insecure, err := cnbRegistryPrefix(tc.domain, tc.namespace)
+		prefix, insecure, err := hubregistry.ImagePrefix(tc.domain, tc.namespace)
 		if err != nil || prefix != tc.want || insecure != tc.insecure {
 			t.Fatalf("registry prefix %q %q: %q %v %v", tc.domain, tc.namespace, prefix, insecure, err)
 		}
 	}
 	for _, domain := range []string{"", "https://user:fixture@registry.example", "https://registry.example?query=yes", "https://registry.example#fragment", "file:///registry", "registry.example\n"} {
-		if _, _, err := cnbRegistryPrefix(domain, ""); err == nil {
+		if _, _, err := hubregistry.ImagePrefix(domain, ""); err == nil {
 			t.Fatalf("invalid registry accepted: %q", domain)
 		}
 	}

@@ -6210,6 +6210,26 @@
       "status": "active"
     },
     {
+      "id": "rainbond.delivery.cluster-publish-registry",
+      "title": "Resolve the delivery destination from the cluster image hub before enqueueing",
+      "title_zh": "交付上架在派发任务前解析集群镜像仓库",
+      "interface_type": "handler_method",
+      "interface": "api/handler/share.ServiceShareHandle.ShareArtifact",
+      "code_paths": [
+        "api/handler/share/artifact_share.go",
+        "api/controller/delivery_artifact.go",
+        "pkg/component/hubregistry/prefix.go"
+      ],
+      "tests": [
+        {
+          "path": "api/handler/share/artifact_share_test.go",
+          "selector": "TestShareArtifactUsesClusterRegistry"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.delivery.default-publish-registry",
       "title": "Publish delivery artifacts to the configured registry instead of read-only sources",
       "title_zh": "交付产物默认发布到平台仓库而非只读镜像源",

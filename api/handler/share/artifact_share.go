@@ -1,23 +1,64 @@
 package share
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"os"
 	"path"
 	"regexp"
 	"strings"
+	"time"
 
+	operator "github.com/goodrain/rainbond-operator/api/v1alpha1"
 	apimodel "github.com/goodrain/rainbond/api/model"
-	"github.com/goodrain/rainbond/builder"
+	"github.com/goodrain/rainbond/config/configs"
 	dbmodel "github.com/goodrain/rainbond/db/model"
+	"github.com/goodrain/rainbond/grctl/clients"
 	"github.com/goodrain/rainbond/mq/client"
+	"github.com/goodrain/rainbond/pkg/component/hubregistry"
 	"github.com/google/uuid"
+	"k8s.io/apimachinery/pkg/types"
 )
 
 var artifactKey = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
 
+// ErrDeliveryRegistryUnavailable means no safe image destination could be resolved.
+var ErrDeliveryRegistryUnavailable = errors.New("delivery image registry is unavailable")
+
+// The API may not receive the registry environment variable injected into the
+// builders. Read the cluster's image prefix, never the source mirror or the
+// internal HTTP endpoint used by the registry client.
+func deliveryRegistry(ctx context.Context) (string, error) {
+	domain := os.Getenv("BUILD_IMAGE_REPOSTORY_DOMAIN")
+	var namespace string
+	if domain == "" {
+		if clients.RainbondKubeClient == nil {
+			return "", ErrDeliveryRegistryUnavailable
+		}
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		var cluster operator.RainbondCluster
+		key := types.NamespacedName{Namespace: configs.RbdNamespace(), Name: "rainbondcluster"}
+		if err := clients.RainbondKubeClient.Get(ctx, key, &cluster); err != nil {
+			return "", fmt.Errorf("%w: read RainbondCluster: %w", ErrDeliveryRegistryUnavailable, err)
+		}
+		hub := cluster.Spec.ImageHub
+		if hub == nil || hub.Domain == "" {
+			return "", ErrDeliveryRegistryUnavailable
+		}
+		domain, namespace = hub.Domain, hub.Namespace
+	}
+	prefix, _, err := hubregistry.ImagePrefix(domain, namespace)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrDeliveryRegistryUnavailable, err)
+	}
+	return prefix, nil
+}
+
 // ShareArtifact reuses the existing asynchronous artifact executors.
-func (s *ServiceShareHandle) ShareArtifact(req apimodel.ArtifactShareRequest) (*APIResult, error) {
-	task, result, err := prepareArtifactShare(req)
+func (s *ServiceShareHandle) ShareArtifact(ctx context.Context, req apimodel.ArtifactShareRequest) (*APIResult, error) {
+	task, result, err := prepareArtifactShare(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +68,7 @@ func (s *ServiceShareHandle) ShareArtifact(req apimodel.ArtifactShareRequest) (*
 	return result, nil
 }
 
-func prepareArtifactShare(req apimodel.ArtifactShareRequest) (client.TaskStruct, *APIResult, error) {
+func prepareArtifactShare(ctx context.Context, req apimodel.ArtifactShareRequest) (client.TaskStruct, *APIResult, error) {
 	var task client.TaskStruct
 	if !artifactKey.MatchString(req.ServiceKey) || !artifactKey.MatchString(req.Version) ||
 		(req.SourceImage == "") == (req.SourceSlug == "") {
@@ -47,8 +88,11 @@ func prepareArtifactShare(req apimodel.ArtifactShareRequest) (client.TaskStruct,
 		if req.ImageInfo.HubURL != "" {
 			image.Host = req.ImageInfo.HubURL
 		} else {
-			// A source registry may be a read-only mirror; publish to the managed registry by default.
-			image.Host, image.Namespace, _ = strings.Cut(strings.TrimRight(builder.REGISTRYDOMAIN, "/"), "/")
+			prefix, err := deliveryRegistry(ctx)
+			if err != nil {
+				return task, nil, err
+			}
+			image.Host, image.Namespace, _ = strings.Cut(prefix, "/")
 		}
 		if req.ImageInfo.Namespace != "" {
 			image.Namespace = req.ImageInfo.Namespace

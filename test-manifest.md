@@ -314,6 +314,7 @@
 | rainbond.config-files.resolve-relevant-file | 为包管理器选择相关配置文件 | active | regression | builder/parser/code.ConfigFiles.GetRelevantConfigFile | builder/parser/code/config_files_test.go::TestConfigFiles_GetRelevantConfigFile |
 | rainbond.database.language-seed-isolation | Keep GORM seed identities isolated across database initialization | active | regression | mysql.Manager.initLanguageVersion/updateLanguageVersions | db/mysql/mysql_long_version_test.go::TestLanguageSeedsInitializeIndependentDatabasesWithoutReusingIDs |
 | rainbond.database.required-language-migration | Required language schema migration fails closed and supports retry | active | regression | mysql.Manager.CheckTable | db/mysql/required_schema_test.go |
+| rainbond.delivery.cluster-publish-registry | 交付上架在派发任务前解析集群镜像仓库 | active | regression | api/handler/share.ServiceShareHandle.ShareArtifact | api/handler/share/artifact_share_test.go::TestShareArtifactUsesClusterRegistry |
 | rainbond.delivery.default-publish-registry | 交付产物默认发布到平台仓库而非只读镜像源 | active | regression | api/handler/share.prepareArtifactShare | api/handler/share/artifact_share_test.go::TestArtifactShareUsesConfiguredRegistryInsteadOfSourceHost<br>api/handler/share/artifact_share_test.go::TestArtifactShareDefaultRegistryDoesNotChangeSlugDestinations |
 | rainbond.dockerfile-build.proxy-env-inheritance | Dockerfile BuildKit proxy environment inheritance | active | regression | builder/build.buildKitProxyEnvVars | builder/build/dockerfile_build_test.go::TestBuildKitProxyEnvVars |
 | rainbond.dockerfile-build.registry-mirror-toml | Render BuildKit TOML with optional registry mirrors | active | regression | builder/sources.buildKitTomlContent | builder/sources/buildkit_toml_test.go::TestBuildKitTomlContent<br>builder/sources/buildkit_toml_test.go::TestBuildKitTomlContentLegacyEquivalence |
@@ -4139,6 +4140,16 @@
 - 业务入口: `mysql.Manager.CheckTable`
 - 代码路径: `db/mysql/mysql.go`
 - 测试路径: `db/mysql/required_schema_test.go`
+
+### 交付上架在派发任务前解析集群镜像仓库
+
+- Capability ID: `rainbond.delivery.cluster-publish-registry`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `handler_method`
+- 业务入口: `api/handler/share.ServiceShareHandle.ShareArtifact`
+- 代码路径: `api/handler/share/artifact_share.go`, `api/controller/delivery_artifact.go`, `pkg/component/hubregistry/prefix.go`
+- 测试路径: `api/handler/share/artifact_share_test.go::TestShareArtifactUsesClusterRegistry`
 
 ### 交付产物默认发布到平台仓库而非只读镜像源
 
