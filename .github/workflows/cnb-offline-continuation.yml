@@ -51,7 +51,7 @@ concurrency:
   cancel-in-progress: false
 env:
   ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
-  REVIEWED_ROI_SOURCE_SHA: 57d9151e997c87ca861d53c7867badd3939f0028
+  REVIEWED_ROI_SOURCE_SHA: 2da1f9badc31684b18c447ff44d2ec8dd112d48d
   E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
 jobs:
   prepare:

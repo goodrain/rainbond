@@ -32,8 +32,8 @@ jobs:
       ACCEPTANCE_ARCHITECTURE: ${{ matrix.architecture }}
       ROI_REPO: ${{ vars.RELEASE_ROI_REPO || 'goodrain/roi' }}
       E2E_REPO: ${{ vars.RELEASE_E2E_REPO || 'goodrain/rainbond-e2e-tests' }}
-      REVIEWED_ROI_SOURCE_SHA: 57d9151e997c87ca861d53c7867badd3939f0028
-      REVIEWED_ROI_SOURCE_TREE: a0782da22826e9ddb662578fe480e0ed224030d2
+      REVIEWED_ROI_SOURCE_SHA: 2da1f9badc31684b18c447ff44d2ec8dd112d48d
+      REVIEWED_ROI_SOURCE_TREE: 8f72eb2586c5ca91388eb7625141ad70e479a253
     steps:
       - id: source
         name: Fix the actual workflow source
