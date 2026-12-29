@@ -27,6 +27,7 @@ import (
 	"github.com/goodrain/rainbond/pkg/component"
 	sentryobs "github.com/goodrain/rainbond/pkg/observability/sentry"
 	"github.com/goodrain/rainbond/pkg/rainbond"
+	"github.com/goodrain/rainbond/pkg/upgradesupervisor"
 	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/sirupsen/logrus"
 
@@ -36,6 +37,9 @@ import (
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "version" {
 		cmd.ShowVersion("api")
+	}
+	if len(os.Args) > 1 && os.Args[1] == "upgrade-watchdog" {
+		os.Exit(upgradesupervisor.RunCLI(os.Args[2:]))
 	}
 	configs.Default().SetAppName("rbd-api").SetAPIFlags().SetPublicFlags().Parse().SetLog()
 	cnbruntime.EnableMemory()

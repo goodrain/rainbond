@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	v1alpha1 "github.com/goodrain/rainbond-operator/api/v1alpha1"
+	"github.com/sirupsen/logrus"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -21,30 +24,101 @@ import (
 )
 
 const (
-	StateConfigMapName = "rbd-upgrade-watchdog-state"
-	ComponentRBDMQ     = "rbd-mq"
-	ComponentRBDAppUI  = "rbd-app-ui"
+	StateConfigMapName       = "rbd-upgrade-watchdog-state"
+	SpecConfigMapPrefix      = "rbd-upgrade-watchdog-spec-"
+	WatchdogJobPrefix        = "rbd-upgrade-watchdog-"
+	CandidateVerifyJobPrefix = "rbd-candidate-verify-"
+	ComponentRBDMQ           = "rbd-mq"
+	ComponentRBDAppUI        = "rbd-app-ui"
+	ComponentRBDAPI          = "rbd-api"
+	ComponentRBDChaos        = "rbd-chaos"
 
-	PhaseCandidateVerifying  = "CandidateVerifying"
+	PhaseCandidateVerifying   = "CandidateVerifying"
 	PhaseAbortedBeforeCutover = "AbortedBeforeCutover"
-	PhaseRollingOut          = "RollingOut"
-	PhaseObserving           = "Observing"
-	PhaseCompleted           = "Completed"
-	PhaseAutoRollingBack     = "AutoRollingBack"
-	PhaseRolledBack          = "RolledBack"
-	PhaseRollbackFailed      = "RollbackFailed"
+	PhaseRollingOut           = "RollingOut"
+	PhaseObserving            = "Observing"
+	PhaseCompleted            = "Completed"
+	PhaseAutoRollingBack      = "AutoRollingBack"
+	PhaseRolledBack           = "RolledBack"
+	PhaseRollbackFailed       = "RollbackFailed"
 )
+
+var semverPattern = regexp.MustCompile(`v?(\d+\.\d+\.\d+)`)
+
+// ExtractSemver extracts a canonical "major.minor.patch" version token from a
+// Rainbond release string or image tag (e.g. "v6.13.2-release-abc" -> "6.13.2").
+func ExtractSemver(raw string) string {
+	m := semverPattern.FindStringSubmatch(strings.TrimSpace(raw))
+	if len(m) < 2 {
+		return ""
+	}
+	return m[1]
+}
+
+// ExtractVersionFromImage derives a version string from a container image tag.
+func ExtractVersionFromImage(image string) string {
+	trimmed := strings.TrimSpace(image)
+	if trimmed == "" {
+		return ""
+	}
+	// Strip digest if present before inspecting tag.
+	if at := strings.Index(trimmed, "@"); at >= 0 {
+		trimmed = trimmed[:at]
+	}
+	lastSlash := strings.LastIndex(trimmed, "/")
+	lastColon := strings.LastIndex(trimmed, ":")
+	if lastColon > lastSlash {
+		tag := trimmed[lastColon+1:]
+		if sv := ExtractSemver(tag); sv != "" {
+			return "v" + sv
+		}
+		return tag
+	}
+	return ""
+}
 
 // UpgradeTargetSpec holds the target and immutable pre-upgrade images for one
 // supervised platform upgrade run.
 type UpgradeTargetSpec struct {
-	UpgradeID      string            `json:"upgrade_id"`
-	Namespace      string            `json:"namespace"`
-	TargetVersion  string            `json:"target_version"`
-	Targets        map[string]string `json:"targets"`
-	PreviousImages map[string]string `json:"previous_images"`
+	UpgradeID       string            `json:"upgrade_id"`
+	Namespace       string            `json:"namespace"`
+	TargetVersion   string            `json:"target_version"`
+	PreviousVersion string            `json:"previous_version,omitempty"`
+	Targets         map[string]string `json:"targets"`
+	PreviousImages  map[string]string `json:"previous_images"`
+	AlreadyPatched  bool              `json:"already_patched,omitempty"`
 	// PatchedComponents tracks only components whose CR spec was actually modified.
 	PatchedComponents []string `json:"patched_components,omitempty"`
+}
+
+func (spec UpgradeTargetSpec) effectiveTargetVersion() string {
+	if strings.TrimSpace(spec.TargetVersion) != "" {
+		return strings.TrimSpace(spec.TargetVersion)
+	}
+	if img := spec.Targets[ComponentRBDAppUI]; img != "" {
+		return ExtractVersionFromImage(img)
+	}
+	for _, img := range spec.Targets {
+		if v := ExtractVersionFromImage(img); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func (spec UpgradeTargetSpec) effectivePreviousVersion() string {
+	if strings.TrimSpace(spec.PreviousVersion) != "" {
+		return strings.TrimSpace(spec.PreviousVersion)
+	}
+	if img := spec.PreviousImages[ComponentRBDAppUI]; img != "" {
+		return ExtractVersionFromImage(img)
+	}
+	for _, img := range spec.PreviousImages {
+		if v := ExtractVersionFromImage(img); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // EndpointCheckResult records one real HTTP verification probe (entry, login, core API).
@@ -69,9 +143,11 @@ type SupervisorState struct {
 	UpgradeID                       string                `json:"upgrade_id"`
 	Namespace                       string                `json:"namespace"`
 	TargetVersion                   string                `json:"target_version"`
+	PreviousVersion                 string                `json:"previous_version,omitempty"`
 	Phase                           string                `json:"phase"`
 	Message                         string                `json:"message"`
 	FailureReason                   string                `json:"failure_reason,omitempty"`
+	StatePersistError               string                `json:"state_persist_error,omitempty"`
 	OldVersionAvailable             bool                  `json:"old_version_available"`
 	AutoRollbackTriggered           bool                  `json:"auto_rollback_triggered"`
 	RolledBackComponents            []string              `json:"rolled_back_components,omitempty"`
@@ -92,9 +168,10 @@ type RolloutObserver interface {
 	ObserveRollout(ctx context.Context, namespace string, desiredImages map[string]string) (RolloutObservation, error)
 }
 
-// LivePlatformVerifier probes real Console entry, login path, and core API endpoints.
+// LivePlatformVerifier probes real Console entry, version identity, real login auth,
+// and authenticated core API endpoints.
 type LivePlatformVerifier interface {
-	VerifyLivePlatform(ctx context.Context) ([]EndpointCheckResult, error)
+	VerifyLivePlatform(ctx context.Context, expectedVersion string) ([]EndpointCheckResult, error)
 }
 
 // DatabaseRollbackGuard verifies whether post-cutover user writes occurred before
@@ -136,14 +213,14 @@ func (c Config) withDefaults() Config {
 // Supervisor coordinates pre-cutover candidate verification, rollout watching,
 // post-cutover observation, and automatic rollback independently of Console/API/browser.
 type Supervisor struct {
-	Client        client.Client
-	Candidate     CandidateVerifier
-	Rollout       RolloutObserver
-	LiveVerifier  LivePlatformVerifier
-	DBGuard       DatabaseRollbackGuard
-	Patcher       func(ctx context.Context, spec *UpgradeTargetSpec) error
-	Config        Config
-	Now           func() time.Time
+	Client       client.Client
+	Candidate    CandidateVerifier
+	Rollout      RolloutObserver
+	LiveVerifier LivePlatformVerifier
+	DBGuard      DatabaseRollbackGuard
+	Patcher      func(ctx context.Context, spec *UpgradeTargetSpec) error
+	Config       Config
+	Now          func() time.Time
 }
 
 func (s *Supervisor) now() time.Time {
@@ -153,18 +230,18 @@ func (s *Supervisor) now() time.Time {
 	return time.Now().UTC()
 }
 
-func (s *Supervisor) persistState(ctx context.Context, state *SupervisorState) {
-	state.UpdatedAt = s.now().Format(time.RFC3339)
-	if s.Client == nil || state.Namespace == "" {
-		return
+// PersistSupervisorState writes SupervisorState into the cluster ConfigMap and returns any error.
+func PersistSupervisorState(ctx context.Context, cli client.Client, state *SupervisorState) error {
+	if cli == nil || state == nil || state.Namespace == "" {
+		return nil
 	}
 	raw, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
-		return
+		return fmt.Errorf("marshal supervisor state: %w", err)
 	}
 	key := types.NamespacedName{Namespace: state.Namespace, Name: StateConfigMapName}
 	var cm corev1.ConfigMap
-	err = s.Client.Get(ctx, key, &cm)
+	err = cli.Get(ctx, key, &cm)
 	if apierrors.IsNotFound(err) {
 		cm = corev1.ConfigMap{
 			ObjectMeta: metav1.ObjectMeta{
@@ -174,61 +251,118 @@ func (s *Supervisor) persistState(ctx context.Context, state *SupervisorState) {
 			},
 			Data: map[string]string{"state.json": string(raw)},
 		}
-		_ = s.Client.Create(ctx, &cm)
-		return
-	}
-	if err == nil {
-		if cm.Data == nil {
-			cm.Data = map[string]string{}
+		if createErr := cli.Create(ctx, &cm); createErr != nil {
+			return fmt.Errorf("create supervisor state configmap: %w", createErr)
 		}
-		cm.Data["state.json"] = string(raw)
-		_ = s.Client.Update(ctx, &cm)
+		return nil
 	}
+	if err != nil {
+		return fmt.Errorf("get supervisor state configmap: %w", err)
+	}
+	if cm.Data == nil {
+		cm.Data = map[string]string{}
+	}
+	cm.Data["state.json"] = string(raw)
+	if updateErr := cli.Update(ctx, &cm); updateErr != nil {
+		return fmt.Errorf("update supervisor state configmap: %w", updateErr)
+	}
+	return nil
+}
+
+// ReadSupervisorState loads the latest cluster-side SupervisorState ConfigMap.
+// Returns (nil, nil) if no supervisor run has recorded state in this namespace.
+func ReadSupervisorState(ctx context.Context, cli client.Client, namespace string) (*SupervisorState, error) {
+	if cli == nil || namespace == "" {
+		return nil, nil
+	}
+	var cm corev1.ConfigMap
+	key := types.NamespacedName{Namespace: namespace, Name: StateConfigMapName}
+	if err := cli.Get(ctx, key, &cm); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read supervisor state configmap: %w", err)
+	}
+	raw := strings.TrimSpace(cm.Data["state.json"])
+	if raw == "" {
+		return nil, nil
+	}
+	var state SupervisorState
+	if err := json.Unmarshal([]byte(raw), &state); err != nil {
+		return nil, fmt.Errorf("decode supervisor state configmap: %w", err)
+	}
+	return &state, nil
+}
+
+func (s *Supervisor) persistState(ctx context.Context, state *SupervisorState) error {
+	state.UpdatedAt = s.now().Format(time.RFC3339)
+	if err := PersistSupervisorState(ctx, s.Client, state); err != nil {
+		state.StatePersistError = err.Error()
+		logrus.Errorf("upgrade supervisor persist state failed (phase=%s, upgrade_id=%s): %v", state.Phase, state.UpgradeID, err)
+		return err
+	}
+	state.StatePersistError = ""
+	return nil
 }
 
 // Execute runs the full supervised lifecycle:
-// 1. Pre-cutover candidate verification (leaves old version completely untouched on failure)
-// 2. Live cutover patching (records exact PatchedComponents)
-// 3. Rollout watching + post-cutover real HTTP/login/core-API observation window
-// 4. Automatic rollback of ONLY actually-patched components + old-version verification on failure
+// 1. Persist initial watchdog state (abort BEFORE cutover if ConfigMap cannot be persisted!)
+// 2. Pre-cutover candidate verification (leaves old version completely untouched on failure)
+// 3. Live cutover patching (records exact PatchedComponents)
+// 4. Rollout watching + post-cutover real HTTP/login/core-API/version observation window
+// 5. Automatic rollback of ONLY actually-patched components + old-version verification on failure
 func (s *Supervisor) Execute(ctx context.Context, spec UpgradeTargetSpec) SupervisorState {
 	cfg := s.Config.withDefaults()
+	targetVersion := spec.effectiveTargetVersion()
+	previousVersion := spec.effectivePreviousVersion()
+	spec.TargetVersion = targetVersion
+	spec.PreviousVersion = previousVersion
+
 	state := SupervisorState{
 		UpgradeID:           spec.UpgradeID,
 		Namespace:           spec.Namespace,
-		TargetVersion:       spec.TargetVersion,
+		TargetVersion:       targetVersion,
+		PreviousVersion:     previousVersion,
 		Phase:               PhaseCandidateVerifying,
 		Message:             "正在隔离环境中验证候选版本（旧版本保持正常服务）",
 		OldVersionAvailable: true,
 		StartedAt:           s.now().Format(time.RFC3339),
 	}
-	s.persistState(ctx, &state)
-
-	// Stage 1: Pre-cutover candidate verification BEFORE touching live components.
-	if s.Candidate != nil {
-		if err := s.Candidate.VerifyCandidate(ctx, spec); err != nil {
-			state.Phase = PhaseAbortedBeforeCutover
-			state.FailureReason = err.Error()
-			state.OldVersionAvailable = true
-			state.Message = "候选版本隔离验证未通过，已自动中止升级；旧版本未停止且继续正常服务"
-			s.persistState(ctx, &state)
-			return state
-		}
-	} else if cfg.RequireCandidate {
+	if err := s.persistState(ctx, &state); err != nil {
 		state.Phase = PhaseAbortedBeforeCutover
-		state.FailureReason = "candidate verifier unavailable"
+		state.FailureReason = fmt.Sprintf("无法写入升级状态 ConfigMap: %v", err)
 		state.OldVersionAvailable = true
-		state.Message = "无法执行切换前候选版本隔离验证，为保障旧版本可用已拦截本次升级"
-		s.persistState(ctx, &state)
+		state.Message = "无法持久化升级监测状态，为保障可追踪与可回退已中止升级；旧版本未停止且继续正常服务"
 		return state
 	}
 
-	// Stage 2: Patch live components (or observe already-patched components when running in watchdog mode).
+	// Stage 1: Pre-cutover candidate verification BEFORE touching live components.
+	if !spec.AlreadyPatched {
+		if s.Candidate != nil {
+			if err := s.Candidate.VerifyCandidate(ctx, spec); err != nil {
+				state.Phase = PhaseAbortedBeforeCutover
+				state.FailureReason = err.Error()
+				state.OldVersionAvailable = true
+				state.Message = "候选版本隔离验证未通过，已自动中止升级；旧版本未停止且继续正常服务"
+				_ = s.persistState(ctx, &state)
+				return state
+			}
+		} else if cfg.RequireCandidate {
+			state.Phase = PhaseAbortedBeforeCutover
+			state.FailureReason = "candidate verifier unavailable"
+			state.OldVersionAvailable = true
+			state.Message = "无法执行切换前候选版本隔离验证，为保障旧版本可用已拦截本次升级"
+			_ = s.persistState(ctx, &state)
+			return state
+		}
+	}
+
+	// Stage 2: Patch live components (or observe already-patched components when running in observe mode).
 	state.Phase = PhaseRollingOut
 	state.Message = "候选版本验证通过，正在执行平台组件切换并持续监测状态"
-	s.persistState(ctx, &state)
+	_ = s.persistState(ctx, &state)
 
-	if s.Patcher != nil {
+	if !spec.AlreadyPatched && s.Patcher != nil {
 		if err := s.Patcher(ctx, &spec); err != nil {
 			return s.performAutoRollback(ctx, spec, state, fmt.Sprintf("组件镜像更新失败: %v", err), cfg)
 		}
@@ -270,16 +404,17 @@ func (s *Supervisor) Execute(ctx context.Context, spec UpgradeTargetSpec) Superv
 		}
 	}
 
-	// Stage 4: Post-cutover observation window — verify real entry, login, and core APIs.
+	// Stage 4: Post-cutover observation window — verify real entry, candidate version identity,
+	// real authenticated login, and authenticated core APIs.
 	state.Phase = PhaseObserving
-	state.Message = "新版本组件已就绪，正在执行真实入口、登录与核心接口观察期验证"
-	s.persistState(ctx, &state)
+	state.Message = "新版本组件已就绪，正在执行真实入口、候选版本身份、登录与核心接口观察期验证"
+	_ = s.persistState(ctx, &state)
 
 	if s.LiveVerifier != nil {
 		for i := 0; i < cfg.ObservationChecks; i++ {
-			checks, err := s.LiveVerifier.VerifyLivePlatform(ctx)
+			checks, err := s.LiveVerifier.VerifyLivePlatform(ctx, targetVersion)
 			state.LastEndpointChecks = checks
-			s.persistState(ctx, &state)
+			_ = s.persistState(ctx, &state)
 			if err != nil {
 				return s.performAutoRollback(ctx, spec, state, fmt.Sprintf("新版本真实入口/登录/核心接口验证失败: %v", err), cfg)
 			}
@@ -296,7 +431,7 @@ func (s *Supervisor) Execute(ctx context.Context, spec UpgradeTargetSpec) Superv
 	state.Phase = PhaseCompleted
 	state.OldVersionAvailable = false
 	state.Message = "新版本已通过真实入口、登录与核心接口观察期验证，升级正式完成"
-	s.persistState(ctx, &state)
+	_ = s.persistState(ctx, &state)
 	return state
 }
 
@@ -311,7 +446,7 @@ func (s *Supervisor) performAutoRollback(
 	state.FailureReason = failureReason
 	state.AutoRollbackTriggered = true
 	state.Message = "检测到新版本异常，平台正在自动回退至升级前版本并核实旧版本恢复可用"
-	s.persistState(ctx, &state)
+	_ = s.persistState(ctx, &state)
 
 	rollbackTargets := make(map[string]string)
 	for _, name := range spec.PatchedComponents {
@@ -326,7 +461,7 @@ func (s *Supervisor) performAutoRollback(
 		state.Phase = PhaseRollbackFailed
 		state.OldVersionAvailable = false
 		state.Message = "自动回退失败：缺少已变更组件的升级前原镜像记录"
-		s.persistState(ctx, &state)
+		_ = s.persistState(ctx, &state)
 		return state
 	}
 
@@ -339,7 +474,7 @@ func (s *Supervisor) performAutoRollback(
 				state.OldVersionAvailable = false
 				state.FailureReason = fmt.Sprintf("%s; 数据库安全恢复失败: %v", failureReason, err)
 				state.Message = "自动回退期间恢复数据库基线失败，已保留现场备份，请联系运维核实"
-				s.persistState(ctx, &state)
+				_ = s.persistState(ctx, &state)
 				return state
 			}
 		} else {
@@ -379,7 +514,7 @@ func (s *Supervisor) performAutoRollback(
 		state.Phase = PhaseRollbackFailed
 		state.OldVersionAvailable = false
 		state.Message = "自动回退部分组件镜像失败: " + strings.Join(patchErrs, "; ")
-		s.persistState(ctx, &state)
+		_ = s.persistState(ctx, &state)
 		return state
 	}
 
@@ -394,7 +529,7 @@ func (s *Supervisor) performAutoRollback(
 			state.Phase = PhaseRollbackFailed
 			state.OldVersionAvailable = false
 			state.Message = "已恢复旧版本镜像，但旧版本组件在超时时间内未恢复就绪，需要运维介入核查"
-			s.persistState(ctx, &state)
+			_ = s.persistState(ctx, &state)
 			return state
 		}
 		select {
@@ -402,20 +537,21 @@ func (s *Supervisor) performAutoRollback(
 			state.Phase = PhaseRollbackFailed
 			state.OldVersionAvailable = false
 			state.Message = "回退验证被中断"
-			s.persistState(ctx, &state)
+			_ = s.persistState(ctx, &state)
 			return state
 		case <-time.After(cfg.PollInterval):
 		}
 	}
 
 	if s.LiveVerifier != nil {
-		checks, err := s.LiveVerifier.VerifyLivePlatform(ctx)
+		prevVersion := spec.effectivePreviousVersion()
+		checks, err := s.LiveVerifier.VerifyLivePlatform(ctx, prevVersion)
 		state.LastEndpointChecks = checks
 		if err != nil {
 			state.Phase = PhaseRollbackFailed
 			state.OldVersionAvailable = false
 			state.Message = fmt.Sprintf("旧版本组件已就绪，但真实入口/登录验证仍异常: %v", err)
-			s.persistState(ctx, &state)
+			_ = s.persistState(ctx, &state)
 			return state
 		}
 	}
@@ -427,57 +563,149 @@ func (s *Supervisor) performAutoRollback(
 	} else {
 		state.Message = "新版本验证异常，平台已自动退回升级前版本并核实旧版本访问与登录正常"
 	}
-	s.persistState(ctx, &state)
+	_ = s.persistState(ctx, &state)
 	return state
 }
 
-// HTTPLiveVerifier performs real HTTP checks against Console config, login endpoint,
-// and an optional core API endpoint (never relying on /console/config/info alone).
+// HTTPLiveVerifier performs strict real HTTP checks against Console general_message
+// responses: /console/config/info (data.bean + candidate version identity), real
+// authenticated /console/users/login (HTTP 200 + business code 200 + JWT token),
+// and authenticated core API with Authorization: GRJWT <token>.
 type HTTPLiveVerifier struct {
-	HTTPClient    *http.Client
-	ConsoleBase   string
-	LoginPayload  string
-	CoreAPIHealth string
+	HTTPClient      *http.Client
+	ConsoleBase     string
+	ExpectedVersion string
+	LoginUsername   string
+	LoginPassword   string
+	LoginPayload    string
+	CoreAPIHealth   string
 }
 
-func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context) ([]EndpointCheckResult, error) {
+func parseGeneralMessageEnvelope(body []byte) (code int, bean map[string]interface{}, err error) {
+	var doc map[string]interface{}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return 0, nil, errors.New("invalid JSON payload")
+	}
+	rawCode, ok := doc["code"]
+	if !ok {
+		return 0, nil, errors.New("missing general_message code field")
+	}
+	switch v := rawCode.(type) {
+	case float64:
+		code = int(v)
+	case int:
+		code = v
+	default:
+		return 0, nil, errors.New("non-numeric general_message code field")
+	}
+	if code != http.StatusOK {
+		return code, nil, fmt.Errorf("business code %d != 200", code)
+	}
+	dataObj, ok := doc["data"].(map[string]interface{})
+	if !ok || dataObj == nil {
+		return code, nil, errors.New("missing general_message data object")
+	}
+	beanObj, _ := dataObj["bean"].(map[string]interface{})
+	return code, beanObj, nil
+}
+
+func extractConsoleConfigVersion(bean map[string]interface{}) string {
+	if bean == nil {
+		return ""
+	}
+	if rawVer, ok := bean["version"]; ok {
+		switch v := rawVer.(type) {
+		case map[string]interface{}:
+			if val, ok := v["value"].(string); ok {
+				return strings.TrimSpace(val)
+			}
+		case string:
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context, expectedVersion string) ([]EndpointCheckResult, error) {
 	hc := v.HTTPClient
 	if hc == nil {
 		hc = &http.Client{Timeout: 8 * time.Second}
 	}
-	base := strings.TrimRight(v.ConsoleBase, "/")
+	base := strings.TrimRight(strings.TrimSpace(v.ConsoleBase), "/")
+	if base == "" {
+		return nil, errors.New("console base URL is required")
+	}
+	wantVersion := strings.TrimSpace(expectedVersion)
+	if wantVersion == "" {
+		wantVersion = strings.TrimSpace(v.ExpectedVersion)
+	}
+	if wantVersion == "" {
+		return nil, errors.New("expected version is required to verify candidate identity")
+	}
+	wantSemver := ExtractSemver(wantVersion)
+	if wantSemver == "" {
+		return nil, fmt.Errorf("expected version %q does not contain a verifiable semver", wantVersion)
+	}
+
+	loginBody, loginContentType, err := v.buildLoginRequestBody()
+	if err != nil {
+		return nil, err
+	}
+	coreURL := strings.TrimSpace(v.CoreAPIHealth)
+	if coreURL == "" {
+		return nil, errors.New("core API health URL is required")
+	}
+
 	results := make([]EndpointCheckResult, 0, 3)
 
-	// 1. Real Console entry (/console/config/info)
+	// 1. Real Console entry (/console/config/info) — general_message data.bean + candidate version identity
 	configURL := base + "/console/config/info"
-	if res := probeHTTP(ctx, hc, http.MethodGet, configURL, "", func(code int, body []byte) (bool, string) {
+	configRes := probeHTTP(ctx, hc, http.MethodGet, configURL, "", "", nil, func(code int, body []byte) (bool, string) {
 		if code != http.StatusOK {
 			return false, fmt.Sprintf("unexpected status %d", code)
 		}
-		var doc map[string]interface{}
-		if err := json.Unmarshal(body, &doc); err != nil {
-			return false, "invalid JSON payload"
+		_, bean, parseErr := parseGeneralMessageEnvelope(body)
+		if parseErr != nil {
+			return false, parseErr.Error()
 		}
-		if _, ok := doc["bean"]; !ok {
-			return false, "missing bean field"
+		if bean == nil {
+			return false, "missing data.bean object"
 		}
-		return true, "ok"
-	}); true {
-		results = append(results, res)
-		if !res.Passed {
-			return results, errors.New("console config endpoint failed: " + res.Message)
+		actualVersion := extractConsoleConfigVersion(bean)
+		if actualVersion == "" {
+			return false, "missing data.bean.version.value"
 		}
+		actualSemver := ExtractSemver(actualVersion)
+		if actualSemver != wantSemver {
+			return false, fmt.Sprintf("candidate version mismatch: expected %s (%s), got %s (probe may have hit wrong instance)", wantVersion, wantSemver, actualVersion)
+		}
+		return true, "ok (" + actualVersion + ")"
+	})
+	configRes.Name = "console_config"
+	results = append(results, configRes)
+	if !configRes.Passed {
+		return results, errors.New("console config endpoint failed: " + configRes.Message)
 	}
 
-	// 2. Real Login endpoint (/console/users/login) — must respond non-5xx / valid auth flow
+	// 2. Real authenticated Login (/console/users/login) — must return HTTP 200 + code 200 + JWT token
 	loginURL := base + "/console/users/login"
-	loginRes := probeHTTP(ctx, hc, http.MethodPost, loginURL, v.LoginPayload, func(code int, body []byte) (bool, string) {
-		if code >= 500 || code == http.StatusNotFound {
-			return false, fmt.Sprintf("login endpoint unhealthy (HTTP %d)", code)
+	var jwtToken string
+	loginRes := probeHTTP(ctx, hc, http.MethodPost, loginURL, loginBody, loginContentType, nil, func(code int, body []byte) (bool, string) {
+		if code != http.StatusOK {
+			return false, fmt.Sprintf("login endpoint returned HTTP %d (expected 200)", code)
 		}
-		if v.LoginPayload != "" && code != http.StatusOK {
-			return false, fmt.Sprintf("authenticated login check returned HTTP %d", code)
+		_, bean, parseErr := parseGeneralMessageEnvelope(body)
+		if parseErr != nil {
+			return false, "login response invalid: " + parseErr.Error()
 		}
+		if bean == nil {
+			return false, "login response missing data.bean"
+		}
+		tok, _ := bean["token"].(string)
+		if strings.TrimSpace(tok) == "" {
+			return false, "login response missing non-empty data.bean.token"
+		}
+		jwtToken = strings.TrimSpace(tok)
 		return true, "ok"
 	})
 	loginRes.Name = "console_login"
@@ -486,31 +714,53 @@ func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context) ([]EndpointCh
 		return results, errors.New("console login endpoint failed: " + loginRes.Message)
 	}
 
-	// 3. Optional Core/Console operational API check
-	if strings.TrimSpace(v.CoreAPIHealth) != "" {
-		coreRes := probeHTTP(ctx, hc, http.MethodGet, v.CoreAPIHealth, "", func(code int, _ []byte) (bool, string) {
-			if code != http.StatusOK {
-				return false, fmt.Sprintf("core API returned HTTP %d", code)
-			}
-			return true, "ok"
-		})
-		coreRes.Name = "core_api"
-		results = append(results, coreRes)
-		if !coreRes.Passed {
-			return results, errors.New("core API endpoint failed: " + coreRes.Message)
+	// 3. Real authenticated Core/Console API check with Authorization: GRJWT <token>
+	coreHeaders := map[string]string{
+		"Authorization": "GRJWT " + jwtToken,
+	}
+	coreRes := probeHTTP(ctx, hc, http.MethodGet, coreURL, "", "", coreHeaders, func(code int, body []byte) (bool, string) {
+		if code != http.StatusOK {
+			return false, fmt.Sprintf("core API returned HTTP %d", code)
 		}
+		if _, _, parseErr := parseGeneralMessageEnvelope(body); parseErr != nil {
+			return false, "core API response invalid: " + parseErr.Error()
+		}
+		return true, "ok"
+	})
+	coreRes.Name = "core_api"
+	results = append(results, coreRes)
+	if !coreRes.Passed {
+		return results, errors.New("core API endpoint failed: " + coreRes.Message)
 	}
 
 	return results, nil
 }
 
+func (v *HTTPLiveVerifier) buildLoginRequestBody() (body string, contentType string, err error) {
+	if strings.TrimSpace(v.LoginUsername) != "" && strings.TrimSpace(v.LoginPassword) != "" {
+		form := url.Values{}
+		form.Set("nick_name", v.LoginUsername)
+		form.Set("password", v.LoginPassword)
+		return form.Encode(), "application/x-www-form-urlencoded", nil
+	}
+	trimmed := strings.TrimSpace(v.LoginPayload)
+	if trimmed == "" {
+		return "", "", errors.New("login credentials (LoginUsername/LoginPassword or LoginPayload) are required")
+	}
+	if strings.HasPrefix(trimmed, "{") {
+		return trimmed, "application/json", nil
+	}
+	return trimmed, "application/x-www-form-urlencoded", nil
+}
+
 func probeHTTP(
 	ctx context.Context,
 	hc *http.Client,
-	method, targetURL, bodyStr string,
+	method, targetURL, bodyStr, contentType string,
+	headers map[string]string,
 	validate func(code int, body []byte) (bool, string),
 ) EndpointCheckResult {
-	res := EndpointCheckResult{Name: "console_config", URL: targetURL}
+	res := EndpointCheckResult{URL: targetURL}
 	var bodyReader io.Reader
 	if bodyStr != "" {
 		bodyReader = strings.NewReader(bodyStr)
@@ -520,8 +770,11 @@ func probeHTTP(
 		res.Message = err.Error()
 		return res
 	}
-	if bodyStr != "" {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	for k, val := range headers {
+		req.Header.Set(k, val)
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
@@ -539,7 +792,11 @@ func probeHTTP(
 // a candidate rbd-app-ui image against an isolated clone of the SQLite PVC data &
 // migrations (mounted ReadOnly with exact Operator subPaths) so the live old Console
 // and live SQLite DB remain 100% untouched during candidate verification.
-func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName string) *batchv1.Job {
+// Both DATA_DIR=/staging/data and SQLITE_DB_PATH=/staging/data/db.sqlite3 are set so
+// Django settings.py, migrations, and the backup script always operate on the exact
+// same isolated SQLite clone. Any copy failure aborts immediately (never falls back
+// to an empty database).
+func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, expectedVersion string) *batchv1.Job {
 	if pvcName == "" {
 		pvcName = "rbd-app-ui-data"
 	}
@@ -548,28 +805,116 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName s
 	deadline := int64(300)
 	script := strings.Join([]string{
 		"set -euo pipefail",
-		"mkdir -p /staging/data /staging/console_mig /staging/www_mig",
-		"if [ -f /source-data/db.sqlite3 ]; then python3 -c \"import sqlite3; s=sqlite3.connect('/source-data/db.sqlite3',timeout=30); d=sqlite3.connect('/staging/data/db.sqlite3'); s.backup(d); d.execute('PRAGMA journal_mode=DELETE;'); d.commit(); d.close(); s.close()\"; fi",
-		"cp -a /source-console-migrations/. /staging/console_mig/ 2>/dev/null || true",
-		"cp -a /source-www-migrations/. /staging/www_mig/ 2>/dev/null || true",
+		"mkdir -p /staging/data /staging/backups /staging/console_mig /staging/www_mig",
+		"if [ ! -f /source-data/db.sqlite3 ] || [ ! -s /source-data/db.sqlite3 ]; then echo 'FATAL: /source-data/db.sqlite3 is missing or empty; refusing to verify against an empty DB' >&2; exit 1; fi",
+		"python3 - <<'PY'",
+		"import os, sqlite3, sys",
+		"src_path = '/source-data/db.sqlite3'",
+		"dst_path = '/staging/data/db.sqlite3'",
+		"src = sqlite3.connect(f'file:{src_path}?mode=ro', uri=True, timeout=30)",
+		"dst = sqlite3.connect(dst_path)",
+		"try:",
+		"    src.backup(dst)",
+		"    dst.execute('PRAGMA journal_mode=DELETE;')",
+		"    dst.commit()",
+		"    chk = dst.execute('PRAGMA integrity_check;').fetchone()",
+		"    if not chk or chk[0] != 'ok':",
+		"        raise RuntimeError(f'staged SQLite integrity check failed: {chk}')",
+		"finally:",
+		"    dst.close()",
+		"    src.close()",
+		"if not os.path.exists(dst_path) or os.path.getsize(dst_path) <= 0:",
+		"    raise RuntimeError('staged SQLite database is missing or empty after copy')",
+		"PY",
+		"if [ -d /source-console-migrations ]; then cp -a /source-console-migrations/. /staging/console_mig/; fi",
+		"if [ -d /source-www-migrations ]; then cp -a /source-www-migrations/. /staging/www_mig/; fi",
 		"rm -rf /app/ui/console/migrations /app/ui/www/migrations",
 		"ln -s /staging/console_mig /app/ui/console/migrations",
 		"ln -s /staging/www_mig /app/ui/www/migrations",
+		"export DATA_DIR=/staging/data",
 		"export SQLITE_DB_PATH=/staging/data/db.sqlite3",
 		"export SQLITE_BACKUP_DIR=/staging/backups",
+		"export DB_TYPE=sqlite3",
 		"export PORT=17070 WORKERS=1",
+		"python3 - <<'PY'",
+		"import os, sys",
+		"sys.path.insert(0, '/app/ui')",
+		"os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'goodrain_web.settings')",
+		"from django.conf import settings",
+		"actual = os.path.realpath(str(settings.DATABASES['default']['NAME']))",
+		"expected = os.path.realpath(os.environ['SQLITE_DB_PATH'])",
+		"assert actual == expected, f'Django DB path mismatch: {actual} != {expected}'",
+		"PY",
 		"bash /app/ui/entrypoint.sh &",
 		"PID=$!",
 		"trap 'kill -TERM $PID 2>/dev/null || true' EXIT",
-		"for i in $(seq 1 90); do if curl -sf http://127.0.0.1:17070/console/config/info >/dev/null; then break; fi; sleep 2; done",
-		"curl -sf http://127.0.0.1:17070/console/config/info | grep -q '\"bean\"'",
-		"CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:17070/console/users/login)",
-		"test \"$CODE\" -lt 500 -a \"$CODE\" -ne 404",
+		"python3 - <<'PY'",
+		"import json, os, re, time, urllib.error, urllib.parse, urllib.request",
+		"base = 'http://127.0.0.1:17070'",
+		"expected_ver = os.environ.get('EXPECTED_UPGRADE_VERSION', '').strip()",
+		"def semver(s):",
+		"    m = re.search(r'v?(\\d+\\.\\d+\\.\\d+)', s or '')",
+		"    return m.group(1) if m else ''",
+		"ready = False",
+		"last_err = 'not started'",
+		"for _ in range(90):",
+		"    try:",
+		"        with urllib.request.urlopen(base + '/console/config/info', timeout=5) as resp:",
+		"            body = json.loads(resp.read().decode('utf-8'))",
+		"            if resp.status == 200 and body.get('code') == 200 and isinstance((body.get('data') or {}).get('bean'), dict):",
+		"                actual_ver = str(((body['data']['bean'].get('version') or {}).get('value') or ''))",
+		"                if expected_ver and semver(expected_ver) and semver(actual_ver) != semver(expected_ver):",
+		"                    raise RuntimeError(f'candidate version mismatch: expected {expected_ver}, got {actual_ver}')",
+		"                ready = True",
+		"                break",
+		"    except Exception as exc:",
+		"        last_err = str(exc)",
+		"    time.sleep(2)",
+		"if not ready:",
+		"    raise SystemExit(f'FATAL: candidate /console/config/info check failed: {last_err}')",
+		"user = os.environ.get('VERIFY_LOGIN_USER', '').strip()",
+		"pwd = os.environ.get('VERIFY_LOGIN_PASS', '').strip()",
+		"if user and pwd:",
+		"    payload = urllib.parse.urlencode({'nick_name': user, 'password': pwd}).encode('utf-8')",
+		"    req = urllib.request.Request(base + '/console/users/login', data=payload, method='POST', headers={'Content-Type': 'application/x-www-form-urlencoded'})",
+		"    with urllib.request.urlopen(req, timeout=10) as resp:",
+		"        doc = json.loads(resp.read().decode('utf-8'))",
+		"        token = ((doc.get('data') or {}).get('bean') or {}).get('token')",
+		"        if resp.status != 200 or doc.get('code') != 200 or not token:",
+		"            raise SystemExit(f'FATAL: candidate authenticated login failed: {resp.status} {doc}')",
+		"    creq = urllib.request.Request(base + '/console/update/record', headers={'Authorization': 'GRJWT ' + token})",
+		"    with urllib.request.urlopen(creq, timeout=10) as resp:",
+		"        doc = json.loads(resp.read().decode('utf-8'))",
+		"        if resp.status != 200 or doc.get('code') != 200:",
+		"            raise SystemExit(f'FATAL: candidate core API failed: {resp.status} {doc}')",
+		"else:",
+		"    # Verify login handler is mounted & returns structured JSON (never 404/405/5xx)",
+		"    req = urllib.request.Request(base + '/console/users/login', data=b'nick_name=&password=', method='POST', headers={'Content-Type': 'application/x-www-form-urlencoded'})",
+		"    try:",
+		"        with urllib.request.urlopen(req, timeout=10) as resp:",
+		"            code = resp.status",
+		"    except urllib.error.HTTPError as e:",
+		"        code = e.code",
+		"    if code >= 500 or code in (404, 405):",
+		"        raise SystemExit(f'FATAL: candidate login route unhealthy: HTTP {code}')",
+		"PY",
 	}, "\n")
+
+	env := []corev1.EnvVar{
+		{Name: "DATA_DIR", Value: "/staging/data"},
+		{Name: "SQLITE_DB_PATH", Value: "/staging/data/db.sqlite3"},
+		{Name: "SQLITE_BACKUP_DIR", Value: "/staging/backups"},
+		{Name: "DB_TYPE", Value: "sqlite3"},
+		{Name: "PORT", Value: "17070"},
+		{Name: "WORKERS", Value: "1"},
+	}
+	if strings.TrimSpace(expectedVersion) != "" {
+		env = append(env, corev1.EnvVar{Name: "EXPECTED_UPGRADE_VERSION", Value: strings.TrimSpace(expectedVersion)})
+	}
 
 	return &batchv1.Job{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "rbd-candidate-verify-" + sanitizeJobSuffix(upgradeID),
+			Name:      CandidateVerifyJobPrefix + sanitizeJobSuffix(upgradeID),
 			Namespace: namespace,
 			Labels: map[string]string{
 				"app.kubernetes.io/component":  "upgrade-candidate-verifier",
@@ -588,6 +933,7 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName s
 							Name:    "candidate-verify",
 							Image:   candidateImage,
 							Command: []string{"/bin/bash", "-c", script},
+							Env:     env,
 							VolumeMounts: []corev1.VolumeMount{
 								{Name: "app", MountPath: "/source-data", SubPath: "data", ReadOnly: true},
 								{Name: "app", MountPath: "/source-console-migrations", SubPath: "console/migrations", ReadOnly: true},

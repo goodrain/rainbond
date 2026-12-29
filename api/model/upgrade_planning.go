@@ -1,5 +1,7 @@
 package model
 
+import "github.com/goodrain/rainbond/pkg/upgradesupervisor"
+
 // UpgradeTargetPlanning describes current component presence for an online plan.
 // It does not claim that the future target images have been applied.
 type UpgradeTargetPlanning struct {
@@ -37,6 +39,7 @@ type UpgradePreflightReport struct {
 
 // UpgradeStatusPlanningBean supplements the existing upgrade status list.
 type UpgradeStatusPlanningBean struct {
-	TargetPlanning *UpgradeTargetPlanning  `json:"target_planning"`
-	Preflight      *UpgradePreflightReport `json:"preflight,omitempty"`
+	TargetPlanning  *UpgradeTargetPlanning             `json:"target_planning"`
+	Preflight       *UpgradePreflightReport            `json:"preflight,omitempty"`
+	SupervisorState *upgradesupervisor.SupervisorState `json:"supervisor_state,omitempty"`
 }

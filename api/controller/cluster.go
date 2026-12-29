@@ -32,6 +32,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/distribution/reference"
 	"github.com/go-chi/chi"
@@ -45,12 +46,14 @@ import (
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/pkg/upgradepreflight"
+	"github.com/goodrain/rainbond/pkg/upgradesupervisor"
 	utils "github.com/goodrain/rainbond/util"
 	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/jinzhu/gorm"
 	"github.com/sirupsen/logrus"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/client-go/kubernetes"
 	k8sclient "sigs.k8s.io/controller-runtime/pkg/client"
 
 	httputil "github.com/goodrain/rainbond/util/http"
@@ -58,10 +61,12 @@ import (
 
 // ClusterController -
 type ClusterController struct {
-	upgradeClient        k8sclient.Client
-	upgradePreflight     func(context.Context, k8sclient.Client, string) error
-	readOnlyPreflight    func(context.Context, k8sclient.Client, string, map[string]string) *upgradepreflight.PreflightReport
-	upgradeStatusHandler handler.ClusterHandler
+	upgradeClient             k8sclient.Client
+	upgradeClientset          kubernetes.Interface
+	upgradePreflight          func(context.Context, k8sclient.Client, string) error
+	readOnlyPreflight         func(context.Context, k8sclient.Client, string, map[string]string) *upgradepreflight.PreflightReport
+	upgradeSupervisorLauncher func(context.Context, k8sclient.Client, kubernetes.Interface, string, upgradesupervisor.WatchdogLaunchRequest) (*upgradesupervisor.WatchdogLaunchResult, error)
+	upgradeStatusHandler      handler.ClusterHandler
 }
 
 // GetClusterInfo -
@@ -507,6 +512,84 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		}
 		retainedMQ = &current
 	}
+	// When supervised mode is active (default whenever the cluster Kubernetes Clientset is available,
+	// or explicitly requested via ?supervised=true), launch the independent watchdog Job so candidate
+	// verification, cutover patching, real HTTP/login observation, and automatic rollback execute
+	// independently of Console, rbd-api, and the user's browser.
+	cs := c.upgradeClientset
+	if cs == nil && k8s.Default() != nil && k8s.Default().Clientset != nil {
+		cs = k8s.Default().Clientset
+	}
+	supervisedParam := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("supervised")))
+	useSupervisor := supervisedParam == "true" ||
+		(supervisedParam != "false" && strings.ToLower(strings.TrimSpace(os.Getenv("RBD_UPGRADE_SUPERVISOR_ENABLED"))) != "false" &&
+			(c.upgradeSupervisorLauncher != nil || cs != nil))
+
+	if useSupervisor {
+		previousImages := make(map[string]string, len(names))
+		var watchdogImage string
+		for _, name := range names {
+			if name == handler.ComponentRBDMQ && retainedMQ != nil {
+				previousImages[name] = retainedMQ.Spec.Image
+				continue
+			}
+			var comp v1alpha1.RbdComponent
+			if err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: name}, &comp); err != nil {
+				refuseUpgradeTargets(w, r, names, targets, http.StatusBadGateway, "COMPONENT_INSPECTION_FAILED", fmt.Sprintf("Cannot inspect component %s before launching upgrade supervisor: %v", name, err))
+				return
+			}
+			previousImages[name] = comp.Spec.Image
+			if name == handler.ComponentRBDAPI {
+				watchdogImage = comp.Spec.Image
+			}
+		}
+		if watchdogImage == "" {
+			var apiComp v1alpha1.RbdComponent
+			if err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: handler.ComponentRBDAPI}, &apiComp); err == nil {
+				watchdogImage = apiComp.Spec.Image
+			}
+		}
+		if watchdogImage == "" {
+			watchdogImage = targets[handler.ComponentRBDAPI]
+		}
+		launcher := c.upgradeSupervisorLauncher
+		if launcher == nil {
+			launcher = upgradesupervisor.LaunchWatchdogJob
+		}
+		upgradeID := fmt.Sprintf("upg-%d", time.Now().UTC().UnixNano())
+		launched, err := launcher(r.Context(), cli, cs, namespace, upgradesupervisor.WatchdogLaunchRequest{
+			TargetSpec: upgradesupervisor.UpgradeTargetSpec{
+				UpgradeID:      upgradeID,
+				Namespace:      namespace,
+				Targets:        targets,
+				PreviousImages: previousImages,
+			},
+			WatchdogImage:      watchdogImage,
+			ServiceAccountName: utils.GetenvDefault("SERVICE_ACCOUNT_NAME", "rainbond-operator"),
+			ConsoleBase:        strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_CONSOLE_BASE")),
+			CoreAPIHealth:      strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_CORE_API")),
+			RequireCandidate:   strings.ToLower(strings.TrimSpace(os.Getenv("RBD_UPGRADE_REQUIRE_CANDIDATE"))) == "true",
+		})
+		if err != nil {
+			refuseUpgradeTargets(w, r, names, targets, http.StatusBadGateway, "SUPERVISOR_LAUNCH_FAILED", fmt.Sprintf("Failed to start independent upgrade watchdog; live components were not modified: %v", err))
+			return
+		}
+		result.UpgradeID = launched.UpgradeID
+		result.WatchdogStatus = "launched"
+		result.WatchdogJob = launched.JobName
+		for _, name := range names {
+			result.Components = append(result.Components, model.UpgradeComponentResult{
+				Name:          name,
+				TargetImage:   targets[name],
+				PreviousImage: previousImages[name],
+				Status:        "Accepted",
+				Message:       fmt.Sprintf("Supervised by independent watchdog job %s", launched.JobName),
+			})
+		}
+		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{Bean: result, List: legacyErrors})
+		return
+	}
+
 	for _, name := range names {
 		target := model.UpgradeComponentResult{Name: name, TargetImage: targets[name], Status: "Accepted"}
 
@@ -646,16 +729,47 @@ func (c *ClusterController) ListUpgradeStatus(w http.ResponseWriter, r *http.Req
 				preflightReport = toModelPreflightReport(report)
 			}
 		}
+		var supervisorState *upgradesupervisor.SupervisorState
+		if cli != nil {
+			if st, stErr := upgradesupervisor.ReadSupervisorState(r.Context(), cli, planning.Namespace); stErr == nil && st != nil {
+				supervisorState = st
+			}
+		}
 		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{
 			List: status,
 			Bean: model.UpgradeStatusPlanningBean{
-				TargetPlanning: planning,
-				Preflight:      preflightReport,
+				TargetPlanning:  planning,
+				Preflight:       preflightReport,
+				SupervisorState: supervisorState,
 			},
 		})
 		return
 	}
 	httputil.ReturnSuccess(r, w, status)
+}
+
+// GetUpgradeSupervisorState returns the latest cluster-side upgrade watchdog state
+// persisted in the namespace ConfigMap so Console and UI can observe candidate
+// verification, rollout watching, and automatic rollback even across restarts.
+func (c *ClusterController) GetUpgradeSupervisorState(w http.ResponseWriter, r *http.Request) {
+	cli := c.upgradeClient
+	if cli == nil && k8s.Default() != nil {
+		cli = k8s.Default().K8sClient
+	}
+	namespace := utils.GetenvDefault("RBD_NAMESPACE", constants.Namespace)
+	if configuration := configs.Default(); configuration != nil && configuration.PublicConfig != nil && configuration.PublicConfig.RbdNamespace != "" {
+		namespace = configuration.PublicConfig.RbdNamespace
+	}
+	if cli == nil {
+		httputil.ReturnError(r, w, http.StatusServiceUnavailable, "kubernetes client unavailable")
+		return
+	}
+	state, err := upgradesupervisor.ReadSupervisorState(r.Context(), cli, namespace)
+	if err != nil {
+		httputil.ReturnError(r, w, http.StatusBadGateway, err.Error())
+		return
+	}
+	httputil.ReturnSuccess(r, w, state)
 }
 
 func defaultCoreDBPreflightCheck(ctx context.Context) upgradepreflight.PreflightCheckResult {

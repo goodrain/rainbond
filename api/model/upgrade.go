@@ -3,9 +3,12 @@ package model
 // UpgradeResult reports whether all requested image changes were accepted.
 // Callers must poll status with the same targets before reporting completion.
 type UpgradeResult struct {
-	PreflightCode string                   `json:"preflight_code,omitempty"`
-	Success       bool                     `json:"success"`
-	Components    []UpgradeComponentResult `json:"components"`
+	PreflightCode  string                   `json:"preflight_code,omitempty"`
+	Success        bool                     `json:"success"`
+	UpgradeID      string                   `json:"upgrade_id,omitempty"`
+	WatchdogStatus string                   `json:"watchdog_status,omitempty"`
+	WatchdogJob    string                   `json:"watchdog_job,omitempty"`
+	Components     []UpgradeComponentResult `json:"components"`
 }
 
 // UpgradeComponentResult is the outcome of updating one component specification.
