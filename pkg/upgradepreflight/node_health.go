@@ -11,6 +11,7 @@ import (
 
 	"github.com/distribution/reference"
 	v1alpha1 "github.com/goodrain/rainbond-operator/api/v1alpha1"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
@@ -276,6 +277,97 @@ func evaluateMQGuard(ctx context.Context, cli client.Client, namespace string, t
 	}
 }
 
+func evaluateOperatorCapability(ctx context.Context, cli client.Client, namespace string) PreflightCheckResult {
+	if cli == nil {
+		return PreflightCheckResult{
+			Name:    "operator_capability",
+			Status:  PreflightStatusUnknown,
+			Code:    "OPERATOR_UNCHECKED",
+			Message: "Kubernetes client unavailable; rainbond-operator capability could not be checked.",
+		}
+	}
+	var opDeploy appsv1.Deployment
+	if err := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: "rainbond-operator"}, &opDeploy); err != nil {
+		if apierrors.IsNotFound(err) {
+			return PreflightCheckResult{
+				Name:    "operator_capability",
+				Status:  PreflightStatusUnknown,
+				Code:    "OPERATOR_NOT_FOUND",
+				Message: "rainbond-operator deployment not found in namespace; online upgrade will not upgrade Operator/CRDs.",
+			}
+		}
+		return PreflightCheckResult{
+			Name:    "operator_capability",
+			Status:  PreflightStatusFail,
+			Code:    "OPERATOR_CHECK_FAILED",
+			Message: fmt.Sprintf("Failed to inspect rainbond-operator: %v", err),
+		}
+	}
+	if opDeploy.Status.ReadyReplicas < 1 {
+		return PreflightCheckResult{
+			Name:    "operator_capability",
+			Status:  PreflightStatusFail,
+			Code:    "OPERATOR_NOT_READY",
+			Message: "rainbond-operator has no Ready replicas; component spec patches will not reconcile.",
+		}
+	}
+	opImage := ""
+	if len(opDeploy.Spec.Template.Spec.Containers) > 0 {
+		opImage = opDeploy.Spec.Template.Spec.Containers[0].Image
+	}
+	// Check whether rbd-app-ui already has StartupProbe + MaxUnavailable=0 RollingUpdate from newer Operator.
+	var uiDeploy appsv1.Deployment
+	if err := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: "rbd-app-ui"}, &uiDeploy); err == nil {
+		hasStartup := len(uiDeploy.Spec.Template.Spec.Containers) > 0 && uiDeploy.Spec.Template.Spec.Containers[0].StartupProbe != nil
+		keepsOldOnline := uiDeploy.Spec.Strategy.Type != appsv1.RecreateDeploymentStrategyType &&
+			uiDeploy.Spec.Strategy.RollingUpdate != nil &&
+			uiDeploy.Spec.Strategy.RollingUpdate.MaxUnavailable != nil &&
+			uiDeploy.Spec.Strategy.RollingUpdate.MaxUnavailable.IntVal == 0
+		if !hasStartup || !keepsOldOnline {
+			return PreflightCheckResult{
+				Name:    "operator_capability",
+				Status:  PreflightStatusUnknown,
+				Code:    "LEGACY_OPERATOR_LIMITED_PROTECTION",
+				Message: fmt.Sprintf("rainbond-operator (%s) is Ready, but rbd-app-ui lacks StartupProbe or MaxUnavailable=0 RollingUpdate (legacy Operator); online upgrade will not upgrade Operator automatically.", opImage),
+			}
+		}
+	}
+	return PreflightCheckResult{
+		Name:    "operator_capability",
+		Status:  PreflightStatusPass,
+		Message: fmt.Sprintf("rainbond-operator (%s) is Ready with upgraded startup probe and keep-old-online rollout settings.", opImage),
+	}
+}
+
+func evaluateTargetImagesPreflight(targets map[string]string, nodeRes PreflightCheckResult) PreflightCheckResult {
+	if len(targets) == 0 {
+		return PreflightCheckResult{
+			Name:    "target_images",
+			Status:  PreflightStatusUnknown,
+			Code:    "TARGET_IMAGES_UNSPECIFIED",
+			Message: "No target images provided for preflight validation.",
+		}
+	}
+	for name, img := range targets {
+		if _, err := reference.ParseNormalizedNamed(img); err != nil {
+			return PreflightCheckResult{
+				Name:    "target_images",
+				Status:  PreflightStatusFail,
+				Code:    "INVALID_TARGET_IMAGE",
+				Message: fmt.Sprintf("Invalid target image reference for %s: %s", name, img),
+			}
+		}
+	}
+	// Remote registry reachability & multi-arch manifest pullability cannot be proven
+	// offline without executing a node pull; explicitly report unknown rather than pass.
+	return PreflightCheckResult{
+		Name:    "target_images",
+		Status:  PreflightStatusUnknown,
+		Code:    "IMAGE_PULL_NOT_PREPULLED",
+		Message: fmt.Sprintf("Validated %d target image reference(s). Actual registry pullability and architecture match will be verified during candidate check/rollout (%s).", len(targets), nodeRes.Message),
+	}
+}
+
 // EvaluateReadOnlyPreflight executes all read-only prerequisite checks for the
 // multi-cluster planning phase before any cluster is mutated.
 func EvaluateReadOnlyPreflight(
@@ -285,7 +377,7 @@ func EvaluateReadOnlyPreflight(
 	targets map[string]string,
 	dbCheck func(context.Context) PreflightCheckResult,
 ) *PreflightReport {
-	checks := make([]PreflightCheckResult, 0, 4)
+	checks := make([]PreflightCheckResult, 0, 6)
 
 	// 1. Registry coordination check
 	if cli == nil {
@@ -318,14 +410,23 @@ func EvaluateReadOnlyPreflight(
 	}
 
 	// 2. Node health & disk pressure check
-	checks = append(checks, EvaluateClusterNodeHealth(ctx, cli))
+	nodeRes := EvaluateClusterNodeHealth(ctx, cli)
+	checks = append(checks, nodeRes)
 
 	// 3. Database health / writability check
 	if dbCheck != nil {
 		checks = append(checks, dbCheck(ctx))
 	}
 
-	// 4. MQ replacement guard (when rbd-mq is included in targets)
+	// 4. Operator readiness & protection capability check
+	checks = append(checks, evaluateOperatorCapability(ctx, cli, namespace))
+
+	// 5. Target image reference & pullability transparency check
+	if len(targets) > 0 {
+		checks = append(checks, evaluateTargetImagesPreflight(targets, nodeRes))
+	}
+
+	// 6. MQ replacement guard (when rbd-mq is included in targets)
 	if mqRes := evaluateMQGuard(ctx, cli, namespace, targets); mqRes != nil {
 		checks = append(checks, *mqRes)
 	}

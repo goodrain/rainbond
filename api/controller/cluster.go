@@ -685,10 +685,38 @@ func defaultCoreDBPreflightCheck(ctx context.Context) upgradepreflight.Preflight
 		}
 		return upgradepreflight.CheckSQLiteStorageHealth(sqlitePath, 0)
 	}
+	if sqlDB := mgr.DB().DB(); sqlDB != nil {
+		var readOnly int
+		if err := sqlDB.QueryRowContext(ctx, "SELECT @@read_only").Scan(&readOnly); err != nil {
+			return upgradepreflight.PreflightCheckResult{
+				Name:    "database_writable",
+				Status:  upgradepreflight.PreflightStatusUnknown,
+				Code:    "MYSQL_WRITABILITY_UNCHECKED",
+				Message: fmt.Sprintf("Database ping passed, but @@read_only could not be queried: %v", err),
+			}
+		}
+		if readOnly != 0 {
+			return upgradepreflight.PreflightCheckResult{
+				Name:    "database_writable",
+				Status:  upgradepreflight.PreflightStatusFail,
+				Code:    "DATABASE_READ_ONLY",
+				Message: "Core MySQL database is in read_only mode; enable writes before upgrading.",
+			}
+		}
+		var superReadOnly int
+		if err := sqlDB.QueryRowContext(ctx, "SELECT @@super_read_only").Scan(&superReadOnly); err == nil && superReadOnly != 0 {
+			return upgradepreflight.PreflightCheckResult{
+				Name:    "database_writable",
+				Status:  upgradepreflight.PreflightStatusFail,
+				Code:    "DATABASE_READ_ONLY",
+				Message: "Core MySQL database is in super_read_only mode; enable writes before upgrading.",
+			}
+		}
+	}
 	return upgradepreflight.PreflightCheckResult{
 		Name:    "database_writable",
 		Status:  upgradepreflight.PreflightStatusPass,
-		Message: "Core database connection is healthy.",
+		Message: "Core database connection is healthy and writable (read_only=0).",
 	}
 }
 
