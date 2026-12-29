@@ -85,9 +85,19 @@ func TestUpgradeSupervisedModeLaunchesIndependentWatchdogAndExposesSupervisorSta
 	}
 	cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 		&operator.RbdComponent{ObjectMeta: metav1.ObjectMeta{Name: "rbd-api", Namespace: "rbd-system"}, Spec: operator.RbdComponentSpec{Image: "reg/rbd-api:v6.13.1"}},
+		&operator.RbdComponent{ObjectMeta: metav1.ObjectMeta{Name: "rbd-worker", Namespace: "rbd-system"}, Spec: operator.RbdComponentSpec{Image: "reg/rbd-worker:v6.13.1"}},
 		&operator.RbdComponent{ObjectMeta: metav1.ObjectMeta{Name: "rbd-app-ui", Namespace: "rbd-system"}, Spec: operator.RbdComponentSpec{Image: "reg/rainbond:v6.13.1"}},
 	).Build()
-	cs := k8sfake.NewSimpleClientset()
+	cs := k8sfake.NewSimpleClientset(
+		&corev1.Service{
+			ObjectMeta: metav1.ObjectMeta{Name: "rbd-app-ui", Namespace: "rbd-system"},
+			Spec:       corev1.ServiceSpec{Ports: []corev1.ServicePort{{Name: "http", Port: 7070}}},
+		},
+		&corev1.Service{
+			ObjectMeta: metav1.ObjectMeta{Name: upgradesupervisor.ServiceRBDAPIInner, Namespace: "rbd-system"},
+			Spec:       corev1.ServiceSpec{Ports: []corev1.ServicePort{{Name: "https", Port: 8888}}},
+		},
+	)
 
 	ctrl := &ClusterController{
 		upgradeClient:    cli,
@@ -158,5 +168,34 @@ func TestUpgradeSupervisedModeLaunchesIndependentWatchdogAndExposesSupervisorSta
 	ctrl.ListUpgradeStatus(pw, httptest.NewRequest(http.MethodGet, "/v2/cluster/rbd-upgrade/status?planning=true", nil))
 	if pw.Code != http.StatusOK || !strings.Contains(pw.Body.String(), `"supervisor_state"`) {
 		t.Fatalf("expected planning status to include supervisor_state, got %d %s", pw.Code, pw.Body.String())
+	}
+
+	// Rapid consecutive Worker-only upgrades must create distinct watchdog Jobs without AlreadyExists collision!
+	w1 := httptest.NewRecorder()
+	ctrl.Upgrade(w1, httptest.NewRequest(http.MethodPost, "/v2/cluster/rbd-upgrade?supervised=true", strings.NewReader(`{"rbd-worker":"reg/rbd-worker:v6.13.2"}`)))
+	w2 := httptest.NewRecorder()
+	ctrl.Upgrade(w2, httptest.NewRequest(http.MethodPost, "/v2/cluster/rbd-upgrade?supervised=true", strings.NewReader(`{"rbd-worker":"reg/rbd-worker:v6.13.2"}`)))
+	if w1.Code != http.StatusOK || w2.Code != http.StatusOK {
+		t.Fatalf("rapid worker-only upgrades must not collide: w1=%d %s; w2=%d %s", w1.Code, w1.Body.String(), w2.Code, w2.Body.String())
+	}
+	var r1, r2 struct {
+		Bean model.UpgradeResult `json:"bean"`
+	}
+	_ = json.Unmarshal(w1.Body.Bytes(), &r1)
+	_ = json.Unmarshal(w2.Body.Bytes(), &r2)
+	if r1.Bean.WatchdogJob == "" || r2.Bean.WatchdogJob == "" || r1.Bean.WatchdogJob == r2.Bean.WatchdogJob {
+		t.Fatalf("expected distinct watchdog jobs on rapid retries, got %q and %q", r1.Bean.WatchdogJob, r2.Bean.WatchdogJob)
+	}
+
+	// Missing health services must fail closed BEFORE modifying any CR!
+	ctrlNoSvc := &ClusterController{
+		upgradeClient:    cli,
+		upgradeClientset: k8sfake.NewSimpleClientset(),
+		upgradePreflight: allowUpgradeTestPreflight,
+	}
+	wMissing := httptest.NewRecorder()
+	ctrlNoSvc.Upgrade(wMissing, httptest.NewRequest(http.MethodPost, "/v2/cluster/rbd-upgrade?supervised=true", strings.NewReader(`{"rbd-worker":"reg/rbd-worker:v6.13.2"}`)))
+	if wMissing.Code != http.StatusBadGateway || !strings.Contains(wMissing.Body.String(), "SUPERVISOR_LAUNCH_FAILED") {
+		t.Fatalf("expected 502 SUPERVISOR_LAUNCH_FAILED when rbd-api health services are missing, got %d: %s", wMissing.Code, wMissing.Body.String())
 	}
 }

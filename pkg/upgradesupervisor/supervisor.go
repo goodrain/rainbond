@@ -2,6 +2,9 @@ package upgradesupervisor
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -355,6 +358,26 @@ func (s *Supervisor) Execute(ctx context.Context, spec UpgradeTargetSpec) Superv
 		state.Message = "当前缺少切换后真实入口与核心接口验证能力，为保障旧版本可用已提前拦截本次升级；旧版本未停止且继续正常服务"
 		_ = s.persistState(ctx, &state)
 		return state
+	}
+
+	// Stage 0: Pre-cutover baseline health reachability verification BEFORE modifying any live component!
+	// If the configured/discovered health endpoint is unreachable or failing before cutover, abort
+	// immediately instead of discovering it only after rollout/rollback.
+	if !spec.AlreadyPatched && s.Patcher != nil {
+		baselineChecks, err := s.LiveVerifier.VerifyLivePlatform(ctx, previousVersion, true)
+		state.LastEndpointChecks = baselineChecks
+		if err != nil || len(baselineChecks) == 0 {
+			state.Phase = PhaseAbortedBeforeCutover
+			if err != nil {
+				state.FailureReason = fmt.Sprintf("切换前基线健康检查未通过: %v", err)
+			} else {
+				state.FailureReason = "切换前基线健康检查未返回有效端点证据"
+			}
+			state.OldVersionAvailable = true
+			state.Message = "升级前无法验证当前平台健康入口，为避免后续无法核实升级或回退状态已提前中止升级；旧版本未停止且继续正常服务"
+			_ = s.persistState(ctx, &state)
+			return state
+		}
 	}
 
 	// Stage 1: Pre-cutover candidate verification BEFORE touching live components.
@@ -863,9 +886,19 @@ func (v *CoreAPILiveVerifier) VerifyLivePlatform(ctx context.Context, _ string, 
 	if target == "" {
 		return nil, errors.New("core API health URL is required")
 	}
-	res := probeHTTP(ctx, hc, http.MethodGet, target, "", "", nil, func(code int, _ []byte) (bool, string) {
+	res := probeHTTP(ctx, hc, http.MethodGet, target, "", "", nil, func(code int, body []byte) (bool, string) {
 		if code != http.StatusOK {
 			return false, fmt.Sprintf("rbd-api health returned HTTP %d", code)
+		}
+		if strings.HasSuffix(strings.TrimRight(target, "/"), "/v2/health") && len(body) > 0 {
+			var doc map[string]interface{}
+			if err := json.Unmarshal(body, &doc); err == nil {
+				if bean, ok := doc["bean"].(map[string]interface{}); ok {
+					if st, ok := bean["status"].(string); ok && strings.TrimSpace(st) != "" && st != "health" {
+						return false, fmt.Sprintf("rbd-api v2 health status=%q != health", st)
+					}
+				}
+			}
 		}
 		return true, "ok"
 	})
@@ -1135,18 +1168,34 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 	}
 }
 
-func sanitizeJobSuffix(raw string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(raw) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		}
-		if b.Len() >= 12 {
-			break
-		}
+// NewUpgradeID generates a collision-free upgrade run identifier using nanosecond
+// timestamp plus 32 bits of cryptographic randomness so rapid retries never collide.
+func NewUpgradeID() string {
+	var rnd [4]byte
+	if _, err := rand.Read(rnd[:]); err != nil {
+		return fmt.Sprintf("upg-%d", time.Now().UTC().UnixNano())
 	}
-	if b.Len() == 0 {
+	return fmt.Sprintf("upg-%d-%s", time.Now().UTC().UnixNano(), hex.EncodeToString(rnd[:]))
+}
+
+func sanitizeJobSuffix(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
 		return "check"
 	}
-	return b.String()
+	var prefix strings.Builder
+	for _, r := range strings.ToLower(trimmed) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			prefix.WriteRune(r)
+			if prefix.Len() >= 12 {
+				break
+			}
+		}
+	}
+	sum := sha256.Sum256([]byte(trimmed))
+	hashHex := hex.EncodeToString(sum[:6]) // 12 lowercase hex chars
+	if prefix.Len() == 0 {
+		return hashHex
+	}
+	return prefix.String() + "-" + hashHex
 }

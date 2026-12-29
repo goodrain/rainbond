@@ -17,6 +17,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/apimachinery/pkg/util/validation"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -626,5 +628,270 @@ func TestLaunchWatchdogJobUsesSecretMountNeverEnvAndCleansUpSecretOnExit(t *test
 	// Verify ephemeral auth Secret was cleaned up on watchdog exit!
 	if _, err := cs.CoreV1().Secrets("rbd-system").Get(context.Background(), launched.AuthSecret, metav1.GetOptions{}); !apierrors.IsNotFound(err) {
 		t.Fatalf("expected ephemeral auth secret deleted on exit, got err=%v", err)
+	}
+}
+
+func TestResolveDefaultCoreAPIHealthDiscovery(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("prefers real v2 rbd-api-api-inner over healthz and skips grpc port 6366", func(t *testing.T) {
+		cs := k8sfake.NewSimpleClientset(
+			&corev1.Service{
+				ObjectMeta: metav1.ObjectMeta{Name: ServiceRBDAPIInner, Namespace: "rbd-system"},
+				Spec: corev1.ServiceSpec{
+					Ports: []corev1.ServicePort{
+						// Intentionally place grpc port first to verify port selection picks 8888!
+						{Name: "eventlog-grpc-server", Port: 6366, TargetPort: intstr.FromInt(6366)},
+						{Name: "https", Port: 8888, TargetPort: intstr.FromInt(8888)},
+					},
+				},
+			},
+			&corev1.Service{
+				ObjectMeta: metav1.ObjectMeta{Name: ServiceRBDAPIHealthz, Namespace: "rbd-system"},
+				Spec: corev1.ServiceSpec{
+					Ports: []corev1.ServicePort{{Name: "healthz", Port: 8889, TargetPort: intstr.FromInt(8889)}},
+				},
+			},
+		)
+		got, err := ResolveDefaultCoreAPIHealth(ctx, cs, "rbd-system")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := "http://rbd-api-api-inner.rbd-system.svc:8888/v2/health"; got != want {
+			t.Fatalf("expected %q, got %q", want, got)
+		}
+	})
+
+	t.Run("custom namespace and custom port on rbd-api-api-inner", func(t *testing.T) {
+		cs := k8sfake.NewSimpleClientset(
+			&corev1.Service{
+				ObjectMeta: metav1.ObjectMeta{Name: ServiceRBDAPIInner, Namespace: "custom-rbd"},
+				Spec: corev1.ServiceSpec{
+					Ports: []corev1.ServicePort{
+						{Name: "eventlog-grpc-server", Port: 6366},
+						{Name: "https", Port: 18888, TargetPort: intstr.FromInt(8888)},
+					},
+				},
+			},
+		)
+		got, err := ResolveDefaultCoreAPIHealth(ctx, cs, "custom-rbd")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := "http://rbd-api-api-inner.custom-rbd.svc:18888/v2/health"; got != want {
+			t.Fatalf("expected %q, got %q", want, got)
+		}
+	})
+
+	t.Run("falls back to rbd-api-healthz when inner service is absent", func(t *testing.T) {
+		cs := k8sfake.NewSimpleClientset(
+			&corev1.Service{
+				ObjectMeta: metav1.ObjectMeta{Name: ServiceRBDAPIHealthz, Namespace: "custom-ns"},
+				Spec: corev1.ServiceSpec{
+					Ports: []corev1.ServicePort{{Name: "healthz", Port: 18889, TargetPort: intstr.FromInt(8889)}},
+				},
+			},
+		)
+		got, err := ResolveDefaultCoreAPIHealth(ctx, cs, "custom-ns")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := "http://rbd-api-healthz.custom-ns.svc:18889/healthz"; got != want {
+			t.Fatalf("expected %q, got %q", want, got)
+		}
+	})
+
+	t.Run("legacy environment with only rbd-api service", func(t *testing.T) {
+		cs := k8sfake.NewSimpleClientset(
+			&corev1.Service{
+				ObjectMeta: metav1.ObjectMeta{Name: ComponentRBDAPI, Namespace: "rbd-system"},
+				Spec: corev1.ServiceSpec{
+					Ports: []corev1.ServicePort{
+						{Name: "mtls", Port: 8443},
+						{Name: "http", Port: 8888},
+					},
+				},
+			},
+		)
+		got, err := ResolveDefaultCoreAPIHealth(ctx, cs, "rbd-system")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := "http://rbd-api.rbd-system.svc:8888/v2/health"; got != want {
+			t.Fatalf("expected %q, got %q", want, got)
+		}
+	})
+
+	t.Run("missing all rbd-api services fails closed instead of guessing non-existent host", func(t *testing.T) {
+		cs := k8sfake.NewSimpleClientset()
+		got, err := ResolveDefaultCoreAPIHealth(ctx, cs, "rbd-system")
+		if err == nil || got != "" {
+			t.Fatalf("expected fail-closed error when no health service exists, got url=%q err=%v", got, err)
+		}
+	})
+}
+
+func TestExplicitCoreAPIHealthOverridesDiscoveryAndMissingServicesAbortBeforeMutation(t *testing.T) {
+	cli := newSupervisorClient(t, map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.1"})
+	emptyCS := k8sfake.NewSimpleClientset()
+
+	// 1. Missing default health services AND no explicit CoreAPIHealth -> LaunchWatchdogJob fails BEFORE creating any Job!
+	if _, err := LaunchWatchdogJob(context.Background(), cli, emptyCS, "rbd-system", WatchdogLaunchRequest{
+		TargetSpec: UpgradeTargetSpec{
+			UpgradeID:      "upg-missing-svc",
+			Namespace:      "rbd-system",
+			Targets:        map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.2"},
+			PreviousImages: map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.1"},
+		},
+		WatchdogImage: "reg/rbd-api:v6.13.1",
+	}); err == nil {
+		t.Fatal("expected LaunchWatchdogJob to fail closed when default health services are absent")
+	}
+	jobs, _ := emptyCS.BatchV1().Jobs("rbd-system").List(context.Background(), metav1.ListOptions{})
+	if len(jobs.Items) != 0 {
+		t.Fatalf("expected 0 jobs created on fail-closed discovery error, got %d", len(jobs.Items))
+	}
+
+	// 2. Explicit CoreAPIHealth overrides service discovery cleanly even without default Services!
+	launched, err := LaunchWatchdogJob(context.Background(), cli, emptyCS, "rbd-system", WatchdogLaunchRequest{
+		TargetSpec: UpgradeTargetSpec{
+			UpgradeID:      "upg-explicit-health",
+			Namespace:      "rbd-system",
+			Targets:        map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.2"},
+			PreviousImages: map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.1"},
+		},
+		WatchdogImage: "reg/rbd-api:v6.13.1",
+		CoreAPIHealth: "http://custom-health.internal:18888/v2/health",
+	})
+	if err != nil {
+		t.Fatalf("explicit CoreAPIHealth must succeed without default Services, got: %v", err)
+	}
+	var specCM corev1.ConfigMap
+	if err := cli.Get(context.Background(), types.NamespacedName{Namespace: "rbd-system", Name: launched.SpecConfigMap}, &specCM); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(specCM.Data["spec.json"], "http://custom-health.internal:18888/v2/health") {
+		t.Fatalf("expected explicit CoreAPIHealth persisted in spec configmap, got: %s", specCM.Data["spec.json"])
+	}
+}
+
+func TestPreCutoverUnreachableOrUnhealthyCoreAPIAbortsBeforePatchingLiveComponents(t *testing.T) {
+	cli := newSupervisorClient(t, map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.1"})
+
+	// Closed test server simulates unreachable DNS / refused connection on health endpoint.
+	deadSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	deadURL := deadSrv.URL + "/v2/health"
+	deadSrv.Close()
+
+	patched := false
+	sup := &Supervisor{
+		Client:       cli,
+		Candidate:    stubCandidate{err: nil},
+		LiveVerifier: &CoreAPILiveVerifier{HealthURL: deadURL},
+		Patcher: func(context.Context, *UpgradeTargetSpec) error {
+			patched = true
+			return nil
+		},
+		Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+			return RolloutObservation{AllCompleted: true}, nil
+		}},
+		Config: Config{PollInterval: time.Millisecond, ObservationInterval: time.Millisecond, ObservationChecks: 1},
+	}
+
+	state := sup.Execute(context.Background(), UpgradeTargetSpec{
+		UpgradeID:      "upg-dead-health",
+		Namespace:      "rbd-system",
+		Targets:        map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.2"},
+		PreviousImages: map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.1"},
+	})
+	if patched {
+		t.Fatal("must NOT patch live components when pre-cutover health verification cannot reach endpoint")
+	}
+	if state.Phase != PhaseAbortedBeforeCutover || !state.OldVersionAvailable {
+		t.Fatalf("expected AbortedBeforeCutover with OldVersionAvailable=true, got %+v", state)
+	}
+
+	// Verify /v2/health rejects unhealthy JSON payload and accepts real Rainbond {"bean":{"status":"health"}}!
+	healthStatus := "unhealthy"
+	v2Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"bean": map[string]interface{}{"status": healthStatus, "info": "api service health"},
+		})
+	}))
+	defer v2Srv.Close()
+	verifier := &CoreAPILiveVerifier{HealthURL: v2Srv.URL + "/v2/health"}
+	if _, err := verifier.VerifyLivePlatform(context.Background(), "", false); err == nil {
+		t.Fatal("expected /v2/health with bean.status=unhealthy to fail")
+	}
+	healthStatus = "health"
+	if checks, err := verifier.VerifyLivePlatform(context.Background(), "", false); err != nil || len(checks) != 1 || !checks[0].Passed {
+		t.Fatalf("expected real Rainbond /v2/health payload to pass, got checks=%+v err=%v", checks, err)
+	}
+}
+
+func TestSanitizeJobSuffixAndShortIntervalRetriesNeverCollide(t *testing.T) {
+	// Two upgrade IDs differing only after the first 12 characters (1ms / 1ns apart — previously collided!)
+	id1 := "upg-1798554754000000001"
+	id2 := "upg-1798554754000000002"
+	s1 := sanitizeJobSuffix(id1)
+	s2 := sanitizeJobSuffix(id2)
+	if s1 == s2 {
+		t.Fatalf("short-interval retry IDs MUST NOT collide after sanitizeJobSuffix: both produced %q", s1)
+	}
+	for _, prefix := range []string{WatchdogJobPrefix, SpecConfigMapPrefix, AuthSecretPrefix, CandidateVerifyJobPrefix} {
+		for _, suffix := range []string{s1, s2} {
+			name := prefix + suffix
+			if len(name) > 63 {
+				t.Fatalf("generated K8s name %q exceeds 63 chars (%d)", name, len(name))
+			}
+			if errs := validation.IsDNS1123Label(name); len(errs) > 0 {
+				t.Fatalf("generated K8s name %q is not a valid DNS-1123 label: %v", name, errs)
+			}
+		}
+	}
+
+	// Launch two watchdog Jobs back-to-back within <1ms using default auto-generated IDs and same-prefix IDs.
+	cli := newSupervisorClient(t, map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.1"})
+	cs := k8sfake.NewSimpleClientset(&corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{Name: ServiceRBDAPIInner, Namespace: "rbd-system"},
+		Spec:       corev1.ServiceSpec{Ports: []corev1.ServicePort{{Name: "https", Port: 8888}}},
+	})
+	r1, err := LaunchWatchdogJob(context.Background(), cli, cs, "rbd-system", WatchdogLaunchRequest{
+		TargetSpec: UpgradeTargetSpec{
+			UpgradeID:      id1,
+			Namespace:      "rbd-system",
+			Targets:        map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.2"},
+			PreviousImages: map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.1"},
+		},
+		WatchdogImage: "reg/rbd-api:v6.13.1",
+	})
+	if err != nil {
+		t.Fatalf("first LaunchWatchdogJob failed: %v", err)
+	}
+	r2, err := LaunchWatchdogJob(context.Background(), cli, cs, "rbd-system", WatchdogLaunchRequest{
+		TargetSpec: UpgradeTargetSpec{
+			UpgradeID:      id2,
+			Namespace:      "rbd-system",
+			Targets:        map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.2"},
+			PreviousImages: map[string]string{"rbd-worker": "reg/rbd-worker:v6.13.1"},
+		},
+		WatchdogImage: "reg/rbd-api:v6.13.1",
+	})
+	if err != nil {
+		t.Fatalf("second rapid retry LaunchWatchdogJob collided or failed: %v", err)
+	}
+	if r1.JobName == r2.JobName || r1.SpecConfigMap == r2.SpecConfigMap {
+		t.Fatalf("rapid retries produced duplicate resource names: %+v vs %+v", r1, r2)
+	}
+
+	// Verify NewUpgradeID generates distinct IDs in tight loops without sleeping.
+	seen := map[string]struct{}{}
+	for i := 0; i < 64; i++ {
+		uid := NewUpgradeID()
+		suf := sanitizeJobSuffix(uid)
+		if _, dup := seen[suf]; dup {
+			t.Fatalf("NewUpgradeID/sanitizeJobSuffix collision at iteration %d: %s -> %s", i, uid, suf)
+		}
+		seen[suf] = struct{}{}
 	}
 }

@@ -54,38 +54,128 @@ type WatchdogLaunchResult struct {
 	JobName       string `json:"job_name"`
 }
 
-// ResolveDefaultConsoleBase derives the in-cluster rbd-app-ui Service URL automatically
-// so default installations require zero manual URL configuration.
-func ResolveDefaultConsoleBase(ctx context.Context, cs kubernetes.Interface, namespace string) string {
-	port := int32(7070)
-	if cs != nil {
-		if svc, err := cs.CoreV1().Services(namespace).Get(ctx, ComponentRBDAppUI, metav1.GetOptions{}); err == nil && svc != nil {
-			for _, p := range svc.Spec.Ports {
-				if p.Port > 0 {
-					port = p.Port
-					break
-				}
+const (
+	ServiceRBDAPIInner   = "rbd-api-api-inner"
+	ServiceRBDAPIHealthz = "rbd-api-healthz"
+)
+
+func selectServicePort(ports []corev1.ServicePort, preferredPort int32, preferredNames []string, skipPorts map[int32]bool) (int32, bool) {
+	for _, p := range ports {
+		if p.Port > 0 && !skipPorts[p.Port] && (p.Port == preferredPort || p.TargetPort.IntVal == preferredPort) {
+			return p.Port, true
+		}
+	}
+	for _, name := range preferredNames {
+		for _, p := range ports {
+			if p.Port > 0 && !skipPorts[p.Port] && strings.EqualFold(strings.TrimSpace(p.Name), name) {
+				return p.Port, true
 			}
 		}
 	}
-	return fmt.Sprintf("http://%s.%s.svc:%d", ComponentRBDAppUI, namespace, port)
+	for _, p := range ports {
+		if p.Port > 0 && !skipPorts[p.Port] && !strings.Contains(strings.ToLower(p.Name), "grpc") {
+			return p.Port, true
+		}
+	}
+	for _, p := range ports {
+		if p.Port > 0 {
+			return p.Port, true
+		}
+	}
+	return 0, false
+}
+
+// ResolveDefaultConsoleBase derives the in-cluster rbd-app-ui Service URL automatically
+// from Kubernetes Service metadata. Fails closed if the Service is absent or exposes no port.
+func ResolveDefaultConsoleBase(ctx context.Context, cs kubernetes.Interface, namespace string) (string, error) {
+	if cs == nil {
+		return "", fmt.Errorf("kubernetes clientset unavailable to resolve %s service", ComponentRBDAppUI)
+	}
+	ns := strings.TrimSpace(namespace)
+	if ns == "" {
+		return "", fmt.Errorf("namespace is required to resolve %s service", ComponentRBDAppUI)
+	}
+	svc, err := cs.CoreV1().Services(ns).Get(ctx, ComponentRBDAppUI, metav1.GetOptions{})
+	if err != nil || svc == nil {
+		return "", fmt.Errorf("cannot resolve console service %s in namespace %s: %w", ComponentRBDAppUI, ns, err)
+	}
+	port, ok := selectServicePort(svc.Spec.Ports, 7070, []string{"http", "console", "web"}, nil)
+	if !ok {
+		return "", fmt.Errorf("console service %s/%s has no valid port", ns, ComponentRBDAppUI)
+	}
+	return fmt.Sprintf("http://%s.%s.svc:%d", svc.Name, ns, port), nil
 }
 
 // ResolveDefaultCoreAPIHealth derives the in-cluster rbd-api health URL automatically
-// for regions without an embedded rbd-app-ui (external Console topology).
-func ResolveDefaultCoreAPIHealth(ctx context.Context, cs kubernetes.Interface, namespace string) string {
-	port := int32(8888)
-	if cs != nil {
-		if svc, err := cs.CoreV1().Services(namespace).Get(ctx, ComponentRBDAPI, metav1.GetOptions{}); err == nil && svc != nil {
-			for _, p := range svc.Spec.Ports {
-				if p.Port > 0 {
-					port = p.Port
-					break
-				}
-			}
-		}
+// for regions without an embedded rbd-app-ui (external Console or core-only upgrades).
+// Discovery order:
+//  1. rbd-api-api-inner (real v2 inner API -> /v2/health, preferring port 8888 and skipping gRPC 6366)
+//  2. rbd-api-healthz   (fallback -> /healthz, preferring port 8889 / healthz)
+//  3. rbd-api           (legacy/custom Service fallback -> /v2/health, only if Service exists)
+// Fails closed with an explicit error when none of these Services exist so missing/broken
+// health discovery is caught BEFORE mutating any live component.
+func ResolveDefaultCoreAPIHealth(ctx context.Context, cs kubernetes.Interface, namespace string) (string, error) {
+	if cs == nil {
+		return "", fmt.Errorf("kubernetes clientset unavailable to resolve rbd-api health service")
 	}
-	return fmt.Sprintf("http://%s.%s.svc:%d/v2/health", ComponentRBDAPI, namespace, port)
+	ns := strings.TrimSpace(namespace)
+	if ns == "" {
+		return "", fmt.Errorf("namespace is required to resolve rbd-api health service")
+	}
+	candidates := []struct {
+		serviceName    string
+		path           string
+		preferredPort  int32
+		preferredNames []string
+		skipPorts      map[int32]bool
+	}{
+		{
+			serviceName:    ServiceRBDAPIInner,
+			path:           "/v2/health",
+			preferredPort:  8888,
+			preferredNames: []string{"http", "https", "api"},
+			skipPorts:      map[int32]bool{6366: true},
+		},
+		{
+			serviceName:    ServiceRBDAPIHealthz,
+			path:           "/healthz",
+			preferredPort:  8889,
+			preferredNames: []string{"healthz", "http"},
+			skipPorts:      nil,
+		},
+		{
+			serviceName:    ComponentRBDAPI,
+			path:           "/v2/health",
+			preferredPort:  8888,
+			preferredNames: []string{"http", "api", "https"},
+			skipPorts:      map[int32]bool{6366: true, 8443: true},
+		},
+	}
+
+	var checked []string
+	var lastErr error
+	for _, cand := range candidates {
+		svc, err := cs.CoreV1().Services(ns).Get(ctx, cand.serviceName, metav1.GetOptions{})
+		if err != nil {
+			checked = append(checked, cand.serviceName)
+			lastErr = err
+			continue
+		}
+		if svc == nil {
+			checked = append(checked, cand.serviceName)
+			continue
+		}
+		port, ok := selectServicePort(svc.Spec.Ports, cand.preferredPort, cand.preferredNames, cand.skipPorts)
+		if !ok {
+			checked = append(checked, cand.serviceName+"(no-port)")
+			continue
+		}
+		return fmt.Sprintf("http://%s.%s.svc:%d%s", svc.Name, ns, port, cand.path), nil
+	}
+	if lastErr != nil {
+		return "", fmt.Errorf("cannot resolve rbd-api health service in namespace %s (checked %s): %w", ns, strings.Join(checked, ", "), lastErr)
+	}
+	return "", fmt.Errorf("cannot resolve rbd-api health service in namespace %s (checked %s)", ns, strings.Join(checked, ", "))
 }
 
 // BuildWatchdogJobSpec builds the independent Kubernetes Job specification running
@@ -177,7 +267,7 @@ func LaunchWatchdogJob(
 		return nil, fmt.Errorf("watchdog image (rbd-api) is required to launch upgrade watchdog")
 	}
 	if req.TargetSpec.UpgradeID == "" {
-		req.TargetSpec.UpgradeID = fmt.Sprintf("upg-%d", time.Now().UTC().Unix())
+		req.TargetSpec.UpgradeID = NewUpgradeID()
 	}
 	req.TargetSpec.Namespace = namespace
 	req.TargetSpec.TargetVersion = req.TargetSpec.effectiveTargetVersion()
@@ -187,7 +277,11 @@ func LaunchWatchdogJob(
 	coreAPI := strings.TrimSpace(req.CoreAPIHealth)
 	if req.TargetSpec.includesConsole() {
 		if consoleBase == "" {
-			consoleBase = ResolveDefaultConsoleBase(ctx, clientset, namespace)
+			var resolveErr error
+			consoleBase, resolveErr = ResolveDefaultConsoleBase(ctx, clientset, namespace)
+			if resolveErr != nil {
+				return nil, fmt.Errorf("cannot verify live Console upgrade: %w", resolveErr)
+			}
 		}
 		if coreAPI == "" {
 			coreAPI = strings.TrimRight(consoleBase, "/") + "/console/users/details"
@@ -197,7 +291,11 @@ func LaunchWatchdogJob(
 			return nil, fmt.Errorf("cannot verify live Console upgrade without ephemeral probe auth material; refusing cutover to protect old version")
 		}
 	} else if coreAPI == "" {
-		coreAPI = ResolveDefaultCoreAPIHealth(ctx, clientset, namespace)
+		var resolveErr error
+		coreAPI, resolveErr = ResolveDefaultCoreAPIHealth(ctx, clientset, namespace)
+		if resolveErr != nil {
+			return nil, fmt.Errorf("cannot verify cluster core health before cutover: %w", resolveErr)
+		}
 	}
 
 	var authSecretName string
@@ -718,14 +816,18 @@ func RunWatchdogFromConfigMap(
 	if runSpec.TargetSpec.includesConsole() {
 		consoleBase := strings.TrimSpace(runSpec.ConsoleBase)
 		if consoleBase == "" {
-			consoleBase = ResolveDefaultConsoleBase(ctx, clientset, namespace)
+			if resolved, resolveErr := ResolveDefaultConsoleBase(ctx, clientset, namespace); resolveErr == nil {
+				consoleBase = resolved
+			} else {
+				logrus.Errorf("upgrade supervisor: %v", resolveErr)
+			}
 		}
 		coreAPI := strings.TrimSpace(runSpec.CoreAPIHealth)
-		if coreAPI == "" {
+		if coreAPI == "" && consoleBase != "" {
 			coreAPI = strings.TrimRight(consoleBase, "/") + "/console/users/details"
 		}
 		authMat := loadAuthMaterial(ctx, clientset, namespace, runSpec.AuthSecretName, AuthSecretFilePath)
-		if authMat != nil && (strings.TrimSpace(authMat.ProbeJWT) != "" ||
+		if consoleBase != "" && authMat != nil && (strings.TrimSpace(authMat.ProbeJWT) != "" ||
 			(strings.TrimSpace(authMat.LoginUsername) != "" && strings.TrimSpace(authMat.LoginPassword) != "")) {
 			liveVerifier = &HTTPLiveVerifier{
 				ConsoleBase:   consoleBase,
@@ -735,13 +837,20 @@ func RunWatchdogFromConfigMap(
 				CoreAPIHealth: coreAPI,
 			}
 		}
-		// If authMat is nil/empty, liveVerifier stays nil and Supervisor.Execute FAILS CLOSED before cutover!
+		// If consoleBase or authMat is missing, liveVerifier stays nil and Supervisor.Execute FAILS CLOSED before cutover!
 	} else {
 		coreHealth := strings.TrimSpace(runSpec.CoreAPIHealth)
 		if coreHealth == "" {
-			coreHealth = ResolveDefaultCoreAPIHealth(ctx, clientset, namespace)
+			if resolved, resolveErr := ResolveDefaultCoreAPIHealth(ctx, clientset, namespace); resolveErr == nil {
+				coreHealth = resolved
+			} else {
+				logrus.Errorf("upgrade supervisor: %v", resolveErr)
+			}
 		}
-		liveVerifier = &CoreAPILiveVerifier{HealthURL: coreHealth}
+		if coreHealth != "" {
+			liveVerifier = &CoreAPILiveVerifier{HealthURL: coreHealth}
+		}
+		// If coreHealth could not be resolved, liveVerifier stays nil and Supervisor.Execute FAILS CLOSED before cutover!
 	}
 
 	cfg.RequireCandidate = cfg.RequireCandidate || runSpec.RequireCandidate

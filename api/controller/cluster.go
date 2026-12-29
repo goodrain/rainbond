@@ -32,7 +32,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/distribution/reference"
 	"github.com/go-chi/chi"
@@ -560,7 +559,7 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		if tok := strings.TrimSpace(r.Header.Get("X-Upgrade-Probe-Token")); tok != "" {
 			probeAuth = &upgradesupervisor.ProbeAuthMaterial{ProbeJWT: tok}
 		}
-		upgradeID := fmt.Sprintf("upg-%d", time.Now().UTC().UnixNano())
+		upgradeID := upgradesupervisor.NewUpgradeID()
 		launched, err := launcher(r.Context(), cli, cs, namespace, upgradesupervisor.WatchdogLaunchRequest{
 			TargetSpec: upgradesupervisor.UpgradeTargetSpec{
 				UpgradeID:      upgradeID,
