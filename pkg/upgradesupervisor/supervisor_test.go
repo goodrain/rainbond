@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -893,5 +895,296 @@ func TestSanitizeJobSuffixAndShortIntervalRetriesNeverCollide(t *testing.T) {
 			t.Fatalf("NewUpgradeID/sanitizeJobSuffix collision at iteration %d: %s -> %s", i, uid, suf)
 		}
 		seen[suf] = struct{}{}
+	}
+}
+
+type failingReadCloser struct {
+	prefix []byte
+	read   bool
+	err    error
+}
+
+func (f *failingReadCloser) Read(p []byte) (int, error) {
+	if !f.read && len(f.prefix) > 0 {
+		f.read = true
+		n := copy(p, f.prefix)
+		return n, nil
+	}
+	return 0, f.err
+}
+
+func (f *failingReadCloser) Close() error { return nil }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestProbeHTTPBoundedReadLargeJSONOversizeMalformedAndReadError(t *testing.T) {
+	// 1. Valid >100 KiB JSON response (real-world /console/users/details on mature clusters)
+	//    MUST succeed without 64 KiB truncation!
+	largeTeams := make([]map[string]interface{}, 0, 1200)
+	for i := 0; i < 1200; i++ {
+		largeTeams = append(largeTeams, map[string]interface{}{
+			"team_name":  "team-with-long-metadata-entry",
+			"team_alias": "存量业务团队详情数据用于验证超过100KiB合法JSON响应",
+			"region":     []map[string]string{{"region_name": "rainbond", "region_alias": "默认集群"}},
+		})
+	}
+	largeBody, err := json.Marshal(map[string]interface{}{
+		"code": 200,
+		"data": map[string]interface{}{
+			"bean": map[string]interface{}{
+				"user_id": 1,
+				"teams":   largeTeams,
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(largeBody) <= 128*1024 {
+		t.Fatalf("test fixture expected >128 KiB JSON payload, got %d bytes", len(largeBody))
+	}
+
+	largeSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/console/config/info":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"code": 200,
+				"data": map[string]interface{}{
+					"bean": map[string]interface{}{
+						"version": map[string]interface{}{"enable": true, "value": "v6.13.2-check147"},
+					},
+				},
+			})
+		case "/console/update/auth-verify":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"code": 200,
+				"data": map[string]interface{}{
+					"bean": map[string]interface{}{"login_pipeline_ok": true, "token": "fresh-jwt-ok"},
+				},
+			})
+		case "/console/users/details":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(largeBody)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer largeSrv.Close()
+
+	verifier := &HTTPLiveVerifier{
+		ConsoleBase:   largeSrv.URL,
+		ProbeJWT:      "probe-jwt-large-payload",
+		CoreAPIHealth: largeSrv.URL + "/console/users/details",
+	}
+	checks, err := verifier.VerifyLivePlatform(context.Background(), "v6.13.2-check147", false)
+	if err != nil || len(checks) != 3 || !checks[2].Passed {
+		t.Fatalf("expected >128 KiB /console/users/details payload to pass, got checks=%+v err=%v", checks, err)
+	}
+
+	// 2. Oversize response exceeding bounded limit -> returns explicit limit error and NEVER leaks body!
+	secretSentinel := "SENSITIVE_USER_TOKEN_DO_NOT_LOG_98765"
+	prevLimit := maxProbeBodyBytes
+	maxProbeBodyBytes = 1024
+	defer func() { maxProbeBodyBytes = prevLimit }()
+
+	oversizeSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"code":200,"data":{"bean":{"secret":"` + secretSentinel + `","pad":"` + strings.Repeat("x", 2048) + `"}}}`))
+	}))
+	defer oversizeSrv.Close()
+
+	overRes := probeHTTP(context.Background(), oversizeSrv.Client(), http.MethodGet, oversizeSrv.URL, "", "", nil, func(code int, body []byte) (bool, string) {
+		return true, "should not run validator on oversize body"
+	})
+	if overRes.Passed || overRes.StatusCode != http.StatusOK || !strings.Contains(overRes.Message, "exceeded 1024 byte limit") {
+		t.Fatalf("expected explicit oversize error, got %+v", overRes)
+	}
+	if strings.Contains(overRes.Message, secretSentinel) {
+		t.Fatalf("probeHTTP MUST NEVER include response body in error message: %s", overRes.Message)
+	}
+
+	// Restore default limit for remaining sub-checks.
+	maxProbeBodyBytes = prevLimit
+
+	// 3. Malformed JSON -> fails with invalid JSON payload and NEVER leaks response body!
+	badJSONSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"code":200,"secret":"` + secretSentinel + `", broken`))
+	}))
+	defer badJSONSrv.Close()
+
+	badRes := probeHTTP(context.Background(), badJSONSrv.Client(), http.MethodGet, badJSONSrv.URL, "", "", nil, func(code int, body []byte) (bool, string) {
+		if _, _, err := parseGeneralMessageEnvelope(body); err != nil {
+			return false, err.Error()
+		}
+		return true, "ok"
+	})
+	if badRes.Passed || !strings.Contains(badRes.Message, "invalid JSON payload") {
+		t.Fatalf("expected invalid JSON payload failure, got %+v", badRes)
+	}
+	if strings.Contains(badRes.Message, secretSentinel) {
+		t.Fatalf("malformed JSON error MUST NEVER leak response body: %s", badRes.Message)
+	}
+
+	// 4. Mid-stream body read error -> returns explicit read error instead of silently ignoring!
+	errClient := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     make(http.Header),
+				Body: &failingReadCloser{
+					prefix: []byte(`{"code":200,"data":{"secret":"` + secretSentinel + `"`),
+					err:    io.ErrUnexpectedEOF,
+				},
+			}, nil
+		}),
+	}
+	readErrRes := probeHTTP(context.Background(), errClient, http.MethodGet, "http://console.local/console/users/details", "", "", nil, func(code int, body []byte) (bool, string) {
+		return true, "should not validate after read error"
+	})
+	if readErrRes.Passed || readErrRes.StatusCode != http.StatusOK || !strings.Contains(readErrRes.Message, "read response body failed") {
+		t.Fatalf("expected explicit body read error, got %+v", readErrRes)
+	}
+	if strings.Contains(readErrRes.Message, secretSentinel) {
+		t.Fatalf("read error message MUST NEVER leak response body: %s", readErrRes.Message)
+	}
+}
+
+func TestInspectConsoleDeploymentMySQLDetectionPullSecretsAndFastFail(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. Operator-managed MySQL Deployment (MYSQL_HOST injected WITHOUT DB_TYPE) -> detected as mysql!
+	csMySQLHostOnly := k8sfake.NewSimpleClientset(&appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: ComponentRBDAppUI, Namespace: "rbd-system"},
+		Spec: appsv1.DeploymentSpec{
+			Template: corev1.PodTemplateSpec{
+				Spec: corev1.PodSpec{
+					ImagePullSecrets: []corev1.LocalObjectReference{{Name: "rbd-hub-secret"}},
+					HostAliases:      []corev1.HostAlias{{IP: "10.0.0.2", Hostnames: []string{"goodrain.me"}}},
+					Containers: []corev1.Container{{
+						Name: ComponentRBDAppUI,
+						Env: []corev1.EnvVar{
+							{Name: "MYSQL_HOST", Value: "rbd-db"},
+							{Name: "MYSQL_PORT", Value: "3306"},
+						},
+					}},
+				},
+			},
+		},
+	})
+	info, err := inspectConsoleDeployment(ctx, csMySQLHostOnly, "rbd-system")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if info.DBType != "mysql" {
+		t.Fatalf("expected MYSQL_HOST-only deployment to be detected as mysql, got %q", info.DBType)
+	}
+	if len(info.ImagePullSecrets) != 1 || info.ImagePullSecrets[0].Name != "rbd-hub-secret" {
+		t.Fatalf("expected ImagePullSecrets inherited, got %+v", info.ImagePullSecrets)
+	}
+	if len(info.HostAliases) != 1 || info.HostAliases[0].IP != "10.0.0.2" {
+		t.Fatalf("expected HostAliases inherited, got %+v", info.HostAliases)
+	}
+
+	// 2. Explicit DB_TYPE=mysql -> detected as mysql
+	csExplicitMySQL := k8sfake.NewSimpleClientset(&appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: ComponentRBDAppUI, Namespace: "rbd-system"},
+		Spec: appsv1.DeploymentSpec{
+			Template: corev1.PodTemplateSpec{
+				Spec: corev1.PodSpec{
+					Containers: []corev1.Container{{
+						Name: ComponentRBDAppUI,
+						Env:  []corev1.EnvVar{{Name: "DB_TYPE", Value: "mysql"}},
+					}},
+				},
+			},
+		},
+	})
+	if info2, err := inspectConsoleDeployment(ctx, csExplicitMySQL, "rbd-system"); err != nil || info2.DBType != "mysql" {
+		t.Fatalf("expected DB_TYPE=mysql -> mysql, got info=%+v err=%v", info2, err)
+	}
+
+	// 3. Missing rbd-app-ui Deployment -> MUST fail closed instead of guessing sqlite3!
+	if _, err := inspectConsoleDeployment(ctx, k8sfake.NewSimpleClientset(), "rbd-system"); err == nil {
+		t.Fatal("expected inspectConsoleDeployment to fail closed when rbd-app-ui Deployment is missing")
+	}
+
+	// 4. Candidate job script verifies /app/ui entrypoint, venv PATH, early-exit detection, and termination-log,
+	//    and passes real bash -n + python3 AST syntax checks for both mysql and sqlite3 modes.
+	for _, mode := range []string{"mysql", "sqlite3"} {
+		job := BuildCandidateVerifyJobSpec("rbd-system", "upg-entry-"+mode, "reg/rainbond:v6.13.2-check147", "", "v6.13.2-check147", mode)
+		script := job.Spec.Template.Spec.Containers[0].Command[2]
+		for _, want := range []string{
+			"cd /app/ui",
+			"/app/ui/py_venv/bin",
+			"/app/ui/entrypoint.sh",
+			"ENTRYPOINT_PID",
+			"entrypoint_exited",
+			"/dev/termination-log",
+			"SECRET_KEY",
+			"DB_TYPE=sqlite3",
+		} {
+			if !strings.Contains(script, want) {
+				t.Fatalf("candidate verify script (%s) missing expected safeguard %q", mode, want)
+			}
+		}
+		if bashPath, err := exec.LookPath("bash"); err == nil {
+			cmd := exec.Command(bashPath, "-n")
+			cmd.Stdin = strings.NewReader(script)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("candidate verify bash syntax error (%s): %v\n%s", mode, err, string(out))
+			}
+		}
+		if pyPath, err := exec.LookPath("python3"); err == nil {
+			// Extract and compile every <<'PY' ... PY heredoc block via Python ast.parse.
+			parts := strings.Split(script, "<<'PY'\n")
+			if len(parts) < 3 {
+				t.Fatalf("expected embedded python blocks in candidate script (%s), got %d", mode, len(parts)-1)
+			}
+			for idx, part := range parts[1:] {
+				end := strings.Index(part, "\nPY")
+				if end < 0 {
+					t.Fatalf("unterminated python heredoc #%d in candidate script (%s)", idx, mode)
+				}
+				pySrc := part[:end]
+				cmd := exec.Command(pyPath, "-c", "import ast, sys; ast.parse(sys.stdin.read())")
+				cmd.Stdin = strings.NewReader(pySrc)
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("candidate verify python syntax error (%s block #%d): %v\n%s", mode, idx, err, string(out))
+				}
+			}
+		}
+	}
+
+	// 5. K8sCandidateVerifier fails fast on candidate Pod ImagePullBackOff (instead of waiting 5m timeout)
+	//    and inherits ImagePullSecrets + HostAliases onto the created Job.
+	jobName := CandidateVerifyJobPrefix + sanitizeJobSuffix("upg-cand-pullfail")
+	_, _ = csMySQLHostOnly.CoreV1().Pods("rbd-system").Create(ctx, &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      jobName + "-pod",
+			Namespace: "rbd-system",
+			Labels:    map[string]string{"job-name": jobName},
+		},
+		Status: corev1.PodStatus{
+			ContainerStatuses: []corev1.ContainerStatus{{
+				Name: "candidate-verify",
+				State: corev1.ContainerState{
+					Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff", Message: "manifest unknown"},
+				},
+			}},
+		},
+	}, metav1.CreateOptions{})
+	v := &K8sCandidateVerifier{Clientset: csMySQLHostOnly, PollInterval: 5 * time.Millisecond, Timeout: 2 * time.Second}
+	err = v.VerifyCandidate(ctx, UpgradeTargetSpec{
+		UpgradeID:     "upg-cand-pullfail",
+		Namespace:     "rbd-system",
+		TargetVersion: "v6.13.2-check147",
+		Targets:       map[string]string{ComponentRBDAppUI: "reg/rainbond:v6.13.2-missing"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "ImagePullBackOff") {
+		t.Fatalf("expected immediate ImagePullBackOff failure from VerifyCandidate, got: %v", err)
 	}
 }

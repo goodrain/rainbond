@@ -48,7 +48,14 @@ const (
 	PhaseAutoRollingBack      = "AutoRollingBack"
 	PhaseRolledBack           = "RolledBack"
 	PhaseRollbackFailed       = "RollbackFailed"
+
+	// defaultMaxProbeBodyBytes bounds HTTP verification probe reads while comfortably
+	// accommodating large /console/users/details payloads on mature clusters (100 KiB+).
+	defaultMaxProbeBodyBytes int64 = 4 * 1024 * 1024
 )
+
+// maxProbeBodyBytes is package-internal so unit tests can exercise oversize boundaries cheaply.
+var maxProbeBodyBytes int64 = defaultMaxProbeBodyBytes
 
 var semverPattern = regexp.MustCompile(`v?(\d+\.\d+\.\d+)`)
 
@@ -955,8 +962,22 @@ func probeHTTP(
 		return res
 	}
 	defer resp.Body.Close()
-	data, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 	res.StatusCode = resp.StatusCode
+	limit := maxProbeBodyBytes
+	if limit <= 0 {
+		limit = defaultMaxProbeBodyBytes
+	}
+	data, readErr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if readErr != nil {
+		res.Passed = false
+		res.Message = fmt.Sprintf("read response body failed: %v", readErr)
+		return res
+	}
+	if int64(len(data)) > limit {
+		res.Passed = false
+		res.Message = fmt.Sprintf("response body exceeded %d byte limit", limit)
+		return res
+	}
 	res.Passed, res.Message = validate(resp.StatusCode, data)
 	return res
 }
@@ -987,12 +1008,19 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 
 	lines := []string{
 		"set -euo pipefail",
-		"mkdir -p /staging/data /staging/backups /staging/console_mig /staging/www_mig",
+		"fail_verify() { local msg=\"$1\"; printf '%s' \"$msg\" >/dev/termination-log 2>/dev/null || true; echo \"FATAL: $msg\" >&2; exit 1; }",
+		"if [ ! -d /app/ui ]; then fail_verify 'candidate image missing /app/ui directory'; fi",
+		"cd /app/ui",
+		"if [ -d /app/ui/py_venv/bin ]; then export PATH=\"/app/ui/py_venv/bin:$PATH\"; fi",
+		"PYTHON_BIN=\"$(command -v python || command -v python3 || true)\"",
+		"if [ -z \"$PYTHON_BIN\" ]; then fail_verify 'candidate image missing python interpreter'; fi",
+		"if [ ! -f /app/ui/entrypoint.sh ]; then fail_verify 'candidate image missing /app/ui/entrypoint.sh'; fi",
+		"mkdir -p /staging/data /staging/backups /staging/logs /staging/console_mig /staging/www_mig",
 	}
 	if mode == "sqlite3" {
 		lines = append(lines,
-			"if [ ! -f /source-data/db.sqlite3 ] || [ ! -s /source-data/db.sqlite3 ]; then echo 'FATAL: /source-data/db.sqlite3 is missing or empty; refusing to verify against an empty DB' >&2; exit 1; fi",
-			"python3 - <<'PY'",
+			"if [ ! -f /source-data/db.sqlite3 ] || [ ! -s /source-data/db.sqlite3 ]; then fail_verify '/source-data/db.sqlite3 is missing or empty; refusing to verify against an empty DB'; fi",
+			"\"$PYTHON_BIN\" - <<'PY'",
 			"import os, sqlite3",
 			"src_path = '/source-data/db.sqlite3'",
 			"dst_path = '/staging/data/db.sqlite3'",
@@ -1023,9 +1051,11 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 		"export DATA_DIR=/staging/data",
 		"export SQLITE_DB_PATH=/staging/data/db.sqlite3",
 		"export SQLITE_BACKUP_DIR=/staging/backups",
+		"export LOG_PATH=/staging/logs",
 		"export DB_TYPE=sqlite3",
 		"export PORT=17070 WORKERS=1",
-		"python3 - <<'PY'",
+		"export SECRET_KEY=\"$(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo upgverify-ephemeral-secret)\"",
+		"\"$PYTHON_BIN\" - <<'PY'",
 		"import os, sys",
 		"sys.path.insert(0, '/app/ui')",
 		"os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'goodrain_web.settings')",
@@ -1034,35 +1064,90 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 		"expected = os.path.realpath(os.environ['SQLITE_DB_PATH'])",
 		"assert actual == expected, f'Django DB path mismatch: {actual} != {expected}'",
 		"PY",
-		"bash /app/ui/entrypoint.sh &",
-		"PID=$!",
-		"trap 'kill -TERM $PID 2>/dev/null || true' EXIT",
-		"python3 - <<'PY'",
-		"import json, os, re, secrets, sys, time, urllib.parse, urllib.request",
+		"bash /app/ui/entrypoint.sh >/staging/entrypoint.log 2>&1 &",
+		"ENTRYPOINT_PID=$!",
+		"export ENTRYPOINT_PID",
+		"trap 'kill -TERM \"$ENTRYPOINT_PID\" 2>/dev/null || true' EXIT",
+		"\"$PYTHON_BIN\" - <<'PY'",
+		"import json, os, re, secrets, sys, time, urllib.error, urllib.parse, urllib.request",
 		"sys.path.insert(0, '/app/ui')",
 		"os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'goodrain_web.settings')",
 		"base = 'http://127.0.0.1:17070'",
 		"expected_ver = os.environ.get('EXPECTED_UPGRADE_VERSION', '').strip()",
+		"entrypoint_pid = int(os.environ.get('ENTRYPOINT_PID', '0') or '0')",
+		"max_body = 4 * 1024 * 1024",
+		"def fail(msg):",
+		"    try:",
+		"        with open('/dev/termination-log', 'w', encoding='utf-8') as fh:",
+		"            fh.write(msg[:512])",
+		"    except Exception:",
+		"        pass",
+		"    raise SystemExit('FATAL: ' + msg)",
+		"def entrypoint_exited(pid):",
+		"    if pid <= 0:",
+		"        return False",
+		"    try:",
+		"        with open(f'/proc/{pid}/stat', 'r', encoding='utf-8') as fh:",
+		"            stat = fh.read()",
+		"        rparen = stat.rfind(')')",
+		"        if rparen >= 0:",
+		"            fields = stat[rparen + 2:].split()",
+		"            if fields and fields[0] in ('Z', 'X', 'x'):",
+		"                return True",
+		"        return False",
+		"    except FileNotFoundError:",
+		"        return True",
+		"    except Exception:",
+		"        try:",
+		"            os.kill(pid, 0)",
+		"            return False",
+		"        except ProcessLookupError:",
+		"            return True",
+		"        except Exception:",
+		"            return False",
+		"def last_entrypoint_error():",
+		"    try:",
+		"        with open('/staging/entrypoint.log', 'r', encoding='utf-8', errors='replace') as fh:",
+		"            lines = [ln.strip() for ln in fh.readlines()[-30:] if ln.strip()]",
+		"        safe = [ln for ln in lines if not any(k in ln.lower() for k in ('password', 'authorization', 'secret', 'token', 'grjwt'))]",
+		"        return ' | '.join(safe[-3:])[:300]",
+		"    except Exception:",
+		"        return ''",
+		"def read_json(req, timeout=10):",
+		"    try:",
+		"        with urllib.request.urlopen(req, timeout=timeout) as resp:",
+		"            raw = resp.read(max_body + 1)",
+		"            if len(raw) > max_body:",
+		"                fail(f'response body exceeded {max_body} byte limit')",
+		"            return resp.status, json.loads(raw.decode('utf-8'))",
+		"    except urllib.error.HTTPError as he:",
+		"        return he.code, None",
 		"def semver(s):",
 		"    m = re.search(r'v?(\\d+\\.\\d+\\.\\d+)', s or '')",
 		"    return m.group(1) if m else ''",
 		"ready = False",
 		"last_err = 'not started'",
 		"for _ in range(90):",
+		"    if entrypoint_exited(entrypoint_pid):",
+		"        detail = last_entrypoint_error()",
+		"        fail('candidate entrypoint.sh exited early' + (': ' + detail if detail else ''))",
 		"    try:",
-		"        with urllib.request.urlopen(base + '/console/config/info', timeout=5) as resp:",
-		"            body = json.loads(resp.read().decode('utf-8'))",
-		"            if resp.status == 200 and body.get('code') == 200 and isinstance((body.get('data') or {}).get('bean'), dict):",
-		"                actual_ver = str(((body['data']['bean'].get('version') or {}).get('value') or ''))",
-		"                if expected_ver and semver(expected_ver) and semver(actual_ver) != semver(expected_ver):",
-		"                    raise RuntimeError(f'candidate version mismatch: expected {expected_ver}, got {actual_ver}')",
-		"                ready = True",
-		"                break",
+		"        status, body = read_json(base + '/console/config/info', timeout=5)",
+		"        if status == 200 and isinstance(body, dict) and body.get('code') == 200 and isinstance((body.get('data') or {}).get('bean'), dict):",
+		"            actual_ver = str(((body['data']['bean'].get('version') or {}).get('value') or ''))",
+		"            if expected_ver and semver(expected_ver) and semver(actual_ver) != semver(expected_ver):",
+		"                fail(f'candidate version mismatch: expected {expected_ver}, got {actual_ver}')",
+		"            ready = True",
+		"            break",
+		"        last_err = f'HTTP {status}'",
+		"    except SystemExit:",
+		"        raise",
 		"    except Exception as exc:",
-		"        last_err = str(exc)",
+		"        last_err = type(exc).__name__",
 		"    time.sleep(2)",
 		"if not ready:",
-		"    raise SystemExit(f'FATAL: candidate /console/config/info check failed: {last_err}')",
+		"    detail = last_entrypoint_error()",
+		"    fail(f'candidate /console/config/info check failed: {last_err}' + (': ' + detail if detail else ''))",
 		"# Seed an ephemeral smoke admin inside the DISPOSABLE isolated staging DB only (never live DB, never logged!)",
 		"import django",
 		"django.setup()",
@@ -1071,23 +1156,21 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 		"ephemeral_user = 'upgverify_' + secrets.token_hex(4)",
 		"ephemeral_pass = secrets.token_urlsafe(20)",
 		"ent, _ = TenantEnterprise.objects.get_or_create(enterprise_id='upg-verify-ent', defaults={'enterprise_name': 'upg-verify', 'enterprise_alias': 'Verify', 'is_active': 1})",
-		"u = Users.objects.create(nick_name=ephemeral_user, email=ephemeral_user + '@verify.local', enterprise_id=ent.enterprise_id, is_active=True, sys_admin=True)",
+		"u = Users(nick_name=ephemeral_user, email=ephemeral_user + '@verify.local', enterprise_id=ent.enterprise_id, is_active=True, sys_admin=True)",
 		"u.set_password(ephemeral_pass)",
 		"u.save()",
 		"EnterpriseUserPerm.objects.create(user_id=u.user_id, enterprise_id=ent.enterprise_id, identity='admin', token='tok_' + secrets.token_hex(8), is_initial_enterprise_admin=True)",
 		"payload = urllib.parse.urlencode({'nick_name': ephemeral_user, 'password': ephemeral_pass}).encode('utf-8')",
 		"req = urllib.request.Request(base + '/console/users/login', data=payload, method='POST', headers={'Content-Type': 'application/x-www-form-urlencoded'})",
-		"with urllib.request.urlopen(req, timeout=10) as resp:",
-		"    doc = json.loads(resp.read().decode('utf-8'))",
-		"    token = ((doc.get('data') or {}).get('bean') or {}).get('token')",
-		"    if resp.status != 200 or doc.get('code') != 200 or not token:",
-		"        raise SystemExit(f'FATAL: candidate real login failed: HTTP {resp.status}')",
+		"status, doc = read_json(req, timeout=10)",
+		"token = ((doc.get('data') or {}).get('bean') or {}).get('token') if isinstance(doc, dict) else None",
+		"if status != 200 or not isinstance(doc, dict) or doc.get('code') != 200 or not token:",
+		"    fail(f'candidate real login failed: HTTP {status}')",
 		"for path in ('/console/users/details', '/console/update/record'):",
 		"    creq = urllib.request.Request(base + path, headers={'Authorization': 'GRJWT ' + token})",
-		"    with urllib.request.urlopen(creq, timeout=10) as resp:",
-		"        doc = json.loads(resp.read().decode('utf-8'))",
-		"        if resp.status != 200 or doc.get('code') != 200:",
-		"            raise SystemExit(f'FATAL: candidate core API {path} failed: HTTP {resp.status}')",
+		"    status, doc = read_json(creq, timeout=10)",
+		"    if status != 200 or not isinstance(doc, dict) or doc.get('code') != 200:",
+		"        fail(f'candidate core API {path} failed: HTTP {status}')",
 		"print('candidate real login + core API verification passed')",
 		"PY",
 	)
@@ -1097,6 +1180,7 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 		{Name: "DATA_DIR", Value: "/staging/data"},
 		{Name: "SQLITE_DB_PATH", Value: "/staging/data/db.sqlite3"},
 		{Name: "SQLITE_BACKUP_DIR", Value: "/staging/backups"},
+		{Name: "LOG_PATH", Value: "/staging/logs"},
 		{Name: "DB_TYPE", Value: "sqlite3"},
 		{Name: "PORT", Value: "17070"},
 		{Name: "WORKERS", Value: "1"},

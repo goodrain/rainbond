@@ -389,6 +389,14 @@ func LaunchWatchdogJob(
 	}
 
 	job := BuildWatchdogJobSpec(namespace, req.TargetSpec.UpgradeID, req.WatchdogImage, specCMName, authSecretName, req.ServiceAccountName)
+	if apiDep, depErr := clientset.AppsV1().Deployments(namespace).Get(ctx, ComponentRBDAPI, metav1.GetOptions{}); depErr == nil && apiDep != nil {
+		if len(apiDep.Spec.Template.Spec.ImagePullSecrets) > 0 {
+			job.Spec.Template.Spec.ImagePullSecrets = append([]corev1.LocalObjectReference(nil), apiDep.Spec.Template.Spec.ImagePullSecrets...)
+		}
+		if len(apiDep.Spec.Template.Spec.HostAliases) > 0 {
+			job.Spec.Template.Spec.HostAliases = append([]corev1.HostAlias(nil), apiDep.Spec.Template.Spec.HostAliases...)
+		}
+	}
 	created, err := clientset.BatchV1().Jobs(namespace).Create(ctx, job, metav1.CreateOptions{})
 	if err != nil {
 		if authSecretName != "" {
@@ -439,8 +447,17 @@ func (v *K8sCandidateVerifier) VerifyCandidate(ctx context.Context, spec Upgrade
 		return fmt.Errorf("kubernetes clientset unavailable for candidate verification")
 	}
 
-	dbType, pvcName := detectConsoleDBAndPVC(ctx, v.Clientset, spec.Namespace)
-	job := BuildCandidateVerifyJobSpec(spec.Namespace, spec.UpgradeID, uiImage, pvcName, spec.effectiveTargetVersion(), dbType)
+	info, err := inspectConsoleDeployment(ctx, v.Clientset, spec.Namespace)
+	if err != nil {
+		return fmt.Errorf("inspect %s deployment before candidate verification: %w", ComponentRBDAppUI, err)
+	}
+	job := BuildCandidateVerifyJobSpec(spec.Namespace, spec.UpgradeID, uiImage, info.PVCName, spec.effectiveTargetVersion(), info.DBType)
+	if len(info.ImagePullSecrets) > 0 {
+		job.Spec.Template.Spec.ImagePullSecrets = append([]corev1.LocalObjectReference(nil), info.ImagePullSecrets...)
+	}
+	if len(info.HostAliases) > 0 {
+		job.Spec.Template.Spec.HostAliases = append([]corev1.HostAlias(nil), info.HostAliases...)
+	}
 	created, err := v.Clientset.BatchV1().Jobs(spec.Namespace).Create(ctx, job, metav1.CreateOptions{})
 	if err != nil {
 		return fmt.Errorf("create candidate verification job: %w", err)
@@ -469,6 +486,11 @@ func (v *K8sCandidateVerifier) VerifyCandidate(ctx context.Context, spec Upgrade
 				return fmt.Errorf("candidate verification job %s failed", created.Name)
 			}
 		}
+		if waitFail := readWaitingJobPodFailure(ctx, v.Clientset, spec.Namespace, created.Name); waitFail != "" {
+			bg := metav1.DeletePropagationBackground
+			_ = v.Clientset.BatchV1().Jobs(spec.Namespace).Delete(context.Background(), created.Name, metav1.DeleteOptions{PropagationPolicy: &bg})
+			return fmt.Errorf("candidate verification job %s failed: %s", created.Name, waitFail)
+		}
 		if time.Now().After(deadline) {
 			return fmt.Errorf("candidate verification job %s timed out after %s", created.Name, timeout)
 		}
@@ -480,27 +502,89 @@ func (v *K8sCandidateVerifier) VerifyCandidate(ctx context.Context, spec Upgrade
 	}
 }
 
-func detectConsoleDBAndPVC(ctx context.Context, cs kubernetes.Interface, namespace string) (dbType string, pvcName string) {
-	dbType = "sqlite3"
-	pvcName = "rbd-app-ui-data"
-	dep, err := cs.AppsV1().Deployments(namespace).Get(ctx, ComponentRBDAppUI, metav1.GetOptions{})
-	if err != nil || dep == nil {
-		return dbType, pvcName
+type consoleDeploymentInfo struct {
+	DBType           string
+	PVCName          string
+	ImagePullSecrets []corev1.LocalObjectReference
+	HostAliases      []corev1.HostAlias
+}
+
+// inspectConsoleDeployment detects Console's database mode, PVC claim, and image pull/host
+// settings from the live rbd-app-ui Deployment.
+// Fails closed if the Deployment cannot be read so a MySQL cluster is never silently
+// misclassified as SQLite. Recognizes MySQL both via explicit DB_TYPE=mysql AND via
+// Operator-injected MYSQL_HOST (since rainbond-operator/controllers/handler/app-ui.go
+// injects MYSQL_HOST without always injecting DB_TYPE).
+func inspectConsoleDeployment(ctx context.Context, cs kubernetes.Interface, namespace string) (*consoleDeploymentInfo, error) {
+	if cs == nil {
+		return nil, fmt.Errorf("kubernetes clientset unavailable")
 	}
+	dep, err := cs.AppsV1().Deployments(namespace).Get(ctx, ComponentRBDAppUI, metav1.GetOptions{})
+	if err != nil {
+		return nil, err
+	}
+	if dep == nil {
+		return nil, fmt.Errorf("deployment %s/%s not found", namespace, ComponentRBDAppUI)
+	}
+
+	info := &consoleDeploymentInfo{
+		DBType:           "sqlite3",
+		PVCName:          "rbd-app-ui-data",
+		ImagePullSecrets: append([]corev1.LocalObjectReference(nil), dep.Spec.Template.Spec.ImagePullSecrets...),
+		HostAliases:      append([]corev1.HostAlias(nil), dep.Spec.Template.Spec.HostAliases...),
+	}
+	explicitDBType := ""
+	hasMySQLHost := false
 	for _, c := range dep.Spec.Template.Spec.Containers {
 		for _, e := range c.Env {
-			if e.Name == "DB_TYPE" && strings.TrimSpace(e.Value) != "" {
-				dbType = strings.TrimSpace(e.Value)
+			switch e.Name {
+			case "DB_TYPE":
+				if v := strings.TrimSpace(e.Value); v != "" {
+					explicitDBType = strings.ToLower(v)
+				}
+			case "MYSQL_HOST":
+				if strings.TrimSpace(e.Value) != "" || e.ValueFrom != nil {
+					hasMySQLHost = true
+				}
 			}
 		}
 	}
+	switch {
+	case explicitDBType == "mysql":
+		info.DBType = "mysql"
+	case explicitDBType == "sqlite" || explicitDBType == "sqlite3":
+		info.DBType = "sqlite3"
+	case hasMySQLHost:
+		info.DBType = "mysql"
+	default:
+		info.DBType = "sqlite3"
+	}
 	for _, vol := range dep.Spec.Template.Spec.Volumes {
 		if vol.PersistentVolumeClaim != nil && vol.PersistentVolumeClaim.ClaimName != "" {
-			pvcName = vol.PersistentVolumeClaim.ClaimName
+			info.PVCName = vol.PersistentVolumeClaim.ClaimName
 			break
 		}
 	}
-	return dbType, pvcName
+	return info, nil
+}
+
+func readWaitingJobPodFailure(ctx context.Context, cs kubernetes.Interface, namespace, jobName string) string {
+	pods, err := cs.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{LabelSelector: "job-name=" + jobName})
+	if err != nil || pods == nil {
+		return ""
+	}
+	for _, pod := range pods.Items {
+		for _, st := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
+			if st.State.Waiting != nil && (strings.Contains(st.State.Waiting.Reason, "BackOff") ||
+				st.State.Waiting.Reason == "ErrImagePull" ||
+				st.State.Waiting.Reason == "InvalidImageName" ||
+				st.State.Waiting.Reason == "CreateContainerConfigError" ||
+				st.State.Waiting.Reason == "RunContainerError") {
+				return fmt.Sprintf("%s: %s", st.State.Waiting.Reason, st.State.Waiting.Message)
+			}
+		}
+	}
+	return ""
 }
 
 func readFailedJobPodDetail(ctx context.Context, cs kubernetes.Interface, namespace, jobName string) string {
