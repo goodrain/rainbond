@@ -69,7 +69,7 @@ func (s *ServiceAction) TenantServiceDeletePluginRelation(tenantID, serviceID, p
 		tx.Rollback()
 		return util.CreateAPIHandleErrorFromDBError("delete service plugin config failure", err)
 	}
-	plugin, _ := db.GetManager().TenantPluginDao().GetPluginByID(pluginID, tenantID)
+	plugin, _ := db.GetManager().TenantPluginDaoTransactions(tx).GetPluginByID(pluginID, tenantID)
 	if plugin != nil && checkPluginHaveInbound(plugin.PluginModel) {
 		if err := db.GetManager().TenantServicesStreamPluginPortDaoTransactions(tx).DeleteAllPluginMappingPortByServiceID(serviceID); err != nil {
 			if err != gorm.ErrRecordNotFound {

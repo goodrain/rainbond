@@ -1451,7 +1451,7 @@ func (s *ServiceAction) ServiceCreate(sc *apimodel.ServiceStruct) error {
 		for _, depVolume := range dependVolumes {
 			depVolume.ServiceID = ts.ServiceID
 			depVolume.TenantID = ts.TenantID
-			volume, err := db.GetManager().TenantServiceVolumeDao().GetVolumeByServiceIDAndName(depVolume.DependServiceID, depVolume.VolumeName)
+			volume, err := db.GetManager().TenantServiceVolumeDaoTransactions(tx).GetVolumeByServiceIDAndName(depVolume.DependServiceID, depVolume.VolumeName)
 			if err != nil {
 				tx.Rollback()
 				return fmt.Errorf("find volume %s error %s", depVolume.VolumeName, err.Error())
@@ -2008,7 +2008,7 @@ func (s *ServiceAction) CreatePorts(tenantID, serviceID string, vps *apimodel.Se
 	for _, vp := range vps.Port {
 		// make sure K8sServiceName is unique
 		if vp.K8sServiceName != "" {
-			port, err := db.GetManager().TenantServicesPortDao().GetByTenantAndName(tenantID, vp.K8sServiceName)
+			port, err := db.GetManager().TenantServicesPortDaoTransactions(tx).GetByTenantAndName(tenantID, vp.K8sServiceName)
 			if err != nil && err != gorm.ErrRecordNotFound {
 				tx.Rollback()
 				return err
@@ -2153,13 +2153,13 @@ func (s *ServiceAction) PortVar(action, tenantID, serviceID string, vps *apimode
 		for _, vp := range vps.Port {
 			//port更新单个请求
 			oldPort = vp.ContainerPort
-			vpD, err := db.GetManager().TenantServicesPortDao().GetPort(serviceID, oldPort)
+			vpD, err := db.GetManager().TenantServicesPortDaoTransactions(tx).GetPort(serviceID, oldPort)
 			if err != nil {
 				tx.Rollback()
 				return err
 			}
 			if vp.Protocol != vpD.Protocol {
-				rules, ruleErr := db.GetManager().TCPRuleDao().GetTCPRuleByServiceIDAndContainerPort(serviceID, oldPort)
+				rules, ruleErr := db.GetManager().TCPRuleDaoTransactions(tx).GetTCPRuleByServiceIDAndContainerPort(serviceID, oldPort)
 				if ruleErr != nil && ruleErr != gorm.ErrRecordNotFound {
 					tx.Rollback()
 					return ruleErr
@@ -2171,7 +2171,7 @@ func (s *ServiceAction) PortVar(action, tenantID, serviceID string, vps *apimode
 					}
 				}
 				if vp.Protocol != "http" && vpD.IsOuterService != nil && *vpD.IsOuterService {
-					httpRules, ruleErr := db.GetManager().HTTPRuleDao().GetHTTPRuleByServiceIDAndContainerPort(serviceID, oldPort)
+					httpRules, ruleErr := db.GetManager().HTTPRuleDaoTransactions(tx).GetHTTPRuleByServiceIDAndContainerPort(serviceID, oldPort)
 					if ruleErr != nil && ruleErr != gorm.ErrRecordNotFound {
 						tx.Rollback()
 						return ruleErr
@@ -2184,7 +2184,7 @@ func (s *ServiceAction) PortVar(action, tenantID, serviceID string, vps *apimode
 			}
 			// make sure K8sServiceName is unique
 			if vp.K8sServiceName != "" {
-				port, err := db.GetManager().TenantServicesPortDao().GetByTenantAndName(tenantID, vp.K8sServiceName)
+				port, err := db.GetManager().TenantServicesPortDaoTransactions(tx).GetByTenantAndName(tenantID, vp.K8sServiceName)
 				if err != nil && err != gorm.ErrRecordNotFound {
 					tx.Rollback()
 					return err
@@ -2204,13 +2204,13 @@ func (s *ServiceAction) PortVar(action, tenantID, serviceID string, vps *apimode
 			vpD.Protocol = vp.Protocol
 			vpD.PortAlias = vp.PortAlias
 			vpD.K8sServiceName = vp.K8sServiceName
-			if err := db.GetManager().TenantServicesPortDao().UpdateModel(vpD); err != nil {
+			if err := db.GetManager().TenantServicesPortDaoTransactions(tx).UpdateModel(vpD); err != nil {
 				logrus.Errorf("update port var error, %v", err)
 				tx.Rollback()
 				return err
 			}
 			if crt {
-				pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDao().GetPluginMappingPortByServiceIDAndContainerPort(
+				pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDaoTransactions(tx).GetPluginMappingPortByServiceIDAndContainerPort(
 					serviceID,
 					dbmodel.InBoundNetPlugin,
 					oldPort,
@@ -2227,7 +2227,7 @@ func (s *ServiceAction) PortVar(action, tenantID, serviceID string, vps *apimode
 				}
 				if goon {
 					pluginPort.ContainerPort = vp.ContainerPort
-					if err := db.GetManager().TenantServicesStreamPluginPortDao().UpdateModel(pluginPort); err != nil {
+					if err := db.GetManager().TenantServicesStreamPluginPortDaoTransactions(tx).UpdateModel(pluginPort); err != nil {
 						logrus.Errorf("update plugin mapping port error:(%s)", err)
 						tx.Rollback()
 						return err
@@ -2282,7 +2282,7 @@ func (s *ServiceAction) PortOuter(tenantName, serviceID string, containerPort in
 			}
 
 			if hasUpStream {
-				pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDao().GetPluginMappingPortByServiceIDAndContainerPort(
+				pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDaoTransactions(tx).GetPluginMappingPortByServiceIDAndContainerPort(
 					serviceID,
 					dbmodel.InBoundNetPlugin,
 					containerPort,
@@ -2334,7 +2334,7 @@ func (s *ServiceAction) PortOuter(tenantName, serviceID string, containerPort in
 			return nil, "", err
 		}
 		if hasUpStream {
-			pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDao().GetPluginMappingPortByServiceIDAndContainerPort(
+			pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDaoTransactions(tx).GetPluginMappingPortByServiceIDAndContainerPort(
 				serviceID,
 				dbmodel.InBoundNetPlugin,
 				containerPort,
@@ -2406,7 +2406,7 @@ func (s *ServiceAction) PortInner(tenantName, serviceID, operation string, port 
 				return fmt.Errorf("update service port error: %s", err.Error())
 			}
 			if hasUpStream {
-				pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDao().GetPluginMappingPortByServiceIDAndContainerPort(
+				pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDaoTransactions(tx).GetPluginMappingPortByServiceIDAndContainerPort(
 					serviceID,
 					dbmodel.InBoundNetPlugin,
 					port,
@@ -2450,7 +2450,7 @@ func (s *ServiceAction) PortInner(tenantName, serviceID, operation string, port 
 			return err
 		}
 		if hasUpStream {
-			pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDao().GetPluginMappingPortByServiceIDAndContainerPort(
+			pluginPort, err := db.GetManager().TenantServicesStreamPluginPortDaoTransactions(tx).GetPluginMappingPortByServiceIDAndContainerPort(
 				serviceID,
 				dbmodel.InBoundNetPlugin,
 				port,
@@ -2635,7 +2635,7 @@ func (s *ServiceAction) volumnVarLegacy(tsv *dbmodel.TenantServiceVolume, tenant
 				}
 			}
 		} else {
-			service, err := dbm.TenantServiceDao().GetServiceByID(tsv.ServiceID)
+			service, err := dbm.TenantServiceDaoTransactions(tx).GetServiceByID(tsv.ServiceID)
 			if err != nil {
 				tx.Rollback()
 				return util.CreateAPIHandleErrorFromDBError("get service", err)
@@ -2692,7 +2692,7 @@ func (s *ServiceAction) updVolumeLegacy(sid string, req *apimodel.UpdVolumeReq) 
 		// An unchanged capacity accompanies ordinary path edits. Only retry
 		// capacity reconciliation when the path is unchanged, or expand a new target.
 		if s.kubeClient != nil && (*req.VolumeCapacity > v.VolumeCapacity || req.VolumePath == v.VolumePath) {
-			service, serviceErr := dbm.TenantServiceDao().GetServiceByID(sid)
+			service, serviceErr := dbm.TenantServiceDaoTransactions(tx).GetServiceByID(sid)
 			if serviceErr != nil {
 				tx.Rollback()
 				return serviceErr
@@ -3886,7 +3886,7 @@ func (s *ServiceAction) SyncComponentBase(tx *gorm.DB, app *dbmodel.Application,
 	for _, component := range components {
 		componentIDs = append(componentIDs, component.ComponentBase.ComponentID)
 	}
-	oldComponents, err := db.GetManager().TenantServiceDao().GetServiceByIDs(componentIDs)
+	oldComponents, err := db.GetManager().TenantServiceDaoTransactions(tx).GetServiceByIDs(componentIDs)
 	if err != nil {
 		return err
 	}
@@ -3956,7 +3956,7 @@ func (s *ServiceAction) SyncComponentVolumeRels(tx *gorm.DB, app *dbmodel.Applic
 		volRels      []*dbmodel.TenantServiceMountRelation
 	)
 	// Get the storage of all components under the application
-	appComponents, err := db.GetManager().TenantServiceDao().ListByAppID(app.AppID)
+	appComponents, err := db.GetManager().TenantServiceDaoTransactions(tx).ListByAppID(app.AppID)
 	if err != nil {
 		return err
 	}
@@ -3984,7 +3984,7 @@ func (s *ServiceAction) SyncComponentVolumeRels(tx *gorm.DB, app *dbmodel.Applic
 		for providerID := range externalProviderIDs {
 			providerIDs = append(providerIDs, providerID)
 		}
-		providers, err := db.GetManager().TenantServiceDao().GetServiceByIDs(providerIDs)
+		providers, err := db.GetManager().TenantServiceDaoTransactions(tx).GetServiceByIDs(providerIDs)
 		if err != nil {
 			return err
 		}
@@ -3998,7 +3998,7 @@ func (s *ServiceAction) SyncComponentVolumeRels(tx *gorm.DB, app *dbmodel.Applic
 	for componentID := range volumeComponentIDs {
 		componentIDsForVolumes = append(componentIDsForVolumes, componentID)
 	}
-	existVolume, err := s.getExistVolumes(componentIDsForVolumes)
+	existVolume, err := s.getExistVolumes(tx, componentIDsForVolumes)
 	if err != nil {
 		return err
 	}
@@ -4049,7 +4049,7 @@ func (s *ServiceAction) SyncComponentVolumes(tx *gorm.DB, components []*apimodel
 			volumes = append(volumes, volume.DbModel(component.ComponentBase.ComponentID))
 		}
 	}
-	existVolumes, err := s.getExistVolumes(componentIDs)
+	existVolumes, err := s.getExistVolumes(tx, componentIDs)
 	if err != nil {
 		return err
 	}
@@ -4061,9 +4061,14 @@ func (s *ServiceAction) SyncComponentVolumes(tx *gorm.DB, components []*apimodel
 	return db.GetManager().TenantServiceVolumeDaoTransactions(tx).CreateOrUpdateVolumesInBatch(createOrUpdates)
 }
 
-func (s *ServiceAction) getExistVolumes(componentIDs []string) (existVolumes map[string]*dbmodel.TenantServiceVolume, err error) {
+func (s *ServiceAction) getExistVolumes(tx *gorm.DB, componentIDs []string) (existVolumes map[string]*dbmodel.TenantServiceVolume, err error) {
 	existVolumes = make(map[string]*dbmodel.TenantServiceVolume)
-	volumes, err := db.GetManager().TenantServiceVolumeDao().ListVolumesByComponentIDs(componentIDs)
+	var volumes []*dbmodel.TenantServiceVolume
+	if tx != nil {
+		volumes, err = db.GetManager().TenantServiceVolumeDaoTransactions(tx).ListVolumesByComponentIDs(componentIDs)
+	} else {
+		volumes, err = db.GetManager().TenantServiceVolumeDao().ListVolumesByComponentIDs(componentIDs)
+	}
 	if err != nil {
 		return nil, err
 	}

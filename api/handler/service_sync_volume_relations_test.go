@@ -49,7 +49,15 @@ func (m syncVolumeRelationTestManager) TenantServiceDao() dbdao.TenantServiceDao
 	return m.serviceDao
 }
 
+func (m syncVolumeRelationTestManager) TenantServiceDaoTransactions(*gorm.DB) dbdao.TenantServiceDao {
+	return m.serviceDao
+}
+
 func (m syncVolumeRelationTestManager) TenantServiceVolumeDao() dbdao.TenantServiceVolumeDao {
+	return m.volumeDao
+}
+
+func (m syncVolumeRelationTestManager) TenantServiceVolumeDaoTransactions(*gorm.DB) dbdao.TenantServiceVolumeDao {
 	return m.volumeDao
 }
 

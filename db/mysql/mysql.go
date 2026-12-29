@@ -148,9 +148,10 @@ func CreateManager(config config.Config) (*Manager, error) {
 			return nil, err
 		}
 		if sqlDB := db.DB(); sqlDB != nil {
-			// Single writer connection per process avoids intra-process SQLITE_BUSY,
-			// while busy_timeout serializes concurrent startup across rbd-api/worker/chaos.
-			sqlDB.SetMaxOpenConns(1)
+			// Do not pin MaxOpenConns to 1: WAL mode allows concurrent readers
+			// alongside a writer, while _txlock=immediate + _busy_timeout
+			// serialize write transactions without starving pool checkouts.
+			sqlDB.SetMaxIdleConns(10)
 		}
 		db.Exec("PRAGMA busy_timeout = 30000")
 		db.Exec("PRAGMA journal_mode = WAL")
@@ -179,7 +180,7 @@ func CreateManager(config config.Config) (*Manager, error) {
 }
 
 func sqliteDSN(path string) string {
-	return path + "?_busy_timeout=30000&_journal_mode=WAL&_synchronous=NORMAL"
+	return path + "?_busy_timeout=30000&_journal_mode=WAL&_synchronous=NORMAL&_txlock=immediate"
 }
 
 // CloseManager 关闭管理器

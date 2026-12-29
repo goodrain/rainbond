@@ -2212,7 +2212,7 @@ func (g *GatewayAction) GetGatewayIPs() []IPAndAvailablePort {
 
 // DeleteIngressRulesByComponentPort deletes ingress rules, including http rules and tcp rules, based on the given componentID and port.
 func (g *GatewayAction) DeleteIngressRulesByComponentPort(tx *gorm.DB, componentID string, port int) error {
-	httpRuleIDs, err := g.listHTTPRuleIDs(componentID, port)
+	httpRuleIDs, err := g.listHTTPRuleIDs(tx, componentID, port)
 	if err != nil {
 		return err
 	}
@@ -2244,8 +2244,8 @@ func (g *GatewayAction) DeleteIngressRulesByComponentPort(tx *gorm.DB, component
 	return nil
 }
 
-func (g *GatewayAction) listHTTPRuleIDs(componentID string, port int) ([]string, error) {
-	httpRules, err := db.GetManager().HTTPRuleDao().ListByComponentPort(componentID, port)
+func (g *GatewayAction) listHTTPRuleIDs(tx *gorm.DB, componentID string, port int) ([]string, error) {
+	httpRules, err := db.GetManager().HTTPRuleDaoTransactions(tx).ListByComponentPort(componentID, port)
 	if err != nil {
 		return nil, err
 	}
@@ -2391,7 +2391,7 @@ func (g *GatewayAction) SyncRuleConfigs(tx *gorm.DB, components []*apimodel.Comp
 	}
 
 	// http rule ids
-	rules, err := db.GetManager().HTTPRuleDao().ListByComponentIDs(componentIDs)
+	rules, err := db.GetManager().HTTPRuleDaoTransactions(tx).ListByComponentIDs(componentIDs)
 	if err != nil {
 		return err
 	}
