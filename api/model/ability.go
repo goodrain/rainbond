@@ -23,6 +23,7 @@ type ComponentStatus struct {
 	Progress           int64             `json:"progress"`
 	Message            string            `json:"message"`
 	TargetImage        string            `json:"target_image"`
+	CurrentImage       string            `json:"current_image,omitempty"`
 	Generation         int64             `json:"generation"`
 	ObservedGeneration int64             `json:"observed_generation"`
 	PodImages          []UpgradePodImage `json:"pod_images"`

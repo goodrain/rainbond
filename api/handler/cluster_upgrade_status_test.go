@@ -434,4 +434,16 @@ func TestUpgradeStatusDiagnosticsCaptureReasonsAndRedactSecrets(t *testing.T) {
 		require.Equal(t, "Upgrading", statuses[0].Status)
 		require.Contains(t, statuses[0].Message, "Insufficient memory")
 	})
+
+	t.Run("planning query with new target still reports pre-upgrade current_image before CR patch", func(t *testing.T) {
+		f := newUpgradeStatusFixture()
+		f.component.Spec.Image = "registry.local/rbd-api:v6.13.1"
+		f.deployment.Spec.Template.Spec.Containers[0].Image = "registry.local/rbd-api:v6.13.1"
+		statuses, err := f.build(t).ListUpgradeStatus(map[string]string{ComponentRBDAPI: "registry.local/rbd-api:v6.13.2"})
+		require.NoError(t, err)
+		require.Len(t, statuses, 1)
+		require.Equal(t, "registry.local/rbd-api:v6.13.2", statuses[0].TargetImage)
+		require.Equal(t, "registry.local/rbd-api:v6.13.1", statuses[0].CurrentImage)
+		require.Equal(t, "Failed", statuses[0].Status)
+	})
 }

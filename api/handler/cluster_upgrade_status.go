@@ -59,27 +59,31 @@ func (c *clusterAction) ListUpgradeStatus(targets ...map[string]string) ([]model
 	return statuses, nil
 }
 
-func (c *clusterAction) upgradeDesiredImage(name, requested, template string) (string, bool, error) {
+func (c *clusterAction) upgradeDesiredImage(name, requested, template string) (string, string, bool, error) {
 	if name == ComponentRainbondOperator {
 		if requested != "" {
-			return requested, true, nil
+			return requested, template, true, nil
 		}
-		return template, true, nil
+		return template, template, true, nil
 	}
 	if c.client == nil {
-		return requested, false, fmt.Errorf("cannot read component %s desired image", name)
+		return requested, template, false, fmt.Errorf("cannot read component %s desired image", name)
 	}
 	var component operator.RbdComponent
 	if err := c.client.Get(context.Background(), types.NamespacedName{Namespace: c.namespace, Name: name}, &component); err != nil {
-		return requested, false, fmt.Errorf("read component %s desired image: %w", name, err)
+		return requested, template, false, fmt.Errorf("read component %s desired image: %w", name, err)
+	}
+	currentImage := component.Spec.Image
+	if currentImage == "" {
+		currentImage = template
 	}
 	if requested != "" {
-		return requested, upgradeImagesMatch(component.Spec.Image, requested), nil
+		return requested, currentImage, upgradeImagesMatch(component.Spec.Image, requested), nil
 	}
 	if component.Spec.Image == "" {
-		return "", false, fmt.Errorf("component %s has no desired image", name)
+		return "", currentImage, false, fmt.Errorf("component %s has no desired image", name)
 	}
-	return component.Spec.Image, true, nil
+	return component.Spec.Image, currentImage, true, nil
 }
 
 func upgradeImagesMatch(actual, target string) bool {
@@ -142,11 +146,11 @@ func (c *clusterAction) checkDeploymentStatusEvidence(name string, currentHealth
 	if len(requested) > 0 {
 		target = requested[0]
 	}
-	target, desiredMatches, err := c.upgradeDesiredImage(name, target, container.Image)
+	target, currentImage, desiredMatches, err := c.upgradeDesiredImage(name, target, container.Image)
 	if err != nil {
 		return model.ComponentStatus{}, err
 	}
-	status := model.ComponentStatus{Name: name, TargetImage: target, Generation: deployment.Generation, ObservedGeneration: deployment.Status.ObservedGeneration, Status: "Upgrading", Message: "Waiting for target image rollout", PodImages: []model.UpgradePodImage{}}
+	status := model.ComponentStatus{Name: name, TargetImage: target, CurrentImage: currentImage, Generation: deployment.Generation, ObservedGeneration: deployment.Status.ObservedGeneration, Status: "Upgrading", Message: "Waiting for target image rollout", PodImages: []model.UpgradePodImage{}}
 	if !desiredMatches {
 		status.Status = "Failed"
 		status.Message = "Component desired image does not match the requested upgrade target"
@@ -211,11 +215,11 @@ func (c *clusterAction) checkDaemonSetStatusEvidence(name string, currentHealth 
 	if len(requested) > 0 {
 		target = requested[0]
 	}
-	target, desiredMatches, err := c.upgradeDesiredImage(name, target, container.Image)
+	target, currentImage, desiredMatches, err := c.upgradeDesiredImage(name, target, container.Image)
 	if err != nil {
 		return model.ComponentStatus{}, err
 	}
-	status := model.ComponentStatus{Name: name, TargetImage: target, Generation: daemonSet.Generation, ObservedGeneration: daemonSet.Status.ObservedGeneration, Status: "Upgrading", Message: "Waiting for target image rollout", PodImages: []model.UpgradePodImage{}}
+	status := model.ComponentStatus{Name: name, TargetImage: target, CurrentImage: currentImage, Generation: daemonSet.Generation, ObservedGeneration: daemonSet.Status.ObservedGeneration, Status: "Upgrading", Message: "Waiting for target image rollout", PodImages: []model.UpgradePodImage{}}
 	if !desiredMatches {
 		status.Status = "Failed"
 		status.Message = "Component desired image does not match the requested upgrade target"
