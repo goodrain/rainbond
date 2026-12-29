@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -26,6 +27,9 @@ import (
 const (
 	StateConfigMapName       = "rbd-upgrade-watchdog-state"
 	SpecConfigMapPrefix      = "rbd-upgrade-watchdog-spec-"
+	AuthSecretPrefix         = "rbd-upgrade-watchdog-auth-"
+	AuthSecretMountPath      = "/var/run/upgrade-auth"
+	AuthSecretFilePath       = "/var/run/upgrade-auth/auth.json"
 	WatchdogJobPrefix        = "rbd-upgrade-watchdog-"
 	CandidateVerifyJobPrefix = "rbd-candidate-verify-"
 	ComponentRBDMQ           = "rbd-mq"
@@ -61,7 +65,6 @@ func ExtractVersionFromImage(image string) string {
 	if trimmed == "" {
 		return ""
 	}
-	// Strip digest if present before inspecting tag.
 	if at := strings.Index(trimmed, "@"); at >= 0 {
 		trimmed = trimmed[:at]
 	}
@@ -89,6 +92,11 @@ type UpgradeTargetSpec struct {
 	AlreadyPatched  bool              `json:"already_patched,omitempty"`
 	// PatchedComponents tracks only components whose CR spec was actually modified.
 	PatchedComponents []string `json:"patched_components,omitempty"`
+}
+
+func (spec UpgradeTargetSpec) includesConsole() bool {
+	img, ok := spec.Targets[ComponentRBDAppUI]
+	return ok && strings.TrimSpace(img) != ""
 }
 
 func (spec UpgradeTargetSpec) effectiveTargetVersion() string {
@@ -121,7 +129,7 @@ func (spec UpgradeTargetSpec) effectivePreviousVersion() string {
 	return ""
 }
 
-// EndpointCheckResult records one real HTTP verification probe (entry, login, core API).
+// EndpointCheckResult records one real HTTP verification probe (entry, login/auth, core API).
 type EndpointCheckResult struct {
 	Name       string `json:"name"`
 	URL        string `json:"url"`
@@ -158,7 +166,8 @@ type SupervisorState struct {
 }
 
 // CandidateVerifier runs pre-cutover verification (for example, isolated SQLite
-// clone migration + candidate HTTP/login/core-API smoke) BEFORE live components change.
+// clone migration + real login/core-API smoke, or MySQL isolated candidate boot)
+// BEFORE live components change.
 type CandidateVerifier interface {
 	VerifyCandidate(ctx context.Context, spec UpgradeTargetSpec) error
 }
@@ -168,10 +177,11 @@ type RolloutObserver interface {
 	ObserveRollout(ctx context.Context, namespace string, desiredImages map[string]string) (RolloutObservation, error)
 }
 
-// LivePlatformVerifier probes real Console entry, version identity, real login auth,
-// and authenticated core API endpoints.
+// LivePlatformVerifier probes real Console entry, candidate version identity,
+// real authentication/login pipeline, and authenticated core API endpoints
+// (or cluster core API health when rbd-app-ui is not managed in this cluster).
 type LivePlatformVerifier interface {
-	VerifyLivePlatform(ctx context.Context, expectedVersion string) ([]EndpointCheckResult, error)
+	VerifyLivePlatform(ctx context.Context, expectedVersion string, isRollback bool) ([]EndpointCheckResult, error)
 }
 
 // DatabaseRollbackGuard verifies whether post-cutover user writes occurred before
@@ -306,10 +316,10 @@ func (s *Supervisor) persistState(ctx context.Context, state *SupervisorState) e
 }
 
 // Execute runs the full supervised lifecycle:
-// 1. Persist initial watchdog state (abort BEFORE cutover if ConfigMap cannot be persisted!)
+// 1. Fail-closed precondition checks: ConfigMap persistence AND LiveVerifier presence BEFORE cutover
 // 2. Pre-cutover candidate verification (leaves old version completely untouched on failure)
 // 3. Live cutover patching (records exact PatchedComponents)
-// 4. Rollout watching + post-cutover real HTTP/login/core-API/version observation window
+// 4. Rollout watching + post-cutover real HTTP/auth/core-API/version observation window
 // 5. Automatic rollback of ONLY actually-patched components + old-version verification on failure
 func (s *Supervisor) Execute(ctx context.Context, spec UpgradeTargetSpec) SupervisorState {
 	cfg := s.Config.withDefaults()
@@ -333,6 +343,17 @@ func (s *Supervisor) Execute(ctx context.Context, spec UpgradeTargetSpec) Superv
 		state.FailureReason = fmt.Sprintf("无法写入升级状态 ConfigMap: %v", err)
 		state.OldVersionAvailable = true
 		state.Message = "无法持久化升级监测状态，为保障可追踪与可回退已中止升级；旧版本未停止且继续正常服务"
+		return state
+	}
+
+	// Fail closed BEFORE touching live components if no live platform verifier is available!
+	// Never patch live workloads and falsely claim entry/login/core-API verification passed with 0 checks.
+	if s.LiveVerifier == nil {
+		state.Phase = PhaseAbortedBeforeCutover
+		state.FailureReason = "live platform verifier is not configured; refusing cutover without post-cutover verification"
+		state.OldVersionAvailable = true
+		state.Message = "当前缺少切换后真实入口与核心接口验证能力，为保障旧版本可用已提前拦截本次升级；旧版本未停止且继续正常服务"
+		_ = s.persistState(ctx, &state)
 		return state
 	}
 
@@ -405,32 +426,41 @@ func (s *Supervisor) Execute(ctx context.Context, spec UpgradeTargetSpec) Superv
 	}
 
 	// Stage 4: Post-cutover observation window — verify real entry, candidate version identity,
-	// real authenticated login, and authenticated core APIs.
+	// real authentication/login pipeline, and authenticated core APIs.
 	state.Phase = PhaseObserving
-	state.Message = "新版本组件已就绪，正在执行真实入口、候选版本身份、登录与核心接口观察期验证"
+	if spec.includesConsole() {
+		state.Message = "新版本组件已就绪，正在执行真实入口、候选版本身份、登录认证与核心接口观察期验证"
+	} else {
+		state.Message = "新版本组件已就绪，正在执行集群核心接口观察期验证"
+	}
 	_ = s.persistState(ctx, &state)
 
-	if s.LiveVerifier != nil {
-		for i := 0; i < cfg.ObservationChecks; i++ {
-			checks, err := s.LiveVerifier.VerifyLivePlatform(ctx, targetVersion)
-			state.LastEndpointChecks = checks
-			_ = s.persistState(ctx, &state)
-			if err != nil {
-				return s.performAutoRollback(ctx, spec, state, fmt.Sprintf("新版本真实入口/登录/核心接口验证失败: %v", err), cfg)
-			}
-			if i+1 < cfg.ObservationChecks {
-				select {
-				case <-ctx.Done():
-					return s.performAutoRollback(ctx, spec, state, "观察期验证被中断", cfg)
-				case <-time.After(cfg.ObservationInterval):
-				}
+	for i := 0; i < cfg.ObservationChecks; i++ {
+		checks, err := s.LiveVerifier.VerifyLivePlatform(ctx, targetVersion, false)
+		state.LastEndpointChecks = checks
+		_ = s.persistState(ctx, &state)
+		if err != nil {
+			return s.performAutoRollback(ctx, spec, state, fmt.Sprintf("新版本真实入口/认证/核心接口验证失败: %v", err), cfg)
+		}
+		if len(checks) == 0 {
+			return s.performAutoRollback(ctx, spec, state, "观察期验证未产生有效端点检查证据，拒绝宣告成功", cfg)
+		}
+		if i+1 < cfg.ObservationChecks {
+			select {
+			case <-ctx.Done():
+				return s.performAutoRollback(ctx, spec, state, "观察期验证被中断", cfg)
+			case <-time.After(cfg.ObservationInterval):
 			}
 		}
 	}
 
 	state.Phase = PhaseCompleted
 	state.OldVersionAvailable = false
-	state.Message = "新版本已通过真实入口、登录与核心接口观察期验证，升级正式完成"
+	if spec.includesConsole() {
+		state.Message = "新版本已通过真实入口、登录认证与核心接口观察期验证，升级正式完成"
+	} else {
+		state.Message = "新版本集群核心组件已就绪并通过接口观察期验证，升级正式完成"
+	}
 	_ = s.persistState(ctx, &state)
 	return state
 }
@@ -518,7 +548,7 @@ func (s *Supervisor) performAutoRollback(
 		return state
 	}
 
-	// Verify old version actually returns to Ready AND passes live HTTP/login/core API check!
+	// Verify old version actually returns to Ready AND passes live entry/auth/core API verification!
 	deadline := s.now().Add(cfg.RollbackTimeout)
 	for {
 		obs, err := s.Rollout.ObserveRollout(ctx, spec.Namespace, rollbackTargets)
@@ -543,17 +573,15 @@ func (s *Supervisor) performAutoRollback(
 		}
 	}
 
-	if s.LiveVerifier != nil {
-		prevVersion := spec.effectivePreviousVersion()
-		checks, err := s.LiveVerifier.VerifyLivePlatform(ctx, prevVersion)
-		state.LastEndpointChecks = checks
-		if err != nil {
-			state.Phase = PhaseRollbackFailed
-			state.OldVersionAvailable = false
-			state.Message = fmt.Sprintf("旧版本组件已就绪，但真实入口/登录验证仍异常: %v", err)
-			_ = s.persistState(ctx, &state)
-			return state
-		}
+	prevVersion := spec.effectivePreviousVersion()
+	checks, err := s.LiveVerifier.VerifyLivePlatform(ctx, prevVersion, true)
+	state.LastEndpointChecks = checks
+	if err != nil || len(checks) == 0 {
+		state.Phase = PhaseRollbackFailed
+		state.OldVersionAvailable = false
+		state.Message = fmt.Sprintf("旧版本组件已就绪，但真实入口/认证验证仍异常: %v", err)
+		_ = s.persistState(ctx, &state)
+		return state
 	}
 
 	state.Phase = PhaseRolledBack
@@ -561,20 +589,46 @@ func (s *Supervisor) performAutoRollback(
 	if state.DBRollbackBlockedDueToNewWrites {
 		state.Message = "新版本验证异常，平台已自动回退组件镜像并核实旧版本恢复可用（检测到新写入，未覆盖数据库）"
 	} else {
-		state.Message = "新版本验证异常，平台已自动退回升级前版本并核实旧版本访问与登录正常"
+		state.Message = "新版本验证异常，平台已自动退回升级前版本并核实旧版本访问与认证正常"
 	}
 	_ = s.persistState(ctx, &state)
 	return state
 }
 
+// ProbeAuthMaterial holds ephemeral verification auth loaded exclusively from a
+// mounted Kubernetes Secret file (mode 0400) — never placed in Job Env or logs.
+type ProbeAuthMaterial struct {
+	ProbeJWT      string `json:"probe_jwt,omitempty"`
+	LoginUsername string `json:"login_username,omitempty"`
+	LoginPassword string `json:"login_password,omitempty"`
+}
+
+// LoadProbeAuthFile reads ephemeral auth material from a Secret-mounted file.
+func LoadProbeAuthFile(path string) (*ProbeAuthMaterial, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var mat ProbeAuthMaterial
+	if err := json.Unmarshal(raw, &mat); err != nil {
+		return nil, fmt.Errorf("decode probe auth material: %w", err)
+	}
+	return &mat, nil
+}
+
 // HTTPLiveVerifier performs strict real HTTP checks against Console general_message
-// responses: /console/config/info (data.bean + candidate version identity), real
-// authenticated /console/users/login (HTTP 200 + business code 200 + JWT token),
-// and authenticated core API with Authorization: GRJWT <token>.
+// responses:
+//  1. GET /console/config/info -> HTTP 200 + code=200 + data.bean.version.value matches expectedVersion
+//  2. Auth/login pipeline verification (either direct POST /console/users/login with credentials
+//     OR zero-config short-lived GRJWT via POST /console/update/auth-verify -> fresh JWT token;
+//     during rollback to legacy 6.13.1 that lacks /console/update/auth-verify, falls back to
+//     verifying authenticated GET /console/users/details with the GRJWT token)
+//  3. Authenticated Core API check (GET CoreAPIHealth with Authorization: GRJWT <token>)
 type HTTPLiveVerifier struct {
 	HTTPClient      *http.Client
 	ConsoleBase     string
 	ExpectedVersion string
+	ProbeJWT        string
 	LoginUsername   string
 	LoginPassword   string
 	LoginPayload    string
@@ -626,7 +680,7 @@ func extractConsoleConfigVersion(bean map[string]interface{}) string {
 	return ""
 }
 
-func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context, expectedVersion string) ([]EndpointCheckResult, error) {
+func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context, expectedVersion string, isRollback bool) ([]EndpointCheckResult, error) {
 	hc := v.HTTPClient
 	if hc == nil {
 		hc = &http.Client{Timeout: 8 * time.Second}
@@ -647,9 +701,11 @@ func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context, expectedVersi
 		return nil, fmt.Errorf("expected version %q does not contain a verifiable semver", wantVersion)
 	}
 
-	loginBody, loginContentType, err := v.buildLoginRequestBody()
-	if err != nil {
-		return nil, err
+	hasCredentials := (strings.TrimSpace(v.LoginUsername) != "" && strings.TrimSpace(v.LoginPassword) != "") ||
+		strings.TrimSpace(v.LoginPayload) != ""
+	hasProbeJWT := strings.TrimSpace(v.ProbeJWT) != ""
+	if !hasCredentials && !hasProbeJWT {
+		return nil, errors.New("verified authentication material (short-lived probe JWT or login credentials) is required")
 	}
 	coreURL := strings.TrimSpace(v.CoreAPIHealth)
 	if coreURL == "" {
@@ -658,7 +714,7 @@ func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context, expectedVersi
 
 	results := make([]EndpointCheckResult, 0, 3)
 
-	// 1. Real Console entry (/console/config/info) — general_message data.bean + candidate version identity
+	// 1. Real Console entry (/console/config/info) — general_message data.bean + version identity
 	configURL := base + "/console/config/info"
 	configRes := probeHTTP(ctx, hc, http.MethodGet, configURL, "", "", nil, func(code int, body []byte) (bool, string) {
 		if code != http.StatusOK {
@@ -677,7 +733,7 @@ func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context, expectedVersi
 		}
 		actualSemver := ExtractSemver(actualVersion)
 		if actualSemver != wantSemver {
-			return false, fmt.Sprintf("candidate version mismatch: expected %s (%s), got %s (probe may have hit wrong instance)", wantVersion, wantSemver, actualVersion)
+			return false, fmt.Sprintf("version mismatch: expected %s (%s), got %s (probe may have hit wrong instance)", wantVersion, wantSemver, actualVersion)
 		}
 		return true, "ok (" + actualVersion + ")"
 	})
@@ -687,31 +743,86 @@ func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context, expectedVersi
 		return results, errors.New("console config endpoint failed: " + configRes.Message)
 	}
 
-	// 2. Real authenticated Login (/console/users/login) — must return HTTP 200 + code 200 + JWT token
-	loginURL := base + "/console/users/login"
+	// 2. Real authentication / login pipeline verification
 	var jwtToken string
-	loginRes := probeHTTP(ctx, hc, http.MethodPost, loginURL, loginBody, loginContentType, nil, func(code int, body []byte) (bool, string) {
-		if code != http.StatusOK {
-			return false, fmt.Sprintf("login endpoint returned HTTP %d (expected 200)", code)
+	if hasCredentials {
+		loginBody, loginContentType, err := v.buildLoginRequestBody()
+		if err != nil {
+			return results, err
 		}
-		_, bean, parseErr := parseGeneralMessageEnvelope(body)
-		if parseErr != nil {
-			return false, "login response invalid: " + parseErr.Error()
+		loginURL := base + "/console/users/login"
+		loginRes := probeHTTP(ctx, hc, http.MethodPost, loginURL, loginBody, loginContentType, nil, func(code int, body []byte) (bool, string) {
+			if code != http.StatusOK {
+				return false, fmt.Sprintf("login endpoint returned HTTP %d (expected 200)", code)
+			}
+			_, bean, parseErr := parseGeneralMessageEnvelope(body)
+			if parseErr != nil {
+				return false, "login response invalid: " + parseErr.Error()
+			}
+			if bean == nil {
+				return false, "login response missing data.bean"
+			}
+			tok, _ := bean["token"].(string)
+			if strings.TrimSpace(tok) == "" {
+				return false, "login response missing non-empty data.bean.token"
+			}
+			jwtToken = strings.TrimSpace(tok)
+			return true, "ok"
+		})
+		loginRes.Name = "console_login"
+		results = append(results, loginRes)
+		if !loginRes.Passed {
+			return results, errors.New("console login endpoint failed: " + loginRes.Message)
 		}
-		if bean == nil {
-			return false, "login response missing data.bean"
+	} else {
+		// Default zero-config path: use short-lived GRJWT from mounted Secret file to verify
+		// real auth + JWT signing pipeline (/console/update/auth-verify), with legacy-6.13.1
+		// rollback fallback to authenticated /console/users/details.
+		probeHeaders := map[string]string{
+			"Authorization": "GRJWT " + strings.TrimSpace(v.ProbeJWT),
 		}
-		tok, _ := bean["token"].(string)
-		if strings.TrimSpace(tok) == "" {
-			return false, "login response missing non-empty data.bean.token"
+		authVerifyURL := base + "/console/update/auth-verify"
+		authRes := probeHTTP(ctx, hc, http.MethodPost, authVerifyURL, "", "", probeHeaders, func(code int, body []byte) (bool, string) {
+			if code != http.StatusOK {
+				return false, fmt.Sprintf("auth-verify returned HTTP %d", code)
+			}
+			_, bean, parseErr := parseGeneralMessageEnvelope(body)
+			if parseErr != nil {
+				return false, "auth-verify response invalid: " + parseErr.Error()
+			}
+			if bean == nil {
+				return false, "auth-verify missing data.bean"
+			}
+			okFlag, _ := bean["login_pipeline_ok"].(bool)
+			tok, _ := bean["token"].(string)
+			if !okFlag || strings.TrimSpace(tok) == "" {
+				return false, "auth-verify did not confirm login_pipeline_ok and fresh JWT token"
+			}
+			jwtToken = strings.TrimSpace(tok)
+			return true, "ok (login pipeline verified)"
+		})
+		authRes.Name = "console_auth_verify"
+		if !authRes.Passed && isRollback && authRes.StatusCode == http.StatusNotFound {
+			// Legacy pre-upgrade Console (e.g. 6.13.1) does not expose /console/update/auth-verify;
+			// verify real JWT authentication + user DB lookup against /console/users/details instead.
+			detailsURL := base + "/console/users/details"
+			authRes = probeHTTP(ctx, hc, http.MethodGet, detailsURL, "", "", probeHeaders, func(code int, body []byte) (bool, string) {
+				if code != http.StatusOK {
+					return false, fmt.Sprintf("legacy rollback auth check returned HTTP %d", code)
+				}
+				_, bean, parseErr := parseGeneralMessageEnvelope(body)
+				if parseErr != nil || bean == nil {
+					return false, "legacy rollback auth response invalid"
+				}
+				jwtToken = strings.TrimSpace(v.ProbeJWT)
+				return true, "ok (legacy rollback JWT verified)"
+			})
+			authRes.Name = "console_rollback_auth"
 		}
-		jwtToken = strings.TrimSpace(tok)
-		return true, "ok"
-	})
-	loginRes.Name = "console_login"
-	results = append(results, loginRes)
-	if !loginRes.Passed {
-		return results, errors.New("console login endpoint failed: " + loginRes.Message)
+		results = append(results, authRes)
+		if !authRes.Passed {
+			return results, errors.New("console auth verification failed: " + authRes.Message)
+		}
 	}
 
 	// 3. Real authenticated Core/Console API check with Authorization: GRJWT <token>
@@ -734,6 +845,35 @@ func (v *HTTPLiveVerifier) VerifyLivePlatform(ctx context.Context, expectedVersi
 	}
 
 	return results, nil
+}
+
+// CoreAPILiveVerifier verifies regions without an embedded rbd-app-ui (external Console
+// topology) against the cluster's rbd-api health endpoint.
+type CoreAPILiveVerifier struct {
+	HTTPClient *http.Client
+	HealthURL  string
+}
+
+func (v *CoreAPILiveVerifier) VerifyLivePlatform(ctx context.Context, _ string, _ bool) ([]EndpointCheckResult, error) {
+	hc := v.HTTPClient
+	if hc == nil {
+		hc = &http.Client{Timeout: 8 * time.Second}
+	}
+	target := strings.TrimSpace(v.HealthURL)
+	if target == "" {
+		return nil, errors.New("core API health URL is required")
+	}
+	res := probeHTTP(ctx, hc, http.MethodGet, target, "", "", nil, func(code int, _ []byte) (bool, string) {
+		if code != http.StatusOK {
+			return false, fmt.Sprintf("rbd-api health returned HTTP %d", code)
+		}
+		return true, "ok"
+	})
+	res.Name = "rbd_api_health"
+	if !res.Passed {
+		return []EndpointCheckResult{res}, errors.New("rbd-api health check failed: " + res.Message)
+	}
+	return []EndpointCheckResult{res}, nil
 }
 
 func (v *HTTPLiveVerifier) buildLoginRequestBody() (body string, contentType string, err error) {
@@ -789,48 +929,64 @@ func probeHTTP(
 }
 
 // BuildCandidateVerifyJobSpec constructs a standalone Kubernetes Job that validates
-// a candidate rbd-app-ui image against an isolated clone of the SQLite PVC data &
-// migrations (mounted ReadOnly with exact Operator subPaths) so the live old Console
-// and live SQLite DB remain 100% untouched during candidate verification.
-// Both DATA_DIR=/staging/data and SQLITE_DB_PATH=/staging/data/db.sqlite3 are set so
-// Django settings.py, migrations, and the backup script always operate on the exact
-// same isolated SQLite clone. Any copy failure aborts immediately (never falls back
-// to an empty database).
-func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, expectedVersion string) *batchv1.Job {
+// a candidate rbd-app-ui image BEFORE live components change:
+//   - For SQLite (dbMode="sqlite3", default): clones /source-data/db.sqlite3 (mounted ReadOnly
+//     with exact Operator PVC subPaths) into /staging/data/db.sqlite3 (failing closed if missing
+//     or copy fails), verifies DATA_DIR == SQLITE_DB_PATH, runs real entrypoint.sh migrations,
+//     creates an ephemeral in-clone smoke user (random in-memory password, NEVER in env or logs),
+//     and verifies real HTTP /console/config/info (version match), POST /console/users/login
+//     (HTTP 200 + code=200 + JWT), and authenticated GET /console/users/details & /console/update/record!
+//   - For MySQL (dbMode="mysql"): runs the candidate image against an isolated EmptyDir SQLite
+//     smoke database (ZERO writes to live MySQL!) to prove the candidate image pulls & matches arch,
+//     boots via real entrypoint.sh, serves matching TargetVersion, and completes real HTTP login
+//     + authenticated core API BEFORE live MySQL-backed Deployment rolls out with MaxUnavailable=0!
+func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, expectedVersion string, dbMode ...string) *batchv1.Job {
 	if pvcName == "" {
 		pvcName = "rbd-app-ui-data"
+	}
+	mode := "sqlite3"
+	if len(dbMode) > 0 && strings.EqualFold(strings.TrimSpace(dbMode[0]), "mysql") {
+		mode = "mysql"
 	}
 	backoff := int32(0)
 	ttl := int32(600)
 	deadline := int64(300)
-	script := strings.Join([]string{
+
+	lines := []string{
 		"set -euo pipefail",
 		"mkdir -p /staging/data /staging/backups /staging/console_mig /staging/www_mig",
-		"if [ ! -f /source-data/db.sqlite3 ] || [ ! -s /source-data/db.sqlite3 ]; then echo 'FATAL: /source-data/db.sqlite3 is missing or empty; refusing to verify against an empty DB' >&2; exit 1; fi",
-		"python3 - <<'PY'",
-		"import os, sqlite3, sys",
-		"src_path = '/source-data/db.sqlite3'",
-		"dst_path = '/staging/data/db.sqlite3'",
-		"src = sqlite3.connect(f'file:{src_path}?mode=ro', uri=True, timeout=30)",
-		"dst = sqlite3.connect(dst_path)",
-		"try:",
-		"    src.backup(dst)",
-		"    dst.execute('PRAGMA journal_mode=DELETE;')",
-		"    dst.commit()",
-		"    chk = dst.execute('PRAGMA integrity_check;').fetchone()",
-		"    if not chk or chk[0] != 'ok':",
-		"        raise RuntimeError(f'staged SQLite integrity check failed: {chk}')",
-		"finally:",
-		"    dst.close()",
-		"    src.close()",
-		"if not os.path.exists(dst_path) or os.path.getsize(dst_path) <= 0:",
-		"    raise RuntimeError('staged SQLite database is missing or empty after copy')",
-		"PY",
-		"if [ -d /source-console-migrations ]; then cp -a /source-console-migrations/. /staging/console_mig/; fi",
-		"if [ -d /source-www-migrations ]; then cp -a /source-www-migrations/. /staging/www_mig/; fi",
-		"rm -rf /app/ui/console/migrations /app/ui/www/migrations",
-		"ln -s /staging/console_mig /app/ui/console/migrations",
-		"ln -s /staging/www_mig /app/ui/www/migrations",
+	}
+	if mode == "sqlite3" {
+		lines = append(lines,
+			"if [ ! -f /source-data/db.sqlite3 ] || [ ! -s /source-data/db.sqlite3 ]; then echo 'FATAL: /source-data/db.sqlite3 is missing or empty; refusing to verify against an empty DB' >&2; exit 1; fi",
+			"python3 - <<'PY'",
+			"import os, sqlite3",
+			"src_path = '/source-data/db.sqlite3'",
+			"dst_path = '/staging/data/db.sqlite3'",
+			"src = sqlite3.connect(f'file:{src_path}?mode=ro', uri=True, timeout=30)",
+			"dst = sqlite3.connect(dst_path)",
+			"try:",
+			"    src.backup(dst)",
+			"    dst.execute('PRAGMA journal_mode=DELETE;')",
+			"    dst.commit()",
+			"    chk = dst.execute('PRAGMA integrity_check;').fetchone()",
+			"    if not chk or chk[0] != 'ok':",
+			"        raise RuntimeError(f'staged SQLite integrity check failed: {chk}')",
+			"finally:",
+			"    dst.close()",
+			"    src.close()",
+			"if not os.path.exists(dst_path) or os.path.getsize(dst_path) <= 0:",
+			"    raise RuntimeError('staged SQLite database is missing or empty after copy')",
+			"PY",
+			"if [ -d /source-console-migrations ]; then cp -a /source-console-migrations/. /staging/console_mig/; fi",
+			"if [ -d /source-www-migrations ]; then cp -a /source-www-migrations/. /staging/www_mig/; fi",
+			"rm -rf /app/ui/console/migrations /app/ui/www/migrations",
+			"ln -s /staging/console_mig /app/ui/console/migrations",
+			"ln -s /staging/www_mig /app/ui/www/migrations",
+		)
+	}
+
+	lines = append(lines,
 		"export DATA_DIR=/staging/data",
 		"export SQLITE_DB_PATH=/staging/data/db.sqlite3",
 		"export SQLITE_BACKUP_DIR=/staging/backups",
@@ -849,7 +1005,9 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 		"PID=$!",
 		"trap 'kill -TERM $PID 2>/dev/null || true' EXIT",
 		"python3 - <<'PY'",
-		"import json, os, re, time, urllib.error, urllib.parse, urllib.request",
+		"import json, os, re, secrets, sys, time, urllib.parse, urllib.request",
+		"sys.path.insert(0, '/app/ui')",
+		"os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'goodrain_web.settings')",
 		"base = 'http://127.0.0.1:17070'",
 		"expected_ver = os.environ.get('EXPECTED_UPGRADE_VERSION', '').strip()",
 		"def semver(s):",
@@ -872,33 +1030,35 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 		"    time.sleep(2)",
 		"if not ready:",
 		"    raise SystemExit(f'FATAL: candidate /console/config/info check failed: {last_err}')",
-		"user = os.environ.get('VERIFY_LOGIN_USER', '').strip()",
-		"pwd = os.environ.get('VERIFY_LOGIN_PASS', '').strip()",
-		"if user and pwd:",
-		"    payload = urllib.parse.urlencode({'nick_name': user, 'password': pwd}).encode('utf-8')",
-		"    req = urllib.request.Request(base + '/console/users/login', data=payload, method='POST', headers={'Content-Type': 'application/x-www-form-urlencoded'})",
-		"    with urllib.request.urlopen(req, timeout=10) as resp:",
-		"        doc = json.loads(resp.read().decode('utf-8'))",
-		"        token = ((doc.get('data') or {}).get('bean') or {}).get('token')",
-		"        if resp.status != 200 or doc.get('code') != 200 or not token:",
-		"            raise SystemExit(f'FATAL: candidate authenticated login failed: {resp.status} {doc}')",
-		"    creq = urllib.request.Request(base + '/console/update/record', headers={'Authorization': 'GRJWT ' + token})",
+		"# Seed an ephemeral smoke admin inside the DISPOSABLE isolated staging DB only (never live DB, never logged!)",
+		"import django",
+		"django.setup()",
+		"from console.models.main import EnterpriseUserPerm",
+		"from www.models.main import TenantEnterprise, Users",
+		"ephemeral_user = 'upgverify_' + secrets.token_hex(4)",
+		"ephemeral_pass = secrets.token_urlsafe(20)",
+		"ent, _ = TenantEnterprise.objects.get_or_create(enterprise_id='upg-verify-ent', defaults={'enterprise_name': 'upg-verify', 'enterprise_alias': 'Verify', 'is_active': 1})",
+		"u = Users.objects.create(nick_name=ephemeral_user, email=ephemeral_user + '@verify.local', enterprise_id=ent.enterprise_id, is_active=True, sys_admin=True)",
+		"u.set_password(ephemeral_pass)",
+		"u.save()",
+		"EnterpriseUserPerm.objects.create(user_id=u.user_id, enterprise_id=ent.enterprise_id, identity='admin', token='tok_' + secrets.token_hex(8), is_initial_enterprise_admin=True)",
+		"payload = urllib.parse.urlencode({'nick_name': ephemeral_user, 'password': ephemeral_pass}).encode('utf-8')",
+		"req = urllib.request.Request(base + '/console/users/login', data=payload, method='POST', headers={'Content-Type': 'application/x-www-form-urlencoded'})",
+		"with urllib.request.urlopen(req, timeout=10) as resp:",
+		"    doc = json.loads(resp.read().decode('utf-8'))",
+		"    token = ((doc.get('data') or {}).get('bean') or {}).get('token')",
+		"    if resp.status != 200 or doc.get('code') != 200 or not token:",
+		"        raise SystemExit(f'FATAL: candidate real login failed: HTTP {resp.status}')",
+		"for path in ('/console/users/details', '/console/update/record'):",
+		"    creq = urllib.request.Request(base + path, headers={'Authorization': 'GRJWT ' + token})",
 		"    with urllib.request.urlopen(creq, timeout=10) as resp:",
 		"        doc = json.loads(resp.read().decode('utf-8'))",
 		"        if resp.status != 200 or doc.get('code') != 200:",
-		"            raise SystemExit(f'FATAL: candidate core API failed: {resp.status} {doc}')",
-		"else:",
-		"    # Verify login handler is mounted & returns structured JSON (never 404/405/5xx)",
-		"    req = urllib.request.Request(base + '/console/users/login', data=b'nick_name=&password=', method='POST', headers={'Content-Type': 'application/x-www-form-urlencoded'})",
-		"    try:",
-		"        with urllib.request.urlopen(req, timeout=10) as resp:",
-		"            code = resp.status",
-		"    except urllib.error.HTTPError as e:",
-		"        code = e.code",
-		"    if code >= 500 or code in (404, 405):",
-		"        raise SystemExit(f'FATAL: candidate login route unhealthy: HTTP {code}')",
+		"            raise SystemExit(f'FATAL: candidate core API {path} failed: HTTP {resp.status}')",
+		"print('candidate real login + core API verification passed')",
 		"PY",
-	}, "\n")
+	)
+	script := strings.Join(lines, "\n")
 
 	env := []corev1.EnvVar{
 		{Name: "DATA_DIR", Value: "/staging/data"},
@@ -912,6 +1072,36 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 		env = append(env, corev1.EnvVar{Name: "EXPECTED_UPGRADE_VERSION", Value: strings.TrimSpace(expectedVersion)})
 	}
 
+	mounts := []corev1.VolumeMount{
+		{Name: "staging", MountPath: "/staging"},
+	}
+	volumes := []corev1.Volume{
+		{
+			Name: "staging",
+			VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
+			},
+		},
+	}
+	if mode == "sqlite3" {
+		mounts = append([]corev1.VolumeMount{
+			{Name: "app", MountPath: "/source-data", SubPath: "data", ReadOnly: true},
+			{Name: "app", MountPath: "/source-console-migrations", SubPath: "console/migrations", ReadOnly: true},
+			{Name: "app", MountPath: "/source-www-migrations", SubPath: "www/migrations", ReadOnly: true},
+		}, mounts...)
+		volumes = append([]corev1.Volume{
+			{
+				Name: "app",
+				VolumeSource: corev1.VolumeSource{
+					PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+						ClaimName: pvcName,
+						ReadOnly:  true,
+					},
+				},
+			},
+		}, volumes...)
+	}
+
 	return &batchv1.Job{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      CandidateVerifyJobPrefix + sanitizeJobSuffix(upgradeID),
@@ -919,6 +1109,7 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 			Labels: map[string]string{
 				"app.kubernetes.io/component":  "upgrade-candidate-verifier",
 				"app.kubernetes.io/managed-by": "rainbond-upgrade-supervisor",
+				"rainbond.io/candidate-dbmode": mode,
 			},
 		},
 		Spec: batchv1.JobSpec{
@@ -930,35 +1121,14 @@ func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, 
 					RestartPolicy: corev1.RestartPolicyNever,
 					Containers: []corev1.Container{
 						{
-							Name:    "candidate-verify",
-							Image:   candidateImage,
-							Command: []string{"/bin/bash", "-c", script},
-							Env:     env,
-							VolumeMounts: []corev1.VolumeMount{
-								{Name: "app", MountPath: "/source-data", SubPath: "data", ReadOnly: true},
-								{Name: "app", MountPath: "/source-console-migrations", SubPath: "console/migrations", ReadOnly: true},
-								{Name: "app", MountPath: "/source-www-migrations", SubPath: "www/migrations", ReadOnly: true},
-								{Name: "staging", MountPath: "/staging"},
-							},
+							Name:         "candidate-verify",
+							Image:        candidateImage,
+							Command:      []string{"/bin/bash", "-c", script},
+							Env:          env,
+							VolumeMounts: mounts,
 						},
 					},
-					Volumes: []corev1.Volume{
-						{
-							Name: "app",
-							VolumeSource: corev1.VolumeSource{
-								PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-									ClaimName: pvcName,
-									ReadOnly:  true,
-								},
-							},
-						},
-						{
-							Name: "staging",
-							VolumeSource: corev1.VolumeSource{
-								EmptyDir: &corev1.EmptyDirVolumeSource{},
-							},
-						},
-					},
+					Volumes: volumes,
 				},
 			},
 		},

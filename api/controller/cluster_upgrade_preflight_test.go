@@ -105,8 +105,17 @@ func TestUpgradeSupervisedModeLaunchesIndependentWatchdogAndExposesSupervisorSta
 		},
 	}
 
+	// Without X-Upgrade-Probe-Token, upgrading rbd-app-ui MUST fail closed before modifying any CR!
+	failW := httptest.NewRecorder()
+	failReq := httptest.NewRequest(http.MethodPost, "/v2/cluster/rbd-upgrade?supervised=true", strings.NewReader(`{"rbd-api":"reg/rbd-api:v6.13.2","rbd-app-ui":"reg/rainbond:v6.13.2"}`))
+	ctrl.Upgrade(failW, failReq)
+	if failW.Code != http.StatusBadGateway || !strings.Contains(failW.Body.String(), "SUPERVISOR_LAUNCH_FAILED") {
+		t.Fatalf("expected 502 SUPERVISOR_LAUNCH_FAILED when X-Upgrade-Probe-Token is missing, got %d: %s", failW.Code, failW.Body.String())
+	}
+
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/v2/cluster/rbd-upgrade?supervised=true", strings.NewReader(`{"rbd-api":"reg/rbd-api:v6.13.2","rbd-app-ui":"reg/rainbond:v6.13.2"}`))
+	req.Header.Set("X-Upgrade-Probe-Token", "ephemeral-probe-jwt-from-console")
 	ctrl.Upgrade(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200 launching watchdog, got %d: %s", w.Code, w.Body.String())
@@ -137,7 +146,8 @@ func TestUpgradeSupervisedModeLaunchesIndependentWatchdogAndExposesSupervisorSta
 		t.Fatalf("expected 1 watchdog job %q, got %+v err=%v", upgResp.Bean.WatchdogJob, jobs.Items, err)
 	}
 
-	// Verify GetUpgradeSupervisorState AND ListUpgradeStatus?planning=true both expose watchdog state!
+	// Verify GetUpgradeSupervisorState AND ListUpgradeStatus?planning=true both expose watchdog state
+	// AND CandidateVerifying suppresses false "!desiredMatches" Failed statuses!
 	sw := httptest.NewRecorder()
 	ctrl.GetUpgradeSupervisorState(sw, httptest.NewRequest(http.MethodGet, "/v2/cluster/rbd-upgrade/supervisor", nil))
 	if sw.Code != http.StatusOK || !strings.Contains(sw.Body.String(), upgradesupervisor.PhaseCandidateVerifying) {

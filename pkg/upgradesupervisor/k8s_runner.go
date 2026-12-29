@@ -25,13 +25,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// WatchdogRunSpec is persisted into a cluster ConfigMap so the independent
-// Kubernetes Job Pod can execute candidate verification, cutover, observation,
-// and auto-rollback even if rbd-app-ui, rbd-api, and the user's browser stop.
+// WatchdogRunSpec is persisted into a cluster ConfigMap (NON-SENSITIVE metadata only;
+// auth material is stored exclusively in a Secret mounted as a mode-0400 file).
 type WatchdogRunSpec struct {
 	TargetSpec       UpgradeTargetSpec `json:"target_spec"`
 	ConsoleBase      string            `json:"console_base,omitempty"`
 	CoreAPIHealth    string            `json:"core_api_health,omitempty"`
+	AuthSecretName   string            `json:"auth_secret_name,omitempty"`
 	RequireCandidate bool              `json:"require_candidate,omitempty"`
 }
 
@@ -42,19 +42,56 @@ type WatchdogLaunchRequest struct {
 	ServiceAccountName string
 	ConsoleBase        string
 	CoreAPIHealth      string
+	ProbeAuth          *ProbeAuthMaterial
 	RequireCandidate   bool
 }
 
-// WatchdogLaunchResult summarizes the created ConfigMap & independent Job.
+// WatchdogLaunchResult summarizes the created ConfigMap, Secret, and independent Job.
 type WatchdogLaunchResult struct {
 	UpgradeID     string `json:"upgrade_id"`
 	SpecConfigMap string `json:"spec_configmap"`
+	AuthSecret    string `json:"auth_secret,omitempty"`
 	JobName       string `json:"job_name"`
+}
+
+// ResolveDefaultConsoleBase derives the in-cluster rbd-app-ui Service URL automatically
+// so default installations require zero manual URL configuration.
+func ResolveDefaultConsoleBase(ctx context.Context, cs kubernetes.Interface, namespace string) string {
+	port := int32(7070)
+	if cs != nil {
+		if svc, err := cs.CoreV1().Services(namespace).Get(ctx, ComponentRBDAppUI, metav1.GetOptions{}); err == nil && svc != nil {
+			for _, p := range svc.Spec.Ports {
+				if p.Port > 0 {
+					port = p.Port
+					break
+				}
+			}
+		}
+	}
+	return fmt.Sprintf("http://%s.%s.svc:%d", ComponentRBDAppUI, namespace, port)
+}
+
+// ResolveDefaultCoreAPIHealth derives the in-cluster rbd-api health URL automatically
+// for regions without an embedded rbd-app-ui (external Console topology).
+func ResolveDefaultCoreAPIHealth(ctx context.Context, cs kubernetes.Interface, namespace string) string {
+	port := int32(8888)
+	if cs != nil {
+		if svc, err := cs.CoreV1().Services(namespace).Get(ctx, ComponentRBDAPI, metav1.GetOptions{}); err == nil && svc != nil {
+			for _, p := range svc.Spec.Ports {
+				if p.Port > 0 {
+					port = p.Port
+					break
+				}
+			}
+		}
+	}
+	return fmt.Sprintf("http://%s.%s.svc:%d/v2/health", ComponentRBDAPI, namespace, port)
 }
 
 // BuildWatchdogJobSpec builds the independent Kubernetes Job specification running
 // `/run/rainbond-api upgrade-watchdog` inside the cluster namespace.
-func BuildWatchdogJobSpec(namespace, upgradeID, watchdogImage, specConfigMapName, serviceAccount string) *batchv1.Job {
+// Auth material is mounted strictly as a mode-0400 Secret file — NEVER in Job Env or logs.
+func BuildWatchdogJobSpec(namespace, upgradeID, watchdogImage, specConfigMapName, authSecretName, serviceAccount string) *batchv1.Job {
 	if serviceAccount == "" {
 		serviceAccount = "rainbond-operator"
 	}
@@ -64,15 +101,25 @@ func BuildWatchdogJobSpec(namespace, upgradeID, watchdogImage, specConfigMapName
 	env := []corev1.EnvVar{
 		{Name: "RBD_NAMESPACE", Value: namespace},
 	}
-	for _, key := range []string{
-		"UPGRADE_VERIFY_CONSOLE_BASE",
-		"UPGRADE_VERIFY_USER",
-		"UPGRADE_VERIFY_PASS",
-		"UPGRADE_VERIFY_CORE_API",
-	} {
-		if val := strings.TrimSpace(os.Getenv(key)); val != "" {
-			env = append(env, corev1.EnvVar{Name: key, Value: val})
-		}
+
+	var mounts []corev1.VolumeMount
+	var volumes []corev1.Volume
+	if strings.TrimSpace(authSecretName) != "" {
+		readMode := int32(0400)
+		mounts = append(mounts, corev1.VolumeMount{
+			Name:      "upgrade-auth",
+			MountPath: AuthSecretMountPath,
+			ReadOnly:  true,
+		})
+		volumes = append(volumes, corev1.Volume{
+			Name: "upgrade-auth",
+			VolumeSource: corev1.VolumeSource{
+				Secret: &corev1.SecretVolumeSource{
+					SecretName:  authSecretName,
+					DefaultMode: &readMode,
+				},
+			},
+		})
 	}
 
 	return &batchv1.Job{
@@ -95,21 +142,24 @@ func BuildWatchdogJobSpec(namespace, upgradeID, watchdogImage, specConfigMapName
 					RestartPolicy:      corev1.RestartPolicyNever,
 					Containers: []corev1.Container{
 						{
-							Name:    "upgrade-watchdog",
-							Image:   watchdogImage,
-							Command: []string{"/run/rainbond-api", "upgrade-watchdog", "--namespace", namespace, "--spec-configmap", specConfigMapName},
-							Env:     env,
+							Name:         "upgrade-watchdog",
+							Image:        watchdogImage,
+							Command:      []string{"/run/rainbond-api", "upgrade-watchdog", "--namespace", namespace, "--spec-configmap", specConfigMapName},
+							Env:          env,
+							VolumeMounts: mounts,
 						},
 					},
+					Volumes: volumes,
 				},
 			},
 		},
 	}
 }
 
-// LaunchWatchdogJob persists the immutable WatchdogRunSpec ConfigMap and initial
-// SupervisorState ConfigMap (failing closed on any write error), then starts the
-// independent Kubernetes Job. Live RbdComponent specs are NOT modified here.
+// LaunchWatchdogJob persists the non-sensitive WatchdogRunSpec ConfigMap, optional
+// mode-0400 Auth Secret (when Console is upgraded), and initial SupervisorState
+// ConfigMap (failing closed on any write error), then starts the independent Job.
+// Live RbdComponent specs are NOT modified here.
 func LaunchWatchdogJob(
 	ctx context.Context,
 	cli client.Client,
@@ -133,11 +183,59 @@ func LaunchWatchdogJob(
 	req.TargetSpec.TargetVersion = req.TargetSpec.effectiveTargetVersion()
 	req.TargetSpec.PreviousVersion = req.TargetSpec.effectivePreviousVersion()
 
+	consoleBase := strings.TrimSpace(req.ConsoleBase)
+	coreAPI := strings.TrimSpace(req.CoreAPIHealth)
+	if req.TargetSpec.includesConsole() {
+		if consoleBase == "" {
+			consoleBase = ResolveDefaultConsoleBase(ctx, clientset, namespace)
+		}
+		if coreAPI == "" {
+			coreAPI = strings.TrimRight(consoleBase, "/") + "/console/users/details"
+		}
+		if req.ProbeAuth == nil || (strings.TrimSpace(req.ProbeAuth.ProbeJWT) == "" &&
+			(strings.TrimSpace(req.ProbeAuth.LoginUsername) == "" || strings.TrimSpace(req.ProbeAuth.LoginPassword) == "")) {
+			return nil, fmt.Errorf("cannot verify live Console upgrade without ephemeral probe auth material; refusing cutover to protect old version")
+		}
+	} else if coreAPI == "" {
+		coreAPI = ResolveDefaultCoreAPIHealth(ctx, clientset, namespace)
+	}
+
+	var authSecretName string
+	if req.ProbeAuth != nil && (strings.TrimSpace(req.ProbeAuth.ProbeJWT) != "" || strings.TrimSpace(req.ProbeAuth.LoginUsername) != "") {
+		authSecretName = AuthSecretPrefix + sanitizeJobSuffix(req.TargetSpec.UpgradeID)
+		authRaw, err := json.Marshal(req.ProbeAuth)
+		if err != nil {
+			return nil, fmt.Errorf("marshal probe auth secret: %w", err)
+		}
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      authSecretName,
+				Namespace: namespace,
+				Labels: map[string]string{
+					"app.kubernetes.io/component":  "upgrade-watchdog-auth",
+					"app.kubernetes.io/managed-by": "rainbond-upgrade-supervisor",
+				},
+			},
+			Type: corev1.SecretTypeOpaque,
+			Data: map[string][]byte{"auth.json": authRaw},
+		}
+		if _, err := clientset.CoreV1().Secrets(namespace).Create(ctx, secret, metav1.CreateOptions{}); err != nil {
+			if apierrors.IsAlreadyExists(err) {
+				if _, updErr := clientset.CoreV1().Secrets(namespace).Update(ctx, secret, metav1.UpdateOptions{}); updErr != nil {
+					return nil, fmt.Errorf("update upgrade watchdog auth secret: %w", updErr)
+				}
+			} else {
+				return nil, fmt.Errorf("create upgrade watchdog auth secret: %w", err)
+			}
+		}
+	}
+
 	specCMName := SpecConfigMapPrefix + sanitizeJobSuffix(req.TargetSpec.UpgradeID)
 	runSpec := WatchdogRunSpec{
 		TargetSpec:       req.TargetSpec,
-		ConsoleBase:      req.ConsoleBase,
-		CoreAPIHealth:    req.CoreAPIHealth,
+		ConsoleBase:      consoleBase,
+		CoreAPIHealth:    coreAPI,
+		AuthSecretName:   authSecretName,
 		RequireCandidate: req.RequireCandidate,
 	}
 	rawSpec, err := json.MarshalIndent(runSpec, "", "  ")
@@ -180,33 +278,53 @@ func LaunchWatchdogJob(
 		TargetVersion:       req.TargetSpec.TargetVersion,
 		PreviousVersion:     req.TargetSpec.PreviousVersion,
 		Phase:               PhaseCandidateVerifying,
-		Message:             "已启动独立集群升级看门狗任务，正在准备切换前验证（旧版本保持运行）",
+		Message:             "已启动独立集群升级看门狗任务，正在隔离验证候选版本（旧版本保持正常运行）",
 		OldVersionAvailable: true,
 		StartedAt:           time.Now().UTC().Format(time.RFC3339),
 		UpdatedAt:           time.Now().UTC().Format(time.RFC3339),
 	}
 	if err := PersistSupervisorState(ctx, cli, initialState); err != nil {
+		if authSecretName != "" {
+			_ = clientset.CoreV1().Secrets(namespace).Delete(ctx, authSecretName, metav1.DeleteOptions{})
+		}
 		return nil, fmt.Errorf("persist initial watchdog state: %w", err)
 	}
 
-	job := BuildWatchdogJobSpec(namespace, req.TargetSpec.UpgradeID, req.WatchdogImage, specCMName, req.ServiceAccountName)
+	job := BuildWatchdogJobSpec(namespace, req.TargetSpec.UpgradeID, req.WatchdogImage, specCMName, authSecretName, req.ServiceAccountName)
 	created, err := clientset.BatchV1().Jobs(namespace).Create(ctx, job, metav1.CreateOptions{})
 	if err != nil {
+		if authSecretName != "" {
+			_ = clientset.CoreV1().Secrets(namespace).Delete(ctx, authSecretName, metav1.DeleteOptions{})
+		}
 		initialState.Phase = PhaseAbortedBeforeCutover
 		initialState.FailureReason = fmt.Sprintf("创建独立看门狗 Job 失败: %v", err)
 		initialState.Message = "无法启动独立升级看门狗任务，已中止本次升级；旧版本保持正常运行"
 		_ = PersistSupervisorState(ctx, cli, initialState)
 		return nil, fmt.Errorf("create upgrade watchdog job: %w", err)
 	}
+	// Bind Auth Secret lifecycle to the Job via OwnerReferences so GC cleans it up automatically.
+	if authSecretName != "" && created.UID != "" {
+		if sec, getErr := clientset.CoreV1().Secrets(namespace).Get(ctx, authSecretName, metav1.GetOptions{}); getErr == nil && sec != nil {
+			sec.OwnerReferences = append(sec.OwnerReferences, metav1.OwnerReference{
+				APIVersion: "batch/v1",
+				Kind:       "Job",
+				Name:       created.Name,
+				UID:        created.UID,
+			})
+			_, _ = clientset.CoreV1().Secrets(namespace).Update(ctx, sec, metav1.UpdateOptions{})
+		}
+	}
 	return &WatchdogLaunchResult{
 		UpgradeID:     req.TargetSpec.UpgradeID,
 		SpecConfigMap: specCMName,
+		AuthSecret:    authSecretName,
 		JobName:       created.Name,
 	}, nil
 }
 
 // K8sCandidateVerifier implements CandidateVerifier using a real Kubernetes Job
-// backed by ReadOnly Operator PVC subPaths for SQLite deployments.
+// BEFORE live components change — covering BOTH SQLite (isolated ReadOnly PVC clone)
+// and MySQL (isolated EmptyDir candidate pull/boot/login smoke, zero live MySQL writes).
 type K8sCandidateVerifier struct {
 	Clientset    kubernetes.Interface
 	PollInterval time.Duration
@@ -216,7 +334,7 @@ type K8sCandidateVerifier struct {
 func (v *K8sCandidateVerifier) VerifyCandidate(ctx context.Context, spec UpgradeTargetSpec) error {
 	uiImage, hasUI := spec.Targets[ComponentRBDAppUI]
 	if !hasUI || strings.TrimSpace(uiImage) == "" {
-		// External Console region (no rbd-app-ui in targets): nothing to stage for SQLite Console.
+		// External Console region (no rbd-app-ui in targets): nothing to stage for Console.
 		return nil
 	}
 	if v.Clientset == nil {
@@ -224,14 +342,7 @@ func (v *K8sCandidateVerifier) VerifyCandidate(ctx context.Context, spec Upgrade
 	}
 
 	dbType, pvcName := detectConsoleDBAndPVC(ctx, v.Clientset, spec.Namespace)
-	if strings.EqualFold(dbType, "mysql") {
-		// MySQL Console uses RollingUpdate (MaxUnavailable=0) + post-cutover verification + auto-rollback
-		// rather than cloning live MySQL into a Pod EmptyDir.
-		logrus.Infof("upgrade supervisor: rbd-app-ui uses MySQL (DB_TYPE=mysql); skipping SQLite PVC clone verification")
-		return nil
-	}
-
-	job := BuildCandidateVerifyJobSpec(spec.Namespace, spec.UpgradeID, uiImage, pvcName, spec.effectiveTargetVersion())
+	job := BuildCandidateVerifyJobSpec(spec.Namespace, spec.UpgradeID, uiImage, pvcName, spec.effectiveTargetVersion(), dbType)
 	created, err := v.Clientset.BatchV1().Jobs(spec.Namespace).Create(ctx, job, metav1.CreateOptions{})
 	if err != nil {
 		return fmt.Errorf("create candidate verification job: %w", err)
@@ -551,8 +662,29 @@ func K8sComponentPatcher(cli client.Client) func(ctx context.Context, spec *Upgr
 	}
 }
 
-// RunWatchdogFromConfigMap loads a WatchdogRunSpec ConfigMap and executes the full
-// independent supervisor lifecycle.
+func loadAuthMaterial(ctx context.Context, clientset kubernetes.Interface, namespace, authSecretName, authFilePath string) *ProbeAuthMaterial {
+	if authFilePath != "" {
+		if mat, err := LoadProbeAuthFile(authFilePath); err == nil && mat != nil {
+			return mat
+		}
+	}
+	// Fallback for in-process testing / Pod runs reading directly from K8s Secret (never env/logs).
+	if clientset != nil && strings.TrimSpace(authSecretName) != "" {
+		if sec, err := clientset.CoreV1().Secrets(namespace).Get(ctx, authSecretName, metav1.GetOptions{}); err == nil && sec != nil {
+			if raw, ok := sec.Data["auth.json"]; ok && len(raw) > 0 {
+				var mat ProbeAuthMaterial
+				if json.Unmarshal(raw, &mat) == nil {
+					return &mat
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// RunWatchdogFromConfigMap loads a WatchdogRunSpec ConfigMap + Secret-mounted auth
+// material and executes the full independent supervisor lifecycle, cleaning up the
+// ephemeral auth Secret on exit.
 func RunWatchdogFromConfigMap(
 	ctx context.Context,
 	cli client.Client,
@@ -576,28 +708,40 @@ func RunWatchdogFromConfigMap(
 	if runSpec.TargetSpec.Namespace == "" {
 		runSpec.TargetSpec.Namespace = namespace
 	}
+	if runSpec.AuthSecretName != "" && clientset != nil {
+		defer func() {
+			_ = clientset.CoreV1().Secrets(namespace).Delete(context.Background(), runSpec.AuthSecretName, metav1.DeleteOptions{})
+		}()
+	}
 
 	var liveVerifier LivePlatformVerifier
-	consoleBase := strings.TrimSpace(runSpec.ConsoleBase)
-	if consoleBase == "" {
-		consoleBase = strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_CONSOLE_BASE"))
-	}
-	coreAPI := strings.TrimSpace(runSpec.CoreAPIHealth)
-	if coreAPI == "" {
-		coreAPI = strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_CORE_API"))
-	}
-	verifyUser := strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_USER"))
-	verifyPass := strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_PASS"))
-	if consoleBase != "" && verifyUser != "" && verifyPass != "" {
+	if runSpec.TargetSpec.includesConsole() {
+		consoleBase := strings.TrimSpace(runSpec.ConsoleBase)
+		if consoleBase == "" {
+			consoleBase = ResolveDefaultConsoleBase(ctx, clientset, namespace)
+		}
+		coreAPI := strings.TrimSpace(runSpec.CoreAPIHealth)
 		if coreAPI == "" {
-			coreAPI = strings.TrimRight(consoleBase, "/") + "/console/update/record"
+			coreAPI = strings.TrimRight(consoleBase, "/") + "/console/users/details"
 		}
-		liveVerifier = &HTTPLiveVerifier{
-			ConsoleBase:   consoleBase,
-			LoginUsername: verifyUser,
-			LoginPassword: verifyPass,
-			CoreAPIHealth: coreAPI,
+		authMat := loadAuthMaterial(ctx, clientset, namespace, runSpec.AuthSecretName, AuthSecretFilePath)
+		if authMat != nil && (strings.TrimSpace(authMat.ProbeJWT) != "" ||
+			(strings.TrimSpace(authMat.LoginUsername) != "" && strings.TrimSpace(authMat.LoginPassword) != "")) {
+			liveVerifier = &HTTPLiveVerifier{
+				ConsoleBase:   consoleBase,
+				ProbeJWT:      authMat.ProbeJWT,
+				LoginUsername: authMat.LoginUsername,
+				LoginPassword: authMat.LoginPassword,
+				CoreAPIHealth: coreAPI,
+			}
 		}
+		// If authMat is nil/empty, liveVerifier stays nil and Supervisor.Execute FAILS CLOSED before cutover!
+	} else {
+		coreHealth := strings.TrimSpace(runSpec.CoreAPIHealth)
+		if coreHealth == "" {
+			coreHealth = ResolveDefaultCoreAPIHealth(ctx, clientset, namespace)
+		}
+		liveVerifier = &CoreAPILiveVerifier{HealthURL: coreHealth}
 	}
 
 	cfg.RequireCandidate = cfg.RequireCandidate || runSpec.RequireCandidate

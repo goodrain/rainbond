@@ -556,6 +556,10 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		if launcher == nil {
 			launcher = upgradesupervisor.LaunchWatchdogJob
 		}
+		var probeAuth *upgradesupervisor.ProbeAuthMaterial
+		if tok := strings.TrimSpace(r.Header.Get("X-Upgrade-Probe-Token")); tok != "" {
+			probeAuth = &upgradesupervisor.ProbeAuthMaterial{ProbeJWT: tok}
+		}
 		upgradeID := fmt.Sprintf("upg-%d", time.Now().UTC().UnixNano())
 		launched, err := launcher(r.Context(), cli, cs, namespace, upgradesupervisor.WatchdogLaunchRequest{
 			TargetSpec: upgradesupervisor.UpgradeTargetSpec{
@@ -568,7 +572,8 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 			ServiceAccountName: utils.GetenvDefault("SERVICE_ACCOUNT_NAME", "rainbond-operator"),
 			ConsoleBase:        strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_CONSOLE_BASE")),
 			CoreAPIHealth:      strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_CORE_API")),
-			RequireCandidate:   strings.ToLower(strings.TrimSpace(os.Getenv("RBD_UPGRADE_REQUIRE_CANDIDATE"))) == "true",
+			ProbeAuth:          probeAuth,
+			RequireCandidate:   strings.ToLower(strings.TrimSpace(os.Getenv("RBD_UPGRADE_REQUIRE_CANDIDATE"))) != "false",
 		})
 		if err != nil {
 			refuseUpgradeTargets(w, r, names, targets, http.StatusBadGateway, "SUPERVISOR_LAUNCH_FAILED", fmt.Sprintf("Failed to start independent upgrade watchdog; live components were not modified: %v", err))
@@ -733,6 +738,16 @@ func (c *ClusterController) ListUpgradeStatus(w http.ResponseWriter, r *http.Req
 		if cli != nil {
 			if st, stErr := upgradesupervisor.ReadSupervisorState(r.Context(), cli, planning.Namespace); stErr == nil && st != nil {
 				supervisorState = st
+				// During pre-cutover CandidateVerifying, live RbdComponents intentionally still run
+				// the old image! Do NOT let old !desiredMatches checks falsely report Failed!
+				if st.Phase == upgradesupervisor.PhaseCandidateVerifying {
+					for i := range status {
+						if status[i].Status == "Failed" && strings.Contains(status[i].Message, "does not match") {
+							status[i].Status = "Upgrading"
+							status[i].Message = "候选版本隔离验证中，旧版本保持正常运行"
+						}
+					}
+				}
 			}
 		}
 		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{

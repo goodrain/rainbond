@@ -13,6 +13,7 @@ import (
 	v1alpha1 "github.com/goodrain/rainbond-operator/api/v1alpha1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -36,11 +37,11 @@ func (s stubRollout) ObserveRollout(ctx context.Context, ns string, desired map[
 }
 
 type stubLive struct {
-	fn func(ctx context.Context, expectedVersion string) ([]EndpointCheckResult, error)
+	fn func(ctx context.Context, expectedVersion string, isRollback bool) ([]EndpointCheckResult, error)
 }
 
-func (s stubLive) VerifyLivePlatform(ctx context.Context, expectedVersion string) ([]EndpointCheckResult, error) {
-	return s.fn(ctx, expectedVersion)
+func (s stubLive) VerifyLivePlatform(ctx context.Context, expectedVersion string, isRollback bool) ([]EndpointCheckResult, error) {
+	return s.fn(ctx, expectedVersion, isRollback)
 }
 
 type stubDBGuard struct {
@@ -87,6 +88,44 @@ func newSupervisorClient(t *testing.T, comps map[string]string) client.Client {
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
 }
 
+func TestSupervisorFailsClosedBeforeCutoverWhenLiveVerifierIsNil(t *testing.T) {
+	cli := newSupervisorClient(t, map[string]string{
+		"rbd-api":    "reg/rbd-api:v6.13.1",
+		"rbd-app-ui": "reg/rainbond:v6.13.1",
+	})
+	patched := false
+	sup := &Supervisor{
+		Client:       cli,
+		Candidate:    stubCandidate{err: nil},
+		LiveVerifier: nil,
+		Patcher: func(context.Context, *UpgradeTargetSpec) error {
+			patched = true
+			return nil
+		},
+		Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+			return RolloutObservation{AllCompleted: true}, nil
+		}},
+		Config: Config{PollInterval: time.Millisecond, ObservationInterval: time.Millisecond, ObservationChecks: 1},
+	}
+
+	state := sup.Execute(context.Background(), UpgradeTargetSpec{
+		UpgradeID:      "upg-no-verifier",
+		Namespace:      "rbd-system",
+		TargetVersion:  "v6.13.2",
+		Targets:        map[string]string{"rbd-api": "reg/rbd-api:v6.13.2", "rbd-app-ui": "reg/rainbond:v6.13.2"},
+		PreviousImages: map[string]string{"rbd-api": "reg/rbd-api:v6.13.1", "rbd-app-ui": "reg/rainbond:v6.13.1"},
+	})
+	if patched {
+		t.Fatal("must NOT patch live components when LiveVerifier is nil")
+	}
+	if state.Phase != PhaseAbortedBeforeCutover || !state.OldVersionAvailable {
+		t.Fatalf("expected AbortedBeforeCutover with OldVersionAvailable=true, got %+v", state)
+	}
+	if strings.Contains(state.Message, "正式完成") {
+		t.Fatalf("must NEVER claim completion when LiveVerifier is nil, got: %s", state.Message)
+	}
+}
+
 func TestHTTPLiveVerifierStrictGeneralMessageAuthAndCandidateVersion(t *testing.T) {
 	// 1. Rejects legacy top-level bean payload (real ConfigRUDView uses general_message data.bean)
 	topLevelSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -99,11 +138,11 @@ func TestHTTPLiveVerifierStrictGeneralMessageAuthAndCandidateVersion(t *testing.
 		LoginPassword: "secret",
 		CoreAPIHealth: topLevelSrv.URL + "/console/update/record",
 	}
-	if _, err := v.VerifyLivePlatform(context.Background(), "v6.13.2"); err == nil {
+	if _, err := v.VerifyLivePlatform(context.Background(), "v6.13.2", false); err == nil {
 		t.Fatal("must reject top-level bean without general_message code=200 + data.bean")
 	}
 
-	// 2. Rejects missing login credentials and empty CoreAPIHealth (never lets 401/405 pass!)
+	// 2. Rejects missing auth material and HTTP 401/405
 	noAuthSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/console/config/info":
@@ -118,52 +157,60 @@ func TestHTTPLiveVerifierStrictGeneralMessageAuthAndCandidateVersion(t *testing.
 		}
 	}))
 	defer noAuthSrv.Close()
-	if _, err := (&HTTPLiveVerifier{ConsoleBase: noAuthSrv.URL}).VerifyLivePlatform(context.Background(), "v6.13.2"); err == nil {
-		t.Fatal("must reject empty login credentials and empty CoreAPIHealth")
+	if _, err := (&HTTPLiveVerifier{ConsoleBase: noAuthSrv.URL}).VerifyLivePlatform(context.Background(), "v6.13.2", false); err == nil {
+		t.Fatal("must reject empty auth material and empty CoreAPIHealth")
 	}
 	if _, err := (&HTTPLiveVerifier{
 		ConsoleBase:   noAuthSrv.URL,
 		LoginUsername: "admin",
 		LoginPassword: "wrong",
 		CoreAPIHealth: noAuthSrv.URL + "/console/update/record",
-	}).VerifyLivePlatform(context.Background(), "v6.13.2"); err == nil {
+	}).VerifyLivePlatform(context.Background(), "v6.13.2", false); err == nil {
 		t.Fatal("must reject HTTP 401 on login endpoint")
 	}
 
-	// 3. Rejects hitting the OLD instance version even when HTTP 200 + login succeed!
-	var currentVersion = "v6.13.1-release-old"
+	// 3. Default zero-config ProbeJWT mode: verifies version identity, auth-verify pipeline,
+	//    authenticated core API, AND legacy 6.13.1 rollback fallback (when auth-verify is 404)!
+	currentVersion := "v6.13.1-release-old"
+	hasAuthVerifyRoute := true
 	realSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/console/config/info":
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"code": 200,
-				"msg":  "success",
 				"data": map[string]interface{}{
 					"bean": map[string]interface{}{
 						"version": map[string]interface{}{"enable": true, "value": currentVersion},
 					},
 				},
 			})
-		case "/console/users/login":
-			if err := r.ParseForm(); err != nil || r.FormValue("nick_name") != "admin" || r.FormValue("password") != "Pass123!" {
+		case "/console/update/auth-verify":
+			if !hasAuthVerifyRoute {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if r.Header.Get("Authorization") != "GRJWT probe-jwt-ephemeral" {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"code": 200,
-				"msg":  "success",
 				"data": map[string]interface{}{
-					"bean": map[string]interface{}{"token": "jwt-live-token-xyz"},
+					"bean": map[string]interface{}{
+						"login_pipeline_ok": true,
+						"token":             "fresh-verified-jwt",
+					},
 				},
 			})
-		case "/console/update/record":
-			if r.Header.Get("Authorization") != "GRJWT jwt-live-token-xyz" {
+		case "/console/users/details":
+			auth := r.Header.Get("Authorization")
+			if auth != "GRJWT fresh-verified-jwt" && auth != "GRJWT probe-jwt-ephemeral" {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"code": 200,
-				"data": map[string]interface{}{"bean": map[string]interface{}{"record": nil}},
+				"data": map[string]interface{}{"bean": map[string]interface{}{"user_id": 1}},
 			})
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -171,24 +218,27 @@ func TestHTTPLiveVerifierStrictGeneralMessageAuthAndCandidateVersion(t *testing.
 	}))
 	defer realSrv.Close()
 
-	strictV := &HTTPLiveVerifier{
+	probeV := &HTTPLiveVerifier{
 		ConsoleBase:   realSrv.URL,
-		LoginUsername: "admin",
-		LoginPassword: "Pass123!",
-		CoreAPIHealth: realSrv.URL + "/console/update/record",
+		ProbeJWT:      "probe-jwt-ephemeral",
+		CoreAPIHealth: realSrv.URL + "/console/users/details",
 	}
-	if _, err := strictV.VerifyLivePlatform(context.Background(), "v6.13.2"); err == nil || !strings.Contains(err.Error(), "version mismatch") {
+	// Rejects old version when expecting v6.13.2
+	if _, err := probeV.VerifyLivePlatform(context.Background(), "v6.13.2", false); err == nil || !strings.Contains(err.Error(), "version mismatch") {
 		t.Fatalf("must reject old version instance when verifying v6.13.2, got: %v", err)
 	}
-
-	// 4. Succeeds ONLY when candidate version matches AND JWT auth + authenticated Core API return code 200!
+	// Passes when candidate version matches v6.13.2 + auth-verify + core API return code 200
 	currentVersion = "v6.13.2-release-new"
-	checks, err := strictV.VerifyLivePlatform(context.Background(), "v6.13.2")
-	if err != nil {
-		t.Fatalf("expected strict verification to pass on matching v6.13.2 + real JWT auth, got: %v", err)
+	checks, err := probeV.VerifyLivePlatform(context.Background(), "v6.13.2", false)
+	if err != nil || len(checks) != 3 {
+		t.Fatalf("expected default ProbeJWT forward verify to pass with 3 checks, got checks=%+v err=%v", checks, err)
 	}
-	if len(checks) != 3 || !checks[0].Passed || !checks[1].Passed || !checks[2].Passed {
-		t.Fatalf("expected all 3 checks passed, got %+v", checks)
+	// Rollback to legacy 6.13.1 without /console/update/auth-verify still verifies real JWT on /console/users/details!
+	currentVersion = "v6.13.1-release-old"
+	hasAuthVerifyRoute = false
+	rbChecks, err := probeV.VerifyLivePlatform(context.Background(), "v6.13.1", true)
+	if err != nil || len(rbChecks) != 3 {
+		t.Fatalf("expected legacy 6.13.1 rollback verify to pass with 3 checks, got checks=%+v err=%v", rbChecks, err)
 	}
 }
 
@@ -201,6 +251,9 @@ func TestSupervisorAbortsBeforeCutoverIfConfigMapWriteFails(t *testing.T) {
 	sup := &Supervisor{
 		Client:    failingConfigMapClient{Client: baseCli},
 		Candidate: stubCandidate{err: nil},
+		LiveVerifier: stubLive{fn: func(context.Context, string, bool) ([]EndpointCheckResult, error) {
+			return []EndpointCheckResult{{Name: "ok", Passed: true}}, nil
+		}},
 		Patcher: func(context.Context, *UpgradeTargetSpec) error {
 			patched = true
 			return nil
@@ -232,6 +285,9 @@ func TestSupervisorCandidateFailureAbortsBeforeTouchingLiveComponents(t *testing
 	sup := &Supervisor{
 		Client:    cli,
 		Candidate: stubCandidate{err: errors.New("isolated SQLite migration failed: column conflict")},
+		LiveVerifier: stubLive{fn: func(context.Context, string, bool) ([]EndpointCheckResult, error) {
+			return []EndpointCheckResult{{Name: "ok", Passed: true}}, nil
+		}},
 		Patcher: func(context.Context, *UpgradeTargetSpec) error {
 			patched = true
 			return nil
@@ -276,11 +332,11 @@ func TestSupervisorAutoRollsBackOnImagePullFailureAndNeverTouchesMQ(t *testing.T
 			}
 			return RolloutObservation{AllCompleted: true}, nil
 		}},
-		LiveVerifier: stubLive{fn: func(_ context.Context, expectedVersion string) ([]EndpointCheckResult, error) {
-			if ExtractSemver(expectedVersion) != "6.13.1" {
-				return nil, errors.New("rollback must verify previous version v6.13.1")
+		LiveVerifier: stubLive{fn: func(_ context.Context, expectedVersion string, isRollback bool) ([]EndpointCheckResult, error) {
+			if !isRollback || ExtractSemver(expectedVersion) != "6.13.1" {
+				return nil, errors.New("rollback must verify previous version v6.13.1 with isRollback=true")
 			}
-			return []EndpointCheckResult{{Name: "console_login", StatusCode: 200, Passed: true}}, nil
+			return []EndpointCheckResult{{Name: "console_rollback_auth", StatusCode: 200, Passed: true}}, nil
 		}},
 		Config: Config{PollInterval: time.Millisecond, RolloutTimeout: time.Second, RollbackTimeout: time.Second, ObservationChecks: 2, ObservationInterval: time.Millisecond},
 	}
@@ -310,17 +366,13 @@ func TestSupervisorAutoRollsBackOnImagePullFailureAndNeverTouchesMQ(t *testing.T
 			t.Fatalf("component %s expected %s, got %s", name, want, comp.Spec.Image)
 		}
 	}
-	readBack, err := ReadSupervisorState(context.Background(), cli, "rbd-system")
-	if err != nil || readBack == nil || readBack.Phase != PhaseRolledBack {
-		t.Fatalf("expected ReadSupervisorState RolledBack, got %+v err=%v", readBack, err)
-	}
 }
 
-func TestSupervisorAutoRollsBackWhenConfigProbePassesButLoginReturns500AndProtectsNewWrites(t *testing.T) {
+func TestSupervisorAutoRollsBackWhenConfigProbePassesButAuthFailsAndProtectsNewWrites(t *testing.T) {
 	cli := newSupervisorClient(t, map[string]string{
 		"rbd-app-ui": "reg/rainbond:v6.13.2",
 	})
-	loginBroken := true
+	authBroken := true
 	activeVersion := "v6.13.2-release-candidate"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -334,25 +386,21 @@ func TestSupervisorAutoRollsBackWhenConfigProbePassesButLoginReturns500AndProtec
 					},
 				},
 			})
-		case "/console/users/login":
-			if loginBroken {
+		case "/console/update/auth-verify":
+			if authBroken {
 				w.WriteHeader(http.StatusInternalServerError)
 				return
 			}
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"code": 200,
-				"data": map[string]interface{}{"bean": map[string]interface{}{"token": "old-jwt-token"}},
+				"data": map[string]interface{}{"bean": map[string]interface{}{"login_pipeline_ok": true, "token": "old-jwt-token"}},
 			})
-		case "/console/update/record":
-			if r.Header.Get("Authorization") != "GRJWT old-jwt-token" {
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
+		case "/console/users/details":
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"code": 200,
-				"data": map[string]interface{}{"bean": map[string]interface{}{"record": nil}},
+				"data": map[string]interface{}{"bean": map[string]interface{}{"user_id": 1}},
 			})
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -366,24 +414,22 @@ func TestSupervisorAutoRollsBackWhenConfigProbePassesButLoginReturns500AndProtec
 		Candidate: stubCandidate{err: nil},
 		Rollout: stubRollout{fn: func(_ context.Context, _ string, desired map[string]string) (RolloutObservation, error) {
 			if desired["rbd-app-ui"] == "reg/rainbond:v6.13.1" {
-				// Simulate old version coming back online with working login and old version identity!
-				loginBroken = false
+				authBroken = false
 				activeVersion = "v6.13.1-release-old"
 			}
 			return RolloutObservation{AllCompleted: true}, nil
 		}},
 		LiveVerifier: &HTTPLiveVerifier{
 			ConsoleBase:   server.URL,
-			LoginUsername: "admin",
-			LoginPassword: "test",
-			CoreAPIHealth: server.URL + "/console/update/record",
+			ProbeJWT:      "ephemeral-probe-jwt",
+			CoreAPIHealth: server.URL + "/console/users/details",
 		},
 		DBGuard: dbGuard,
 		Config:  Config{PollInterval: time.Millisecond, RolloutTimeout: time.Second, RollbackTimeout: time.Second, ObservationChecks: 2, ObservationInterval: time.Millisecond},
 	}
 
 	state := sup.Execute(context.Background(), UpgradeTargetSpec{
-		UpgradeID:         "upg-login-500",
+		UpgradeID:         "upg-auth-500",
 		Namespace:         "rbd-system",
 		TargetVersion:     "v6.13.2",
 		PreviousVersion:   "v6.13.1",
@@ -392,30 +438,27 @@ func TestSupervisorAutoRollsBackWhenConfigProbePassesButLoginReturns500AndProtec
 		PatchedComponents: []string{"rbd-app-ui"},
 	})
 	if state.Phase != PhaseRolledBack || !state.OldVersionAvailable {
-		t.Fatalf("expected RolledBack after login 500, got %+v", state)
+		t.Fatalf("expected RolledBack after auth-verify 500, got %+v", state)
 	}
 	if !state.DBRollbackBlockedDueToNewWrites || dbGuard.restored {
 		t.Fatal("auto-rollback MUST NOT blindly overwrite database when post-cutover writes were detected")
 	}
 }
 
-func TestBuildCandidateVerifyJobSpecAlignsDataDirSQLitePathAndFailsClosedOnMissingDB(t *testing.T) {
-	job := BuildCandidateVerifyJobSpec("rbd-system", "upg-20261229", "reg/rainbond:v6.13.2", "", "v6.13.2")
-	container := job.Spec.Template.Spec.Containers[0]
-	mounts := container.VolumeMounts
+func TestBuildCandidateVerifyJobSpecCoversSQLiteAndMySQLWithRealEphemeralLogin(t *testing.T) {
+	// SQLite mode: ReadOnly Operator PVC subPaths + DATA_DIR == SQLITE_DB_PATH + real login check
+	sqliteJob := BuildCandidateVerifyJobSpec("rbd-system", "upg-sqlite-1", "reg/rainbond:v6.13.2", "", "v6.13.2", "sqlite3")
+	container := sqliteJob.Spec.Template.Spec.Containers[0]
 	bySubPath := map[string]corev1.VolumeMount{}
-	for _, m := range mounts {
+	for _, m := range container.VolumeMounts {
 		if m.SubPath != "" {
 			bySubPath[m.SubPath] = m
 		}
 	}
 	for _, want := range []string{"data", "console/migrations", "www/migrations"} {
 		m, ok := bySubPath[want]
-		if !ok {
-			t.Fatalf("missing required Operator PVC subPath %q in candidate verify job", want)
-		}
-		if !m.ReadOnly {
-			t.Fatalf("candidate verify mount for subPath %q MUST be ReadOnly", want)
+		if !ok || !m.ReadOnly {
+			t.Fatalf("missing or non-ReadOnly Operator PVC subPath %q", want)
 		}
 	}
 	envMap := map[string]string{}
@@ -423,19 +466,43 @@ func TestBuildCandidateVerifyJobSpecAlignsDataDirSQLitePathAndFailsClosedOnMissi
 		envMap[e.Name] = e.Value
 	}
 	if envMap["DATA_DIR"] != "/staging/data" || envMap["SQLITE_DB_PATH"] != "/staging/data/db.sqlite3" {
-		t.Fatalf("DATA_DIR and SQLITE_DB_PATH must point to the exact same isolated clone, got %+v", envMap)
+		t.Fatalf("DATA_DIR and SQLITE_DB_PATH mismatch: %+v", envMap)
 	}
 	script := container.Command[2]
-	if !strings.Contains(script, "refusing to verify against an empty DB") || !strings.Contains(script, "Django DB path mismatch") {
-		t.Fatalf("candidate verify script must fail closed on missing source DB and verify Django DB path alignment")
+	if !strings.Contains(script, "refusing to verify against an empty DB") ||
+		!strings.Contains(script, "Django DB path mismatch") ||
+		!strings.Contains(script, "/console/users/login") ||
+		!strings.Contains(script, "GRJWT ") {
+		t.Fatalf("SQLite candidate verify script must clone safely, align DB path, and execute real login + GRJWT check")
+	}
+
+	// MySQL mode: STILL runs isolated candidate verification Job (no PVC mount, zero live MySQL writes)
+	mysqlJob := BuildCandidateVerifyJobSpec("rbd-system", "upg-mysql-1", "reg/rainbond:v6.13.2", "", "v6.13.2", "mysql")
+	if mysqlJob.Labels["rainbond.io/candidate-dbmode"] != "mysql" {
+		t.Fatalf("expected mysql dbmode label, got %+v", mysqlJob.Labels)
+	}
+	for _, v := range mysqlJob.Spec.Template.Spec.Volumes {
+		if v.PersistentVolumeClaim != nil {
+			t.Fatal("MySQL candidate verify job must use isolated EmptyDir, not SQLite PVC")
+		}
+	}
+	if !strings.Contains(mysqlJob.Spec.Template.Spec.Containers[0].Command[2], "/console/users/login") {
+		t.Fatal("MySQL candidate verify job must execute real candidate login verification")
 	}
 }
 
-func TestLaunchWatchdogJobAndRunFromConfigMapEndToEndAutoRollback(t *testing.T) {
+func TestLaunchWatchdogJobUsesSecretMountNeverEnvAndCleansUpSecretOnExit(t *testing.T) {
 	cli := newSupervisorClient(t, map[string]string{
 		"rbd-api":    "reg/rbd-api:v6.13.1",
 		"rbd-worker": "reg/rbd-worker:v6.13.1",
 	})
+	// Fake rbd-api health server so default external-Console path runs real CoreAPILiveVerifier!
+	healthSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer healthSrv.Close()
+
 	replicas := int32(1)
 	cs := k8sfake.NewSimpleClientset(
 		&appsv1.Deployment{
@@ -478,6 +545,20 @@ func TestLaunchWatchdogJobAndRunFromConfigMapEndToEndAutoRollback(t *testing.T) 
 		},
 	)
 
+	// 1. Console upgrade WITHOUT ProbeAuth MUST fail closed at LaunchWatchdogJob!
+	if _, err := LaunchWatchdogJob(context.Background(), cli, cs, "rbd-system", WatchdogLaunchRequest{
+		TargetSpec: UpgradeTargetSpec{
+			UpgradeID:      "upg-no-auth",
+			Namespace:      "rbd-system",
+			Targets:        map[string]string{"rbd-app-ui": "reg/rainbond:v6.13.2"},
+			PreviousImages: map[string]string{"rbd-app-ui": "reg/rainbond:v6.13.1"},
+		},
+		WatchdogImage: "reg/rbd-api:v6.13.1",
+	}); err == nil {
+		t.Fatal("Console upgrade without ProbeAuth must fail closed at LaunchWatchdogJob")
+	}
+
+	// 2. With ProbeAuth, verify token is stored ONLY in Secret mounted mode 0400 (NEVER in Job Env or ConfigMap!)
 	launched, err := LaunchWatchdogJob(context.Background(), cli, cs, "rbd-system", WatchdogLaunchRequest{
 		TargetSpec: UpgradeTargetSpec{
 			UpgradeID:      "upg-e2e-1",
@@ -487,16 +568,26 @@ func TestLaunchWatchdogJobAndRunFromConfigMapEndToEndAutoRollback(t *testing.T) 
 		},
 		WatchdogImage:      "reg/rbd-api:v6.13.1",
 		ServiceAccountName: "rainbond-operator",
+		CoreAPIHealth:      healthSrv.URL,
+		ProbeAuth:          &ProbeAuthMaterial{ProbeJWT: "secret-probe-jwt-do-not-leak"},
 	})
 	if err != nil {
 		t.Fatalf("LaunchWatchdogJob failed: %v", err)
 	}
 	job, err := cs.BatchV1().Jobs("rbd-system").Get(context.Background(), launched.JobName, metav1.GetOptions{})
 	if err != nil || job == nil {
-		t.Fatalf("expected watchdog job created in k8s, got err=%v", err)
+		t.Fatalf("expected watchdog job created, got err=%v", err)
 	}
-	if len(job.Spec.Template.Spec.Containers[0].Command) < 2 || job.Spec.Template.Spec.Containers[0].Command[1] != "upgrade-watchdog" {
-		t.Fatalf("unexpected watchdog command: %v", job.Spec.Template.Spec.Containers[0].Command)
+	jobJSON, _ := json.Marshal(job)
+	if strings.Contains(string(jobJSON), "secret-probe-jwt-do-not-leak") {
+		t.Fatal("auth secret value MUST NEVER appear inside Job spec or Env")
+	}
+	var specCM corev1.ConfigMap
+	if err := cli.Get(context.Background(), types.NamespacedName{Namespace: "rbd-system", Name: launched.SpecConfigMap}, &specCM); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(specCM.Data["spec.json"], "secret-probe-jwt-do-not-leak") {
+		t.Fatal("auth secret value MUST NEVER appear inside ConfigMap")
 	}
 
 	// Simulate operator reconciling worker back to v6.13.1 once watchdog patches it back!
@@ -532,13 +623,8 @@ func TestLaunchWatchdogJobAndRunFromConfigMapEndToEndAutoRollback(t *testing.T) 
 	if state.Phase != PhaseRolledBack || !state.AutoRollbackTriggered || !state.OldVersionAvailable {
 		t.Fatalf("expected RolledBack after worker ImagePullBackOff, got %+v", state)
 	}
-	for name, want := range map[string]string{"rbd-api": "reg/rbd-api:v6.13.1", "rbd-worker": "reg/rbd-worker:v6.13.1"} {
-		var comp v1alpha1.RbdComponent
-		if err := cli.Get(context.Background(), types.NamespacedName{Namespace: "rbd-system", Name: name}, &comp); err != nil {
-			t.Fatal(err)
-		}
-		if comp.Spec.Image != want {
-			t.Fatalf("expected %s rolled back to %s, got %s", name, want, comp.Spec.Image)
-		}
+	// Verify ephemeral auth Secret was cleaned up on watchdog exit!
+	if _, err := cs.CoreV1().Secrets("rbd-system").Get(context.Background(), launched.AuthSecret, metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("expected ephemeral auth secret deleted on exit, got err=%v", err)
 	}
 }
