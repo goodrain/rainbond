@@ -472,7 +472,7 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 	legacyErrors := make([]string, 0)
 	preflight := c.upgradePreflight
 	if preflight == nil {
-		preflight = upgradepreflight.CheckRegistryCoordination
+		preflight = upgradepreflight.CheckUpgradePreflight
 	}
 	// Inspect the current installation once before any requested image is changed.
 	if err := preflight(r.Context(), cli, namespace); err != nil {
@@ -512,6 +512,7 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		if name == handler.ComponentRBDMQ && retainedMQ != nil {
 			// Preserve the exact stored spelling: even a normalized alias rewrite can
 			// trigger a Pod restart and discard volatile queued messages.
+			target.PreviousImage = retainedMQ.Spec.Image
 			target.Generation = retainedMQ.Generation
 			result.Components = append(result.Components, target)
 			continue
@@ -520,6 +521,7 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: name}, &component)
 		if err == nil {
 			original := component.DeepCopy()
+			target.PreviousImage = original.Spec.Image
 			component.Spec.Image = targets[name]
 			// Merge patch preserves fields absent from the vendored CRD type.
 			err = cli.Patch(r.Context(), &component, k8sclient.MergeFrom(original))

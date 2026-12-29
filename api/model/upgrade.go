@@ -10,9 +10,10 @@ type UpgradeResult struct {
 
 // UpgradeComponentResult is the outcome of updating one component specification.
 type UpgradeComponentResult struct {
-	Name        string `json:"name"`
-	TargetImage string `json:"target_image"`
-	Status      string `json:"status"`
-	Message     string `json:"message,omitempty"`
-	Generation  int64  `json:"generation"`
+	Name          string `json:"name"`
+	TargetImage   string `json:"target_image"`
+	PreviousImage string `json:"previous_image,omitempty"`
+	Status        string `json:"status"`
+	Message       string `json:"message,omitempty"`
+	Generation    int64  `json:"generation"`
 }

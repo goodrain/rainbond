@@ -345,11 +345,31 @@ func upgradePodImage(pod corev1.Pod, container, target string, currentHealth ...
 		return false, fmt.Sprintf("Pod %s is not running the target image", pod.Name), false, evidence
 	}
 	for _, cs := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
-		if cs.State.Waiting != nil && (strings.Contains(cs.State.Waiting.Reason, "BackOff") || cs.State.Waiting.Reason == "ErrImagePull" || cs.State.Waiting.Reason == "CreateContainerConfigError" || cs.State.Waiting.Reason == "RunContainerError") {
+		if cs.State.Waiting != nil && (strings.Contains(cs.State.Waiting.Reason, "BackOff") || cs.State.Waiting.Reason == "ErrImagePull" || cs.State.Waiting.Reason == "InvalidImageName" || cs.State.Waiting.Reason == "CreateContainerConfigError" || cs.State.Waiting.Reason == "RunContainerError") {
+			detail := formatWaitingDiagnostic(cs)
+			if detail != "" {
+				return false, fmt.Sprintf("Pod %s container %s: %s (%s)", pod.Name, cs.Name, cs.State.Waiting.Reason, detail), true, evidence
+			}
 			return false, fmt.Sprintf("Pod %s container %s: %s", pod.Name, cs.Name, cs.State.Waiting.Reason), true, evidence
 		}
 		if cs.State.Terminated != nil && cs.State.Terminated.ExitCode != 0 {
+			detail := formatTerminatedDiagnostic(cs.State.Terminated)
+			if detail != "" {
+				return false, fmt.Sprintf("Pod %s container %s exited with code %d (%s)", pod.Name, cs.Name, cs.State.Terminated.ExitCode, detail), true, evidence
+			}
 			return false, fmt.Sprintf("Pod %s container %s exited with code %d", pod.Name, cs.Name, cs.State.Terminated.ExitCode), true, evidence
+		}
+	}
+
+	if pod.Status.Phase == corev1.PodPending {
+		for _, cond := range pod.Status.Conditions {
+			if cond.Type == corev1.PodScheduled && cond.Status == corev1.ConditionFalse && cond.Reason == corev1.PodReasonUnschedulable {
+				msg := sanitizeUpgradeDiagnostic(cond.Message)
+				if msg != "" {
+					return false, fmt.Sprintf("Pod %s unschedulable: %s", pod.Name, msg), false, evidence
+				}
+				return false, fmt.Sprintf("Pod %s is unschedulable", pod.Name), false, evidence
+			}
 		}
 	}
 
@@ -438,4 +458,77 @@ func upgradeRuntimeImageEvidence(runtimeImage, imageID, target string, currentHe
 	// A matching named runtime ref identifies the requested image. The associated
 	// valid image ID may still identify an index, child manifest, or config blob.
 	return true, ""
+}
+
+func formatWaitingDiagnostic(cs corev1.ContainerStatus) string {
+	if cs.State.Waiting == nil {
+		return ""
+	}
+	if cs.State.Waiting.Reason == "CrashLoopBackOff" && cs.LastTerminationState.Terminated != nil {
+		last := cs.LastTerminationState.Terminated
+		if last.Reason != "" {
+			return fmt.Sprintf("last exit code %d: %s", last.ExitCode, sanitizeUpgradeDiagnostic(last.Reason))
+		}
+		return fmt.Sprintf("last exit code %d", last.ExitCode)
+	}
+	return sanitizeUpgradeDiagnostic(cs.State.Waiting.Message)
+}
+
+func formatTerminatedDiagnostic(term *corev1.ContainerStateTerminated) string {
+	if term == nil {
+		return ""
+	}
+	reason := sanitizeUpgradeDiagnostic(term.Reason)
+	msg := sanitizeUpgradeDiagnostic(term.Message)
+	if reason != "" && msg != "" && reason != msg {
+		return reason + ": " + msg
+	}
+	if reason != "" {
+		return reason
+	}
+	return msg
+}
+
+// sanitizeUpgradeDiagnostic collapses whitespace, strips URL userinfo/bearer
+// credentials, and bounds length so Pod diagnostics stay safe and readable.
+func sanitizeUpgradeDiagnostic(raw string) string {
+	cleaned := strings.Join(strings.Fields(raw), " ")
+	if cleaned == "" {
+		return ""
+	}
+	lower := strings.ToLower(cleaned)
+	for _, scheme := range []string{"https://", "http://"} {
+		start := 0
+		for {
+			idx := strings.Index(lower[start:], scheme)
+			if idx < 0 {
+				break
+			}
+			schemeEnd := start + idx + len(scheme)
+			rest := cleaned[schemeEnd:]
+			at := strings.Index(rest, "@")
+			slash := strings.IndexAny(rest, "/ ")
+			if at >= 0 && (slash < 0 || at < slash) {
+				cleaned = cleaned[:schemeEnd] + "***@" + rest[at+1:]
+				lower = strings.ToLower(cleaned)
+				start = schemeEnd + 4
+				continue
+			}
+			start = schemeEnd
+		}
+	}
+	if idx := strings.Index(strings.ToLower(cleaned), "bearer "); idx >= 0 {
+		rest := cleaned[idx+7:]
+		end := strings.IndexAny(rest, " ,;\t\r\n")
+		if end < 0 {
+			cleaned = cleaned[:idx+7] + "***"
+		} else {
+			cleaned = cleaned[:idx+7] + "***" + rest[end:]
+		}
+	}
+	const maxLen = 200
+	if len(cleaned) > maxLen {
+		return cleaned[:maxLen-3] + "..."
+	}
+	return cleaned
 }

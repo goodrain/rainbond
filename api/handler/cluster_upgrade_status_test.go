@@ -383,3 +383,55 @@ func TestUpgradeStatusCannotCompleteWithoutDesiredImage(t *testing.T) {
 		require.Equal(t, int64(2), statuses[0].ObservedGeneration)
 	})
 }
+
+func TestUpgradeStatusDiagnosticsCaptureReasonsAndRedactSecrets(t *testing.T) {
+	t.Run("ImagePullBackOff includes sanitized message", func(t *testing.T) {
+		f := newUpgradeStatusFixture()
+		f.pods[0].Status.ContainerStatuses[0].Ready = false
+		f.pods[0].Status.ContainerStatuses[0].State = corev1.ContainerState{
+			Waiting: &corev1.ContainerStateWaiting{
+				Reason:  "ImagePullBackOff",
+				Message: "Back-off pulling image https://user:secret@registry.local/rbd-api:v6.13.0",
+			},
+		}
+		statuses, err := f.build(t).ListUpgradeStatus(map[string]string{ComponentRBDAPI: upgradeTarget})
+		require.NoError(t, err)
+		require.Equal(t, "Failed", statuses[0].Status)
+		require.Contains(t, statuses[0].Message, "ImagePullBackOff")
+		require.Contains(t, statuses[0].Message, "https://***@registry.local/rbd-api:v6.13.0")
+		require.NotContains(t, statuses[0].Message, "secret")
+	})
+
+	t.Run("CrashLoopBackOff surfaces last exit OOMKilled", func(t *testing.T) {
+		f := newUpgradeStatusFixture()
+		f.pods[0].Status.ContainerStatuses[0].Ready = false
+		f.pods[0].Status.ContainerStatuses[0].State = corev1.ContainerState{
+			Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"},
+		}
+		f.pods[0].Status.ContainerStatuses[0].LastTerminationState = corev1.ContainerState{
+			Terminated: &corev1.ContainerStateTerminated{ExitCode: 137, Reason: "OOMKilled"},
+		}
+		statuses, err := f.build(t).ListUpgradeStatus(map[string]string{ComponentRBDAPI: upgradeTarget})
+		require.NoError(t, err)
+		require.Equal(t, "Failed", statuses[0].Status)
+		require.Contains(t, statuses[0].Message, "CrashLoopBackOff")
+		require.Contains(t, statuses[0].Message, "OOMKilled")
+		require.Contains(t, statuses[0].Message, "137")
+	})
+
+	t.Run("Pending unschedulable pod surfaces scheduling message without premature Failed", func(t *testing.T) {
+		f := newUpgradeStatusFixture()
+		f.deployment.Status.ReadyReplicas = 0
+		f.deployment.Status.AvailableReplicas = 0
+		f.deployment.Status.UnavailableReplicas = 1
+		f.pods[0].Status.Phase = corev1.PodPending
+		f.pods[0].Status.ContainerStatuses = nil
+		f.pods[0].Status.Conditions = []corev1.PodCondition{
+			{Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable, Message: "0/1 nodes are available: 1 Insufficient memory."},
+		}
+		statuses, err := f.build(t).ListUpgradeStatus(map[string]string{ComponentRBDAPI: upgradeTarget})
+		require.NoError(t, err)
+		require.Equal(t, "Upgrading", statuses[0].Status)
+		require.Contains(t, statuses[0].Message, "Insufficient memory")
+	})
+}

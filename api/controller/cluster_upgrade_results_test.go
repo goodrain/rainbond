@@ -79,6 +79,7 @@ func TestUpgradeHTTPComponentResults(t *testing.T) {
 					Components []struct {
 						Name, Status, Message string
 						TargetImage           string `json:"target_image"`
+						PreviousImage         string `json:"previous_image"`
 					} `json:"components"`
 				} `json:"bean"`
 			}
@@ -92,8 +93,8 @@ func TestUpgradeHTTPComponentResults(t *testing.T) {
 			if w.Code != wantCode || body.Bean.Success != (failure == "") || len(body.Bean.Components) != 2 {
 				t.Fatalf("unexpected upgrade result: HTTP %d %s", w.Code, w.Body.String())
 			}
-			if body.Bean.Components[0].Name != "rbd-api" || body.Bean.Components[0].Status != "Accepted" || body.Bean.Components[0].TargetImage != "example.com/rbd/api:v2" {
-				t.Fatalf("missing accepted target: %s", w.Body.String())
+			if body.Bean.Components[0].Name != "rbd-api" || body.Bean.Components[0].Status != "Accepted" || body.Bean.Components[0].TargetImage != "example.com/rbd/api:v2" || body.Bean.Components[0].PreviousImage != "example.com/rbd/old:v1" {
+				t.Fatalf("missing accepted target or previous_image: %s", w.Body.String())
 			}
 			if failure != "" && (len(body.List) != 1 || body.Bean.Components[1].Status != "Failed" || body.Bean.Components[1].Message == "") {
 				t.Fatalf("partial failure hidden: %s", w.Body.String())
