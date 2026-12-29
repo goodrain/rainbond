@@ -60,6 +60,7 @@ import (
 type ClusterController struct {
 	upgradeClient        k8sclient.Client
 	upgradePreflight     func(context.Context, k8sclient.Client, string) error
+	readOnlyPreflight    func(context.Context, k8sclient.Client, string, map[string]string) *upgradepreflight.PreflightReport
 	upgradeStatusHandler handler.ClusterHandler
 }
 
@@ -629,10 +630,88 @@ func (c *ClusterController) ListUpgradeStatus(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if planningRequested {
-		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{List: status, Bean: model.UpgradeStatusPlanningBean{TargetPlanning: planning}})
+		var preflightReport *model.UpgradePreflightReport
+		cli := c.upgradeClient
+		if cli == nil && k8s.Default() != nil {
+			cli = k8s.Default().K8sClient
+		}
+		if cli != nil || c.readOnlyPreflight != nil {
+			preflightFn := c.readOnlyPreflight
+			if preflightFn == nil {
+				preflightFn = func(ctx context.Context, client k8sclient.Client, ns string, reqTargets map[string]string) *upgradepreflight.PreflightReport {
+					return upgradepreflight.EvaluateReadOnlyPreflight(ctx, client, ns, reqTargets, defaultCoreDBPreflightCheck)
+				}
+			}
+			if report := preflightFn(r.Context(), cli, planning.Namespace, targets); report != nil {
+				preflightReport = toModelPreflightReport(report)
+			}
+		}
+		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{
+			List: status,
+			Bean: model.UpgradeStatusPlanningBean{
+				TargetPlanning: planning,
+				Preflight:      preflightReport,
+			},
+		})
 		return
 	}
 	httputil.ReturnSuccess(r, w, status)
+}
+
+func defaultCoreDBPreflightCheck(ctx context.Context) upgradepreflight.PreflightCheckResult {
+	mgr := db.GetManager()
+	if mgr == nil || mgr.DB() == nil {
+		return upgradepreflight.PreflightCheckResult{
+			Name:    "database_writable",
+			Status:  upgradepreflight.PreflightStatusUnknown,
+			Code:    "DB_UNCHECKED",
+			Message: "Core database manager is not initialized in this process.",
+		}
+	}
+	if sqlDB := mgr.DB().DB(); sqlDB != nil {
+		if err := sqlDB.PingContext(ctx); err != nil {
+			return upgradepreflight.PreflightCheckResult{
+				Name:    "database_writable",
+				Status:  upgradepreflight.PreflightStatusFail,
+				Code:    "DATABASE_UNHEALTHY",
+				Message: fmt.Sprintf("Core database ping failed: %v", err),
+			}
+		}
+	}
+	if mgr.DB().Dialect().GetName() == "sqlite3" {
+		sqlitePath := os.Getenv("SQLITE_DB_PATH")
+		if sqlitePath == "" {
+			sqlitePath = "/db/region.sqlite3"
+		}
+		return upgradepreflight.CheckSQLiteStorageHealth(sqlitePath, 0)
+	}
+	return upgradepreflight.PreflightCheckResult{
+		Name:    "database_writable",
+		Status:  upgradepreflight.PreflightStatusPass,
+		Message: "Core database connection is healthy.",
+	}
+}
+
+func toModelPreflightReport(report *upgradepreflight.PreflightReport) *model.UpgradePreflightReport {
+	if report == nil {
+		return nil
+	}
+	checks := make([]model.UpgradePreflightCheck, 0, len(report.Checks))
+	for _, item := range report.Checks {
+		checks = append(checks, model.UpgradePreflightCheck{
+			Name:    item.Name,
+			Status:  item.Status,
+			Code:    item.Code,
+			Message: item.Message,
+		})
+	}
+	return &model.UpgradePreflightReport{
+		Ready:   report.Ready,
+		Status:  report.Status,
+		Code:    report.Code,
+		Message: report.Message,
+		Checks:  checks,
+	}
 }
 
 // ListPlugins -
