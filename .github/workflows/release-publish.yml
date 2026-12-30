@@ -4,7 +4,7 @@ name: release-publish
 # 生成 chart、快速安装脚本、4 组件 upgrade-versions.json（保留原 MQ）与文档版本表，
 # 经 environment: release-publish 人工审批后对外发布并触发精确版本 ROI 发版。
 #
-#   prepare  （无凭证）校验多架构镜像与冻结 CNB 3 元组 → 生成全部产物 → 摘要里展示差异
+#   prepare  校验镜像和 CNB 产物，生成发布预览。翻译凭据仅在翻译步骤可用，无对外发布权限
 #   publish  （environment: release-publish，需审批人批准）推 chart / 上传 TOS /
 #             回写 upgrade-versions.json
 #   verify   从线上重新下载，确认与产物一致
@@ -146,15 +146,36 @@ jobs:
           echo "::error::${CONSOLE_REPO} has no tag ${TAG} after 10 minutes"
           exit 1
 
-      - name: Build upgrade feed and install script
+      - name: Read published release notes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release view "$TAG" --repo "$RAINBOND_REPO" --json publishedAt,body > "$RUNNER_TEMP/release.json"
-          published_at=$(jq -er .publishedAt "$RUNNER_TEMP/release.json")
+          gh release view "$TAG" --repo "$RAINBOND_REPO" --json tagName,publishedAt,isDraft,body > "$RUNNER_TEMP/release.json"
+          jq -e --arg tag "$TAG" '.tagName == $tag and .isDraft == false and .publishedAt != null' \
+            "$RUNNER_TEMP/release.json" > /dev/null
           jq -r '.body // ""' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/release-notes.md"
+
+      - name: Translate published upgrade notes into Chinese
+        if: github.repository == 'goodrain/rainbond' && env.RAINBOND_REPO == github.repository
+        env:
+          RELEASE_MULTICA_TOKEN: ${{ secrets.RELEASE_MULTICA_TOKEN }}
+          RELEASE_MULTICA_WORKSPACE_ID: ${{ vars.RELEASE_MULTICA_WORKSPACE_ID }}
+          RELEASE_MULTICA_AGENT_ID: ${{ vars.RELEASE_MULTICA_AGENT_ID }}
+          # Reuse the existing Codex provider only when Multica is not configured.
+          CODEX_BASE_URL: ${{ !secrets.RELEASE_MULTICA_TOKEN && secrets.CODEX_BASE_URL || '' }}
+          CODEX_API_KEY: ${{ !secrets.RELEASE_MULTICA_TOKEN && secrets.CODEX_API_KEY || '' }}
+          CODEX_MODEL: ${{ vars.CODEX_MODEL }}
+        run: |
+          if ! timeout --kill-after=5s 140s python3 hack/release/translate_upgrade_notes.py; then
+            echo "::warning::Translation did not finish. Keeping the original release notes."
+          fi
+
+      - name: Build upgrade feed and install script
+        run: |
+          set -euo pipefail
+          published_at=$(jq -er .publishedAt "$RUNNER_TEMP/release.json")
           python3 hack/release/release.py upgrade-versions "$TAG" \
             --published-at "$published_at" --notes-file "$RUNNER_TEMP/release-notes.md" \
             --output dist/upgrade-versions.json

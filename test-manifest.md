@@ -580,6 +580,7 @@
 | rainbond.release.source-asset-mode-scope | 新编译helper模式如实标记且复用资产来源不变 | active | regression | offline_asset_prepare.metadata; ROI binary source preparation | hack/cnb-release/offline_asset_prepare_test.py |
 | rainbond.release.standalone-install-evidence | Require real native standalone installations | active | regression | standalone source and installation receipts | hack/release/install_smoke_test.py |
 | rainbond.release.strict-dev-producer-consistency | Bind strict development build records to original source and actual UI bytes | active | regression | dev_build_proof.combine | hack/release/dev_build_proof_test.py |
+| rainbond.release.translate-upgrade-notes | 发版时复用已配置的智能体翻译平台更新说明 | active | regression | translate_upgrade_notes.prepare | hack/release/translate_upgrade_notes_test.py |
 | rainbond.resource-center.collect-ingress-services | 收集 Ingress 后端服务名 | active | regression | api/handler.collectIngressServiceNames | api/handler/resource_center_test.go::TestCollectIngressServiceNames |
 | rainbond.resource-center.event-summary | 汇总资源事件信息 | active | regression | api/handler.toResourceEventInfo | api/handler/resource_center_test.go::TestToResourceEventInfo |
 | rainbond.resource-center.match-selector | 按选择器匹配资源标签 | active | regression | api/handler.labelsMatchSelector | api/handler/resource_center_test.go::TestLabelsMatchSelector |
@@ -6801,6 +6802,16 @@
 - 业务入口: `dev_build_proof.combine`
 - 代码路径: `hack/release/dev_build_proof.py`
 - 测试路径: `hack/release/dev_build_proof_test.py`
+
+### 发版时复用已配置的智能体翻译平台更新说明
+
+- Capability ID: `rainbond.release.translate-upgrade-notes`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `translate_upgrade_notes.prepare`
+- 代码路径: `hack/release/translate_upgrade_notes.py`, `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/translate_upgrade_notes_test.py`
 
 ### 收集 Ingress 后端服务名
 
