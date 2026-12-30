@@ -5,7 +5,7 @@
       "update_time": "2026-12-15",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.13.1-release",
       "tag_name": "v6.13.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.13.1-release."
+      "body": "- 修复 ARM64 节点上的虚拟机配置兼容问题。\n- 改进虚拟机恢复流程和运行状态显示。\n- 支持保存 TCP 服务的客户端 IP 保留设置。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.13.1-release",
@@ -20,7 +20,7 @@
       "update_time": "2026-12-13",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.13.0-release",
       "tag_name": "v6.13.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.13.0-release."
+      "body": "- 组件文件传输支持断点续传。\n- 虚拟机支持直接导入原生磁盘，减少中间转换。\n- 构建进度或日志采集失败时，平台会提示具体错误。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.13.0-release",
@@ -35,7 +35,7 @@
       "update_time": "2026-11-25",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.12.0-release",
       "tag_name": "v6.12.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.12.0-release."
+      "body": "- 新增应用交付模板、版本管理和团队申请审批。\n- 升级前增加数据库模型、表和字段校验。\n- 如已缓存修复前的同名控制台镜像，请先更新镜像并备份控制台数据库。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.12.0-release",
@@ -51,7 +51,7 @@
       "update_time": "2026-11-17",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.11.0-release",
       "tag_name": "v6.11.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.11.0-release."
+      "body": "- AI 助手按会话轮次展示操作、工具调用和审批进度。\n- 安装时若镜像下载失败，页面会说明原因并提供处理建议。\n- 修复已有 OAuth 字段在数据库迁移时的兼容问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.11.0-release",
@@ -67,7 +67,7 @@
       "update_time": "2026-11-06",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.10.3-release",
       "tag_name": "v6.10.3-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.10.3-release."
+      "body": "- 修复新安装环境中网关配置未同步的问题，已有路由及上游服务可接收最新配置。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.10.3-release",
@@ -83,7 +83,7 @@
       "update_time": "2026-10-30",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.10.2-release",
       "tag_name": "v6.10.2-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.10.2-release."
+      "body": "- 源码构建支持设置 CPU 和内存用量。\n- 未指定代码源类型时，构建任务默认使用 Git。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.10.2-release",
@@ -99,7 +99,7 @@
       "update_time": "2026-10-29",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.10.1-release",
       "tag_name": "v6.10.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.10.1-release."
+      "body": "- 修复长提交信息中的中文和表情显示异常。\n- 修复组件操作提示重复弹出的问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.10.1-release",
@@ -115,7 +115,7 @@
       "update_time": "2026-10-27",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.10.0-release",
       "tag_name": "v6.10.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.10.0-release."
+      "body": "- 支持重新授权 Git 账号或切换已绑定的账号。\n- 修复 SQLite 环境的服务激活及配置组变量问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.10.0-release",
@@ -131,7 +131,7 @@
       "update_time": "2026-10-12",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.11-release",
       "tag_name": "v6.9.11-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.11-release."
+      "body": "- 网关域名支持双向 TLS 认证。\n- 支持清理过期构建版本、镜像、构建缓存和上传文件。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.11-release",
@@ -147,7 +147,7 @@
       "update_time": "2026-09-14",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.10-release",
       "tag_name": "v6.9.10-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.10-release."
+      "body": "- 组件端口支持 UDP。\n- 安装前可检测磁盘读写性能。\n- 修复离线环境的平台插件显示问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.10-release",
@@ -163,7 +163,7 @@
       "update_time": "2026-08-30",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.9-release",
       "tag_name": "v6.9.9-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.9-release."
+      "body": "- 关闭组件对外端口后，平台会立即释放端口。\n- 改进 Maven 多模块项目识别，并修复构建时配置被覆盖的问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.9-release",
@@ -179,7 +179,7 @@
       "update_time": "2026-08-17",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.8-release",
       "tag_name": "v6.9.8-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.8-release."
+      "body": "- 优化大规模集群的资源统计和列表查询。\n- 合并控制台重复请求，减少状态刷新时的等待。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.8-release",
@@ -195,7 +195,7 @@
       "update_time": "2026-08-06",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.7-release",
       "tag_name": "v6.9.7-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.7-release."
+      "body": "- 修复离线环境下控制台反复重启的问题。\n- 修复 Node.js 源码构建时全局 npm 镜像配置不生效的问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.7-release",
@@ -211,7 +211,7 @@
       "update_time": "2026-07-31",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.6-release",
       "tag_name": "v6.9.6-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.6-release."
+      "body": "- 允许先创建组件，稍后再构建和启动。\n- 新增节点磁盘使用率告警。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.6-release",
@@ -227,7 +227,7 @@
       "update_time": "2026-07-27",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.5-release",
       "tag_name": "v6.9.5-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.5-release."
+      "body": "- 修复应用配置组无法删除和资源伸缩页报错的问题。\n- 优化离线环境的接口响应速度。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.5-release",
@@ -243,7 +243,7 @@
       "update_time": "2026-07-12",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.4-release",
       "tag_name": "v6.9.4-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.4-release."
+      "body": "- 修复应用部署时的元数据校验问题。\n- 补充共享挂载存储的删除校验。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.4-release",
@@ -259,7 +259,7 @@
       "update_time": "2026-07-02",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.3-release",
       "tag_name": "v6.9.3-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.3-release."
+      "body": "- DaemonSet 支持使用主机网络。\n- 修复集群服务异常退出及控制台重复建表问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.3-release",
@@ -275,7 +275,7 @@
       "update_time": "2026-06-24",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.2-release",
       "tag_name": "v6.9.2-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.2-release."
+      "body": "- 支持对接云镜像仓库和通过 Harbor 触发构建。\n- 网关插件支持 JWT 和 OIDC 认证。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.2-release",
@@ -291,7 +291,7 @@
       "update_time": "2026-06-15",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.1-release",
       "tag_name": "v6.9.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.1-release."
+      "body": "- AI 助手支持在运行中的容器内执行诊断命令。\n- 容器异常退出后，可读取上一次运行的日志和退出状态。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.1-release",
@@ -307,7 +307,7 @@
       "update_time": "2026-06-07",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.9.0-release",
       "tag_name": "v6.9.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.9.0-release."
+      "body": "- 支持私有化部署大模型，提供兼容 OpenAI 的调用接口。\n- 新增模型实例管理与监控。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.9.0-release",
@@ -323,7 +323,7 @@
       "update_time": "2026-05-29",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.8.1-release",
       "tag_name": "v6.8.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.8.1-release."
+      "body": "- 平台插件支持 ARM 和 x86，修复插件无法升级的问题。\n- 修复 AI 助手页面无响应的问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.8.1-release",
@@ -339,7 +339,7 @@
       "update_time": "2026-05-25",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.8.0-release",
       "tag_name": "v6.8.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.8.0-release."
+      "body": "- 新增内置 AI 助手，支持在控制台进行部署和故障排查。\n- 新增 Rainbond Skills，支持从本地开发工具操作平台。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.8.0-release",
@@ -355,7 +355,7 @@
       "update_time": "2026-05-12",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.7.4-release",
       "tag_name": "v6.7.4-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.7.4-release."
+      "body": "- 减少离线环境因外部请求导致的页面加载延迟。\n- 修复 Java 构建打包中文文件名时的异常。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.7.4-release",
@@ -371,7 +371,7 @@
       "update_time": "2026-05-07",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.7.3-release",
       "tag_name": "v6.7.3-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.7.3-release."
+      "body": "- 支持持续读取容器日志。\n- 修复历史事件日志读取问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.7.3-release",
@@ -387,7 +387,7 @@
       "update_time": "2026-04-29",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.7.2-release",
       "tag_name": "v6.7.2-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.7.2-release."
+      "body": "- 新增节点后自动更新主机名解析。\n- 修复 Maven 版本无法保存和构建节点地址选择错误的问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.7.2-release",
@@ -403,7 +403,7 @@
       "update_time": "2026-04-13",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.7.1-release",
       "tag_name": "v6.7.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.7.1-release."
+      "body": "- 修复 Java Slug 构建兼容问题。\n- 修复 Python CNB 构建参数不生效的问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.7.1-release",
@@ -419,7 +419,7 @@
       "update_time": "2026-04-08",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.7.0-release",
       "tag_name": "v6.7.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.7.0-release."
+      "body": "- 新增 Kubernetes 原生资源管理，支持通过 YAML 和 Helm 管理资源。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.7.0-release",
@@ -435,7 +435,7 @@
       "update_time": "2026-03-23",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.6.2-release",
       "tag_name": "v6.6.2-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.6.2-release."
+      "body": "- 修复离线环境下切换页面后无法重新加载的问题。\n- 修正添加 TCP 端口时的错误提示。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.6.2-release",
@@ -451,7 +451,7 @@
       "update_time": "2026-03-12",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.6.1-release",
       "tag_name": "v6.6.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.6.1-release."
+      "body": "- 修复同时包含 Dockerfile 和 Maven 多模块项目时的构建失败。\n- 修正 Java 构建参数的页面显示。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.6.1-release",
@@ -467,7 +467,7 @@
       "update_time": "2026-02-28",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.6.0-release",
       "tag_name": "v6.6.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.6.0-release."
+      "body": "- 改进 Node.js 源码构建流程，新增 pnpm 支持。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.6.0-release",
@@ -483,7 +483,7 @@
       "update_time": "2026-01-19",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.5.2-release",
       "tag_name": "v6.5.2-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.5.2-release."
+      "body": "- BuildKit 支持镜像缓存。\n- 调整团队应用列表的页面布局。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.5.2-release",
@@ -499,7 +499,7 @@
       "update_time": "2026-01-05",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.5.1-release",
       "tag_name": "v6.5.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.5.1-release."
+      "body": "- 修复权限判断导致应用列表显示不完整的问题。\n- 优化前端页面加载速度。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.5.1-release",
@@ -515,7 +515,7 @@
       "update_time": "2025-12-29",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.5.0-release",
       "tag_name": "v6.5.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.5.0-release."
+      "body": "- 调整平台界面布局，改进故障定位和排查体验。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.5.0-release",
@@ -531,7 +531,7 @@
       "update_time": "2025-12-12",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.4.1-release",
       "tag_name": "v6.4.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.4.1-release."
+      "body": "- 大型镜像包传输支持断点续传。\n- 修复 SQLite 环境下普通用户无法登录的问题。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.4.1-release",
@@ -547,7 +547,7 @@
       "update_time": "2025-11-22",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.4.0-release",
       "tag_name": "v6.4.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.4.0-release."
+      "body": "- 重新设计组件创建向导，新增 ROI 离线安装工具。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.4.0-release",
@@ -563,7 +563,7 @@
       "update_time": "2025-09-28",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.3.4-release",
       "tag_name": "v6.3.4-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.3.4-release."
+      "body": "- 新增负载均衡支持。\n- 基于主机创建集群时可查看安装日志。\n- 源码构建新增 Java 21、25 和 Node.js 21 至 24 版本。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.3.4-release",
@@ -579,7 +579,7 @@
       "update_time": "2025-09-04",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.3.3-release",
       "tag_name": "v6.3.3-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.3.3-release."
+      "body": "- 构建语言包支持本地缓存，减少重复安装。\n- 开源应用商店安装应用时无需手机号登录。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.3.3-release",
@@ -595,7 +595,7 @@
       "update_time": "2025-07-25",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.3.2-release",
       "tag_name": "v6.3.2-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.3.2-release."
+      "body": "- 组件环境变量支持批量导入和修改。\n- 组件配置文件支持表情字符。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.3.2-release",
@@ -612,7 +612,7 @@
       "update_time": "2025-06-14",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.3.1-release",
       "tag_name": "v6.3.1-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.3.1-release."
+      "body": "- 支持 Harbor Webhook 和网关泛域名。\n- Helm 安装时可调整默认的 HTTP 和 HTTPS 端口。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.3.1-release",
@@ -628,7 +628,7 @@
       "update_time": "2025-05-20",
       "html_url": "https://github.com/goodrain/rainbond/releases/tag/v6.3.0-release",
       "tag_name": "v6.3.0-release",
-      "body": "For update details, reference: https://github.com/goodrain/rainbond/releases/tag/v6.3.0-release."
+      "body": "- 整合应用和组件视图，减少查看组件时需要切换的页面层级。"
     },
     "images": {
       "rbd-api": "registry.cn-hangzhou.aliyuncs.com/goodrain/rbd-api:v6.3.0-release",

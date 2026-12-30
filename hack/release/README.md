@@ -36,6 +36,22 @@
 `release.py` 会拒绝不在 `registry.cn-hangzhou.aliyuncs.com/goodrain/` 下的镜像地址，
 这是对 upgrade feed 的供应链保护。
 
+### 控制台更新说明
+
+发布时请填写面向用户的更新说明，列出实际变更和必要的升级注意事项。
+`release-publish` 将对应正式版本的 Markdown 正文写入 `detail.body`。
+GitHub 的发布页地址保留在 `detail.html_url`，控制台读取正文时无需访问 GitHub。
+重发已有版本会保留已审核的说明，只有缺失或仅有链接的说明可以补齐。镜像或发布时间不一致时仍会拒绝重发。
+
+生成清单前，正式仓库的 `release-publish` 工作流会翻译已发布说明中的英文条目。中文条目、代码块、版本号和链接保留原样，GitHub Release 原文不变。控制台和内网用户无需访问翻译服务。
+
+- 默认复用 `codex.yml` 的 `CODEX_BASE_URL`、`CODEX_API_KEY` 和 `CODEX_MODEL`，只调用文本生成接口，不启用工具。
+- 若配置专用 Actions Secret `RELEASE_MULTICA_TOKEN`，则改用 `https://agent.agent-app.ai` 的智能体。建议使用只允许访问目标工作区的专用账号。只有一个工作区时直接使用，有多个时匹配 Rainbond 工作区。优先选择在线且空闲的翻译智能体。可用仓库变量 `RELEASE_MULTICA_WORKSPACE_ID`、`RELEASE_MULTICA_AGENT_ID` 指定工作区或智能体。
+- 发布预览中的 `upgrade-versions.json` 差异展示最终说明。审批前请核对技术名称、变更范围和升级注意事项。未配置、超时、翻译条数或占位符不匹配时发出警告，保留原文，继续原有审批流程。已有说明的版本重发时不再请求翻译。
+
+内网环境可将同一份清单同步到内网，将控制台的 `VERSION_INFO_URL` 指向该清单。
+读取更新说明只需要清单，实际升级还需要环境能获取对应镜像。
+
 ## 一次性配置
 
 在 goodrain/rainbond 的 **Settings → Environments** 新建 `release-publish`：

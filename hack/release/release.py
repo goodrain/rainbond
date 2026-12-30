@@ -182,7 +182,22 @@ def producer_upgrade_images(tag, proof):
     return result
 
 
-def upgrade_entry(tag, release_date, proof=None):
+def upgrade_notes(notes):
+    """Keep the Markdown body readable without the GitHub page."""
+    body = notes.strip().replace("\r\n", "\n")
+    if re.fullmatch(r"(?:For update details, reference:\s*)?https?://\S+", body, re.I):
+        return ""
+    lines = []
+    for line in body.splitlines():
+        if line.strip() == "## New Contributors":
+            break
+        if line.strip() == "## What's Changed" or line.startswith("**Full Changelog**:"):
+            continue
+        lines.append(re.sub(r" by @[\w.-]+(?:\[bot\])? in https://github\.com/\S+/pull/\d+\s*$", "", line))
+    return "\n".join(lines).strip()
+
+
+def upgrade_entry(tag, release_date, proof=None, notes=""):
     parse_tag(tag)
     datetime.date.fromisoformat(release_date)
     url = f"https://github.com/goodrain/rainbond/releases/tag/{tag}"
@@ -192,7 +207,7 @@ def upgrade_entry(tag, release_date, proof=None):
             "update_time": release_date,
             "html_url": url,
             "tag_name": tag,
-            "body": f"For update details, reference: {url}.",
+            "body": upgrade_notes(notes),
         },
         "images": producer_upgrade_images(tag, proof) if proof is not None else {
             name: f"{ALLOWED_IMAGE_PREFIX}{repo}:{tag}"
@@ -201,16 +216,21 @@ def upgrade_entry(tag, release_date, proof=None):
     }
 
 
-def add_upgrade_version(entries, tag, release_date, proof=None):
-    """Return entries with tag added; re-running for the same tag is a no-op
-    as long as the existing entry is identical."""
-    new = upgrade_entry(tag, release_date, proof)
-    for e in entries:
+def add_upgrade_version(entries, tag, release_date, proof=None, notes=""):
+    """Retain reviewed notes on re-publish. Only a missing description may be filled."""
+    new = upgrade_entry(tag, release_date, proof, notes)
+    for index, e in enumerate(entries):
         if e["version"] == tag:
-            if e != new:
+            original = e.get("detail", {}).get("body", "")
+            if e != {**new, "detail": {**new["detail"], "body": original}}:
                 raise ReleaseError(
                     f"{tag} already exists in upgrade-versions.json with different "
                     "content; fix it by hand instead of overwriting")
+            if not upgrade_notes(original) and new["detail"]["body"]:
+                result = list(entries)
+                result[index] = new
+                validate_upgrade_versions(result)
+                return result, True
             return list(entries), False
     result = sorted(entries + [new], key=lambda e: parse_tag(e["version"]), reverse=True)
     validate_upgrade_versions(result)
@@ -434,7 +454,8 @@ def cmd_upgrade_versions(args):
             proof = load(args.producer)
         except (OSError, ValueError) as err:
             raise ReleaseError("invalid bounded producer provenance file") from err
-    entries, changed = add_upgrade_version(entries, args.tag, date, proof)
+    notes = _read(args.notes_file) if args.notes_file else ""
+    entries, changed = add_upgrade_version(entries, args.tag, date, proof, notes)
     _write(args.output or args.file, dump_upgrade_versions(entries))
     print(f"{args.tag} {'added' if changed else 'already present'} ({date})")
 
@@ -530,6 +551,7 @@ def main(argv=None):
     s.add_argument("--file", default="hack/release/upgrade-versions.json")
     s.add_argument("--output")
     s.add_argument("--producer", help="verified original release-provenance.json; pins upgrade images by digest")
+    s.add_argument("--notes-file", help="Markdown release notes to include in the upgrade feed")
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--date", help="release date, YYYY-MM-DD")
     g.add_argument("--published-at", help="GitHub release published_at (UTC)")

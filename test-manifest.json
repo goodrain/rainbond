@@ -11003,6 +11003,24 @@
       "status": "active"
     },
     {
+      "id": "rainbond.release.inline-upgrade-notes",
+      "title": "Embed release notes in the platform upgrade feed",
+      "title_zh": "升级清单内置版本更新说明",
+      "interface_type": "workflow",
+      "interface": "release.upgrade_entry",
+      "code_paths": [
+        "hack/release/release.py",
+        ".github/workflows/release-publish.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/release_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.release.legacy-612-feed-forwarding",
       "title": "Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement",
       "title_zh": "Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement",
@@ -11435,6 +11453,24 @@
       "tests": [
         {
           "path": "hack/release/dev_build_proof_test.py"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.release.translate-upgrade-notes",
+      "title": "Translate published upgrade descriptions through the configured agent",
+      "title_zh": "发版时复用已配置的智能体翻译平台更新说明",
+      "interface_type": "workflow",
+      "interface": "translate_upgrade_notes.prepare",
+      "code_paths": [
+        "hack/release/translate_upgrade_notes.py",
+        ".github/workflows/release-publish.yml"
+      ],
+      "tests": [
+        {
+          "path": "hack/release/translate_upgrade_notes_test.py"
         }
       ],
       "test_type": "regression",

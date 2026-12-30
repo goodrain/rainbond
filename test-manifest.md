@@ -557,6 +557,7 @@
 | rainbond.release.formal-workflow-order | Require real acceptance before two approval environments | active | regression | release and release-publish job dependency gates | hack/release/release_workflow_gate_test.py |
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
 | rainbond.release.idempotent-public-repository-updates | Retry approved Chart and feed repository updates safely | active | regression | public_repository_updates.chart/feed | hack/release/public_repository_updates_test.py |
+| rainbond.release.inline-upgrade-notes | 升级清单内置版本更新说明 | active | regression | release.upgrade_entry | hack/release/release_test.py |
 | rainbond.release.legacy-612-feed-forwarding | Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement | active | characterization | 6.12 UI Console feed forwarding to four upgrade targets | hack/release/legacy_upgrade_feed_test.py::LegacyUpgradeFeedTests |
 | rainbond.release.managed-local-go-source-coverage | 受管Go本地模块绑定同producer源码archive与完整编译文件清单 | active | regression | go_info; go_coverage; platform_local_go_sources; platform_runtime_security | hack/release/platform_local_go_sources_test.py |
 | rainbond.release.native-acceptance-workflow | 原生隔离验收绑定已审工具与两阶段原始回执 | active | regression | .github/workflows/release-613-acceptance.yml | hack/release/release_acceptance_workflow_test.py::ReleaseAcceptanceWorkflowTests |
@@ -579,6 +580,7 @@
 | rainbond.release.source-asset-mode-scope | 新编译helper模式如实标记且复用资产来源不变 | active | regression | offline_asset_prepare.metadata; ROI binary source preparation | hack/cnb-release/offline_asset_prepare_test.py |
 | rainbond.release.standalone-install-evidence | Require real native standalone installations | active | regression | standalone source and installation receipts | hack/release/install_smoke_test.py |
 | rainbond.release.strict-dev-producer-consistency | Bind strict development build records to original source and actual UI bytes | active | regression | dev_build_proof.combine | hack/release/dev_build_proof_test.py |
+| rainbond.release.translate-upgrade-notes | 发版时复用已配置的智能体翻译平台更新说明 | active | regression | translate_upgrade_notes.prepare | hack/release/translate_upgrade_notes_test.py |
 | rainbond.resource-center.collect-ingress-services | 收集 Ingress 后端服务名 | active | regression | api/handler.collectIngressServiceNames | api/handler/resource_center_test.go::TestCollectIngressServiceNames |
 | rainbond.resource-center.event-summary | 汇总资源事件信息 | active | regression | api/handler.toResourceEventInfo | api/handler/resource_center_test.go::TestToResourceEventInfo |
 | rainbond.resource-center.match-selector | 按选择器匹配资源标签 | active | regression | api/handler.labelsMatchSelector | api/handler/resource_center_test.go::TestLabelsMatchSelector |
@@ -6571,6 +6573,16 @@
 - 代码路径: `hack/release/public_repository_updates.py`
 - 测试路径: `hack/release/public_repository_updates_test.py`
 
+### 升级清单内置版本更新说明
+
+- Capability ID: `rainbond.release.inline-upgrade-notes`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release.upgrade_entry`
+- 代码路径: `hack/release/release.py`, `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/release_test.py`
+
 ### Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement
 
 - Capability ID: `rainbond.release.legacy-612-feed-forwarding`
@@ -6790,6 +6802,16 @@
 - 业务入口: `dev_build_proof.combine`
 - 代码路径: `hack/release/dev_build_proof.py`
 - 测试路径: `hack/release/dev_build_proof_test.py`
+
+### 发版时复用已配置的智能体翻译平台更新说明
+
+- Capability ID: `rainbond.release.translate-upgrade-notes`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `translate_upgrade_notes.prepare`
+- 代码路径: `hack/release/translate_upgrade_notes.py`, `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/translate_upgrade_notes_test.py`
 
 ### 收集 Ingress 后端服务名
 
