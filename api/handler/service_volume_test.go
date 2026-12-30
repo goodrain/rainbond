@@ -38,6 +38,10 @@ func (m volumeUpdateTestManager) TenantServiceDao() dbdao.TenantServiceDao {
 	return m.serviceDao
 }
 
+func (m volumeUpdateTestManager) TenantServiceDaoTransactions(*gorm.DB) dbdao.TenantServiceDao {
+	return m.serviceDao
+}
+
 type volumeUpdateTenantServiceDao struct {
 	dbdao.TenantServiceDao
 	service *dbmodel.TenantServices
@@ -84,6 +88,10 @@ func (m volumeDeleteSharedMountTestManager) Begin() *gorm.DB {
 	return m.tx
 }
 func (m volumeDeleteSharedMountTestManager) TenantServiceDao() dbdao.TenantServiceDao {
+	return m.serviceDao
+}
+
+func (m volumeDeleteSharedMountTestManager) TenantServiceDaoTransactions(*gorm.DB) dbdao.TenantServiceDao {
 	return m.serviceDao
 }
 

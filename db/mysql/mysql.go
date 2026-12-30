@@ -22,6 +22,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -118,21 +119,43 @@ func CreateManager(config config.Config) (*Manager, error) {
 			return nil, err
 		}
 	}
+	var releaseSQLiteLock func()
 	if config.DBType == "sqlite" {
-		_, err := os.Stat("/db")
-		if err != nil {
+		sqlitePath := os.Getenv("SQLITE_DB_PATH")
+		if sqlitePath == "" {
+			sqlitePath = "/db/region.sqlite3"
+		}
+		sqliteDir := filepath.Dir(sqlitePath)
+		if _, err := os.Stat(sqliteDir); err != nil {
 			if !os.IsExist(err) {
-				err := os.MkdirAll("/db", 0777)
-				if err != nil {
+				if err := os.MkdirAll(sqliteDir, 0777); err != nil {
 					return nil, err
 				}
 			}
 		}
-		db, err = gorm.Open("sqlite3", "/db/region.sqlite3")
+		var err error
+		releaseSQLiteLock, err = acquireSQLiteInitLock(sqlitePath)
+		if err != nil {
+			return nil, fmt.Errorf("acquire sqlite init lock: %w", err)
+		}
+		defer func() {
+			if releaseSQLiteLock != nil {
+				releaseSQLiteLock()
+			}
+		}()
+		db, err = gorm.Open("sqlite3", sqliteDSN(sqlitePath))
 		if err != nil {
 			return nil, err
 		}
+		if sqlDB := db.DB(); sqlDB != nil {
+			// Do not pin MaxOpenConns to 1: WAL mode allows concurrent readers
+			// alongside a writer, while _txlock=immediate + _busy_timeout
+			// serialize write transactions without starving pool checkouts.
+			sqlDB.SetMaxIdleConns(10)
+		}
+		db.Exec("PRAGMA busy_timeout = 30000")
 		db.Exec("PRAGMA journal_mode = WAL")
+		db.Exec("PRAGMA synchronous = NORMAL")
 	}
 	if config.ShowSQL {
 		db = db.Debug()
@@ -154,6 +177,10 @@ func CreateManager(config config.Config) (*Manager, error) {
 	}
 	logrus.Debug("mysql db driver create")
 	return manager, nil
+}
+
+func sqliteDSN(path string) string {
+	return path + "?_busy_timeout=30000&_journal_mode=WAL&_synchronous=NORMAL&_txlock=immediate"
 }
 
 // CloseManager 关闭管理器

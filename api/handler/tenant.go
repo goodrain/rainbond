@@ -743,7 +743,7 @@ func (t *TenantAction) TransPlugins(tenantID, tenantName, fromTenant string, plu
 		}
 	}()
 	for _, p := range pluginList {
-		pluginInfo, err := db.GetManager().TenantPluginDao().GetPluginByID(p, goodrainID)
+		pluginInfo, err := db.GetManager().TenantPluginDaoTransactions(tx).GetPluginByID(p, goodrainID)
 		if err != nil {
 			tx.Rollback()
 			return util.CreateAPIHandleErrorFromDBError("get plugin infos", err)

@@ -45,12 +45,14 @@ import (
 	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
 	"github.com/goodrain/rainbond/pkg/upgradepreflight"
+	"github.com/goodrain/rainbond/pkg/upgradesupervisor"
 	utils "github.com/goodrain/rainbond/util"
 	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/jinzhu/gorm"
 	"github.com/sirupsen/logrus"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/client-go/kubernetes"
 	k8sclient "sigs.k8s.io/controller-runtime/pkg/client"
 
 	httputil "github.com/goodrain/rainbond/util/http"
@@ -58,9 +60,12 @@ import (
 
 // ClusterController -
 type ClusterController struct {
-	upgradeClient        k8sclient.Client
-	upgradePreflight     func(context.Context, k8sclient.Client, string) error
-	upgradeStatusHandler handler.ClusterHandler
+	upgradeClient             k8sclient.Client
+	upgradeClientset          kubernetes.Interface
+	upgradePreflight          func(context.Context, k8sclient.Client, string) error
+	readOnlyPreflight         func(context.Context, k8sclient.Client, string, map[string]string) *upgradepreflight.PreflightReport
+	upgradeSupervisorLauncher func(context.Context, k8sclient.Client, kubernetes.Interface, string, upgradesupervisor.WatchdogLaunchRequest) (*upgradesupervisor.WatchdogLaunchResult, error)
+	upgradeStatusHandler      handler.ClusterHandler
 }
 
 // GetClusterInfo -
@@ -472,7 +477,7 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 	legacyErrors := make([]string, 0)
 	preflight := c.upgradePreflight
 	if preflight == nil {
-		preflight = upgradepreflight.CheckRegistryCoordination
+		preflight = upgradepreflight.CheckUpgradePreflight
 	}
 	// Inspect the current installation once before any requested image is changed.
 	if err := preflight(r.Context(), cli, namespace); err != nil {
@@ -506,12 +511,96 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		}
 		retainedMQ = &current
 	}
+	// When supervised mode is active (default whenever the cluster Kubernetes Clientset is available,
+	// or explicitly requested via ?supervised=true), launch the independent watchdog Job so candidate
+	// verification, cutover patching, real HTTP/login observation, and automatic rollback execute
+	// independently of Console, rbd-api, and the user's browser.
+	cs := c.upgradeClientset
+	if cs == nil && k8s.Default() != nil && k8s.Default().Clientset != nil {
+		cs = k8s.Default().Clientset
+	}
+	supervisedParam := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("supervised")))
+	useSupervisor := supervisedParam == "true" ||
+		(supervisedParam != "false" && strings.ToLower(strings.TrimSpace(os.Getenv("RBD_UPGRADE_SUPERVISOR_ENABLED"))) != "false" &&
+			(c.upgradeSupervisorLauncher != nil || cs != nil))
+
+	if useSupervisor {
+		previousImages := make(map[string]string, len(names))
+		var watchdogImage string
+		for _, name := range names {
+			if name == handler.ComponentRBDMQ && retainedMQ != nil {
+				previousImages[name] = retainedMQ.Spec.Image
+				continue
+			}
+			var comp v1alpha1.RbdComponent
+			if err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: name}, &comp); err != nil {
+				refuseUpgradeTargets(w, r, names, targets, http.StatusBadGateway, "COMPONENT_INSPECTION_FAILED", fmt.Sprintf("Cannot inspect component %s before launching upgrade supervisor: %v", name, err))
+				return
+			}
+			previousImages[name] = comp.Spec.Image
+			if name == handler.ComponentRBDAPI {
+				watchdogImage = comp.Spec.Image
+			}
+		}
+		if watchdogImage == "" {
+			var apiComp v1alpha1.RbdComponent
+			if err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: handler.ComponentRBDAPI}, &apiComp); err == nil {
+				watchdogImage = apiComp.Spec.Image
+			}
+		}
+		if watchdogImage == "" {
+			watchdogImage = targets[handler.ComponentRBDAPI]
+		}
+		launcher := c.upgradeSupervisorLauncher
+		if launcher == nil {
+			launcher = upgradesupervisor.LaunchWatchdogJob
+		}
+		var probeAuth *upgradesupervisor.ProbeAuthMaterial
+		if tok := strings.TrimSpace(r.Header.Get("X-Upgrade-Probe-Token")); tok != "" {
+			probeAuth = &upgradesupervisor.ProbeAuthMaterial{ProbeJWT: tok}
+		}
+		upgradeID := upgradesupervisor.NewUpgradeID()
+		launched, err := launcher(r.Context(), cli, cs, namespace, upgradesupervisor.WatchdogLaunchRequest{
+			TargetSpec: upgradesupervisor.UpgradeTargetSpec{
+				UpgradeID:      upgradeID,
+				Namespace:      namespace,
+				Targets:        targets,
+				PreviousImages: previousImages,
+			},
+			WatchdogImage:      watchdogImage,
+			ServiceAccountName: utils.GetenvDefault("SERVICE_ACCOUNT_NAME", "rainbond-operator"),
+			ConsoleBase:        strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_CONSOLE_BASE")),
+			CoreAPIHealth:      strings.TrimSpace(os.Getenv("UPGRADE_VERIFY_CORE_API")),
+			ProbeAuth:          probeAuth,
+			RequireCandidate:   strings.ToLower(strings.TrimSpace(os.Getenv("RBD_UPGRADE_REQUIRE_CANDIDATE"))) != "false",
+		})
+		if err != nil {
+			refuseUpgradeTargets(w, r, names, targets, http.StatusBadGateway, "SUPERVISOR_LAUNCH_FAILED", fmt.Sprintf("Failed to start independent upgrade watchdog; live components were not modified: %v", err))
+			return
+		}
+		result.UpgradeID = launched.UpgradeID
+		result.WatchdogStatus = "launched"
+		result.WatchdogJob = launched.JobName
+		for _, name := range names {
+			result.Components = append(result.Components, model.UpgradeComponentResult{
+				Name:          name,
+				TargetImage:   targets[name],
+				PreviousImage: previousImages[name],
+				Status:        "Accepted",
+				Message:       fmt.Sprintf("Supervised by independent watchdog job %s", launched.JobName),
+			})
+		}
+		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{Bean: result, List: legacyErrors})
+		return
+	}
+
 	for _, name := range names {
 		target := model.UpgradeComponentResult{Name: name, TargetImage: targets[name], Status: "Accepted"}
 
 		if name == handler.ComponentRBDMQ && retainedMQ != nil {
 			// Preserve the exact stored spelling: even a normalized alias rewrite can
 			// trigger a Pod restart and discard volatile queued messages.
+			target.PreviousImage = retainedMQ.Spec.Image
 			target.Generation = retainedMQ.Generation
 			result.Components = append(result.Components, target)
 			continue
@@ -520,6 +609,7 @@ func (c *ClusterController) Upgrade(w http.ResponseWriter, r *http.Request) {
 		err := cli.Get(r.Context(), types.NamespacedName{Namespace: namespace, Name: name}, &component)
 		if err == nil {
 			original := component.DeepCopy()
+			target.PreviousImage = original.Spec.Image
 			component.Spec.Image = targets[name]
 			// Merge patch preserves fields absent from the vendored CRD type.
 			err = cli.Patch(r.Context(), &component, k8sclient.MergeFrom(original))
@@ -627,10 +717,157 @@ func (c *ClusterController) ListUpgradeStatus(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if planningRequested {
-		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{List: status, Bean: model.UpgradeStatusPlanningBean{TargetPlanning: planning}})
+		var preflightReport *model.UpgradePreflightReport
+		cli := c.upgradeClient
+		if cli == nil && k8s.Default() != nil {
+			cli = k8s.Default().K8sClient
+		}
+		if cli != nil || c.readOnlyPreflight != nil {
+			preflightFn := c.readOnlyPreflight
+			if preflightFn == nil {
+				preflightFn = func(ctx context.Context, client k8sclient.Client, ns string, reqTargets map[string]string) *upgradepreflight.PreflightReport {
+					return upgradepreflight.EvaluateReadOnlyPreflight(ctx, client, ns, reqTargets, defaultCoreDBPreflightCheck)
+				}
+			}
+			if report := preflightFn(r.Context(), cli, planning.Namespace, targets); report != nil {
+				preflightReport = toModelPreflightReport(report)
+			}
+		}
+		var supervisorState *upgradesupervisor.SupervisorState
+		if cli != nil {
+			if st, stErr := upgradesupervisor.ReadSupervisorState(r.Context(), cli, planning.Namespace); stErr == nil && st != nil {
+				supervisorState = st
+				// During pre-cutover CandidateVerifying, live RbdComponents intentionally still run
+				// the old image! Do NOT let old !desiredMatches checks falsely report Failed!
+				if st.Phase == upgradesupervisor.PhaseCandidateVerifying {
+					for i := range status {
+						if status[i].Status == "Failed" && strings.Contains(status[i].Message, "does not match") {
+							status[i].Status = "Upgrading"
+							status[i].Message = "候选版本隔离验证中，旧版本保持正常运行"
+						}
+					}
+				}
+			}
+		}
+		httputil.Return(r, w, http.StatusOK, httputil.ResponseBody{
+			List: status,
+			Bean: model.UpgradeStatusPlanningBean{
+				TargetPlanning:  planning,
+				Preflight:       preflightReport,
+				SupervisorState: supervisorState,
+			},
+		})
 		return
 	}
 	httputil.ReturnSuccess(r, w, status)
+}
+
+// GetUpgradeSupervisorState returns the latest cluster-side upgrade watchdog state
+// persisted in the namespace ConfigMap so Console and UI can observe candidate
+// verification, rollout watching, and automatic rollback even across restarts.
+func (c *ClusterController) GetUpgradeSupervisorState(w http.ResponseWriter, r *http.Request) {
+	cli := c.upgradeClient
+	if cli == nil && k8s.Default() != nil {
+		cli = k8s.Default().K8sClient
+	}
+	namespace := utils.GetenvDefault("RBD_NAMESPACE", constants.Namespace)
+	if configuration := configs.Default(); configuration != nil && configuration.PublicConfig != nil && configuration.PublicConfig.RbdNamespace != "" {
+		namespace = configuration.PublicConfig.RbdNamespace
+	}
+	if cli == nil {
+		httputil.ReturnError(r, w, http.StatusServiceUnavailable, "kubernetes client unavailable")
+		return
+	}
+	state, err := upgradesupervisor.ReadSupervisorState(r.Context(), cli, namespace)
+	if err != nil {
+		httputil.ReturnError(r, w, http.StatusBadGateway, err.Error())
+		return
+	}
+	httputil.ReturnSuccess(r, w, state)
+}
+
+func defaultCoreDBPreflightCheck(ctx context.Context) upgradepreflight.PreflightCheckResult {
+	mgr := db.GetManager()
+	if mgr == nil || mgr.DB() == nil {
+		return upgradepreflight.PreflightCheckResult{
+			Name:    "database_writable",
+			Status:  upgradepreflight.PreflightStatusUnknown,
+			Code:    "DB_UNCHECKED",
+			Message: "Core database manager is not initialized in this process.",
+		}
+	}
+	if sqlDB := mgr.DB().DB(); sqlDB != nil {
+		if err := sqlDB.PingContext(ctx); err != nil {
+			return upgradepreflight.PreflightCheckResult{
+				Name:    "database_writable",
+				Status:  upgradepreflight.PreflightStatusFail,
+				Code:    "DATABASE_UNHEALTHY",
+				Message: fmt.Sprintf("Core database ping failed: %v", err),
+			}
+		}
+	}
+	if mgr.DB().Dialect().GetName() == "sqlite3" {
+		sqlitePath := os.Getenv("SQLITE_DB_PATH")
+		if sqlitePath == "" {
+			sqlitePath = "/db/region.sqlite3"
+		}
+		return upgradepreflight.CheckSQLiteStorageHealth(sqlitePath, 0)
+	}
+	if sqlDB := mgr.DB().DB(); sqlDB != nil {
+		var readOnly int
+		if err := sqlDB.QueryRowContext(ctx, "SELECT @@read_only").Scan(&readOnly); err != nil {
+			return upgradepreflight.PreflightCheckResult{
+				Name:    "database_writable",
+				Status:  upgradepreflight.PreflightStatusUnknown,
+				Code:    "MYSQL_WRITABILITY_UNCHECKED",
+				Message: fmt.Sprintf("Database ping passed, but @@read_only could not be queried: %v", err),
+			}
+		}
+		if readOnly != 0 {
+			return upgradepreflight.PreflightCheckResult{
+				Name:    "database_writable",
+				Status:  upgradepreflight.PreflightStatusFail,
+				Code:    "DATABASE_READ_ONLY",
+				Message: "Core MySQL database is in read_only mode; enable writes before upgrading.",
+			}
+		}
+		var superReadOnly int
+		if err := sqlDB.QueryRowContext(ctx, "SELECT @@super_read_only").Scan(&superReadOnly); err == nil && superReadOnly != 0 {
+			return upgradepreflight.PreflightCheckResult{
+				Name:    "database_writable",
+				Status:  upgradepreflight.PreflightStatusFail,
+				Code:    "DATABASE_READ_ONLY",
+				Message: "Core MySQL database is in super_read_only mode; enable writes before upgrading.",
+			}
+		}
+	}
+	return upgradepreflight.PreflightCheckResult{
+		Name:    "database_writable",
+		Status:  upgradepreflight.PreflightStatusPass,
+		Message: "Core database connection is healthy and writable (read_only=0).",
+	}
+}
+
+func toModelPreflightReport(report *upgradepreflight.PreflightReport) *model.UpgradePreflightReport {
+	if report == nil {
+		return nil
+	}
+	checks := make([]model.UpgradePreflightCheck, 0, len(report.Checks))
+	for _, item := range report.Checks {
+		checks = append(checks, model.UpgradePreflightCheck{
+			Name:    item.Name,
+			Status:  item.Status,
+			Code:    item.Code,
+			Message: item.Message,
+		})
+	}
+	return &model.UpgradePreflightReport{
+		Ready:   report.Ready,
+		Status:  report.Status,
+		Code:    report.Code,
+		Message: report.Message,
+		Checks:  checks,
+	}
 }
 
 // ListPlugins -
