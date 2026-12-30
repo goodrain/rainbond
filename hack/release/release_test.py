@@ -123,12 +123,55 @@ class UpgradeVersionsTest(unittest.TestCase):
 
     def test_entry_matches_published_shape(self):
         e = _entry("v6.9.11-release", "2026-10-12")
-        self.assertEqual(e["detail"]["body"],
-                         "For update details, reference: "
-                         "https://github.com/goodrain/rainbond/releases/tag/v6.9.11-release.")
+        self.assertEqual(e["detail"]["body"], "")
+        self.assertEqual(e["detail"]["html_url"],
+                         "https://github.com/goodrain/rainbond/releases/tag/v6.9.11-release")
         self.assertEqual(list(e["images"]), ["rbd-api", "rbd-app-ui", "rbd-chaos", "rbd-worker"])
         self.assertEqual(e["images"]["rbd-app-ui"],
                          "registry.cn-hangzhou.aliyuncs.com/goodrain/rainbond:v6.9.11-release")
+
+    # capability_id: rainbond.release.inline-upgrade-notes
+    def test_upgrade_feed_embeds_notes_without_changing_image_selection(self):
+        tag = "v6.13.1-release"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            feed = root / "feed.json"
+            notes = root / "notes.md"
+            feed.write_text("[]")
+            notes.write_text("## 更新内容\n\n- 修复组件状态显示。\n- 支持断点续传。\n", encoding="utf-8")
+            args = ["upgrade-versions", tag, "--file", str(feed), "--date", "2026-12-23",
+                    "--notes-file", str(notes)]
+            self.assertEqual(release.main(args), 0)
+            saved = feed.read_bytes()
+            entry, = json.loads(saved)
+            self.assertEqual(entry["detail"]["body"], notes.read_text(encoding="utf-8").strip())
+            self.assertEqual(entry["images"], _entry(tag, "2026-12-23")["images"])
+            self.assertEqual(release.main(args), 0)
+            self.assertEqual(saved, feed.read_bytes())
+
+    def test_release_notes_do_not_replace_reviewed_text_or_loosen_release_guards(self):
+        tag, date = "v6.13.0-release", "2026-12-10"
+        old = _entry(tag, date)
+        old["detail"]["body"] = "For update details, reference: " + old["detail"]["html_url"] + "."
+        entries, changed = release.add_upgrade_version([old], tag, date, notes="更新说明")
+        self.assertTrue(changed)
+        self.assertEqual(entries[0]["detail"]["body"], "更新说明")
+        self.assertTrue(old["detail"]["body"].startswith("For update details"))
+        self.assertEqual(release.add_upgrade_version(entries, tag, date, notes="新文案"), (entries, False))
+        entries[0]["images"]["rbd-api"] += "-other"
+        with self.assertRaises(release.ReleaseError):
+            release.add_upgrade_version(entries, tag, date, notes="新文案")
+
+    def test_notes_remove_link_only_placeholders_and_generated_attribution(self):
+        tag = "v6.13.1-release"
+        url = "https://github.com/goodrain/rainbond/releases/tag/" + tag
+        for placeholder in ("", "  ", url, "For update details, reference: " + url + ".",
+                            "**Full Changelog**: https://github.com/goodrain/rainbond/compare/a...b"):
+            self.assertEqual(release.upgrade_entry(tag, "2026-12-23", notes=placeholder)["detail"]["body"], "")
+        generated = ("## What's Changed\n* Improve startup checks by @author in "
+                     "https://github.com/goodrain/rainbond/pull/1\n\n## New Contributors\n* @author")
+        self.assertEqual(release.upgrade_entry(tag, "2026-12-23", notes=generated)["detail"]["body"],
+                         "* Improve startup checks")
 
     def test_normal_upgrade_feed_preserves_mq_while_full_install_inventory_keeps_it(self):
         entry = _entry("v6.13.0-release", "2026-12-10")

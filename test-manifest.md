@@ -557,6 +557,7 @@
 | rainbond.release.formal-workflow-order | Require real acceptance before two approval environments | active | regression | release and release-publish job dependency gates | hack/release/release_workflow_gate_test.py |
 | rainbond.release.go-package-applicability | 三项已审Go包缺失判定绑定实际producer二进制与完整编译清单 | active | regression | platform_runtime_security scan and publication; platform_go_applicability | hack/release/platform_go_applicability_test.py |
 | rainbond.release.idempotent-public-repository-updates | Retry approved Chart and feed repository updates safely | active | regression | public_repository_updates.chart/feed | hack/release/public_repository_updates_test.py |
+| rainbond.release.inline-upgrade-notes | 升级清单内置版本更新说明 | active | regression | release.upgrade_entry | hack/release/release_test.py |
 | rainbond.release.legacy-612-feed-forwarding | Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement | active | characterization | 6.12 UI Console feed forwarding to four upgrade targets | hack/release/legacy_upgrade_feed_test.py::LegacyUpgradeFeedTests |
 | rainbond.release.managed-local-go-source-coverage | 受管Go本地模块绑定同producer源码archive与完整编译文件清单 | active | regression | go_info; go_coverage; platform_local_go_sources; platform_runtime_security | hack/release/platform_local_go_sources_test.py |
 | rainbond.release.native-acceptance-workflow | 原生隔离验收绑定已审工具与两阶段原始回执 | active | regression | .github/workflows/release-613-acceptance.yml | hack/release/release_acceptance_workflow_test.py::ReleaseAcceptanceWorkflowTests |
@@ -6570,6 +6571,16 @@
 - 业务入口: `public_repository_updates.chart/feed`
 - 代码路径: `hack/release/public_repository_updates.py`
 - 测试路径: `hack/release/public_repository_updates_test.py`
+
+### 升级清单内置版本更新说明
+
+- Capability ID: `rainbond.release.inline-upgrade-notes`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `release.upgrade_entry`
+- 代码路径: `hack/release/release.py`, `.github/workflows/release-publish.yml`
+- 测试路径: `hack/release/release_test.py`
 
 ### Characterize original 6.12 upgrade feed forwarding without implicit MQ replacement
 

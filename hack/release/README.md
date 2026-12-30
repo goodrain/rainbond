@@ -36,6 +36,16 @@
 `release.py` 会拒绝不在 `registry.cn-hangzhou.aliyuncs.com/goodrain/` 下的镜像地址，
 这是对 upgrade feed 的供应链保护。
 
+### 控制台更新说明
+
+发布时请填写面向用户的更新说明，列出实际变更和必要的升级注意事项。
+`release-publish` 将对应正式版本的 Markdown 正文写入 `detail.body`。
+GitHub 的发布页地址保留在 `detail.html_url`，控制台读取正文时无需访问 GitHub。
+重发已有版本会保留已审核的说明，只有缺失或仅有链接的说明可以补齐。镜像或发布时间不一致时仍会拒绝重发。
+
+内网环境可将同一份清单同步到内网，将控制台的 `VERSION_INFO_URL` 指向该清单。
+读取更新说明只需要清单，实际升级还需要环境能获取对应镜像。
+
 ## 一次性配置
 
 在 goodrain/rainbond 的 **Settings → Environments** 新建 `release-publish`：

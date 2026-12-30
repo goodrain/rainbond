@@ -152,9 +152,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          published_at=$(gh release view "$TAG" --repo "$RAINBOND_REPO" --json publishedAt --jq .publishedAt)
+          gh release view "$TAG" --repo "$RAINBOND_REPO" --json publishedAt,body > "$RUNNER_TEMP/release.json"
+          published_at=$(jq -er .publishedAt "$RUNNER_TEMP/release.json")
+          jq -r '.body // ""' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/release-notes.md"
           python3 hack/release/release.py upgrade-versions "$TAG" \
-            --published-at "$published_at" --output dist/upgrade-versions.json
+            --published-at "$published_at" --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --output dist/upgrade-versions.json
           curl -fsSL "https://raw.githubusercontent.com/${CONSOLE_REPO}/${TAG}/script/install-rainbond.sh" \
             -o "$RUNNER_TEMP/install-src.sh"
           python3 hack/release/release.py install-script "$TAG" \
