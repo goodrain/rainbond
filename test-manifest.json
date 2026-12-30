@@ -13951,6 +13951,42 @@
       "status": "active"
     },
     {
+      "id": "rainbond.upgradepreflight.console-rollout-protection",
+      "title": "Validate rbd-app-ui RollingUpdate MaxUnavailable percentage and integer semantics against desired replicas",
+      "title_zh": "Validate rbd-app-ui RollingUpdate MaxUnavailable percentage and integer semantics against desired replicas",
+      "interface_type": "workflow",
+      "interface": "pkg/upgradepreflight.evaluateOperatorCapability",
+      "code_paths": [
+        "pkg/upgradepreflight/node_health.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/upgradepreflight/node_health_test.go",
+          "selector": "TestEvaluateOperatorCapabilityConsoleRolloutProtection"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
+      "id": "rainbond.upgradesupervisor.observation-transient-retry",
+      "title": "Retry bounded transient observation errors while rolling back immediately on deterministic version or auth failures",
+      "title_zh": "Retry bounded transient observation errors while rolling back immediately on deterministic version or auth failures",
+      "interface_type": "workflow",
+      "interface": "pkg/upgradesupervisor.Supervisor.Execute",
+      "code_paths": [
+        "pkg/upgradesupervisor/supervisor.go"
+      ],
+      "tests": [
+        {
+          "path": "pkg/upgradesupervisor/supervisor_test.go",
+          "selector": "TestSupervisorObservationTransientRetryAndDeterministicRollback"
+        }
+      ],
+      "test_type": "regression",
+      "status": "active"
+    },
+    {
       "id": "rainbond.util.array-deduplicate",
       "title": "Deduplicate string slices while preserving non-empty entries",
       "title_zh": "对字符串切片去重并保留非空元素",

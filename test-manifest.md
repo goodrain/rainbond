@@ -711,6 +711,8 @@
 | rainbond.upgrade.mysql-evidence-receipt | Require real DDL rejection and policy-preserving recovery | active | regression | hack/upgrade-validation/migrations/mysql_runner.py | hack/upgrade-validation/migrations/mysql_runner_test.py::MysqlEvidenceTests.test_complete_requires_real_denial_no_seed_write_and_recovery |
 | rainbond.upgrade.registry-coordination-preflight | Block unsafe legacy registry coordination before image changes | active | regression | upgradepreflight.CheckRegistryCoordination | pkg/upgradepreflight/registry_test.go |
 | rainbond.upgrade.target-rollout-status | Verify requested images, controller generations and owned Pod runtime evidence before upgrade completion | active | regression | clusterAction.ListUpgradeStatus | api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout<br>api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence |
+| rainbond.upgradepreflight.console-rollout-protection | Validate rbd-app-ui RollingUpdate MaxUnavailable percentage and integer semantics against desired replicas | active | regression | pkg/upgradepreflight.evaluateOperatorCapability | pkg/upgradepreflight/node_health_test.go::TestEvaluateOperatorCapabilityConsoleRolloutProtection |
+| rainbond.upgradesupervisor.observation-transient-retry | Retry bounded transient observation errors while rolling back immediately on deterministic version or auth failures | active | regression | pkg/upgradesupervisor.Supervisor.Execute | pkg/upgradesupervisor/supervisor_test.go::TestSupervisorObservationTransientRetryAndDeterministicRollback |
 | rainbond.util.array-deduplicate | 对字符串切片去重并保留非空元素 | active | regression | util.Deweight | util/comman_test.go::TestDeweight |
 | rainbond.util.bytes-equality | 比较字节切片是否完全相等并区分 nil 情况 | active | regression | util.BytesSliceEqual | util/bytes_test.go::TestBytesSliceEqual |
 | rainbond.util.bytes-to-string | 使用零拷贝辅助将字节切片转换为字符串 | active | regression | util.ToString | util/bytes_test.go::TestToString |
@@ -8112,6 +8114,26 @@
 - 业务入口: `clusterAction.ListUpgradeStatus`
 - 代码路径: `api/handler/cluster.go`, `api/handler/cluster_upgrade_status.go`, `api/model/ability.go`
 - 测试路径: `api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusRequiresTargetRollout`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeDeploymentStatusDoesNotHideAPIFailure`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeStatusBindsRequestedTargets`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeDaemonSetStatusRequiresTargetRollout`, `api/handler/cluster_upgrade_status_test.go::TestUpgradeRuntimeImageEvidence`
+
+### Validate rbd-app-ui RollingUpdate MaxUnavailable percentage and integer semantics against desired replicas
+
+- Capability ID: `rainbond.upgradepreflight.console-rollout-protection`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/upgradepreflight.evaluateOperatorCapability`
+- 代码路径: `pkg/upgradepreflight/node_health.go`
+- 测试路径: `pkg/upgradepreflight/node_health_test.go::TestEvaluateOperatorCapabilityConsoleRolloutProtection`
+
+### Retry bounded transient observation errors while rolling back immediately on deterministic version or auth failures
+
+- Capability ID: `rainbond.upgradesupervisor.observation-transient-retry`
+- 状态: `active`
+- 测试类型: `regression`
+- 接口类型: `workflow`
+- 业务入口: `pkg/upgradesupervisor.Supervisor.Execute`
+- 代码路径: `pkg/upgradesupervisor/supervisor.go`
+- 测试路径: `pkg/upgradesupervisor/supervisor_test.go::TestSupervisorObservationTransientRetryAndDeterministicRollback`
 
 ### 对字符串切片去重并保留非空元素
 

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -58,6 +59,7 @@ const (
 var maxProbeBodyBytes int64 = defaultMaxProbeBodyBytes
 
 var semverPattern = regexp.MustCompile(`v?(\d+\.\d+\.\d+)`)
+var transientHTTPStatusPattern = regexp.MustCompile(`(?:^|[^0-9])(502|503|504|429)(?:[^0-9]|$)`)
 
 // ExtractSemver extracts a canonical "major.minor.patch" version token from a
 // Rainbond release string or image tag (e.g. "v6.13.2-release-abc" -> "6.13.2").
@@ -141,11 +143,12 @@ func (spec UpgradeTargetSpec) effectivePreviousVersion() string {
 
 // EndpointCheckResult records one real HTTP verification probe (entry, login/auth, core API).
 type EndpointCheckResult struct {
-	Name       string `json:"name"`
-	URL        string `json:"url"`
-	StatusCode int    `json:"status_code"`
-	Passed     bool   `json:"passed"`
-	Message    string `json:"message,omitempty"`
+	Name           string `json:"name"`
+	URL            string `json:"url"`
+	StatusCode     int    `json:"status_code"`
+	Passed         bool   `json:"passed"`
+	TransportError bool   `json:"transport_error,omitempty"`
+	Message        string `json:"message,omitempty"`
 }
 
 // RolloutObservation describes the cluster-observed status of component rollouts.
@@ -203,12 +206,15 @@ type DatabaseRollbackGuard interface {
 
 // Config controls timeouts and observation window settings for Supervisor.
 type Config struct {
-	PollInterval        time.Duration
-	RolloutTimeout      time.Duration
-	RollbackTimeout     time.Duration
-	ObservationChecks   int
-	ObservationInterval time.Duration
-	RequireCandidate    bool
+	PollInterval             time.Duration
+	RolloutTimeout           time.Duration
+	RollbackTimeout          time.Duration
+	ObservationChecks        int
+	ObservationInterval      time.Duration
+	ObservationTimeout       time.Duration
+	ObservationMaxTransient  int
+	ObservationRetryInterval time.Duration
+	RequireCandidate         bool
 }
 
 func (c Config) withDefaults() Config {
@@ -227,7 +233,110 @@ func (c Config) withDefaults() Config {
 	if c.ObservationInterval <= 0 {
 		c.ObservationInterval = 10 * time.Second
 	}
+	if c.ObservationMaxTransient == 0 {
+		c.ObservationMaxTransient = 2
+	} else if c.ObservationMaxTransient < 0 {
+		c.ObservationMaxTransient = 0
+	}
+	if c.ObservationRetryInterval <= 0 {
+		if c.ObservationInterval < 2*time.Second {
+			c.ObservationRetryInterval = c.ObservationInterval
+		} else {
+			c.ObservationRetryInterval = 2 * time.Second
+		}
+	}
+	if c.ObservationTimeout <= 0 {
+		c.ObservationTimeout = time.Duration(c.ObservationChecks)*c.ObservationInterval +
+			time.Duration(c.ObservationMaxTransient+1)*c.ObservationRetryInterval +
+			30*time.Second
+	}
 	return c
+}
+
+func isTransientHTTPStatus(statusCode int) bool {
+	return statusCode == http.StatusBadGateway ||
+		statusCode == http.StatusServiceUnavailable ||
+		statusCode == http.StatusGatewayTimeout ||
+		statusCode == http.StatusTooManyRequests
+}
+
+func isTransientErrorText(msg string) bool {
+	lower := strings.ToLower(strings.TrimSpace(msg))
+	if lower == "" {
+		return false
+	}
+	nonTransientMarkers := []string{
+		"version mismatch",
+		"missing data.bean",
+		"invalid json",
+		"business code",
+		"login_pipeline_ok",
+		"response body exceeded",
+		"is required",
+		"does not contain a verifiable semver",
+		"http 400", "http 401", "http 403", "http 404", "http 405", "http 500",
+		"status 400", "status 401", "status 403", "status 404", "status 405", "status 500",
+	}
+	for _, marker := range nonTransientMarkers {
+		if strings.Contains(lower, marker) {
+			return false
+		}
+	}
+	if transientHTTPStatusPattern.MatchString(lower) {
+		return true
+	}
+	transientMarkers := []string{
+		"bad gateway",
+		"service unavailable",
+		"gateway timeout",
+		"connection refused",
+		"connection reset",
+		"broken pipe",
+		"unexpected eof",
+		"eof",
+		"i/o timeout",
+		"context deadline exceeded",
+		"client.timeout",
+		"tls handshake timeout",
+		"no such host",
+		"temporary",
+	}
+	for _, marker := range transientMarkers {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func isTransientObservationFailure(checks []EndpointCheckResult, err error) bool {
+	if err == nil {
+		return false
+	}
+	for _, chk := range checks {
+		if chk.Passed {
+			continue
+		}
+		if chk.TransportError {
+			return true
+		}
+		lowerMsg := strings.ToLower(strings.TrimSpace(chk.Message))
+		if strings.HasPrefix(lowerMsg, "read response body failed:") && isTransientErrorText(lowerMsg) {
+			return true
+		}
+		if chk.StatusCode != 0 {
+			return isTransientHTTPStatus(chk.StatusCode)
+		}
+		return isTransientErrorText(chk.Message) || isTransientErrorText(err.Error())
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		return true
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	return isTransientErrorText(err.Error())
 }
 
 // Supervisor coordinates pre-cutover candidate verification, rollout watching,
@@ -465,21 +574,68 @@ func (s *Supervisor) Execute(ctx context.Context, spec UpgradeTargetSpec) Superv
 	}
 	_ = s.persistState(ctx, &state)
 
-	for i := 0; i < cfg.ObservationChecks; i++ {
-		checks, err := s.LiveVerifier.VerifyLivePlatform(ctx, targetVersion, false)
+	obsDeadline := s.now().Add(cfg.ObservationTimeout)
+	consecutivePassed := 0
+	transientFailures := 0
+	for consecutivePassed < cfg.ObservationChecks {
+		remaining := obsDeadline.Sub(s.now())
+		if remaining <= 0 {
+			return s.performAutoRollback(ctx, spec, state, "新版本观察期在限定时间内未完成连续稳定验证", cfg)
+		}
+		obsCtx, obsCancel := context.WithTimeout(ctx, remaining)
+		checks, err := s.LiveVerifier.VerifyLivePlatform(obsCtx, targetVersion, false)
+		obsCancel()
 		state.LastEndpointChecks = checks
 		_ = s.persistState(ctx, &state)
 		if err != nil {
+			if ctx.Err() == nil &&
+				isTransientObservationFailure(checks, err) &&
+				transientFailures < cfg.ObservationMaxTransient &&
+				s.now().Before(obsDeadline) {
+				transientFailures++
+				consecutivePassed = 0
+				state.Message = fmt.Sprintf(
+					"新版本观察期检测到短暂访问异常，正在限定时间内复查（第 %d/%d 次）: %v",
+					transientFailures, cfg.ObservationMaxTransient, err,
+				)
+				_ = s.persistState(ctx, &state)
+				remaining = obsDeadline.Sub(s.now())
+				if remaining <= 0 {
+					return s.performAutoRollback(ctx, spec, state, fmt.Sprintf("新版本观察期在限定时间内未恢复正常: %v", err), cfg)
+				}
+				waitDur := cfg.ObservationRetryInterval
+				if waitDur > remaining {
+					waitDur = remaining
+				}
+				select {
+				case <-ctx.Done():
+					return s.performAutoRollback(ctx, spec, state, "观察期验证被中断", cfg)
+				case <-time.After(waitDur):
+				}
+				continue
+			}
 			return s.performAutoRollback(ctx, spec, state, fmt.Sprintf("新版本真实入口/认证/核心接口验证失败: %v", err), cfg)
 		}
 		if len(checks) == 0 {
 			return s.performAutoRollback(ctx, spec, state, "观察期验证未产生有效端点检查证据，拒绝宣告成功", cfg)
 		}
-		if i+1 < cfg.ObservationChecks {
+		if s.now().After(obsDeadline) {
+			return s.performAutoRollback(ctx, spec, state, "新版本观察期验证超出限定总时长，拒绝宣告成功", cfg)
+		}
+		consecutivePassed++
+		if consecutivePassed < cfg.ObservationChecks {
+			remaining = obsDeadline.Sub(s.now())
+			if remaining <= 0 {
+				return s.performAutoRollback(ctx, spec, state, "新版本观察期在限定时间内未完成连续稳定验证", cfg)
+			}
+			waitDur := cfg.ObservationInterval
+			if waitDur > remaining {
+				waitDur = remaining
+			}
 			select {
 			case <-ctx.Done():
 				return s.performAutoRollback(ctx, spec, state, "观察期验证被中断", cfg)
-			case <-time.After(cfg.ObservationInterval):
+			case <-time.After(waitDur):
 			}
 		}
 	}
@@ -604,8 +760,49 @@ func (s *Supervisor) performAutoRollback(
 	}
 
 	prevVersion := spec.effectivePreviousVersion()
-	checks, err := s.LiveVerifier.VerifyLivePlatform(ctx, prevVersion, true)
-	state.LastEndpointChecks = checks
+	var checks []EndpointCheckResult
+	var err error
+	rbTransient := 0
+	for {
+		rbRemaining := deadline.Sub(s.now())
+		if rbRemaining <= 0 {
+			err = errors.New("回退后验证超出限定时长")
+			break
+		}
+		rbCtx, rbCancel := context.WithTimeout(ctx, rbRemaining)
+		checks, err = s.LiveVerifier.VerifyLivePlatform(rbCtx, prevVersion, true)
+		rbCancel()
+		state.LastEndpointChecks = checks
+		if err == nil && len(checks) > 0 {
+			if s.now().After(deadline) {
+				err = errors.New("回退后验证超出限定时长")
+				break
+			}
+			break
+		}
+		if err != nil &&
+			ctx.Err() == nil &&
+			isTransientObservationFailure(checks, err) &&
+			rbTransient < cfg.ObservationMaxTransient &&
+			s.now().Before(deadline) {
+			rbTransient++
+			remaining := deadline.Sub(s.now())
+			if remaining <= 0 {
+				break
+			}
+			waitDur := cfg.ObservationRetryInterval
+			if waitDur > remaining {
+				waitDur = remaining
+			}
+			select {
+			case <-ctx.Done():
+				err = ctx.Err()
+			case <-time.After(waitDur):
+				continue
+			}
+		}
+		break
+	}
 	if err != nil || len(checks) == 0 {
 		state.Phase = PhaseRollbackFailed
 		state.OldVersionAvailable = false
@@ -958,6 +1155,7 @@ func probeHTTP(
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
+		res.TransportError = true
 		res.Message = err.Error()
 		return res
 	}
@@ -970,6 +1168,7 @@ func probeHTTP(
 	data, readErr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if readErr != nil {
 		res.Passed = false
+		res.TransportError = true
 		res.Message = fmt.Sprintf("read response body failed: %v", readErr)
 		return res
 	}
@@ -993,7 +1192,7 @@ func probeHTTP(
 //   - For MySQL (dbMode="mysql"): runs the candidate image against an isolated EmptyDir SQLite
 //     smoke database (ZERO writes to live MySQL!) to prove the candidate image pulls & matches arch,
 //     boots via real entrypoint.sh, serves matching TargetVersion, and completes real HTTP login
-//     + authenticated core API BEFORE live MySQL-backed Deployment rolls out with MaxUnavailable=0!
+//   - authenticated core API BEFORE live MySQL-backed Deployment rolls out with MaxUnavailable=0!
 func BuildCandidateVerifyJobSpec(namespace, upgradeID, candidateImage, pvcName, expectedVersion string, dbMode ...string) *batchv1.Job {
 	if pvcName == "" {
 		pvcName = "rbd-app-ui-data"
