@@ -1188,3 +1188,374 @@ func TestInspectConsoleDeploymentMySQLDetectionPullSecretsAndFastFail(t *testing
 		t.Fatalf("expected immediate ImagePullBackOff failure from VerifyCandidate, got: %v", err)
 	}
 }
+
+// capability_id: rainbond.upgradesupervisor.observation-transient-retry
+func TestSupervisorObservationTransientRetryAndDeterministicRollback(t *testing.T) {
+	baseSpec := func(id string) UpgradeTargetSpec {
+		return UpgradeTargetSpec{
+			UpgradeID:         id,
+			Namespace:         "rbd-system",
+			PreviousVersion:   "v6.13.2",
+			TargetVersion:     "v6.13.3",
+			Targets:           map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"},
+			PreviousImages:    map[string]string{"rbd-app-ui": "reg/ui:v6.13.2"},
+			PatchedComponents: []string{"rbd-app-ui"},
+		}
+	}
+
+	t.Run("single transient 502 recovers and requires full consecutive healthy checks", func(t *testing.T) {
+		calls := 0
+		cli := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+		sup := Supervisor{
+			Client:    cli,
+			Candidate: stubCandidate{},
+			Config:    Config{PollInterval: time.Millisecond, ObservationInterval: time.Millisecond, ObservationChecks: 3},
+			Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+				return RolloutObservation{AllCompleted: true}, nil
+			}},
+			LiveVerifier: stubLive{fn: func(_ context.Context, _ string, isRollback bool) ([]EndpointCheckResult, error) {
+				if !isRollback {
+					calls++
+					if calls == 1 {
+						return nil, errors.New("single 502 after cutover")
+					}
+				}
+				return []EndpointCheckResult{{Name: "console_config", StatusCode: 200, Passed: true}}, nil
+			}},
+		}
+		state := sup.Execute(context.Background(), baseSpec("obs-single-502"))
+		if state.Phase != PhaseCompleted || state.AutoRollbackTriggered {
+			t.Fatalf("expected Completed without rollback after transient 502 recovery, got %+v", state)
+		}
+		if calls != 4 {
+			t.Fatalf("expected 1 transient failure + 3 consecutive healthy checks (=4 calls), got %d", calls)
+		}
+	})
+
+	t.Run("mid-observation transient 503 resets healthy streak before completion", func(t *testing.T) {
+		calls := 0
+		cli := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+		sup := Supervisor{
+			Client:    cli,
+			Candidate: stubCandidate{},
+			Config:    Config{PollInterval: time.Millisecond, ObservationInterval: time.Millisecond, ObservationChecks: 3},
+			Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+				return RolloutObservation{AllCompleted: true}, nil
+			}},
+			LiveVerifier: stubLive{fn: func(_ context.Context, _ string, isRollback bool) ([]EndpointCheckResult, error) {
+				if !isRollback {
+					calls++
+					if calls == 2 {
+						return []EndpointCheckResult{{Name: "console_config", StatusCode: 503, Passed: false, Message: "unexpected status 503"}},
+							errors.New("console config endpoint failed: unexpected status 503")
+					}
+				}
+				return []EndpointCheckResult{{Name: "console_config", StatusCode: 200, Passed: true}}, nil
+			}},
+		}
+		state := sup.Execute(context.Background(), baseSpec("obs-mid-503"))
+		if state.Phase != PhaseCompleted || state.AutoRollbackTriggered {
+			t.Fatalf("expected Completed after recovering from mid-observation 503, got %+v", state)
+		}
+		// Call 1 pass, Call 2 transient 503 (resets streak), Calls 3,4,5 consecutive pass = 5 calls.
+		if calls != 5 {
+			t.Fatalf("expected streak reset requiring 5 total calls, got %d", calls)
+		}
+	})
+
+	t.Run("persistent 502 triggers bounded auto-rollback and verifies old version", func(t *testing.T) {
+		newCalls := 0
+		oldCalls := 0
+		cli := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+		sup := Supervisor{
+			Client:    cli,
+			Candidate: stubCandidate{},
+			Config: Config{
+				PollInterval:             time.Millisecond,
+				RollbackTimeout:          time.Second,
+				ObservationInterval:      time.Millisecond,
+				ObservationRetryInterval: time.Millisecond,
+				ObservationChecks:        3,
+				ObservationMaxTransient:  2,
+			},
+			Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+				return RolloutObservation{AllCompleted: true}, nil
+			}},
+			LiveVerifier: stubLive{fn: func(_ context.Context, expectedVersion string, isRollback bool) ([]EndpointCheckResult, error) {
+				if !isRollback {
+					newCalls++
+					return []EndpointCheckResult{{Name: "console_config", StatusCode: 502, Passed: false, Message: "unexpected status 502"}},
+						errors.New("console config endpoint failed: unexpected status 502")
+				}
+				oldCalls++
+				if ExtractSemver(expectedVersion) != "6.13.2" {
+					return nil, errors.New("rollback checked wrong version: " + expectedVersion)
+				}
+				return []EndpointCheckResult{{Name: "console_rollback_auth", StatusCode: 200, Passed: true}}, nil
+			}},
+		}
+		state := sup.Execute(context.Background(), baseSpec("obs-persistent-502"))
+		if state.Phase != PhaseRolledBack || !state.AutoRollbackTriggered || !state.OldVersionAvailable {
+			t.Fatalf("expected RolledBack with OldVersionAvailable=true on persistent 502, got %+v", state)
+		}
+		if newCalls != 3 || oldCalls != 1 {
+			t.Fatalf("expected 3 bounded new-version attempts and 1 rollback verify, got new=%d old=%d", newCalls, oldCalls)
+		}
+	})
+
+	t.Run("bounded observation timeout triggers auto-rollback even before max transient count", func(t *testing.T) {
+		now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+		newCalls := 0
+		cli := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+		sup := Supervisor{
+			Client:    cli,
+			Candidate: stubCandidate{},
+			Now:       func() time.Time { return now },
+			Config: Config{
+				PollInterval:             time.Millisecond,
+				RollbackTimeout:          time.Second,
+				ObservationInterval:      time.Millisecond,
+				ObservationRetryInterval: time.Millisecond,
+				ObservationTimeout:       10 * time.Second,
+				ObservationChecks:        3,
+				ObservationMaxTransient:  10,
+			},
+			Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+				return RolloutObservation{AllCompleted: true}, nil
+			}},
+			LiveVerifier: stubLive{fn: func(_ context.Context, _ string, isRollback bool) ([]EndpointCheckResult, error) {
+				if !isRollback {
+					newCalls++
+					now = now.Add(6 * time.Second)
+					return nil, errors.New("dial tcp 10.0.0.1:7070: connection refused")
+				}
+				return []EndpointCheckResult{{Name: "ok", StatusCode: 200, Passed: true}}, nil
+			}},
+		}
+		state := sup.Execute(context.Background(), baseSpec("obs-timeout-bound"))
+		if state.Phase != PhaseRolledBack || !state.AutoRollbackTriggered || !state.OldVersionAvailable {
+			t.Fatalf("expected bounded timeout to trigger RolledBack, got %+v", state)
+		}
+		if newCalls > 2 {
+			t.Fatalf("expected timeout cap to stop transient retries promptly, got %d calls", newCalls)
+		}
+	})
+
+	t.Run("version mismatch and auth failures trigger immediate rollback without transient retries", func(t *testing.T) {
+		cases := []struct {
+			name   string
+			checks []EndpointCheckResult
+			err    error
+		}{
+			{
+				name:   "version mismatch",
+				checks: []EndpointCheckResult{{Name: "console_config", StatusCode: 200, Passed: false, Message: "version mismatch: expected v6.13.3, got v6.13.2"}},
+				err:    errors.New("console config endpoint failed: version mismatch: expected v6.13.3, got v6.13.2"),
+			},
+			{
+				name:   "auth 401 unauthorized",
+				checks: []EndpointCheckResult{{Name: "console_auth_verify", StatusCode: 401, Passed: false, Message: "auth-verify returned HTTP 401"}},
+				err:    errors.New("console auth verification failed: auth-verify returned HTTP 401"),
+			},
+			{
+				name:   "port number containing 502 with deterministic login error",
+				checks: nil,
+				err:    errors.New("http://10.0.0.1:5020/console/users/login returned invalid token"),
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				newCalls := 0
+				cli := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+				sup := Supervisor{
+					Client:    cli,
+					Candidate: stubCandidate{},
+					Config:    Config{PollInterval: time.Millisecond, RollbackTimeout: time.Second, ObservationInterval: time.Millisecond, ObservationChecks: 3},
+					Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+						return RolloutObservation{AllCompleted: true}, nil
+					}},
+					LiveVerifier: stubLive{fn: func(_ context.Context, _ string, isRollback bool) ([]EndpointCheckResult, error) {
+						if !isRollback {
+							newCalls++
+							return tc.checks, tc.err
+						}
+						return []EndpointCheckResult{{Name: "ok", StatusCode: 200, Passed: true}}, nil
+					}},
+				}
+				state := sup.Execute(context.Background(), baseSpec("obs-fatal-"+tc.name))
+				if state.Phase != PhaseRolledBack || !state.AutoRollbackTriggered || !state.OldVersionAvailable {
+					t.Fatalf("expected immediate RolledBack for %s, got %+v", tc.name, state)
+				}
+				if newCalls != 1 {
+					t.Fatalf("non-transient failure %q must NOT be retried; got %d calls", tc.name, newCalls)
+				}
+			})
+		}
+	})
+
+	t.Run("real HTTPLiveVerifier recovers from one transient 502 and completes", func(t *testing.T) {
+		configHits := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/console/config/info":
+				configHits++
+				if configHits == 1 {
+					w.WriteHeader(http.StatusBadGateway)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"code": 200,
+					"data": map[string]interface{}{
+						"bean": map[string]interface{}{
+							"version": map[string]interface{}{"value": "v6.13.3-release"},
+						},
+					},
+				})
+			case "/console/update/auth-verify":
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"code": 200,
+					"data": map[string]interface{}{
+						"bean": map[string]interface{}{"login_pipeline_ok": true, "token": "fresh-jwt"},
+					},
+				})
+			case "/console/users/details":
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"code": 200,
+					"data": map[string]interface{}{"bean": map[string]interface{}{"user_id": 1}},
+				})
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+
+		cli := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+		sup := Supervisor{
+			Client:    cli,
+			Candidate: stubCandidate{},
+			Config:    Config{PollInterval: time.Millisecond, ObservationInterval: time.Millisecond, ObservationChecks: 2},
+			Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+				return RolloutObservation{AllCompleted: true}, nil
+			}},
+			LiveVerifier: &HTTPLiveVerifier{
+				ConsoleBase:   srv.URL,
+				ProbeJWT:      "probe-jwt",
+				CoreAPIHealth: srv.URL + "/console/users/details",
+			},
+		}
+		state := sup.Execute(context.Background(), baseSpec("obs-http-502"))
+		if state.Phase != PhaseCompleted || state.AutoRollbackTriggered {
+			t.Fatalf("expected HTTP transient 502 to recover and Complete, got %+v", state)
+		}
+		if configHits != 3 {
+			t.Fatalf("expected 1 transient 502 + 2 healthy checks (=3 config hits), got %d", configHits)
+		}
+	})
+
+	t.Run("http 200 body read unexpected EOF retries transiently while invalid JSON rolls back immediately", func(t *testing.T) {
+		calls := 0
+		cli := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+		sup := Supervisor{
+			Client:    cli,
+			Candidate: stubCandidate{},
+			Config:    Config{PollInterval: time.Millisecond, ObservationInterval: time.Millisecond, ObservationRetryInterval: time.Millisecond, ObservationChecks: 3},
+			Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+				return RolloutObservation{AllCompleted: true}, nil
+			}},
+			LiveVerifier: stubLive{fn: func(ctx context.Context, _ string, isRollback bool) ([]EndpointCheckResult, error) {
+				if !isRollback {
+					calls++
+					if calls == 1 {
+						hc := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+							return &http.Response{
+								StatusCode: http.StatusOK,
+								Header:     make(http.Header),
+								Body:       &failingReadCloser{prefix: []byte("{"), err: io.ErrUnexpectedEOF},
+							}, nil
+						})}
+						r := probeHTTP(ctx, hc, http.MethodGet, "http://example.invalid/console/config/info", "", "", nil, func(int, []byte) (bool, string) {
+							return true, "ok"
+						})
+						if r.StatusCode != http.StatusOK || r.Passed || !r.TransportError {
+							t.Fatalf("expected HTTP 200 body read disconnect to mark TransportError, got %+v", r)
+						}
+						return []EndpointCheckResult{r}, errors.New("console config endpoint failed: " + r.Message)
+					}
+				}
+				return []EndpointCheckResult{{Name: "console_config", StatusCode: 200, Passed: true}}, nil
+			}},
+		}
+		state := sup.Execute(context.Background(), baseSpec("obs-http200-eof"))
+		if state.Phase != PhaseCompleted || state.AutoRollbackTriggered || calls != 4 {
+			t.Fatalf("expected HTTP 200 body EOF to retry and pass 3 consecutive checks (4 calls), got calls=%d state=%+v", calls, state)
+		}
+
+		// Complete HTTP 200 response with invalid JSON MUST still roll back immediately on call 1.
+		jsonCalls := 0
+		cli2 := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+		sup2 := Supervisor{
+			Client:    cli2,
+			Candidate: stubCandidate{},
+			Config:    Config{PollInterval: time.Millisecond, RollbackTimeout: time.Second, ObservationInterval: time.Millisecond, ObservationChecks: 3},
+			Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+				return RolloutObservation{AllCompleted: true}, nil
+			}},
+			LiveVerifier: stubLive{fn: func(_ context.Context, _ string, isRollback bool) ([]EndpointCheckResult, error) {
+				if !isRollback {
+					jsonCalls++
+					return []EndpointCheckResult{{Name: "console_config", StatusCode: 200, Passed: false, Message: "invalid JSON payload"}},
+						errors.New("console config endpoint failed: invalid JSON payload")
+				}
+				return []EndpointCheckResult{{Name: "console_config", StatusCode: 200, Passed: true}}, nil
+			}},
+		}
+		state2 := sup2.Execute(context.Background(), baseSpec("obs-invalid-json"))
+		if state2.Phase != PhaseRolledBack || !state2.AutoRollbackTriggered || jsonCalls != 1 {
+			t.Fatalf("expected invalid JSON to roll back immediately on call 1, got calls=%d state=%+v", jsonCalls, state2)
+		}
+	})
+
+	t.Run("final successful check finishing past hard observation budget triggers rollback with independent context", func(t *testing.T) {
+		now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+		newCalls := 0
+		rollbackCtxAlive := false
+		allObsCtxHadDeadline := true
+		cli := newSupervisorClient(t, map[string]string{"rbd-app-ui": "reg/ui:v6.13.3"})
+		sup := Supervisor{
+			Client:    cli,
+			Candidate: stubCandidate{},
+			Now:       func() time.Time { return now },
+			Config: Config{
+				PollInterval:             time.Millisecond,
+				RollbackTimeout:          5 * time.Minute,
+				ObservationTimeout:       10 * time.Second,
+				ObservationInterval:      time.Millisecond,
+				ObservationRetryInterval: time.Millisecond,
+				ObservationChecks:        3,
+			},
+			Rollout: stubRollout{fn: func(context.Context, string, map[string]string) (RolloutObservation, error) {
+				return RolloutObservation{AllCompleted: true}, nil
+			}},
+			LiveVerifier: stubLive{fn: func(ctx context.Context, _ string, isRollback bool) ([]EndpointCheckResult, error) {
+				if !isRollback {
+					newCalls++
+					if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+						allObsCtxHadDeadline = false
+					}
+					now = now.Add(4 * time.Second)
+					return []EndpointCheckResult{{Name: "console_config", StatusCode: 200, Passed: true}}, nil
+				}
+				rollbackCtxAlive = ctx.Err() == nil
+				return []EndpointCheckResult{{Name: "console_rollback", StatusCode: 200, Passed: true}}, nil
+			}},
+		}
+		state := sup.Execute(context.Background(), baseSpec("obs-last-after-budget"))
+		if state.Phase != PhaseRolledBack || !state.AutoRollbackTriggered || !state.OldVersionAvailable {
+			t.Fatalf("expected RolledBack when final check exceeds 10s budget (12s elapsed), got %+v", state)
+		}
+		if newCalls != 3 || !allObsCtxHadDeadline || !rollbackCtxAlive {
+			t.Fatalf("expected 3 checks with bounded obsCtx and alive rollback ctx, got calls=%d deadline=%v rbAlive=%v",
+				newCalls, allObsCtxHadDeadline, rollbackCtxAlive)
+		}
+	})
+}

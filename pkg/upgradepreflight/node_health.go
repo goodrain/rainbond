@@ -15,6 +15,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -277,6 +278,83 @@ func evaluateMQGuard(ctx context.Context, cli client.Client, namespace string, t
 	}
 }
 
+func deploymentHasStartupProbe(uiDeploy *appsv1.Deployment) bool {
+	if uiDeploy == nil {
+		return false
+	}
+	containers := uiDeploy.Spec.Template.Spec.Containers
+	for _, container := range containers {
+		if container.Name == "rbd-app-ui" {
+			return container.StartupProbe != nil
+		}
+	}
+	return len(containers) > 0 && containers[0].StartupProbe != nil
+}
+
+func deploymentKeepsOldConsoleOnline(uiDeploy *appsv1.Deployment) bool {
+	if uiDeploy == nil {
+		return false
+	}
+	desired := 1
+	if uiDeploy.Spec.Replicas != nil {
+		desired = int(*uiDeploy.Spec.Replicas)
+	}
+	if desired <= 0 {
+		return false
+	}
+	if uiDeploy.Spec.Strategy.Type != "" && uiDeploy.Spec.Strategy.Type != appsv1.RollingUpdateDeploymentStrategyType {
+		return false
+	}
+	ru := uiDeploy.Spec.Strategy.RollingUpdate
+	if ru == nil || ru.MaxUnavailable == nil {
+		return false
+	}
+	maxUnavailable := ru.MaxUnavailable
+	var unavailable int
+	switch maxUnavailable.Type {
+	case intstr.Int:
+		if maxUnavailable.IntVal < 0 {
+			return false
+		}
+		unavailable = int(maxUnavailable.IntVal)
+	case intstr.String:
+		raw := strings.TrimSpace(maxUnavailable.StrVal)
+		if raw == "" || strings.HasPrefix(raw, "-") || !strings.HasSuffix(raw, "%") {
+			return false
+		}
+		val, err := intstr.GetScaledValueFromIntOrPercent(maxUnavailable, desired, false)
+		if err != nil || val < 0 {
+			return false
+		}
+		unavailable = val
+	default:
+		return false
+	}
+	if desired-unavailable < 1 {
+		return false
+	}
+	if unavailable == 0 && ru.MaxSurge != nil {
+		switch ru.MaxSurge.Type {
+		case intstr.Int:
+			if ru.MaxSurge.IntVal <= 0 {
+				return false
+			}
+		case intstr.String:
+			raw := strings.TrimSpace(ru.MaxSurge.StrVal)
+			if raw == "" || strings.HasPrefix(raw, "-") || !strings.HasSuffix(raw, "%") {
+				return false
+			}
+			surge, err := intstr.GetScaledValueFromIntOrPercent(ru.MaxSurge, desired, true)
+			if err != nil || surge <= 0 {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func evaluateOperatorCapability(ctx context.Context, cli client.Client, namespace string) PreflightCheckResult {
 	if cli == nil {
 		return PreflightCheckResult{
@@ -315,21 +393,49 @@ func evaluateOperatorCapability(ctx context.Context, cli client.Client, namespac
 	if len(opDeploy.Spec.Template.Spec.Containers) > 0 {
 		opImage = opDeploy.Spec.Template.Spec.Containers[0].Image
 	}
-	// Check whether rbd-app-ui already has StartupProbe + MaxUnavailable=0 RollingUpdate from newer Operator.
+	// Check whether rbd-app-ui already has StartupProbe + keep-old-online RollingUpdate settings.
 	var uiDeploy appsv1.Deployment
-	if err := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: "rbd-app-ui"}, &uiDeploy); err == nil {
-		hasStartup := len(uiDeploy.Spec.Template.Spec.Containers) > 0 && uiDeploy.Spec.Template.Spec.Containers[0].StartupProbe != nil
-		keepsOldOnline := uiDeploy.Spec.Strategy.Type != appsv1.RecreateDeploymentStrategyType &&
-			uiDeploy.Spec.Strategy.RollingUpdate != nil &&
-			uiDeploy.Spec.Strategy.RollingUpdate.MaxUnavailable != nil &&
-			uiDeploy.Spec.Strategy.RollingUpdate.MaxUnavailable.IntVal == 0
-		if !hasStartup || !keepsOldOnline {
+	if err := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: "rbd-app-ui"}, &uiDeploy); err != nil {
+		if !apierrors.IsNotFound(err) {
 			return PreflightCheckResult{
 				Name:    "operator_capability",
 				Status:  PreflightStatusUnknown,
-				Code:    "LEGACY_OPERATOR_LIMITED_PROTECTION",
-				Message: fmt.Sprintf("rainbond-operator (%s) is Ready, but rbd-app-ui lacks StartupProbe or MaxUnavailable=0 RollingUpdate (legacy Operator); online upgrade will not upgrade Operator automatically.", opImage),
+				Code:    "CONSOLE_PROTECTION_UNCHECKED",
+				Message: fmt.Sprintf("rainbond-operator (%s) is Ready, but rbd-app-ui deployment could not be inspected (%v); cannot confirm keep-old-console protection.", opImage, err),
 			}
+		}
+		var uiCR v1alpha1.RbdComponent
+		crErr := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: "rbd-app-ui"}, &uiCR)
+		if crErr == nil {
+			return PreflightCheckResult{
+				Name:    "operator_capability",
+				Status:  PreflightStatusUnknown,
+				Code:    "CONSOLE_DEPLOYMENT_MISSING",
+				Message: fmt.Sprintf("rainbond-operator (%s) is Ready, but rbd-app-ui deployment is missing while RbdComponent rbd-app-ui exists; cannot confirm keep-old-console protection.", opImage),
+			}
+		}
+		if !apierrors.IsNotFound(crErr) {
+			return PreflightCheckResult{
+				Name:    "operator_capability",
+				Status:  PreflightStatusUnknown,
+				Code:    "CONSOLE_PROTECTION_UNCHECKED",
+				Message: fmt.Sprintf("rainbond-operator (%s) is Ready, but rbd-app-ui management state could not be verified (%v); cannot confirm keep-old-console protection.", opImage, crErr),
+			}
+		}
+		return PreflightCheckResult{
+			Name:    "operator_capability",
+			Status:  PreflightStatusPass,
+			Message: fmt.Sprintf("rainbond-operator (%s) is Ready; rbd-app-ui is not managed in this cluster (external Console).", opImage),
+		}
+	}
+	hasStartup := deploymentHasStartupProbe(&uiDeploy)
+	keepsOldOnline := deploymentKeepsOldConsoleOnline(&uiDeploy)
+	if !hasStartup || !keepsOldOnline {
+		return PreflightCheckResult{
+			Name:    "operator_capability",
+			Status:  PreflightStatusUnknown,
+			Code:    "LEGACY_OPERATOR_LIMITED_PROTECTION",
+			Message: fmt.Sprintf("rainbond-operator (%s) is Ready, but rbd-app-ui lacks StartupProbe or a keep-old-online RollingUpdate strategy (legacy Operator); online upgrade will not upgrade Operator automatically.", opImage),
 		}
 	}
 	return PreflightCheckResult{

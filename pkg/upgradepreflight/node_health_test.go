@@ -13,6 +13,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -183,4 +185,158 @@ func TestEvaluateReadOnlyPreflightAndSQLiteStorage(t *testing.T) {
 	if !seenCodes["NODE_DISK_PRESSURE"] || !seenCodes["MQ_REPLACEMENT_REQUIRES_MAINTENANCE"] {
 		t.Fatalf("expected both NODE_DISK_PRESSURE and MQ_REPLACEMENT_REQUIRES_MAINTENANCE in checks, got %+v", report.Checks)
 	}
+}
+
+type failingAppUIGetClient struct {
+	client.Client
+	deployErr error
+	crErr     error
+}
+
+func (f failingAppUIGetClient) Get(ctx context.Context, key types.NamespacedName, obj client.Object, opts ...client.GetOption) error {
+	if key.Name == "rbd-app-ui" {
+		if _, ok := obj.(*appsv1.Deployment); ok && f.deployErr != nil {
+			return f.deployErr
+		}
+		if _, ok := obj.(*v1alpha1.RbdComponent); ok && f.crErr != nil {
+			return f.crErr
+		}
+	}
+	return f.Client.Get(ctx, key, obj, opts...)
+}
+
+func int32Ptr(v int32) *int32 { return &v }
+
+// capability_id: rainbond.upgradepreflight.console-rollout-protection
+func TestEvaluateOperatorCapabilityConsoleRolloutProtection(t *testing.T) {
+	op := &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: "rainbond-operator", Namespace: "rbd-system"},
+		Spec: appsv1.DeploymentSpec{
+			Template: corev1.PodTemplateSpec{
+				Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "rainbond-operator", Image: "reg/operator:v6.13.2"}}},
+			},
+		},
+		Status: appsv1.DeploymentStatus{ReadyReplicas: 1},
+	}
+
+	makeUI := func(replicas *int32, strategy appsv1.DeploymentStrategy, withStartup bool) *appsv1.Deployment {
+		var probe *corev1.Probe
+		if withStartup {
+			probe = &corev1.Probe{}
+		}
+		return &appsv1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{Name: "rbd-app-ui", Namespace: "rbd-system"},
+			Spec: appsv1.DeploymentSpec{
+				Replicas: replicas,
+				Strategy: strategy,
+				Template: corev1.PodTemplateSpec{
+					Spec: corev1.PodSpec{
+						Containers: []corev1.Container{{Name: "rbd-app-ui", StartupProbe: probe}},
+					},
+				},
+			},
+		}
+	}
+
+	rolling := func(maxUnavail *intstr.IntOrString, maxSurge *intstr.IntOrString) appsv1.DeploymentStrategy {
+		return appsv1.DeploymentStrategy{
+			Type: appsv1.RollingUpdateDeploymentStrategyType,
+			RollingUpdate: &appsv1.RollingUpdateDeployment{
+				MaxUnavailable: maxUnavail,
+				MaxSurge:       maxSurge,
+			},
+		}
+	}
+
+	v0 := intstr.FromInt(0)
+	v1 := intstr.FromInt(1)
+	v2 := intstr.FromInt(2)
+	vNeg := intstr.FromInt(-1)
+	p0 := intstr.FromString("0%")
+	p25 := intstr.FromString("25%")
+	p50 := intstr.FromString("50%")
+	p100 := intstr.FromString("100%")
+	pBad := intstr.FromString("invalid")
+	pNeg := intstr.FromString("-10%")
+
+	cases := []struct {
+		name       string
+		ui         *appsv1.Deployment
+		wantStatus string
+		wantCode   string
+	}{
+		{"single nil replicas maxUnavailable=0 passes", makeUI(nil, rolling(&v0, nil), true), PreflightStatusPass, ""},
+		{"single 1 replica maxUnavailable=0 passes", makeUI(int32Ptr(1), rolling(&v0, &v1), true), PreflightStatusPass, ""},
+		{"single 1 replica maxUnavailable=0% passes", makeUI(int32Ptr(1), rolling(&p0, nil), true), PreflightStatusPass, ""},
+		{"single 1 replica maxUnavailable=25% rounds down to 0 and passes", makeUI(int32Ptr(1), rolling(&p25, nil), true), PreflightStatusPass, ""},
+		{"single 1 replica maxUnavailable=1 stops all and is unknown", makeUI(int32Ptr(1), rolling(&v1, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single nil replicas maxUnavailable=100% stops all and is unknown", makeUI(nil, rolling(&p100, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica maxUnavailable=100% stops all and is unknown", makeUI(int32Ptr(1), rolling(&p100, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica missing rollingUpdate is unknown", makeUI(int32Ptr(1), appsv1.DeploymentStrategy{Type: appsv1.RollingUpdateDeploymentStrategyType}, true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica missing maxUnavailable is unknown", makeUI(int32Ptr(1), rolling(nil, &v1), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica recreate strategy is unknown", makeUI(int32Ptr(1), appsv1.DeploymentStrategy{Type: appsv1.RecreateDeploymentStrategyType}, true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica missing startupProbe is unknown", makeUI(int32Ptr(1), rolling(&v0, &v1), false), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica invalid percent string is unknown", makeUI(int32Ptr(1), rolling(&pBad, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica negative percent string is unknown", makeUI(int32Ptr(1), rolling(&pNeg, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica negative int is unknown", makeUI(int32Ptr(1), rolling(&vNeg, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"single 1 replica maxUnavailable=0 and maxSurge=0 deadlocks and is unknown", makeUI(int32Ptr(1), rolling(&v0, &v0), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"zero replicas cannot keep console online", makeUI(int32Ptr(0), rolling(&v0, &v1), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"multi 2 replicas maxUnavailable=1 keeps 1 online and passes", makeUI(int32Ptr(2), rolling(&v1, nil), true), PreflightStatusPass, ""},
+		{"multi 2 replicas maxUnavailable=50% keeps 1 online and passes", makeUI(int32Ptr(2), rolling(&p50, nil), true), PreflightStatusPass, ""},
+		{"multi 2 replicas maxUnavailable=2 stops all and is unknown", makeUI(int32Ptr(2), rolling(&v2, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"multi 2 replicas maxUnavailable=100% stops all and is unknown", makeUI(int32Ptr(2), rolling(&p100, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+		{"multi 4 replicas maxUnavailable=25% keeps 3 online and passes", makeUI(int32Ptr(4), rolling(&p25, nil), true), PreflightStatusPass, ""},
+		{"multi 4 replicas maxUnavailable=100% stops all and is unknown", makeUI(int32Ptr(4), rolling(&p100, nil), true), PreflightStatusUnknown, "LEGACY_OPERATOR_LIMITED_PROTECTION"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cli := nodeClient(t, op, tc.ui)
+			res := evaluateOperatorCapability(context.Background(), cli, "rbd-system")
+			if res.Status != tc.wantStatus || res.Code != tc.wantCode {
+				t.Fatalf("got status=%q code=%q msg=%q; want status=%q code=%q", res.Status, res.Code, res.Message, tc.wantStatus, tc.wantCode)
+			}
+		})
+	}
+
+	t.Run("external console without deployment or CR passes with external message", func(t *testing.T) {
+		cli := nodeClient(t, op)
+		res := evaluateOperatorCapability(context.Background(), cli, "rbd-system")
+		if res.Status != PreflightStatusPass || res.Code != "" {
+			t.Fatalf("expected external console pass, got %+v", res)
+		}
+	})
+
+	t.Run("built-in console CR present but deployment missing is unknown", func(t *testing.T) {
+		uiCR := &v1alpha1.RbdComponent{ObjectMeta: metav1.ObjectMeta{Name: "rbd-app-ui", Namespace: "rbd-system"}}
+		cli := nodeClient(t, op, uiCR)
+		res := evaluateOperatorCapability(context.Background(), cli, "rbd-system")
+		if res.Status != PreflightStatusUnknown || res.Code != "CONSOLE_DEPLOYMENT_MISSING" {
+			t.Fatalf("expected unknown/CONSOLE_DEPLOYMENT_MISSING, got %+v", res)
+		}
+	})
+
+	t.Run("error reading rbd-app-ui deployment is unknown instead of false pass", func(t *testing.T) {
+		base := nodeClient(t, op)
+		cli := failingAppUIGetClient{
+			Client:    base,
+			deployErr: apierrors.NewForbidden(schema.GroupResource{Group: "apps", Resource: "deployments"}, "rbd-app-ui", errors.New("rbac denied")),
+		}
+		res := evaluateOperatorCapability(context.Background(), cli, "rbd-system")
+		if res.Status != PreflightStatusUnknown || res.Code != "CONSOLE_PROTECTION_UNCHECKED" {
+			t.Fatalf("expected unknown/CONSOLE_PROTECTION_UNCHECKED, got %+v", res)
+		}
+	})
+
+	t.Run("error reading rbd-app-ui CR after deployment NotFound is unknown", func(t *testing.T) {
+		base := nodeClient(t, op)
+		cli := failingAppUIGetClient{
+			Client: base,
+			crErr:  errors.New("apiserver timeout"),
+		}
+		res := evaluateOperatorCapability(context.Background(), cli, "rbd-system")
+		if res.Status != PreflightStatusUnknown || res.Code != "CONSOLE_PROTECTION_UNCHECKED" {
+			t.Fatalf("expected unknown/CONSOLE_PROTECTION_UNCHECKED, got %+v", res)
+		}
+	})
 }
