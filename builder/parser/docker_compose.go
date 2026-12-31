@@ -648,7 +648,11 @@ func (d *DockerComposeParse) downloadAndExtractProject() error {
 	}
 	logrus.Infof("[DEBUG] S3 下载完成")
 
-	// Read directory to find the archive file
+	return extractUploadedProjectFile(projectPath)
+}
+
+func extractUploadedProjectFile(projectPath string) error {
+	// Read directory to find the uploaded file
 	fileList, err := ioutil.ReadDir(projectPath)
 	if err != nil || len(fileList) == 0 {
 		logrus.Errorf("[DEBUG] 读取目录失败或目录为空: %v", err)
@@ -661,10 +665,10 @@ func (d *DockerComposeParse) downloadAndExtractProject() error {
 		logrus.Infof("[DEBUG]   [%d] %s (size: %d, isDir: %v)", i, f.Name(), f.Size(), f.IsDir())
 	}
 
-	// Get the first file (should be the archive)
+	// Get the first file (archive or standalone compose YAML)
 	filePath := path.Join(projectPath, fileList[0].Name())
-	ext := path.Ext(fileList[0].Name())
-	logrus.Infof("[DEBUG] 准备解压文件: %s, 扩展名: %s", filePath, ext)
+	ext := strings.ToLower(path.Ext(fileList[0].Name()))
+	logrus.Infof("[DEBUG] 准备处理文件: %s, 扩展名: %s", filePath, ext)
 
 	// Extract based on file extension
 	switch ext {
@@ -683,6 +687,9 @@ func (d *DockerComposeParse) downloadAndExtractProject() error {
 			logrus.Errorf("unzip project file failed: %v", err)
 			return fmt.Errorf("解压 zip 文件失败: %v", err)
 		}
+	case ".yml", ".yaml":
+		logrus.Infof("[DEBUG] 检测到单个 Compose YAML 文件，无需解压: %s", filePath)
+		return nil
 	default:
 		return fmt.Errorf("不支持的文件格式: %s", ext)
 	}
@@ -744,6 +751,29 @@ func (d *DockerComposeParse) loadComposeFile() error {
 				}
 				if foundPath != "" {
 					break
+				}
+			}
+		}
+
+		// Fall back to a single uploaded YAML file with a custom filename
+		if foundPath == "" {
+			if entries, readErr := ioutil.ReadDir(d.projectPath); readErr == nil {
+				var yamlFiles []string
+				for _, entry := range entries {
+					if entry.IsDir() {
+						continue
+					}
+					ext := strings.ToLower(path.Ext(entry.Name()))
+					if ext == ".yml" || ext == ".yaml" {
+						yamlFiles = append(yamlFiles, path.Join(d.projectPath, entry.Name()))
+					}
+				}
+				if len(yamlFiles) == 1 {
+					if yamlContent, loadErr := ioutil.ReadFile(yamlFiles[0]); loadErr == nil {
+						content = yamlContent
+						foundPath = yamlFiles[0]
+						logrus.Infof("found single uploaded compose yaml file at: %s", foundPath)
+					}
 				}
 			}
 		}
