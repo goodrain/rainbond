@@ -102,6 +102,9 @@ func (i *ImageBuildItem) Run(timeout time.Duration) error {
 	if err != nil {
 		logrus.Errorf("pull image %s error: %s", i.Image, err.Error())
 		failCause := fmt.Sprintf("%s: %s", util.Translation("Pull image failed, please check if the image is accessible"), i.Image)
+		if sources.IsImagePlatformMismatchError(err) {
+			failCause = sources.FormatImagePlatformMismatchCause(i.Image)
+		}
 		i.Logger.Error(failCause, map[string]string{"step": "builder-exector", "status": "failure"})
 		i.FailCause = failCause
 		return err

@@ -1183,6 +1183,7 @@ type ServiceCheckStruct struct {
 		SourceType string `json:"source_type" validate:"source_type|required|in:docker-run,vm-run,docker-compose,sourcecode,third-party-service,package_build"`
 
 		CheckOS string `json:"check_os"`
+		Arch    string `json:"arch"`
 		// 检测来源定义，
 		// 代码： https://github.com/goodrain/rainbond.git master
 		// docker-run: docker run --name xxx nginx:latest nginx
