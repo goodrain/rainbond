@@ -502,3 +502,38 @@ func TestTimeFormat(t *testing.T) {
 	}
 	t.Log(timeF.Format(time.RFC3339))
 }
+
+func TestGetParentDirectory(t *testing.T) {
+	cases := map[string]string{
+		"/a/b/c":      "/a/b",
+		"a/b":         "a",
+		"file":        ".",
+		"/data/卷/vol": "/data/卷",
+	}
+	for in, want := range cases {
+		if got := GetParentDirectory(in); got != want {
+			t.Fatalf("GetParentDirectory(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRenameBareFileName(t *testing.T) {
+	dir := t.TempDir()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(wd)
+	if err := os.WriteFile("old", []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Rename("old", "new"); err != nil {
+		t.Fatalf("Rename of bare file names failed: %v", err)
+	}
+	if _, err := os.Stat("new"); err != nil {
+		t.Fatalf("renamed file missing: %v", err)
+	}
+}
