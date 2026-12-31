@@ -57,8 +57,9 @@ type SourceCodeParse struct {
 	branchs     []string
 	errors      []ParseError
 	logger      event.Logger
-	Lang        code.Lang
-	dockerfiles []string // 所有找到的 Dockerfile 文件路径
+	Lang            code.Lang
+	dockerfiles     []string                // 所有找到的 Dockerfile 文件路径
+	dockerfilePorts map[string][]types.Port // 每个 Dockerfile 解析出的 EXPOSE 端口列表
 
 	Runtime      bool `json:"runtime"`
 	Dependencies bool `json:"dependencies"`
@@ -399,14 +400,14 @@ func (d *SourceCodeParse) Parse() ParseErrorList {
 			return d.errors
 		}
 		logrus.Infof("download package file success, size %d MB", fi.Size()/1024/1024)
-		ext := path.Ext(csi.RepositoryURL)
+		ext, _ := packageArchiveExt(path.Base(csi.RepositoryURL))
 		switch ext {
 		case ".tar":
 			if err := util.UnTar(fileName, buildInfo.GetCodeHome(), false); err != nil {
 				logrus.Errorf("untar package file failure %s", err.Error())
 				d.errappend(ErrorAndSolve(FatalError, "文件解压失败", "请确认该文件是否为tar规范文件"))
 			}
-		case ".tgz", ".tar.gz":
+		case ".tgz", ".tar.gz", ".gz":
 			if err := util.UnTar(fileName, buildInfo.GetCodeHome(), true); err != nil {
 				logrus.Errorf("untar package file failure %s", err.Error())
 				d.errappend(ErrorAndSolve(FatalError, "文件解压失败", "请确认该文件是否为tgz规范文件"))
@@ -508,8 +509,17 @@ func (d *SourceCodeParse) parseSourceDir(buildPath string, csi sources.CodeSourc
 		d.Lang = lang
 		runtimeInfo = nil
 	} else if err == code.ErrRuntimeNotSupport {
-		d.errappend(ErrorAndSolve(FatalError, "代码选择的运行时版本不支持", "请参考文档查看平台各语言支持的Runtime版本"))
+		errInfo, advice := code.FormatRuntimeNotSupportDetail(buildPath, lang, csi.BuildStrategy, csi.CNBInventory)
+		d.errappend(ErrorAndSolve(FatalError, errInfo, advice))
 		return d.errors
+	}
+	if len(d.dockerfiles) > 0 {
+		d.dockerfilePorts = make(map[string][]types.Port, len(d.dockerfiles))
+		for _, df := range d.dockerfiles {
+			if ports, ok := extractDockerfilePorts(buildPath, df); ok {
+				d.dockerfilePorts[df] = ports
+			}
+		}
 	}
 	if lang == code.Dockerfile {
 		dockerfile := "Dockerfile"
@@ -627,6 +637,33 @@ func (d *SourceCodeParse) parseSourceDir(buildPath string, csi sources.CodeSourc
 				port.Protocol = GetPortProtocol(port.Port)
 			}
 			d.ports[port.Port] = &types.Port{ContainerPort: port.Port, Protocol: port.Protocol}
+		}
+		if len(rbdfileConfig.Ports) > 0 && len(d.dockerfilePorts) > 0 {
+			for df, existing := range d.dockerfilePorts {
+				merged := make([]types.Port, len(existing))
+				copy(merged, existing)
+				idxByPort := make(map[int]int, len(merged))
+				for i, p := range merged {
+					idxByPort[p.ContainerPort] = i
+				}
+				for _, port := range rbdfileConfig.Ports {
+					if port.Port == 0 {
+						continue
+					}
+					proto := port.Protocol
+					if proto == "" {
+						proto = GetPortProtocol(port.Port)
+					}
+					item := types.Port{ContainerPort: port.Port, Protocol: proto}
+					if idx, ok := idxByPort[port.Port]; ok {
+						merged[idx] = item
+					} else {
+						idxByPort[port.Port] = len(merged)
+						merged = append(merged, item)
+					}
+				}
+				d.dockerfilePorts[df] = merged
+			}
 		}
 		if rbdfileConfig.Cmd != "" {
 			d.args = strings.Split(rbdfileConfig.Cmd, " ")
@@ -756,6 +793,25 @@ func (d *SourceCodeParse) GetArgs() []string {
 	return d.args
 }
 
+func isProcfileCommandLine(value string) bool {
+	trimmed := strings.TrimSpace(value)
+	colon := strings.IndexByte(trimmed, ':')
+	if colon <= 0 || colon+1 >= len(trimmed) {
+		return false
+	}
+	for i := 0; i < colon; i++ {
+		ch := trimmed[i]
+		isValid := (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-'
+		if !isValid {
+			return false
+		}
+	}
+	if trimmed[colon+1] != ' ' && trimmed[colon+1] != '\t' {
+		return false
+	}
+	return strings.TrimSpace(trimmed[colon+1:]) != ""
+}
+
 func applyRuntimeBuildEnvs(envs map[string]*types.Env, runtimeInfo map[string]string, buildStrategy string) {
 	isCNB := strings.EqualFold(strings.TrimSpace(buildStrategy), "cnb")
 	for k, v := range runtimeInfo {
@@ -769,7 +825,9 @@ func applyRuntimeBuildEnvs(envs map[string]*types.Env, runtimeInfo map[string]st
 		if isCNB {
 			switch k {
 			case "START_CMD":
-				envName = "BUILD_AUTO_PROCFILE"
+				if isProcfileCommandLine(v) {
+					envName = "BUILD_AUTO_PROCFILE"
+				}
 			}
 		}
 		envs[envName] = &types.Env{
@@ -801,9 +859,10 @@ func (d *SourceCodeParse) GetServiceInfo() []ServiceInfo {
 		Memory:      d.memory,
 		Lang:        d.GetLang(),
 		ServiceType: model.ServiceTypeStatelessMultiple.String(),
-		OS:          runtime.GOOS,
-		Dockerfiles: d.dockerfiles,
-		RuntimeInfo: d.runtimeInfo,
+		OS:              runtime.GOOS,
+		Dockerfiles:     d.dockerfiles,
+		DockerfilePorts: d.dockerfilePorts,
+		RuntimeInfo:     d.runtimeInfo,
 	}
 	var res []ServiceInfo
 	if d.isMulti && d.services != nil && len(d.services) > 0 {
@@ -841,6 +900,138 @@ func removeQuotes(value string) string {
 	return value
 }
 
+func parseDockerfileExposePort(raw string) (int, string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 0, "", false
+	}
+	portPart := trimmed
+	protoSuffix := ""
+	if slash := strings.IndexByte(trimmed, '/'); slash != -1 {
+		portPart = strings.TrimSpace(trimmed[:slash])
+		protoSuffix = strings.ToLower(strings.TrimSpace(trimmed[slash+1:]))
+	}
+	port, err := strconv.Atoi(portPart)
+	if err != nil || port <= 0 || port > 65535 {
+		return 0, "", false
+	}
+	if protoSuffix == "udp" {
+		return port, "udp", true
+	}
+	return port, GetPortProtocol(port), true
+}
+
+type dockerfileStage struct {
+	base     string
+	alias    string
+	commands []sources.Command
+}
+
+func parseDockerfileFromStage(cm sources.Command) (base, alias string) {
+	positional := make([]string, 0, len(cm.Value))
+	for _, token := range cm.Value {
+		for _, field := range strings.Fields(token) {
+			if strings.HasPrefix(field, "--") {
+				continue
+			}
+			positional = append(positional, field)
+		}
+	}
+	if len(positional) == 0 {
+		return "", ""
+	}
+	base = positional[0]
+	if len(positional) >= 3 && strings.EqualFold(positional[1], "as") {
+		alias = strings.ToLower(positional[2])
+	}
+	return base, alias
+}
+
+// resolveFinalDockerfileStages splits a multi-stage Dockerfile into stages and
+// returns global pre-FROM ARG commands plus the inheritance chain ending at the
+// final runtime stage. Unrelated builder stages are excluded so build-only
+// EXPOSE/ENV/VOLUME declarations do not leak into the final image metadata.
+func resolveFinalDockerfileStages(commands []sources.Command) ([]sources.Command, [][]sources.Command) {
+	var globalArgs []sources.Command
+	var stages []dockerfileStage
+	stageByAlias := make(map[string]int)
+
+	for _, cm := range commands {
+		if strings.EqualFold(cm.Cmd, "from") {
+			base, alias := parseDockerfileFromStage(cm)
+			stages = append(stages, dockerfileStage{base: base, alias: alias})
+			if alias != "" {
+				stageByAlias[alias] = len(stages) - 1
+			}
+			continue
+		}
+		if len(stages) == 0 {
+			if strings.EqualFold(cm.Cmd, "arg") {
+				globalArgs = append(globalArgs, cm)
+			}
+			continue
+		}
+		stages[len(stages)-1].commands = append(stages[len(stages)-1].commands, cm)
+	}
+	if len(stages) == 0 {
+		return nil, [][]sources.Command{commands}
+	}
+
+	chainIndices := make([]int, 0, len(stages))
+	visited := make(map[int]bool)
+	for cur := len(stages) - 1; cur >= 0 && !visited[cur]; {
+		visited[cur] = true
+		chainIndices = append(chainIndices, cur)
+		parentIdx, ok := stageByAlias[strings.ToLower(stages[cur].base)]
+		if !ok || parentIdx >= cur {
+			break
+		}
+		cur = parentIdx
+	}
+	// Reverse to parent -> child order so final stage overrides inherited stages.
+	chain := make([][]sources.Command, 0, len(chainIndices))
+	for i := len(chainIndices) - 1; i >= 0; i-- {
+		chain = append(chain, stages[chainIndices[i]].commands)
+	}
+	return globalArgs, chain
+}
+
+func extractDockerfilePorts(buildPath, dockerfile string) ([]types.Port, bool) {
+	file, err := os.OpenInRoot(buildPath, dockerfile)
+	if err != nil {
+		return nil, false
+	}
+	defer file.Close()
+	commands, err := sources.ParseReader(file)
+	if err != nil {
+		return nil, false
+	}
+	_, finalStages := resolveFinalDockerfileStages(commands)
+	ports := make([]types.Port, 0)
+	seen := make(map[int]int)
+	for _, stageCmds := range finalStages {
+		for _, cm := range stageCmds {
+			if !strings.EqualFold(cm.Cmd, "expose") {
+				continue
+			}
+			for _, v := range cm.Value {
+				port, protocol, ok := parseDockerfileExposePort(v)
+				if !ok {
+					continue
+				}
+				item := types.Port{ContainerPort: port, Protocol: protocol}
+				if idx, exists := seen[port]; exists {
+					ports[idx] = item
+				} else {
+					seen[port] = len(ports)
+					ports = append(ports, item)
+				}
+			}
+		}
+	}
+	return ports, true
+}
+
 func (d *SourceCodeParse) parseDockerfileInfo(buildPath, dockerfile string) bool {
 	file, err := os.OpenInRoot(buildPath, dockerfile)
 	if err != nil {
@@ -854,8 +1045,15 @@ func (d *SourceCodeParse) parseDockerfileInfo(buildPath, dockerfile string) bool
 		return false
 	}
 
-	for _, cm := range commands {
-		switch cm.Cmd {
+	globalArgs, finalStages := resolveFinalDockerfileStages(commands)
+	ordered := make([]sources.Command, 0, len(globalArgs)+len(commands))
+	ordered = append(ordered, globalArgs...)
+	for _, stageCmds := range finalStages {
+		ordered = append(ordered, stageCmds...)
+	}
+
+	for _, cm := range ordered {
+		switch strings.ToLower(cm.Cmd) {
 		case "arg":
 			length := len(cm.Value)
 			for i := 0; i < length; i++ {
@@ -888,9 +1086,8 @@ func (d *SourceCodeParse) parseDockerfileInfo(buildPath, dockerfile string) bool
 			}
 		case "expose":
 			for _, v := range cm.Value {
-				port, _ := strconv.Atoi(v)
-				if port != 0 {
-					d.ports[port] = &types.Port{ContainerPort: port, Protocol: GetPortProtocol(port)}
+				if port, protocol, ok := parseDockerfileExposePort(v); ok {
+					d.ports[port] = &types.Port{ContainerPort: port, Protocol: protocol}
 				}
 			}
 		case "volume":

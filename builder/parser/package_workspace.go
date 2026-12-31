@@ -34,7 +34,7 @@ func PreparePackageBuildWorkspace(sourceDir, archiveName string) (string, func()
 		case ".jar", ".war":
 			return sourceDir, func() {}, nil
 		default:
-			return "", nil, fmt.Errorf("unsupported source package format")
+			return "", nil, fmt.Errorf("unsupported source package format: %s (supported: .zip, .tar, .tar.gz, .tgz, .jar, .war)", archiveName)
 		}
 	}
 	workspace, err := os.MkdirTemp(filepath.Dir(sourceDir), ".cnb-package-")

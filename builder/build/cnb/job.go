@@ -435,6 +435,27 @@ func (b *Builder) createVolumeAndMount(re *build.Request, secretName string) ([]
 	return volumes, volumeMounts
 }
 
+func isValidProcfileEntry(value string) bool {
+	for _, line := range strings.Split(value, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		colon := strings.IndexByte(trimmed, ':')
+		if colon <= 0 || colon+1 >= len(trimmed) {
+			return false
+		}
+		if trimmed[colon+1] != ' ' && trimmed[colon+1] != '\t' {
+			return false
+		}
+		if strings.TrimSpace(trimmed[colon+1:]) == "" {
+			return false
+		}
+		return true
+	}
+	return false
+}
+
 func resolveProcfileBindingContent(re *build.Request) (string, string) {
 	if procfile := re.BuildEnvs["BUILD_PROCFILE"]; strings.TrimSpace(procfile) != "" {
 		source := strings.TrimSpace(re.BuildEnvs["START_COMMAND_SOURCE"])
@@ -444,11 +465,16 @@ func resolveProcfileBindingContent(re *build.Request) (string, string) {
 		return procfile, source
 	}
 	if procfile := re.BuildEnvs["BUILD_AUTO_PROCFILE"]; strings.TrimSpace(procfile) != "" {
-		source := strings.TrimSpace(re.BuildEnvs["START_COMMAND_SOURCE"])
-		if source == "" {
-			source = "auto-detected"
+		// Older Node.js detections stored bare npm script names (e.g. "start")
+		// in BUILD_AUTO_PROCFILE; skip non-Procfile values so CNB builds do not
+		// mount an invalid Procfile binding.
+		if isValidProcfileEntry(procfile) {
+			source := strings.TrimSpace(re.BuildEnvs["START_COMMAND_SOURCE"])
+			if source == "" {
+				source = "auto-detected"
+			}
+			return procfile, source
 		}
-		return procfile, source
 	}
 	if re.SourceDir == "" {
 		return "", ""

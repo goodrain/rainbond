@@ -734,3 +734,184 @@ func matchRuntimeInventory(language, spec string, catalogs ...map[string][]const
 	}
 	return MatchCNBVersion(language, spec)
 }
+
+func runtimeLanguageDisplayName(languageKey string, lang Lang) string {
+	switch strings.ToLower(strings.TrimSpace(languageKey)) {
+	case "dotnet":
+		return ".NET"
+	case "nodejs":
+		return "Node.js"
+	case "java":
+		return "Java"
+	case "golang":
+		return "Go"
+	case "python":
+		return "Python"
+	case "php":
+		return "PHP"
+	default:
+		if trimmed := strings.TrimSpace(string(PrimaryRuntimeLang(lang))); trimmed != "" {
+			return trimmed
+		}
+		return strings.TrimSpace(string(lang))
+	}
+}
+
+func detectDeclaredRuntimeVersion(buildPath string, lang Lang) string {
+	if strings.TrimSpace(buildPath) == "" {
+		return ""
+	}
+	switch PrimaryRuntimeLang(lang) {
+	case NetCore:
+		projectFiles, err := filepath.Glob(path.Join(buildPath, "*.csproj"))
+		if err != nil {
+			return ""
+		}
+		for _, projectFile := range projectFiles {
+			body, err := os.ReadFile(projectFile)
+			if err != nil {
+				continue
+			}
+			content := string(body)
+			for _, tag := range []string{"TargetFramework", "TargetFrameworks"} {
+				value := extractXMLTag(content, tag)
+				if value == "" {
+					continue
+				}
+				if tag == "TargetFrameworks" && strings.Contains(value, ";") {
+					value = strings.TrimSpace(strings.Split(value, ";")[0])
+				}
+				if normalized, err := normalizeDotnetRuntimeVersion(value); err == nil && normalized != "" {
+					return normalized
+				}
+				return value
+			}
+		}
+	case Nodejs:
+		body, err := os.ReadFile(path.Join(buildPath, "package.json"))
+		if err != nil {
+			return ""
+		}
+		parsed, err := simplejson.NewJson(body)
+		if err != nil {
+			return ""
+		}
+		if engines, present := parsed.CheckGet("engines"); present {
+			if nodeVal, declared := engines.CheckGet("node"); declared {
+				if v, err := nodeVal.String(); err == nil {
+					return strings.TrimSpace(v)
+				}
+				if raw, err := nodeVal.Encode(); err == nil {
+					return strings.TrimSpace(string(raw))
+				}
+			}
+		}
+	case Golang:
+		body, err := os.ReadFile(path.Join(buildPath, "go.mod"))
+		if err != nil {
+			return ""
+		}
+		for _, line := range strings.Split(string(body), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "go ") {
+				raw := strings.TrimSpace(strings.TrimPrefix(line, "go "))
+				if normalized, err := normalizeGolangRuntimeVersion(raw); err == nil && normalized != "" {
+					return normalized
+				}
+				return raw
+			}
+			if strings.HasPrefix(line, "toolchain ") {
+				raw := strings.TrimSpace(strings.TrimPrefix(line, "toolchain "))
+				if normalized, err := normalizeGolangRuntimeVersion(raw); err == nil && normalized != "" {
+					return normalized
+				}
+				return raw
+			}
+		}
+	case PHP:
+		body, err := os.ReadFile(path.Join(buildPath, "composer.json"))
+		if err != nil {
+			return ""
+		}
+		parsed, err := simplejson.NewJson(body)
+		if err != nil {
+			return ""
+		}
+		if req, present := parsed.CheckGet("require"); present {
+			if phpVal, declared := req.CheckGet("php"); declared {
+				if v, err := phpVal.String(); err == nil {
+					return strings.TrimSpace(v)
+				}
+			}
+		}
+	case JavaMaven, JaveWar, JavaJar, Gradle:
+		body, err := os.ReadFile(path.Join(buildPath, "system.properties"))
+		if err != nil {
+			return ""
+		}
+		for _, line := range strings.Split(string(body), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(strings.ToLower(line), "java.runtime.version") {
+				if _, val, ok := strings.Cut(line, "="); ok {
+					return strings.TrimSpace(val)
+				}
+			}
+		}
+	case Python:
+		for _, filename := range []string{"runtime.txt", ".python-version"} {
+			if body, err := os.ReadFile(path.Join(buildPath, filename)); err == nil {
+				if v := strings.TrimSpace(string(body)); v != "" {
+					return v
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// FormatRuntimeNotSupportDetail builds user-facing error info and remediation
+// advice when source detection fails with ErrRuntimeNotSupport.
+func FormatRuntimeNotSupportDetail(buildPath string, lang Lang, buildStrategy string, catalog map[string][]constants.CNBVersion) (string, string) {
+	const (
+		defaultError  = "代码选择的运行时版本不支持"
+		defaultAdvice = "请参考文档查看平台各语言支持的Runtime版本"
+	)
+	if !strings.EqualFold(strings.TrimSpace(buildStrategy), "cnb") {
+		return defaultError, defaultAdvice
+	}
+	languageKey := RuntimeLanguageKey(lang)
+	displayName := runtimeLanguageDisplayName(languageKey, lang)
+	declared := detectDeclaredRuntimeVersion(buildPath, lang)
+	var supported []string
+	seen := map[string]struct{}{}
+	for _, v := range catalog[languageKey] {
+		ver := strings.TrimSpace(v.Version)
+		if ver == "" {
+			continue
+		}
+		if _, exists := seen[ver]; exists {
+			continue
+		}
+		seen[ver] = struct{}{}
+		supported = append(supported, ver)
+	}
+	supportedList := strings.Join(supported, "、")
+
+	switch {
+	case declared != "" && supportedList != "":
+		return fmt.Sprintf("%s：检测到 %s 项目声明版本 %s（当前构建环境支持：%s）", defaultError, displayName, declared, supportedList),
+			fmt.Sprintf("请将项目配置中的 %s 运行时版本调整为当前构建环境支持的版本（%s），或改用 Dockerfile 构建", displayName, supportedList)
+	case declared != "" && supportedList == "":
+		return fmt.Sprintf("%s：检测到 %s 项目声明版本 %s，当前构建环境暂无可用的 %s 运行时版本", defaultError, displayName, declared, displayName),
+			"请检查构建环境镜像与目标架构支持情况，或改用 Dockerfile 构建"
+	case supportedList != "":
+		return fmt.Sprintf("%s：%s 项目声明的运行时配置无法匹配当前构建环境支持的版本（%s）", defaultError, displayName, supportedList),
+			fmt.Sprintf("请检查项目运行时版本配置并调整为当前构建环境支持的版本（%s），或改用 Dockerfile 构建", supportedList)
+	default:
+		if displayName != "" {
+			return fmt.Sprintf("%s：当前构建环境暂无可用的 %s 运行时版本", defaultError, displayName),
+				"请检查构建环境镜像与目标架构支持情况，或改用 Dockerfile 构建"
+		}
+		return defaultError, defaultAdvice
+	}
+}

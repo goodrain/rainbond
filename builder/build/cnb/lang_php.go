@@ -1,6 +1,8 @@
 package cnb
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/goodrain/rainbond/builder/build"
@@ -23,13 +25,31 @@ func (p *phpConfig) BuildAnnotations(re *build.Request, annotations map[string]s
 	setAnnotationValue(annotations, "cnb-bp-composer-version", resolvePHPComposerVersion(re))
 	setAnnotationValue(annotations, "cnb-bp-composer-install-options", firstNonEmptyEnv(re.BuildEnvs, "BP_COMPOSER_INSTALL_OPTIONS", "BUILD_COMPOSER_INSTALL_OPTIONS"))
 	setAnnotationValue(annotations, "cnb-bp-composer-install-global", re.BuildEnvs["BUILD_COMPOSER_INSTALL_GLOBAL"])
-	setAnnotationValue(annotations, "cnb-bp-php-web-dir", firstNonEmptyEnv(re.BuildEnvs, "BP_PHP_WEB_DIR", "BUILD_PHP_WEB_DIR"))
+	setAnnotationValue(annotations, "cnb-bp-php-web-dir", resolvePHPWebDir(re))
 	if truthyBuildEnv(re.BuildEnvs["BUILD_PHP_NGINX_ENABLE_HTTPS"]) {
 		setAnnotationValue(annotations, "cnb-bp-php-nginx-enable-https", "true")
 	}
 	if truthyBuildEnv(re.BuildEnvs["BUILD_PHP_ENABLE_HTTPS_REDIRECT"]) {
 		setAnnotationValue(annotations, "cnb-bp-php-enable-https-redirect", "true")
 	}
+}
+
+func resolvePHPWebDir(re *build.Request) string {
+	if explicit := firstNonEmptyEnv(re.BuildEnvs, "BP_PHP_WEB_DIR", "BUILD_PHP_WEB_DIR"); explicit != "" {
+		return explicit
+	}
+	if re == nil || strings.TrimSpace(re.SourceDir) == "" {
+		return ""
+	}
+	for _, rootEntry := range []string{"index.php", "index.html"} {
+		if info, err := os.Stat(filepath.Join(re.SourceDir, rootEntry)); err == nil && info.Mode().IsRegular() {
+			return ""
+		}
+	}
+	if info, err := os.Stat(filepath.Join(re.SourceDir, "public", "index.php")); err == nil && info.Mode().IsRegular() {
+		return "public"
+	}
+	return ""
 }
 
 func (p *phpConfig) BuildEnvVars(re *build.Request) []corev1.EnvVar {

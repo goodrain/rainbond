@@ -148,3 +148,70 @@ func TestPHPProcfileRouting(t *testing.T) {
 		})
 	}
 }
+
+func TestPHPLanguageConfigAutoDetectsPublicWebDir(t *testing.T) {
+	t.Run("auto sets public when public/index.php exists without root index", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "public"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "public", "index.php"), []byte("<?php echo 'ok';"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		re := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", SourceDir: dir, BuildEnvs: map[string]string{}}
+		annotations := (&Builder{}).buildPlatformAnnotations(re)
+		if got := annotations["cnb-bp-php-web-dir"]; got != "public" {
+			t.Fatalf("expected cnb-bp-php-web-dir=public, got %q", got)
+		}
+	})
+
+	t.Run("keeps default when root index.php exists alongside public/index.php", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "public"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "index.php"), []byte("<?php echo 'root';"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "public", "index.php"), []byte("<?php echo 'pub';"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		re := &build.Request{Lang: code.PHP, BuildStrategy: "cnb", SourceDir: dir, BuildEnvs: map[string]string{}}
+		annotations := (&Builder{}).buildPlatformAnnotations(re)
+		if got := annotations["cnb-bp-php-web-dir"]; got != "" {
+			t.Fatalf("expected empty cnb-bp-php-web-dir when root index.php exists, got %q", got)
+		}
+	})
+
+	t.Run("respects explicit BUILD_PHP_WEB_DIR override", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "public"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "public", "index.php"), []byte("<?php echo 'pub';"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		re := &build.Request{
+			Lang:          code.PHP,
+			BuildStrategy: "cnb",
+			SourceDir:     dir,
+			BuildEnvs:     map[string]string{"BUILD_PHP_WEB_DIR": "webroot"},
+		}
+		annotations := (&Builder{}).buildPlatformAnnotations(re)
+		if got := annotations["cnb-bp-php-web-dir"]; got != "webroot" {
+			t.Fatalf("expected cnb-bp-php-web-dir=webroot, got %q", got)
+		}
+	})
+
+	t.Run("skips invalid non-procfile BUILD_AUTO_PROCFILE values", func(t *testing.T) {
+		re := &build.Request{
+			Lang:          code.Nodejs,
+			BuildStrategy: "cnb",
+			SourceDir:     t.TempDir(),
+			BuildEnvs:     map[string]string{"BUILD_AUTO_PROCFILE": "start", "CNB_START_SCRIPT": "start"},
+		}
+		if cmd, src := resolveProcfileBindingContent(re); cmd != "" || src != "" {
+			t.Fatalf("expected invalid BUILD_AUTO_PROCFILE 'start' to be ignored, got cmd=%q src=%q", cmd, src)
+		}
+	})
+}
