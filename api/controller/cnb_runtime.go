@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/goodrain/rainbond/api/handler"
+	dbmodel "github.com/goodrain/rainbond/db/model"
 	"github.com/goodrain/rainbond/util/cnbruntime"
 	"github.com/goodrain/rainbond/util/constants"
 )
@@ -78,6 +80,140 @@ func bindBuilderRuntimeForSnapshot(rows []*languageVersionResponse, capability *
 		}
 		row.CNBRuntime = &metadata
 	}
+}
+
+var cnbCanonicalLanguages = []struct {
+	key  string
+	name string
+}{
+	{key: "java", name: "openJDK"},
+	{key: "nodejs", name: "node"},
+	{key: "python", name: "python"},
+	{key: "golang", name: "golang"},
+	{key: "dotnet", name: "dotnet"},
+	{key: "php", name: "php"},
+}
+
+func normalizeCNBArchParam(arch string) string {
+	switch strings.ToLower(strings.TrimSpace(arch)) {
+	case "x86_64", "x64":
+		return "amd64"
+	case "aarch64":
+		return "arm64"
+	default:
+		return strings.ToLower(strings.TrimSpace(arch))
+	}
+}
+
+// selectionLangVersionResponses synthesizes the compatible /v2/cluster/langVersion
+// payload directly from the prepared CNB selection without reading or writing the
+// legacy enterprise_language_version table.
+func selectionLangVersionResponses(selected *cnbruntime.Selection, language, show, architecture string) []*languageVersionResponse {
+	result := []*languageVersionResponse{}
+	if selected == nil {
+		return result
+	}
+	// Preserve legacy ListVersionByLanguageAndStrategy semantics: any non-empty
+	// `show` query parameter filters to visible (Show == true) entries.
+	onlyShown := strings.TrimSpace(show) != ""
+	arch := normalizeCNBArchParam(architecture)
+	catalog := selected.Catalog()
+
+	requestedKey := ""
+	if strings.TrimSpace(language) != "" {
+		requestedKey = cnbLanguageKey(language)
+		if requestedKey == "" {
+			return result
+		}
+	}
+
+	for _, entry := range cnbCanonicalLanguages {
+		if requestedKey != "" && entry.key != requestedKey {
+			continue
+		}
+		metadata, exists := catalog[entry.key]
+		if !exists || len(metadata.Versions) == 0 {
+			continue
+		}
+
+		if arch != "" {
+			archVersions := selected.Architectures[arch][entry.key]
+			if len(archVersions) > 0 {
+				// Emit only versions actually supported on the requested architecture,
+				// with first_choice and embedded cnb_runtime.versions strictly derived
+				// from that architecture.
+				archRuntimeMeta := metadata
+				archRuntimeMeta.Versions = append([]constants.CNBVersion(nil), archVersions...)
+				for _, v := range archVersions {
+					archs := selected.VersionArchitectures(entry.key, v.Version)
+					available := true
+					runtimeMeta := archRuntimeMeta
+					result = append(result, &languageVersionResponse{
+						EnterpriseLanguageVersion: &dbmodel.EnterpriseLanguageVersion{
+							Lang:          entry.name,
+							Version:       v.Version,
+							BuildStrategy: dbmodel.LongVersionBuildStrategyCNB,
+							FirstChoice:   v.Default,
+							System:        true,
+							Show:          true,
+							IsAllowed:     true,
+						},
+						IsAvailable:            &available,
+						SupportedArchitectures: &archs,
+						CNBRuntime:             &runtimeMeta,
+					})
+				}
+			} else if !onlyShown {
+				// Language exists only on other architectures (e.g. amd64-only PHP queried for arm64).
+				// Expose non-selectable metadata rows when unfiltered so Console/UI see the real
+				// supported architectures and verified runtime state without offering any selectable
+				// version for this arch.
+				for _, v := range metadata.Versions {
+					archs := selected.VersionArchitectures(entry.key, v.Version)
+					available := len(archs) > 0
+					runtimeMeta := metadata
+					result = append(result, &languageVersionResponse{
+						EnterpriseLanguageVersion: &dbmodel.EnterpriseLanguageVersion{
+							Lang:          entry.name,
+							Version:       v.Version,
+							BuildStrategy: dbmodel.LongVersionBuildStrategyCNB,
+							FirstChoice:   false,
+							System:        true,
+							Show:          false,
+							IsAllowed:     false,
+						},
+						IsAvailable:            &available,
+						SupportedArchitectures: &archs,
+						CNBRuntime:             &runtimeMeta,
+					})
+				}
+			}
+			continue
+		}
+
+		// No specific architecture requested: return the merged catalog with exact
+		// per-version supported architectures.
+		for _, v := range metadata.Versions {
+			archs := selected.VersionArchitectures(entry.key, v.Version)
+			available := len(archs) > 0
+			runtimeMeta := metadata
+			result = append(result, &languageVersionResponse{
+				EnterpriseLanguageVersion: &dbmodel.EnterpriseLanguageVersion{
+					Lang:          entry.name,
+					Version:       v.Version,
+					BuildStrategy: dbmodel.LongVersionBuildStrategyCNB,
+					FirstChoice:   v.Default,
+					System:        true,
+					Show:          true,
+					IsAllowed:     true,
+				},
+				IsAvailable:            &available,
+				SupportedArchitectures: &archs,
+				CNBRuntime:             &runtimeMeta,
+			})
+		}
+	}
+	return result
 }
 
 // bindAPISelection uses the same atomic view for availability and runtime metadata.

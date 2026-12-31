@@ -14,7 +14,6 @@ import (
 
 	"github.com/goodrain/rainbond/db/config"
 	"github.com/goodrain/rainbond/db/model"
-	"github.com/goodrain/rainbond/util/constants"
 	"github.com/jinzhu/gorm"
 )
 
@@ -72,19 +71,12 @@ func TestRequiredLegacyLanguageMigrationIsReentrant(t *testing.T) {
 		if len(rows) != 1 || rows[0].BuildStrategy != "slug" || !rows[0].FirstChoice || !rows[0].IsAllowed || rows[0].FileName != "legacy.tar.gz" {
 			t.Fatalf("legacy data not preserved: %+v", rows)
 		}
-		current := constants.DefaultCNBVersion("golang")
-		if i == 0 {
-			if err := database.Model(&model.EnterpriseLanguageVersion{}).Where("lang = ? AND version = ? AND build_strategy = ?", "golang", current, "cnb").Updates(map[string]interface{}{"is_allowed": false, "is_show": false, "first_choice": false}).Error; err != nil {
-				t.Fatal(err)
-			}
-		} else {
-			var row model.EnterpriseLanguageVersion
-			if err := database.Where("lang = ? AND version = ? AND build_strategy = ?", "golang", current, "cnb").First(&row).Error; err != nil {
-				t.Fatal(err)
-			}
-			if row.IsAllowed || row.Show || row.FirstChoice {
-				t.Fatalf("administrator policy overwritten: %+v", row)
-			}
+		var cnbCount int
+		if err := database.Model(&model.EnterpriseLanguageVersion{}).Where("build_strategy = ?", "cnb").Count(&cnbCount).Error; err != nil {
+			t.Fatal(err)
+		}
+		if cnbCount != 0 {
+			t.Fatalf("CheckTable must not seed CNB rows into enterprise_language_version, got %d", cnbCount)
 		}
 	}
 	if err := database.Create(&model.EnterpriseLanguageVersion{Lang: "python", Version: "python-legacy", BuildStrategy: "slug"}).Error; err == nil {

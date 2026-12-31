@@ -10,8 +10,6 @@ import (
 
 	operator "github.com/goodrain/rainbond-operator/api/v1alpha1"
 	"github.com/goodrain/rainbond/config/configs"
-	"github.com/goodrain/rainbond/db"
-	"github.com/goodrain/rainbond/db/mysql"
 	"github.com/goodrain/rainbond/grctl/clients"
 	"github.com/goodrain/rainbond/pkg/component/hubregistry"
 	"github.com/goodrain/rainbond/pkg/component/k8s"
@@ -144,11 +142,6 @@ func prepareAPIEnvironment(ctx context.Context) error {
 			for _, v := range versions {
 				selection.Architectures[arch][language] = append(selection.Architectures[arch][language], constants.CNBVersion{Version: v.Version, Default: v.Default})
 			}
-		}
-	}
-	if manager := db.GetManager(); manager != nil {
-		if err := mysql.SyncCNBSelection(manager.DB(), selection); err != nil {
-			return fmt.Errorf("build environment version policy synchronization failed")
 		}
 	}
 	return cnbruntime.PublishSelection(selection)

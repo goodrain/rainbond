@@ -165,12 +165,18 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   }
   // Capture persisted parameters only after the baseline UI round-trip/builds.
   for(const c of cases){c.beforeSettings=await envs(c);save(c.name+'-before-settings.json',{...c,envs:c.beforeSettings});}
-  // This is a disposable cluster: exercise a real existing administrator denial.
+  // Seed a legacy baseline CNB disable row on the pre-decoupling cluster to
+  // verify that upgrading to the decoupled Region ignores stale DB CNB denials.
   const javaDefinition=definitions.find(def=>def[0]==='java');
   const javaRows=(await api.get(catalogPath,{params:{language:javaDefinition[1],build_strategy:'cnb'}})).list;
   const unused=javaRows.find(row=>![...cases.filter(c=>c.language==='java').map(c=>c.saved)].includes(normalized('java',row.version))&&!row.first_choice&&row.is_allowed!==false);
-  expect(unused,'a non-fixture baseline version is needed to verify administrator denial persistence').toBeTruthy();
-  await api.put(catalogPath,{json:{language:javaDefinition[1],version:unused.version,show:unused.show,first_choice:false,build_strategy:'cnb',is_allowed:false}});
+  const disabledJavaVersion=unused?normalized('java',unused.version):'';
+  if(unused){
+    await api.put(catalogPath,{json:{language:javaDefinition[1],version:unused.version,show:unused.show,first_choice:false,build_strategy:'cnb',is_allowed:false}});
+    save('baseline-legacy-disabled.json',{language:javaDefinition[1],version:unused.version,normalized:disabledJavaVersion});
+  } else {
+    gaps.push({case:'legacy-db-disable-ignored',kind:'not_exercised',reason:'baseline Java catalog had no unused allowed version to disable'});
+  }
   for(const def of definitions)baselineCatalogs.set(def[0],(await api.get(catalogPath,{params:{language:def[1],build_strategy:'cnb'}})).list);
   save('baseline-admin-policy.json',Object.fromEntries(baselineCatalogs));
   save('baseline-components.json',{cases,unsupported:gaps});
@@ -190,11 +196,18 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   expect(JSON.parse(kc('get','ns','rbd-system','-o','json')).metadata.uid).toBe(install.rbd_system_uid);
   for(const def of definitions){
     const current=(await api.get(catalogPath,{params:{language:def[1],build_strategy:'cnb'}})).list;
-    const old=baselineCatalogs.get(def[0]);expect(changedCatalogPolicy(old,current),'existing administrator Show/IsAllowed changed').toEqual([]);
-    const oldKeys=new Set(old.map(row=>String(row.version)));
-    for(const row of current.filter(row=>row.system&&!oldKeys.has(String(row.version))&&row.is_available!==false)){
-      expect(row.is_allowed,'fresh release seed unexpectedly disabled (inspect old-pod restart evidence)').toBe(true);
-      expect(row.show??row.is_show,'fresh release seed unexpectedly hidden').toBe(true);
+    for(const row of current.filter(row=>row.is_available!==false)){
+      expect(row.is_allowed,'prepared CNB runtime unexpectedly disabled by legacy DB policy').toBe(true);
+      expect(row.show??row.is_show,'prepared CNB runtime unexpectedly hidden by legacy DB policy').toBe(true);
+    }
+    if(def[0]==='java'&&disabledJavaVersion){
+      const restored=current.find(row=>row.is_available!==false&&normalized('java',row.version)===disabledJavaVersion);
+      if(restored){
+        expect(restored.is_allowed,'legacy disabled Java version must be re-enabled after decoupling upgrade').toBe(true);
+        expect(restored.show??restored.is_show,'legacy disabled Java version must be shown after decoupling upgrade').toBe(true);
+      } else {
+        gaps.push({case:'legacy-db-disable-ignored',kind:'not_exercised',reason:`baseline disabled Java version ${disabledJavaVersion} was retired in candidate catalog`});
+      }
     }
     save(def[0]+'-after-catalog.json',current);
   }
@@ -240,15 +253,27 @@ test('real 6.12 installation preserves build settings through the exact 6.13 can
   expect(changedParameters(freshSettings,freshPersisted,fresh.language),'first UI save changed new-app build parameters').toEqual([]);
   save(freshName+'-saved-settings.json',{...fresh,envs:freshPersisted});
   await build(fresh);results.push({...fresh,expected:{kind:'fresh-default',version:fresh.saved}});
-  // Disable the exact saved Node version through the existing administrator API.
-  const node=cases.find(c=>c.name==='nodejs-existing'), current=await envs(node), policy=runtime(node,current), selected=String(current[node.key]);
+  // Explicit CNB catalog writes must be rejected with HTTP 400 read-only error without mutating the catalog.
+  const node=cases.find(c=>c.name==='nodejs-existing'), current=await envs(node), selected=String(current[node.key]);
   const rows=(await api.get(catalogPath,{params:{language:node.lang,build_strategy:'cnb'}})).list;
   const row=rows.find(r=>normalized('nodejs',r.version)===selected);expect(row).toBeTruthy();
-  try{
+  let writeErr;
+  try {
     await api.put(catalogPath,{json:{language:node.lang,version:row.version,show:true,first_choice:false,build_strategy:'cnb',is_allowed:false}});
-    const denied=runtime(node,await envs(node));expect(denied.allowed_versions).not.toContain(selected);await blocked(node,'administrator-disabled');
-    await ui(node,selected,true,false);await expect(page.getByRole('radio',{name:new RegExp('^'+selected.replaceAll('.','\\.'))}).first()).toBeDisabled();
-  }finally{await api.put(catalogPath,{json:{language:node.lang,version:row.version,show:row.show,first_choice:row.first_choice,build_strategy:'cnb',is_allowed:row.is_allowed!==false}});}
+  } catch (err) {
+    writeErr=err;
+  }
+  expect(writeErr instanceof ApiError,'CNB catalog write must fail with ApiError').toBeTruthy();
+  const writeCode=Number(writeErr.body?.code);
+  expect(writeErr.status===400||writeCode===400,'CNB catalog write must be rejected with HTTP/envelope 400').toBeTruthy();
+  const writeReason=String(writeErr.body?.msg_show??writeErr.body?.msg??writeErr.message);
+  expect(writeReason,'CNB catalog write error must state read-only policy').toMatch(/只读|read-only|自动管理/i);
+  const rowsAfterWrite=(await api.get(catalogPath,{params:{language:node.lang,build_strategy:'cnb'}})).list;
+  const rowAfterWrite=rowsAfterWrite.find(r=>normalized('nodejs',r.version)===selected);
+  expect(rowAfterWrite?.is_allowed,'CNB catalog row must remain allowed after rejected write').toBe(true);
+  expect(rowAfterWrite?.show??rowAfterWrite?.is_show,'CNB catalog row must remain visible after rejected write').toBe(true);
+  const afterWriteAttempt=runtime(node,await envs(node));
+  expect(afterWriteAttempt.allowed_versions).toContain(selected);
   const retired=results.find(r=>r.language==='nodejs'&&r.expected.kind==='fallback');
   if(!retired) gaps.push({case:'removed-version-and-project-constraint',kind:'not_exercised',reason:'actual baseline/candidate Node catalogs had no removed saved version'});
   else expect(results.find(r=>r.name==='node-project-hard')?.expected.kind).toBe('blocked');

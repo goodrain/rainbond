@@ -395,7 +395,7 @@ func (m *Manager) patchTable() error {
 }
 
 func (m *Manager) initLanguageVersion() error {
-	versions := allSeedLanguageVersions()
+	versions := slugSeedLanguageVersions()
 	dbType := m.db.Dialect().GetName()
 	if dbType == "sqlite3" {
 		for _, version := range versions {
@@ -414,17 +414,6 @@ func (m *Manager) initLanguageVersion() error {
 
 func (m *Manager) updateLanguageVersions() (err error) {
 	versions := slugSeedLanguageVersions()
-	// Kubernetes initializes after the database. Synchronize only once the
-	// original imported/bootstrap source is available; preserve required errors.
-	if cnbruntime.SnapshotSourceConfigured() {
-		defer func() {
-			if err == nil {
-				if syncErr := SyncCurrentCNBLanguageVersions(m.db); syncErr != nil {
-					err = fmt.Errorf("sync current cnb language versions: %w", syncErr)
-				}
-			}
-		}()
-	}
 
 	dbType := m.db.Dialect().GetName()
 	if dbType == "sqlite3" {
