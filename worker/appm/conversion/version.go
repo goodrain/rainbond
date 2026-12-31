@@ -630,6 +630,9 @@ func createArgs(version *dbmodel.VersionInfo, envs []corev1.EnvVar) (args []stri
 		configs[env.Name] = env.Value
 	}
 	cmd := util.ParseVariable(version.Cmd, configs)
+	if parsed, err := util.SplitShellWords(cmd); err == nil {
+		return parsed
+	}
 	args = strings.Split(cmd, " ")
 	args = util.RemoveSpaces(args)
 	return args
