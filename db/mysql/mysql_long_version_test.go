@@ -268,32 +268,20 @@ func TestUpdateLanguageVersionsDisablesRetiredCNBGolangSeedVersions(t *testing.T
 	if err := manager.updateLanguageVersions(); err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []string{retired, olderRetired} {
-		var got model.EnterpriseLanguageVersion
-		if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", version, model.LongVersionBuildStrategyCNB, true).First(&got).Error; err != nil {
-			t.Fatalf("query retired system CNB version %s: %v", version, err)
-		}
-		if !got.Show || !got.IsAllowed || got.FirstChoice {
-			t.Errorf("retired system CNB version %s lost policy or remains default: %+v", version, got)
-		}
+	// Legacy CNB rows are left untouched (no bulk mutation) and no new CNB rows are seeded.
+	var cnbCount int
+	if err := db.Model(&model.EnterpriseLanguageVersion{}).Where("build_strategy = ?", model.LongVersionBuildStrategyCNB).Count(&cnbCount).Error; err != nil {
+		t.Fatal(err)
 	}
-	// The retained default and every other currently declared release must be
-	// kept or newly seeded, with the default copied from this release catalog.
-	for _, version := range current {
-		var got model.EnterpriseLanguageVersion
-		if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", version.Version, model.LongVersionBuildStrategyCNB, true).First(&got).Error; err != nil {
-			t.Fatalf("query current generated Go version %s: %v", version.Version, err)
-		}
-		if !got.Show || !got.IsAllowed || got.FirstChoice != version.Default {
-			t.Errorf("current generated Go version %s lost its visible/allowed/default policy: %+v", version.Version, got)
-		}
+	if cnbCount != len(rows) {
+		t.Fatalf("updateLanguageVersions must not seed or delete CNB rows: got %d, want %d", cnbCount, len(rows))
 	}
-	var custom model.EnterpriseLanguageVersion
-	if err := db.Where("lang = ? AND version = ? AND build_strategy = ? AND system = ?", "golang", retired, model.LongVersionBuildStrategyCNB, false).First(&custom).Error; err != nil {
-		t.Fatalf("query custom CNB version: %v", err)
+	var slugCount int
+	if err := db.Model(&model.EnterpriseLanguageVersion{}).Where("build_strategy = ?", model.LongVersionBuildStrategySlug).Count(&slugCount).Error; err != nil {
+		t.Fatal(err)
 	}
-	if !custom.Show || !custom.IsAllowed || custom.FirstChoice {
-		t.Fatalf("non-system CNB version must keep its existing policy: %+v", custom)
+	if slugCount == 0 {
+		t.Fatal("expected slug language versions to be seeded")
 	}
 }
 

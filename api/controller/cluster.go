@@ -959,14 +959,15 @@ func (c *ClusterController) GetLangVersion(w http.ResponseWriter, r *http.Reques
 	language := r.URL.Query().Get("language")
 	show := r.URL.Query().Get("show")
 	buildStrategy := normalizeLongVersionBuildStrategy(r.URL.Query().Get("build_strategy"))
-	var selection *cnbruntime.Selection
 	if buildStrategy == dbmodel.LongVersionBuildStrategyCNB {
-		var err error
-		selection, err = cnbruntime.CurrentSelection()
+		selection, err := cnbruntime.CurrentSelection()
 		if err != nil {
 			httputil.ReturnError(r, w, 503, "build environment is not ready: "+err.Error())
 			return
 		}
+		response := selectionLangVersionResponses(selection, language, show, r.URL.Query().Get("architecture"))
+		httputil.ReturnSuccess(r, w, response)
+		return
 	}
 	// 获取版本列表
 	versions, err := db.GetManager().LongVersionDao().ListVersionByLanguageAndStrategy(language, show, buildStrategy)
@@ -974,19 +975,7 @@ func (c *ClusterController) GetLangVersion(w http.ResponseWriter, r *http.Reques
 		httputil.ReturnBcodeError(r, w, fmt.Errorf("update lang version failure: %v", err))
 		return
 	}
-	var response []*languageVersionResponse
-	if buildStrategy == dbmodel.LongVersionBuildStrategyCNB {
-		response = make([]*languageVersionResponse, len(versions))
-		for i, version := range versions {
-			if version != nil {
-				available := false
-				response[i] = &languageVersionResponse{EnterpriseLanguageVersion: version, IsAvailable: &available}
-			}
-		}
-		bindAPISelection(response, selection, r.URL.Query().Get("architecture"))
-	} else {
-		response = languageVersionResponsesForSnapshot(versions, nil, nil)
-	}
+	response := languageVersionResponsesForSnapshot(versions, nil, nil)
 	httputil.ReturnSuccess(r, w, response)
 }
 
@@ -1066,11 +1055,21 @@ func cnbLanguageKey(language string) string {
 	return ""
 }
 
+const errCNBLangVersionReadOnly = "CNB language versions are managed automatically by the build environment and are read-only"
+
+func isExplicitCNBBuildStrategy(buildStrategy *string) bool {
+	return buildStrategy != nil && strings.EqualFold(strings.TrimSpace(*buildStrategy), dbmodel.LongVersionBuildStrategyCNB)
+}
+
 // UpdateLangVersion -
 func (c *ClusterController) UpdateLangVersion(w http.ResponseWriter, r *http.Request) {
 	var lang model.UpdateLangVersion
 	if ok := httputil.ValidatorRequestStructAndErrorResponse(r, w, &lang, nil); !ok {
 		httputil.ReturnError(r, w, 400, "failed to parse parameters")
+		return
+	}
+	if isExplicitCNBBuildStrategy(lang.BuildStrategy) {
+		httputil.ReturnError(r, w, 400, errCNBLangVersionReadOnly)
 		return
 	}
 	existing, err := getExistingLongVersion(&lang)
@@ -1079,6 +1078,10 @@ func (c *ClusterController) UpdateLangVersion(w http.ResponseWriter, r *http.Req
 		return
 	}
 	updatedVersion := buildLangVersionForUpdate(existing, &lang)
+	if strings.EqualFold(strings.TrimSpace(updatedVersion.BuildStrategy), dbmodel.LongVersionBuildStrategyCNB) {
+		httputil.ReturnError(r, w, 400, errCNBLangVersionReadOnly)
+		return
+	}
 	// 更新默认语言版本
 	result, err := db.GetManager().LongVersionDao().DefaultLangVersion(updatedVersion.Lang, updatedVersion.Version, updatedVersion.BuildStrategy, updatedVersion.Show, updatedVersion.FirstChoice, &updatedVersion.IsAllowed)
 	if err != nil {
@@ -1093,6 +1096,10 @@ func (c *ClusterController) CreateLangVersion(w http.ResponseWriter, r *http.Req
 	var lang model.UpdateLangVersion
 	if ok := httputil.ValidatorRequestStructAndErrorResponse(r, w, &lang, nil); !ok {
 		httputil.ReturnError(r, w, 400, "failed to parse parameters")
+		return
+	}
+	if isExplicitCNBBuildStrategy(lang.BuildStrategy) {
+		httputil.ReturnError(r, w, 400, errCNBLangVersionReadOnly)
 		return
 	}
 	newVersion := buildLangVersionForCreate(&lang)
@@ -1133,6 +1140,10 @@ func (c *ClusterController) DeleteLangVersion(w http.ResponseWriter, r *http.Req
 		httputil.ReturnError(r, w, 400, "failed to parse parameters")
 		return
 	}
+	if isExplicitCNBBuildStrategy(lang.BuildStrategy) {
+		httputil.ReturnError(r, w, 400, errCNBLangVersionReadOnly)
+		return
+	}
 	// 根据语言标识和版本号，删除该语言版本
 	eventID, err := db.GetManager().LongVersionDao().DeleteLangVersion(lang.Lang, lang.Version, normalizeLongVersionBuildStrategyPtr(lang.BuildStrategy))
 	if err != nil {
@@ -1151,10 +1162,7 @@ func (c *ClusterController) DeleteLangVersion(w http.ResponseWriter, r *http.Req
 }
 
 func getExistingLongVersion(req *model.UpdateLangVersion) (*dbmodel.EnterpriseLanguageVersion, error) {
-	if req.BuildStrategy != nil {
-		return db.GetManager().LongVersionDao().GetVersionByLanguageAndVersionAndStrategy(req.Lang, req.Version, normalizeLongVersionBuildStrategyPtr(req.BuildStrategy))
-	}
-	return db.GetManager().LongVersionDao().GetVersionByLanguageAndVersion(req.Lang, req.Version)
+	return db.GetManager().LongVersionDao().GetVersionByLanguageAndVersionAndStrategy(req.Lang, req.Version, normalizeLongVersionBuildStrategyPtr(req.BuildStrategy))
 }
 
 func buildLangVersionForCreate(req *model.UpdateLangVersion) *dbmodel.EnterpriseLanguageVersion {
@@ -1192,6 +1200,12 @@ func normalizeLongVersionBuildStrategyPtr(buildStrategy *string) string {
 func normalizeLongVersionBuildStrategy(buildStrategy string) string {
 	buildStrategy = strings.TrimSpace(buildStrategy)
 	if buildStrategy == "" {
+		return dbmodel.LongVersionBuildStrategySlug
+	}
+	if strings.EqualFold(buildStrategy, dbmodel.LongVersionBuildStrategyCNB) {
+		return dbmodel.LongVersionBuildStrategyCNB
+	}
+	if strings.EqualFold(buildStrategy, dbmodel.LongVersionBuildStrategySlug) {
 		return dbmodel.LongVersionBuildStrategySlug
 	}
 	return buildStrategy

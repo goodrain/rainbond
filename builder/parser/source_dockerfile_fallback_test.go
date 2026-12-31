@@ -3,6 +3,7 @@ package parser
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/goodrain/rainbond/builder/parser/code"
@@ -53,8 +54,9 @@ func TestSourceRuntimeDockerfileFallback(t *testing.T) {
 			d := CreateSourceCodeParse("", event.GetTestLogger()).(*SourceCodeParse)
 			errs := d.parseSourceDir(dir, csi)
 			if tc.wantError {
-				if !errs.IsFatalError() || errs[0].ErrorInfo != "代码选择的运行时版本不支持" {
-					t.Fatalf("expected unsupported runtime error, got %v", errs)
+				if !errs.IsFatalError() || !strings.HasPrefix(errs[0].ErrorInfo, "代码选择的运行时版本不支持") ||
+					!strings.Contains(errs[0].ErrorInfo, tc.node) || !strings.Contains(errs[0].ErrorInfo, "22.14.0") {
+					t.Fatalf("expected unsupported runtime error with declared/supported versions, got %v", errs)
 				}
 				return
 			}

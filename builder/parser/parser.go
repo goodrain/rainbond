@@ -204,6 +204,8 @@ type ServiceInfo struct {
 	Packaging string `json:"packaging,omitempty"`
 	// Dockerfile 文件列表，相对于代码根目录的路径
 	Dockerfiles []string `json:"dockerfiles,omitempty"`
+	// DockerfilePorts 按 Dockerfile 相对路径记录解析出的 EXPOSE 端口列表（用于多语言切换至 Dockerfile 时刷新端口）
+	DockerfilePorts map[string][]types.Port `json:"dockerfile_ports,omitempty"`
 
 	// RuntimeInfo contains structured detection results (framework, package manager, etc.)
 	// This is the preferred way to access detection metadata.

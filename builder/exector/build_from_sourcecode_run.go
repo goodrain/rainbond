@@ -195,6 +195,47 @@ func sourceBuildNoCacheEnabled(envs map[string]string) bool {
 	return value == "true"
 }
 
+func hasSourcePackageExt(name string) bool {
+	lowerName := strings.ToLower(strings.TrimSpace(name))
+	for _, ext := range []string{".tar.gz", ".tgz", ".gz", ".tar", ".zip", ".jar", ".war"} {
+		if strings.HasSuffix(lowerName, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+// selectSourcePackageFile picks the uploaded package file from a package build
+// directory, preferring known package/archive suffixes (including compound
+// suffixes like .tar.gz and .tgz) and selecting the newest match when multiple
+// uploads exist. Falls back to the first regular file if no known suffix exists.
+func selectSourcePackageFile(entries []os.FileInfo) string {
+	var firstFile string
+	var selectedName string
+	var selectedModTime int64
+	for _, entry := range entries {
+		if entry == nil || entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if firstFile == "" {
+			firstFile = name
+		}
+		if !hasSourcePackageExt(name) {
+			continue
+		}
+		modTime := entry.ModTime().UnixNano()
+		if selectedName == "" || modTime > selectedModTime || (modTime == selectedModTime && name > selectedName) {
+			selectedName = name
+			selectedModTime = modTime
+		}
+	}
+	if selectedName != "" {
+		return selectedName
+	}
+	return firstFile
+}
+
 func parseCNBVersionPolicy(in []byte) *build.CNBVersionPolicy {
 	raw := gjson.GetBytes(in, "cnb_version_policy").Raw
 	if raw == "" || raw == "null" {
@@ -343,21 +384,7 @@ func (i *SourceCodeBuildItem) Run(timeout time.Duration) error {
 				return err
 			}
 		}
-		packageArr := make([]string, 0, 10)
-		for _, dir := range packages {
-			if dir.IsDir() {
-				continue
-			}
-			packageArr = append(packageArr, dir.Name())
-		}
-		if len(packageArr) != 0 {
-			fileName := packageArr[0]
-			for _, pa := range packageArr {
-				paExt := path.Ext(pa)
-				if strings.HasSuffix(paExt, `.zip`) || strings.HasSuffix(paExt, `.tar`) || strings.HasSuffix(paExt, `.tar.gz`) || strings.HasSuffix(paExt, `.jar`) || strings.HasSuffix(paExt, `.war`) {
-					fileName = pa
-				}
-			}
+		if fileName := selectSourcePackageFile(packages); fileName != "" {
 			file := filePath + "/" + fileName
 			fileMD5 := util.MD5(file)
 			i.commit = Commit{
