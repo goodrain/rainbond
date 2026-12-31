@@ -55,6 +55,8 @@ type DockerRunOrImageParse struct {
 	image       Image
 	namespace   string
 	args        []string
+	command     []string
+	workingDir  string
 	tarImages   []*types.Image
 	errors      []ParseError
 	imageClient sources.ImageClient
@@ -63,10 +65,7 @@ type DockerRunOrImageParse struct {
 
 // CreateDockerRunOrImageParse create parser
 func CreateDockerRunOrImageParse(user, pass, source string, imageClient sources.ImageClient, logger event.Logger, namespace string) *DockerRunOrImageParse {
-	source = strings.TrimLeft(source, " ")
-	source = strings.Replace(source, "\n", "", -1)
-	source = strings.Replace(source, "\\", "", -1)
-	source = strings.Replace(source, "  ", " ", -1)
+	source = strings.TrimSpace(source)
 	return &DockerRunOrImageParse{
 		user:        user,
 		pass:        pass,
@@ -279,84 +278,123 @@ func (d *DockerRunOrImageParse) Parse() ParseErrorList {
 	return d.errors
 }
 
-// ParseDockerun parse docker run command
-func (d *DockerRunOrImageParse) ParseDockerun(cmd string) {
-	var name string
-	cmd = strings.TrimLeft(cmd, " ")
-	cmd = strings.Replace(cmd, "\n", "", -1)
-	cmd = strings.Replace(cmd, "\r", "", -1)
-	cmd = strings.Replace(cmd, "\t", "", -1)
-	cmd = strings.Replace(cmd, "\\", "", -1)
-	cmd = strings.Replace(cmd, "  ", " ", -1)
-	source := util.RemoveSpaces(strings.Split(cmd, " "))
-	for i, s := range source {
-		if s == "docker" || s == "run" {
-			continue
+func isDockerRunBoolFlag(name string) bool {
+	switch name {
+	case "", "d", "detach", "i", "interactive", "t", "tty", "P", "publish-all",
+		"rm", "init", "no-healthcheck", "oom-kill-disable", "privileged",
+		"read-only", "sig-proxy":
+		return true
+	}
+	if len(name) > 1 {
+		for _, ch := range name {
+			if ch != 'd' && ch != 'i' && ch != 't' && ch != 'P' {
+				return false
+			}
 		}
-		if strings.HasPrefix(s, "-") {
-			name = strings.TrimLeft(s, "-")
-			index := strings.Index(name, "=")
-			if index > 0 && index < len(name)-1 {
-				s = name[index+1:]
-				name = name[0:index]
-				switch name {
-				case "e", "env":
-					info := strings.Split(s, "=")
-					if len(info) == 2 {
-						d.envs[info[0]] = &types.Env{Name: info[0], Value: info[1]}
-					}
-				case "p", "public":
-					info := strings.Split(s, ":")
-					if len(info) == 2 {
-						port, _ := strconv.Atoi(info[0])
-						if port != 0 {
-							d.ports[port] = &types.Port{ContainerPort: port, Protocol: GetPortProtocol(port)}
-						}
-					}
-				case "v", "volume":
-					info := strings.Split(s, ":")
-					if len(info) >= 2 {
-						d.volumes[info[1]] = &types.Volume{VolumePath: info[1], VolumeType: model.ShareFileVolumeType.String()}
-					}
-				case "memory", "m":
-					d.memory = readmemory(s)
-				}
-				name = ""
+		return true
+	}
+	return false
+}
+
+func (d *DockerRunOrImageParse) applyDockerRunFlagValue(name, val string) {
+	switch name {
+	case "e", "env":
+		info := strings.SplitN(val, "=", 2)
+		if len(info) == 2 && info[0] != "" {
+			d.envs[info[0]] = &types.Env{Name: info[0], Value: info[1]}
+		}
+	case "p", "publish", "public":
+		spec := strings.TrimSpace(val)
+		if spec == "" {
+			return
+		}
+		protocolOverride := ""
+		if slash := strings.IndexByte(spec, '/'); slash >= 0 {
+			protocolOverride = strings.ToLower(strings.TrimSpace(spec[slash+1:]))
+			spec = spec[:slash]
+		}
+		parts := strings.Split(spec, ":")
+		portStr := strings.TrimSpace(parts[len(parts)-1])
+		port, err := strconv.Atoi(portStr)
+		if err == nil && port > 0 {
+			protocol := GetPortProtocol(port)
+			if protocolOverride == "udp" {
+				protocol = "udp"
 			}
-		} else {
-			switch name {
-			case "e", "env":
-				info := strings.Split(removeQuotes(s), "=")
-				if len(info) == 2 {
-					d.envs[info[0]] = &types.Env{Name: info[0], Value: info[1]}
-				}
-			case "p", "public":
-				info := strings.Split(removeQuotes(s), ":")
-				if len(info) == 2 {
-					port, _ := strconv.Atoi(info[1])
-					if port != 0 {
-						d.ports[port] = &types.Port{ContainerPort: port, Protocol: GetPortProtocol(port)}
-					}
-				}
-			case "v", "volume":
-				info := strings.Split(removeQuotes(s), ":")
-				if len(info) >= 2 {
-					d.volumes[info[1]] = &types.Volume{VolumePath: info[1], VolumeType: model.ShareFileVolumeType.String()}
-				}
-			case "memory", "m":
-				d.memory = readmemory(s)
-			case "", "d", "i", "t", "it", "P", "rm", "init", "interactive", "no-healthcheck", "oom-kill-disable", "privileged", "read-only", "tty", "sig-proxy":
-				d.image = ParseImageName(s)
-				if len(source) > i+1 {
-					d.args = source[i+1:]
-				}
-				return
-			}
-			name = ""
-			continue
+			d.ports[port] = &types.Port{ContainerPort: port, Protocol: protocol}
+		}
+	case "v", "volume":
+		info := strings.Split(val, ":")
+		if len(info) >= 2 && info[1] != "" {
+			d.volumes[info[1]] = &types.Volume{VolumePath: info[1], VolumeType: model.ShareFileVolumeType.String()}
+		} else if len(info) == 1 && info[0] != "" {
+			d.volumes[info[0]] = &types.Volume{VolumePath: info[0], VolumeType: model.ShareFileVolumeType.String()}
+		}
+	case "memory", "m":
+		d.memory = readmemory(val)
+	case "entrypoint":
+		if strings.TrimSpace(val) != "" {
+			d.command = []string{val}
+		}
+	case "w", "workdir":
+		if strings.TrimSpace(val) != "" {
+			d.workingDir = val
 		}
 	}
+}
 
+// ParseDockerun parse docker run command
+func (d *DockerRunOrImageParse) ParseDockerun(cmd string) {
+	source, err := util.SplitShellWords(strings.TrimSpace(cmd))
+	if err != nil {
+		normalized := strings.ReplaceAll(strings.TrimSpace(cmd), "\r", " ")
+		normalized = strings.ReplaceAll(normalized, "\n", " ")
+		normalized = strings.ReplaceAll(normalized, "\t", " ")
+		source = util.RemoveSpaces(strings.Split(normalized, " "))
+	}
+
+	var pendingFlag string
+	seenRun := false
+	for i, s := range source {
+		if !seenRun && (s == "docker" || s == "run") {
+			if s == "run" {
+				seenRun = true
+			}
+			continue
+		}
+		if pendingFlag != "" {
+			d.applyDockerRunFlagValue(pendingFlag, s)
+			pendingFlag = ""
+			continue
+		}
+		if strings.HasPrefix(s, "-") && s != "-" && s != "--" {
+			flagBody := strings.TrimLeft(s, "-")
+			if index := strings.IndexByte(flagBody, '='); index > 0 {
+				flagName := flagBody[:index]
+				flagVal := flagBody[index+1:]
+				d.applyDockerRunFlagValue(flagName, flagVal)
+				continue
+			}
+			if !isDockerRunBoolFlag(flagBody) {
+				pendingFlag = flagBody
+			}
+			continue
+		}
+		if s == "--" {
+			if i+1 < len(source) {
+				d.image = ParseImageName(source[i+1])
+				if i+2 < len(source) {
+					d.args = source[i+2:]
+				}
+			}
+			return
+		}
+		d.image = ParseImageName(s)
+		if i+1 < len(source) {
+			d.args = source[i+1:]
+		}
+		return
+	}
 }
 
 func (d *DockerRunOrImageParse) errappend(pe ParseError) {
@@ -407,6 +445,16 @@ func (d *DockerRunOrImageParse) GetArgs() []string {
 	return d.args
 }
 
+// GetCommand 容器入口命令 (对应 K8s container.command)
+func (d *DockerRunOrImageParse) GetCommand() []string {
+	return d.command
+}
+
+// GetWorkingDir 容器工作目录 (对应 K8s container.workingDir)
+func (d *DockerRunOrImageParse) GetWorkingDir() string {
+	return d.workingDir
+}
+
 // GetTarImages 获取 tar 包解析出来的镜像
 func (d *DockerRunOrImageParse) GetTarImages() []*types.Image {
 	return d.tarImages
@@ -425,6 +473,8 @@ func (d *DockerRunOrImageParse) GetServiceInfo() []ServiceInfo {
 		Volumes:     d.GetVolumes(),
 		Image:       d.GetImage(),
 		Args:        d.GetArgs(),
+		Command:     d.GetCommand(),
+		WorkingDir:  d.GetWorkingDir(),
 		Branchs:     d.GetBranchs(),
 		Memory:      d.memory,
 		ServiceType: d.serviceType,
