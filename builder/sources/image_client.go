@@ -30,6 +30,12 @@ type ImageClient interface {
 	GetImageMetadata(image string, username, password string, logger event.Logger) (*ocispec.ImageConfig, error)
 }
 
+// ArchAwareImageMetadataClient is an optional ImageClient extension that inspects
+// image metadata against an explicit target CPU architecture.
+type ArchAwareImageMetadataClient interface {
+	GetImageMetadataForArch(image, username, password, targetArch string, logger event.Logger) (*ocispec.ImageConfig, error)
+}
+
 // ImageClientFactory client factory
 type ImageClientFactory interface {
 	NewClient(endpoint string, timeout time.Duration) (ImageClient, error)

@@ -20,6 +20,7 @@ package parser
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -54,6 +55,7 @@ type DockerRunOrImageParse struct {
 	memory      int
 	image       Image
 	namespace   string
+	targetArch  string
 	args        []string
 	command     []string
 	workingDir  string
@@ -77,6 +79,11 @@ func CreateDockerRunOrImageParse(user, pass, source string, imageClient sources.
 		envs:        make(map[string]*types.Env),
 		logger:      logger,
 	}
+}
+
+// SetTargetArch sets the target component architecture used to validate the image manifest.
+func (d *DockerRunOrImageParse) SetTargetArch(arch string) {
+	d.targetArch = strings.TrimSpace(arch)
 }
 
 // Parse 解码，获取镜像，解析镜像
@@ -202,18 +209,48 @@ func (d *DockerRunOrImageParse) Parse() ParseErrorList {
 	}
 
 	// 调用新方法获取元数据（轻量级，不下载镜像层）
-	imageConfig, err := d.imageClient.GetImageMetadata(d.image.Source(), user, pass, d.logger)
+	var imageConfig *ocispec.ImageConfig
+	var err error
+	if archClient, ok := d.imageClient.(sources.ArchAwareImageMetadataClient); ok {
+		imageConfig, err = archClient.GetImageMetadataForArch(d.image.Source(), user, pass, d.targetArch, d.logger)
+	} else {
+		imageConfig, err = d.imageClient.GetImageMetadata(d.image.Source(), user, pass, d.logger)
+	}
 	if err != nil {
+		var mismatchErr *sources.ImagePlatformMismatchError
+		if errors.As(err, &mismatchErr) {
+			targetArch := mismatchErr.TargetArch
+			if targetArch == "" {
+				targetArch = d.targetArch
+			}
+			if targetArch == "" {
+				targetArch = runtime.GOARCH
+			}
+			errorInfo := fmt.Sprintf("镜像架构不匹配：当前目标架构为 %s，但镜像(%s)不支持该架构", targetArch, d.image.Source())
+			if len(mismatchErr.AvailableArchs) > 0 {
+				errorInfo = fmt.Sprintf("镜像架构不匹配：当前目标架构为 %s，但镜像(%s)仅支持 %s", targetArch, d.image.Source(), strings.Join(mismatchErr.AvailableArchs, "/"))
+			}
+			advice := fmt.Sprintf("请更换支持 %s 的镜像（或多架构镜像），或在对应架构环境下部署", targetArch)
+			if d.logger != nil {
+				d.logger.Error(fmt.Sprintf("%s。%s", errorInfo, advice), map[string]string{"step": "image-parse", "status": "failure"})
+			}
+			d.errappend(ErrorAndSolve(FatalError, errorInfo, SolveAdvice("modify_image", advice)))
+			return d.errors
+		}
 		// 检测失败：记录警告但继续构建（降级策略）
-		d.logger.Info(
-			fmt.Sprintf("无法获取镜像元数据: %v (将在部署时从实际镜像获取)", err),
-			map[string]string{"step": "image-parse", "status": "warning"})
+		if d.logger != nil {
+			d.logger.Info(
+				fmt.Sprintf("无法获取镜像元数据: %v (将在部署时从实际镜像获取)", err),
+				map[string]string{"step": "image-parse", "status": "warning"})
+		}
 		logrus.Warnf("[LightweightDetect] Failed to get metadata for %s: %v", d.image.Source(), err)
 	} else {
 		// 检测成功：提取元数据
-		d.logger.Info(
-			fmt.Sprintf("成功获取镜像元数据: %s", d.image.Source()),
-			map[string]string{"step": "image-parse"})
+		if d.logger != nil {
+			d.logger.Info(
+				fmt.Sprintf("成功获取镜像元数据: %s", d.image.Source()),
+				map[string]string{"step": "image-parse"})
+		}
 
 		if imageConfig != nil {
 			// 1. 提取环境变量

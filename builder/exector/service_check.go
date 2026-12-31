@@ -50,6 +50,7 @@ type ServiceCheckInput struct {
 	Namespace       string `json:"namespace"`
 	Username        string `json:"username"`
 	Password        string `json:"password"`
+	Arch            string `json:"arch"`
 	TenantID        string
 	EventID         string `json:"event_id"`
 	ComposeFilePath string `json:"compose_file_path"`
@@ -147,7 +148,9 @@ func (e *exectorManager) serviceCheckAdmitted(task *pb.TaskMessage, admission *n
 	var pr parser.Parser
 	switch input.SourceType {
 	case "docker-run":
-		pr = parser.CreateDockerRunOrImageParse(input.Username, input.Password, input.SourceBody, e.imageClient, logger, input.Namespace)
+		dockerParser := parser.CreateDockerRunOrImageParse(input.Username, input.Password, input.SourceBody, e.imageClient, logger, input.Namespace)
+		dockerParser.SetTargetArch(input.Arch)
+		pr = dockerParser
 	case "docker-compose":
 		// 如果提供了 event_id，使用项目包方式
 		if input.EventID != "" {
