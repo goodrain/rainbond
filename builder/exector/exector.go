@@ -388,9 +388,16 @@ func (e *exectorManager) buildFromImage(task *pb.TaskMessage) {
 			for k, v := range i.Configs {
 				configs[k] = v.String()
 			}
-			if err := i.cleanupAdmission.activateVersion(i.ServiceID, i.DeployVersion); err != nil {
-				logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
+			activate, err := shouldActivateBuildVersion(i.Action, i.ServiceID)
+			if err != nil {
+				logrus.Errorf("Get app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
 				break
+			}
+			if activate {
+				if err := i.cleanupAdmission.activateVersion(i.ServiceID, i.DeployVersion); err != nil {
+					logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
+					break
+				}
 			}
 			err = e.sendAction(i.TenantID, i.ServiceID, i.EventID, i.DeployVersion, i.Action, configs, i.Logger)
 			if err != nil {
@@ -557,9 +564,16 @@ func (e *exectorManager) buildFromSourceCode(task *pb.TaskMessage) {
 		for k, v := range i.Configs {
 			configs[k] = v.String()
 		}
-		if err := i.cleanupAdmission.activateVersion(i.ServiceID, i.DeployVersion); err != nil {
-			logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
+		activate, err := shouldActivateBuildVersion(i.Action, i.ServiceID)
+		if err != nil {
+			logrus.Errorf("Get app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
 			return
+		}
+		if activate {
+			if err := i.cleanupAdmission.activateVersion(i.ServiceID, i.DeployVersion); err != nil {
+				logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
+				return
+			}
 		}
 		err = e.sendAction(i.TenantID, i.ServiceID, i.EventID, i.DeployVersion, i.Action, configs, i.Logger)
 		if err != nil {
@@ -652,17 +666,25 @@ func (e *exectorManager) buildFromVM(task *pb.TaskMessage) {
 		logrus.WithError(err).Error("VM activation suppressed for unverified event")
 		return
 	}
-	if err := v.cleanupAdmission.activateVersion(v.ServiceID, v.DeployVersion); err != nil {
-		logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), v.ServiceID)
-		failBeforeDispatch("VM version activation rejected; deployment was not dispatched")
+	activate, err := shouldActivateBuildVersion(v.Action, v.ServiceID)
+	if err != nil {
+		logrus.Errorf("Get app service deploy version failure %s, service %s do not auto upgrade", err.Error(), v.ServiceID)
+		failBeforeDispatch("VM version activation check failed; deployment was not dispatched")
 		return
+	}
+	if activate {
+		if err := v.cleanupAdmission.activateVersion(v.ServiceID, v.DeployVersion); err != nil {
+			logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), v.ServiceID)
+			failBeforeDispatch("VM version activation rejected; deployment was not dispatched")
+			return
+		}
 	}
 	if err := v.verifyPendingBuildEvent(false); err != nil {
 		logrus.WithError(err).Error("VM dispatch suppressed for unverified event")
 		return
 	}
 	dispatchAttempted = true
-	err := e.sendAction(v.TenantID, v.ServiceID, v.EventID, v.DeployVersion, v.Action, configs, v.Logger)
+	err = e.sendAction(v.TenantID, v.ServiceID, v.EventID, v.DeployVersion, v.Action, configs, v.Logger)
 	if err != nil {
 		// The upgrade message may already be accepted. Preserve the real build
 		// success and protective admission instead of overwriting the event.
@@ -705,9 +727,16 @@ func (e *exectorManager) buildFromMarketSlug(task *pb.TaskMessage) {
 					i.Logger.Error("Build app version from market slug failure", map[string]string{"step": "callback", "status": "failure"})
 				}
 			} else {
-				if err := e.UpdateDeployVersion(i.ServiceID, i.DeployVersion); err != nil {
-					logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
+				activate, err := shouldActivateBuildVersion(i.Action, i.ServiceID)
+				if err != nil {
+					logrus.Errorf("Get app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
 					break
+				}
+				if activate {
+					if err := e.UpdateDeployVersion(i.ServiceID, i.DeployVersion); err != nil {
+						logrus.Errorf("Update app service deploy version failure %s, service %s do not auto upgrade", err.Error(), i.ServiceID)
+						break
+					}
 				}
 				err = e.sendAction(i.TenantID, i.ServiceID, i.EventID, i.DeployVersion, i.Action, i.Configs, i.Logger)
 				if err != nil {
@@ -759,13 +788,21 @@ func (e *exectorManager) buildFromKubeBlocks(task *pb.TaskMessage) {
 		})
 	}
 
-	if err := e.UpdateDeployVersion(serviceID, deployVersion); err != nil {
-		logger.Error("Update KubeBlocks deploy version failed", map[string]string{"step": "builder-exector", "status": "failure"})
-		logrus.Errorf("Update KubeBlocks service deploy version failure %s", err.Error())
+	activate, err := shouldActivateBuildVersion(action, serviceID)
+	if err != nil {
+		logger.Error("Get KubeBlocks deploy version failed", map[string]string{"step": "builder-exector", "status": "failure"})
+		logrus.Errorf("Get KubeBlocks service deploy version failure %s", err.Error())
 		return
 	}
+	if activate {
+		if err := e.UpdateDeployVersion(serviceID, deployVersion); err != nil {
+			logger.Error("Update KubeBlocks deploy version failed", map[string]string{"step": "builder-exector", "status": "failure"})
+			logrus.Errorf("Update KubeBlocks service deploy version failure %s", err.Error())
+			return
+		}
+	}
 
-	err := e.sendAction(tenantID, serviceID, eventID, deployVersion, action, configs, logger)
+	err = e.sendAction(tenantID, serviceID, eventID, deployVersion, action, configs, logger)
 	if err != nil {
 		logger.Error("Send KubeBlocks deployment action failed", map[string]string{"step": "callback", "status": "failure"})
 		logrus.Errorf("Send KubeBlocks action failed: %s", err.Error())
@@ -976,6 +1013,17 @@ func (e *exectorManager) GetMaxConcurrentTask() float64 {
 
 func (e *exectorManager) GetCurrentConcurrentTask() float64 {
 	return float64(len(e.tasks))
+}
+
+func shouldActivateBuildVersion(action, serviceID string) (bool, error) {
+	if action == "upgrade" {
+		return true, nil
+	}
+	service, err := db.GetManager().TenantServiceDao().GetServiceByID(serviceID)
+	if err != nil {
+		return false, err
+	}
+	return service == nil || service.DeployVersion == "", nil
 }
 
 func (e *exectorManager) UpdateDeployVersion(serviceID, newVersion string) error {
